@@ -1,0 +1,37 @@
+# Binaries
+backend/bin/
+backend/bootstrap
+backend/api
+*.exe
+*.test
+*.out
+
+# Go
+backend/vendor/
+
+# Node
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Local runtime
+.env
+.env.local
+data/
+tmp/
+*.pem
+*.key
+!infra/**
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Coverage
+coverage/
+*.coverprofile

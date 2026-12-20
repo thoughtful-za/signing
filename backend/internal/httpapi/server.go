@@ -1,0 +1,1391 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/thoughtful-za/signing/internal/audit"
+	"github.com/thoughtful-za/signing/internal/auth"
+	"github.com/thoughtful-za/signing/internal/business"
+	"github.com/thoughtful-za/signing/internal/config"
+	"github.com/thoughtful-za/signing/internal/crypto"
+	"github.com/thoughtful-za/signing/internal/notify"
+	"github.com/thoughtful-za/signing/internal/packages"
+	"github.com/thoughtful-za/signing/internal/signing"
+	"github.com/thoughtful-za/signing/internal/store"
+	"github.com/thoughtful-za/signing/internal/templates"
+	"github.com/thoughtful-za/signing/internal/validate"
+)
+
+type Server struct {
+	Cfg       config.Config
+	Store     store.Store
+	Notify    notify.Notifier
+	Auth      *auth.Service
+	Business  *business.Service
+	Templates *templates.Service
+	Packages  *packages.Service
+	Audit     *audit.Logger
+	Signer    signing.HashSigner
+	Mux       *http.ServeMux
+}
+
+func New(cfg config.Config, st store.Store, n notify.Notifier, signer signing.HashSigner) *Server {
+	aud := &audit.Logger{Store: st}
+	biz := &business.Service{Store: st, Notify: n, Origin: cfg.PublicOrigin}
+	s := &Server{
+		Cfg: cfg, Store: st, Notify: n, Signer: signer, Audit: aud, Business: biz,
+		Auth:      &auth.Service{Store: st, Notify: n, Cfg: cfg},
+		Templates: &templates.Service{Store: st, Business: biz},
+		Packages:  &packages.Service{Store: st, Audit: aud, Business: biz, Signer: signer, Origin: cfg.PublicOrigin},
+		Mux:       http.NewServeMux(),
+	}
+	s.routes()
+	return s
+}
+
+func (s *Server) Handler() http.Handler {
+	return s.withSecurity(s.Mux)
+}
+
+func (s *Server) routes() {
+	m := s.Mux
+	m.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	m.HandleFunc("GET /api/v1/auth/csrf", s.handleCSRF)
+	m.HandleFunc("POST /api/v1/auth/signup/gate", s.handleSignupGate)
+	m.HandleFunc("POST /api/v1/auth/signup", s.handleSignup)
+	m.HandleFunc("POST /api/v1/auth/otp/email", s.handleSendEmailOTP)
+	m.HandleFunc("POST /api/v1/auth/otp/email/verify", s.handleVerifyEmailOTP)
+	m.HandleFunc("POST /api/v1/auth/otp/whatsapp", s.handleSendWhatsAppOTP)
+	m.HandleFunc("POST /api/v1/auth/otp/whatsapp/verify", s.handleVerifyWhatsAppOTP)
+	m.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
+	m.HandleFunc("POST /api/v1/auth/magic", s.handleMagic)
+	m.HandleFunc("POST /api/v1/auth/magic/consume", s.handleMagicConsume)
+	m.HandleFunc("POST /api/v1/auth/2fa/login", s.handleLogin2FA)
+	m.HandleFunc("POST /api/v1/auth/refresh", s.handleRefresh)
+	m.HandleFunc("POST /api/v1/auth/logout", s.handleLogout)
+	m.HandleFunc("POST /api/v1/auth/logout-all", s.handleLogoutAll)
+	m.HandleFunc("GET /api/v1/auth/me", s.handleMe)
+	m.HandleFunc("GET /api/v1/auth/sessions", s.handleSessions)
+	m.HandleFunc("DELETE /api/v1/auth/sessions/{id}", s.handleRevokeSession)
+	m.HandleFunc("POST /api/v1/auth/2fa/setup", s.handle2FASetup)
+	m.HandleFunc("POST /api/v1/auth/2fa/confirm", s.handle2FAConfirm)
+	m.HandleFunc("POST /api/v1/auth/2fa/disable", s.handle2FADisable)
+	m.HandleFunc("POST /api/v1/auth/password", s.handleSetPassword)
+	m.HandleFunc("PATCH /api/v1/auth/profile", s.handleProfile)
+
+	m.HandleFunc("GET /api/v1/businesses", s.handleListBusinesses)
+	m.HandleFunc("POST /api/v1/businesses", s.handleCreateBusiness)
+	m.HandleFunc("GET /api/v1/businesses/{id}", s.handleGetBusiness)
+	m.HandleFunc("PATCH /api/v1/businesses/{id}", s.handlePatchBusiness)
+	m.HandleFunc("GET /api/v1/businesses/{id}/members", s.handleListMembers)
+	m.HandleFunc("POST /api/v1/businesses/{id}/invites", s.handleInvite)
+	m.HandleFunc("POST /api/v1/invites/{token}/accept", s.handleAcceptInvite)
+	m.HandleFunc("POST /api/v1/businesses/{id}/members/{uid}/pause", s.handlePause)
+	m.HandleFunc("POST /api/v1/businesses/{id}/members/{uid}/remove", s.handleRemove)
+	m.HandleFunc("PATCH /api/v1/businesses/{id}/members/{uid}", s.handlePatchMember)
+	m.HandleFunc("POST /api/v1/businesses/{id}/members/{uid}/specimen/enable", s.handleEnableSpecimen)
+	m.HandleFunc("POST /api/v1/businesses/{id}/members/{uid}/specimen/disable", s.handleDisableSpecimen)
+	m.HandleFunc("POST /api/v1/businesses/{id}/specimen", s.handleCaptureSpecimen)
+	m.HandleFunc("GET /api/v1/businesses/{id}/specimen/history", s.handleSpecimenHistory)
+	m.HandleFunc("POST /api/v1/businesses/{id}/specimen/swap", s.handleSwapSpecimen)
+	m.HandleFunc("GET /api/v1/businesses/{id}/title-matcher", s.handleMatcher)
+	m.HandleFunc("POST /api/v1/businesses/{id}/title-matcher/resolve", s.handleResolve)
+	m.HandleFunc("GET /api/v1/businesses/{id}/alerts", s.handleAlerts)
+
+	m.HandleFunc("GET /api/v1/businesses/{id}/templates", s.handleListTemplates)
+	m.HandleFunc("POST /api/v1/businesses/{id}/templates", s.handleSaveTemplate)
+	m.HandleFunc("GET /api/v1/businesses/{id}/templates/{tid}", s.handleGetTemplate)
+	m.HandleFunc("PUT /api/v1/businesses/{id}/templates/{tid}", s.handleSaveTemplate)
+	m.HandleFunc("POST /api/v1/businesses/{id}/templates/{tid}/archive", s.handleArchiveTemplate)
+	m.HandleFunc("GET /api/v1/businesses/{id}/templates/{tid}/preview", s.handlePreviewTemplate)
+
+	m.HandleFunc("GET /api/v1/businesses/{id}/packages", s.handleListPackages)
+	m.HandleFunc("POST /api/v1/businesses/{id}/packages", s.handleDraftPackage)
+	m.HandleFunc("GET /api/v1/businesses/{id}/packages/{pid}", s.handleGetPackage)
+	m.HandleFunc("POST /api/v1/businesses/{id}/packages/{pid}/send", s.handleSendPackage)
+	m.HandleFunc("POST /api/v1/businesses/{id}/packages/{pid}/countersign", s.handleCountersign)
+	m.HandleFunc("POST /api/v1/businesses/{id}/packages/{pid}/decline", s.handleDecline)
+	m.HandleFunc("GET /api/v1/businesses/{id}/packages/{pid}/pdf", s.handleDownloadPDF)
+	m.HandleFunc("GET /api/v1/businesses/{id}/packages/{pid}/audit", s.handlePackageAudit)
+	m.HandleFunc("POST /api/v1/businesses/{id}/packages/{pid}/delete", s.handleDeletePackage)
+	m.HandleFunc("POST /api/v1/businesses/{id}/packages/{pid}/restore", s.handleRestorePackage)
+	m.HandleFunc("GET /api/v1/businesses/{id}/trash", s.handleTrash)
+
+	m.HandleFunc("GET /api/v1/sign/{code}", s.handlePublicSign)
+	m.HandleFunc("POST /api/v1/sign/{code}/consent", s.handlePublicConsent)
+	m.HandleFunc("POST /api/v1/sign/{code}/fields", s.handlePublicField)
+	m.HandleFunc("POST /api/v1/sign/{code}/marks", s.handlePublicMark)
+	m.HandleFunc("POST /api/v1/sign/{code}/marks/all", s.handlePublicMarkAll)
+	m.HandleFunc("POST /api/v1/sign/{code}/complete", s.handlePublicComplete)
+	m.HandleFunc("GET /api/v1/sign/{code}/preview", s.handleOGPreview)
+
+	m.HandleFunc("GET /api/v1/businesses/{id}/apikeys", s.handleListKeys)
+	m.HandleFunc("POST /api/v1/businesses/{id}/apikeys", s.handleCreateKey)
+	m.HandleFunc("POST /api/v1/businesses/{id}/apikeys/{kid}/revoke", s.handleRevokeKey)
+	m.HandleFunc("GET /api/v1/businesses/{id}/webhooks", s.handleListWebhooks)
+	m.HandleFunc("POST /api/v1/businesses/{id}/webhooks", s.handleCreateWebhook)
+
+	m.HandleFunc("POST /api/v1/seal/hash", s.handleSealHash)
+
+	// REST parity aliases used by API keys
+	m.HandleFunc("GET /v1/businesses/{id}/packages", s.handleListPackages)
+	m.HandleFunc("POST /v1/businesses/{id}/packages", s.handleDraftPackage)
+	m.HandleFunc("POST /v1/businesses/{id}/templates", s.handleSaveTemplate)
+	m.HandleFunc("GET /v1/businesses/{id}/members", s.handleListMembers)
+}
+
+func (s *Server) withSecurity(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'")
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+			if !strings.HasPrefix(r.URL.Path, "/api/v1/sign/") && r.Header.Get("Authorization") == "" {
+				if err := s.checkCSRF(r); err != nil {
+					writeErr(w, 403, err.Error())
+					return
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) checkCSRF(r *http.Request) error {
+	if r.Header.Get("Authorization") != "" {
+		return nil
+	}
+	cookie := auth.CookieValue(r, auth.CookieCSRF, s.Cfg.CookieSecure)
+	header := r.Header.Get("X-CSRF-Token")
+	if cookie == "" || header == "" || cookie != header {
+		return errString("CSRF check failed")
+	}
+	origin := r.Header.Get("Origin")
+	if origin != "" && s.Cfg.PublicOrigin != "" && origin != s.Cfg.PublicOrigin && !s.Cfg.LocalMode {
+		return errString("origin check failed")
+	}
+	return nil
+}
+
+type errString string
+
+func (e errString) Error() string { return string(e) }
+
+func (s *Server) handleCSRF(w http.ResponseWriter, r *http.Request) {
+	tok, _ := crypto.RandomHex(16)
+	authCookie := &http.Cookie{Name: cookieName(auth.CookieCSRF, s.Cfg.CookieSecure), Value: tok, Path: "/", Secure: s.Cfg.CookieSecure, SameSite: http.SameSiteLaxMode}
+	http.SetCookie(w, authCookie)
+	writeJSON(w, 200, map[string]string{"csrf": tok})
+}
+
+func cookieName(name string, secure bool) string {
+	if !secure {
+		return strings.TrimPrefix(name, "__Host-")
+	}
+	return name
+}
+
+type ctxKey int
+
+const (
+	ctxUser ctxKey = iota
+	ctxSess
+	ctxAPIKey
+)
+
+func (s *Server) current(r *http.Request) (store.User, store.Session, *store.APIKey, error) {
+	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
+		raw := strings.TrimPrefix(h, "Bearer ")
+		raw = strings.TrimPrefix(raw, "sk_")
+		k, err := s.Store.GetAPIKeyByHash(r.Context(), crypto.SHA256Hex(raw))
+		if err != nil || k.Revoked {
+			return store.User{}, store.Session{}, nil, errString("invalid API key")
+		}
+		u, err := s.Store.GetUser(r.Context(), k.UserID)
+		return u, store.Session{}, &k, err
+	}
+	access := auth.CookieValue(r, auth.CookieAccess, s.Cfg.CookieSecure)
+	u, sess, err := s.Auth.UserFromAccess(r.Context(), access)
+	if err != nil {
+		refresh := auth.CookieValue(r, auth.CookieRefresh, s.Cfg.CookieSecure)
+		if refresh == "" {
+			return store.User{}, store.Session{}, nil, err
+		}
+		tok, rerr := s.Auth.Refresh(r.Context(), refresh)
+		if rerr != nil {
+			return store.User{}, store.Session{}, nil, rerr
+		}
+		u, err = s.Store.GetUser(r.Context(), tok.Session.UserID)
+		return u, tok.Session, nil, err
+	}
+	return u, sess, nil, nil
+}
+
+func (s *Server) requireUser(w http.ResponseWriter, r *http.Request, verified bool) (store.User, store.Session, *store.APIKey, bool) {
+	u, sess, key, err := s.current(r)
+	if err != nil {
+		writeErr(w, 401, "sign in to continue")
+		return store.User{}, store.Session{}, nil, false
+	}
+	if key == nil && verified {
+		if err := auth.DashboardAllowed(u, sess); err != nil {
+			writeErr(w, 403, err.Error())
+			return store.User{}, store.Session{}, nil, false
+		}
+	}
+	return u, sess, key, true
+}
+
+func (s *Server) memberOf(w http.ResponseWriter, r *http.Request, businessID string) (store.User, store.Member, store.Business, bool) {
+	u, _, key, ok := s.requireUser(w, r, true)
+	if !ok {
+		return store.User{}, store.Member{}, store.Business{}, false
+	}
+	if key != nil && key.BusinessID != businessID {
+		writeErr(w, 403, "this API key is scoped to another business")
+		return store.User{}, store.Member{}, store.Business{}, false
+	}
+	m, b, err := s.Business.Accessible(r.Context(), u, businessID)
+	if err != nil {
+		writeErr(w, 403, err.Error())
+		return store.User{}, store.Member{}, store.Business{}, false
+	}
+	if key != nil {
+		m.Role = key.Role
+		m.Title = key.Title
+	}
+	return u, m, b, true
+}
+
+func clientIP(r *http.Request) string {
+	if x := r.Header.Get("X-Forwarded-For"); x != "" {
+		return strings.TrimSpace(strings.Split(x, ",")[0])
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func readJSON(r *http.Request, dest any) error {
+	defer r.Body.Close()
+	return json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(dest)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, u store.User) {
+	pending := u.TOTPEnabled
+	tok, err := s.Auth.CreateSession(r.Context(), u, clientIP(r), r.UserAgent(), pending)
+	if err != nil {
+		writeErr(w, 500, "could not start a session")
+		return
+	}
+	auth.SetAuthCookies(w, tok, s.Cfg.CookieSecure)
+	writeJSON(w, 200, map[string]any{
+		"user": publicUser(u), "pending2fa": pending, "needsVerification": !u.FullyVerified(), "csrf": tok.CSRF,
+	})
+}
+
+func publicUser(u store.User) map[string]any {
+	return map[string]any{
+		"id": u.ID, "fullName": u.FullName, "email": u.Email, "phone": u.Phone,
+		"emailVerified": u.EmailVerified, "phoneVerified": u.PhoneVerified, "totpEnabled": u.TOTPEnabled,
+	}
+}
+
+func (s *Server) handleSignupGate(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Code string `json:"code"` }
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	if err := s.Auth.CheckSignupCode(r.Context(), clientIP(r), in.Code); err != nil {
+		writeErr(w, 403, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
+	var in auth.SignupInput
+	var raw struct {
+		FullName    string `json:"fullName"`
+		Email       string `json:"email"`
+		CountryCode string `json:"countryCode"`
+		LocalNumber string `json:"localNumber"`
+		Password    string `json:"password"`
+	}
+	if err := readJSON(r, &raw); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	in = auth.SignupInput{FullName: raw.FullName, Email: raw.Email, CountryCode: raw.CountryCode, LocalNumber: raw.LocalNumber, Password: raw.Password}
+	u, err := s.Auth.StartSignup(r.Context(), in)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	_ = s.Auth.SendEmailOTP(r.Context(), u.Email)
+	_ = s.Auth.SendWhatsAppOTP(r.Context(), u.Phone)
+	s.issueSession(w, r, u)
+}
+
+func (s *Server) handleSendEmailOTP(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, false)
+	if !ok {
+		return
+	}
+	if err := s.Auth.SendEmailOTP(r.Context(), u.Email); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleVerifyEmailOTP(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, false)
+	if !ok {
+		return
+	}
+	var in struct{ Code string `json:"code"` }
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	if err := s.Auth.VerifyOTP(r.Context(), "email", u.Email, in.Code); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	u, err := s.Auth.MarkEmailVerified(r.Context(), u.ID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"user": publicUser(u)})
+}
+
+func (s *Server) handleSendWhatsAppOTP(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, false)
+	if !ok {
+		return
+	}
+	var in struct {
+		CountryCode string `json:"countryCode"`
+		LocalNumber string `json:"localNumber"`
+	}
+	_ = readJSON(r, &in)
+	phone := u.Phone
+	if in.LocalNumber != "" {
+		p, err := validate.PhoneE164(in.CountryCode, in.LocalNumber)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		phone = p
+		u.Phone = p
+		_ = s.Store.PutUser(r.Context(), u)
+	}
+	if err := s.Auth.SendWhatsAppOTP(r.Context(), phone); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleVerifyWhatsAppOTP(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, false)
+	if !ok {
+		return
+	}
+	var in struct{ Code string `json:"code"` }
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	if err := s.Auth.VerifyOTP(r.Context(), "whatsapp", u.Phone, in.Code); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	u, err := s.Auth.MarkPhoneVerified(r.Context(), u.ID, u.Phone)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"user": publicUser(u)})
+}
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	u, err := s.Auth.LoginPassword(r.Context(), in.Email, in.Password)
+	if err != nil {
+		writeErr(w, 401, err.Error())
+		return
+	}
+	s.issueSession(w, r, u)
+}
+
+func (s *Server) handleMagic(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Email string `json:"email"` }
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	_ = s.Auth.IssueMagicLink(r.Context(), in.Email, s.Cfg.PublicOrigin)
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleMagicConsume(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Token string `json:"token"` }
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	u, err := s.Auth.ConsumeMagic(r.Context(), in.Token)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	s.issueSession(w, r, u)
+}
+
+func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
+	u, sess, _, ok := s.requireUser(w, r, false)
+	if !ok {
+		return
+	}
+	var in struct{ Code string `json:"code"` }
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	if err := s.Auth.VerifyTOTP(r.Context(), u, in.Code); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if err := s.Auth.Complete2FA(r.Context(), sess); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"user": publicUser(u)})
+}
+
+func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
+	refresh := auth.CookieValue(r, auth.CookieRefresh, s.Cfg.CookieSecure)
+	tok, err := s.Auth.Refresh(r.Context(), refresh)
+	if err != nil {
+		auth.ClearAuthCookies(w, s.Cfg.CookieSecure)
+		writeErr(w, 401, err.Error())
+		return
+	}
+	auth.SetAuthCookies(w, tok, s.Cfg.CookieSecure)
+	writeJSON(w, 200, map[string]any{"csrf": tok.CSRF})
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	_, sess, _, ok := s.requireUser(w, r, false)
+	if ok {
+		_ = s.Auth.Logout(r.Context(), sess)
+	}
+	auth.ClearAuthCookies(w, s.Cfg.CookieSecure)
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleLogoutAll(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, false)
+	if !ok {
+		return
+	}
+	_ = s.Auth.LogoutAll(r.Context(), u.ID)
+	auth.ClearAuthCookies(w, s.Cfg.CookieSecure)
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	u, sess, _, ok := s.requireUser(w, r, false)
+	if !ok {
+		return
+	}
+	memberships, _ := s.Store.ListMemberships(r.Context(), u.ID)
+	writeJSON(w, 200, map[string]any{
+		"user": publicUser(u), "pending2fa": sess.Pending2FA, "needsVerification": !u.FullyVerified(),
+		"memberships": memberships,
+	})
+}
+
+func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
+	if !ok {
+		return
+	}
+	list, _ := s.Store.ListSessionsByUser(r.Context(), u.ID)
+	writeJSON(w, 200, map[string]any{"sessions": list})
+}
+
+func (s *Server) handleRevokeSession(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
+	if !ok {
+		return
+	}
+	sess, err := s.Store.GetSession(r.Context(), r.PathValue("id"))
+	if err != nil || sess.UserID != u.ID {
+		writeErr(w, 404, "session not found")
+		return
+	}
+	_ = s.Auth.Logout(r.Context(), sess)
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handle2FASetup(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
+	if !ok {
+		return
+	}
+	secret, url, err := s.Auth.SetupTOTP(r.Context(), u)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]string{"secret": secret, "otpauth": url})
+}
+
+func (s *Server) handle2FAConfirm(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
+	if !ok {
+		return
+	}
+	var in struct{ Code string `json:"code"` }
+	_ = readJSON(r, &in)
+	codes, err := s.Auth.ConfirmTOTP(r.Context(), u, in.Code)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"recoveryCodes": codes})
+}
+
+func (s *Server) handle2FADisable(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
+	if !ok {
+		return
+	}
+	var in struct{ Code string `json:"code"` }
+	_ = readJSON(r, &in)
+	if err := s.Auth.DisableTOTP(r.Context(), u, in.Code); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleSetPassword(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
+	if !ok {
+		return
+	}
+	var in struct{ Password string `json:"password"` }
+	_ = readJSON(r, &in)
+	if err := s.Auth.SetPassword(r.Context(), u, in.Password); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
+	if !ok {
+		return
+	}
+	var in struct{ FullName string `json:"fullName"` }
+	_ = readJSON(r, &in)
+	name, err := validate.FullName(in.FullName)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	u.FullName = name
+	u.UpdatedAt = time.Now().UTC()
+	_ = s.Store.PutUser(r.Context(), u)
+	writeJSON(w, 200, map[string]any{"user": publicUser(u)})
+}
+
+func (s *Server) handleListBusinesses(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
+	if !ok {
+		return
+	}
+	list, _ := s.Store.ListBusinessesForUser(r.Context(), u.ID)
+	writeJSON(w, 200, map[string]any{"businesses": list})
+}
+
+func (s *Server) handleCreateBusiness(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
+	if !ok {
+		return
+	}
+	var in business.CreateInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	b, m, err := s.Business.Create(r.Context(), u, in)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"business": b, "member": m})
+}
+
+func (s *Server) handleGetBusiness(w http.ResponseWriter, r *http.Request) {
+	_, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	writeJSON(w, 200, map[string]any{"business": b, "member": m})
+}
+
+func (s *Server) handlePatchBusiness(w http.ResponseWriter, r *http.Request) {
+	_, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var patch store.Business
+	if err := readJSON(r, &patch); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	out, err := s.Business.Update(r.Context(), m, b, patch)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"business": out})
+}
+
+func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
+	_, _, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	list, _ := s.Store.ListMembers(r.Context(), r.PathValue("id"))
+	writeJSON(w, 200, map[string]any{"members": list})
+}
+
+func (s *Server) handleInvite(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in struct {
+		Email string `json:"email"`
+		Name  string `json:"name"`
+		Title string `json:"title"`
+		Role  string `json:"role"`
+	}
+	_ = readJSON(r, &in)
+	inv, token, err := s.Business.Invite(r.Context(), m, in.Email, in.Name, in.Title, in.Role)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"invite": inv, "token": token})
+}
+
+func (s *Server) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, false)
+	if !ok {
+		return
+	}
+	var in struct{ Title string `json:"title"` }
+	_ = readJSON(r, &in)
+	mem, err := s.Business.AcceptInvite(r.Context(), u, r.PathValue("token"), in.Title)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"member": mem})
+}
+
+func (s *Server) targetMember(w http.ResponseWriter, r *http.Request) (store.Member, store.Member, bool) {
+	_, actor, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return store.Member{}, store.Member{}, false
+	}
+	target, err := s.Store.GetMember(r.Context(), r.PathValue("id"), r.PathValue("uid"))
+	if err != nil {
+		writeErr(w, 404, "member not found")
+		return store.Member{}, store.Member{}, false
+	}
+	return actor, target, true
+}
+
+func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
+	actor, target, ok := s.targetMember(w, r)
+	if !ok {
+		return
+	}
+	if err := s.Business.Pause(r.Context(), actor, target); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleRemove(w http.ResponseWriter, r *http.Request) {
+	actor, target, ok := s.targetMember(w, r)
+	if !ok {
+		return
+	}
+	if err := s.Business.Remove(r.Context(), actor, target); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handlePatchMember(w http.ResponseWriter, r *http.Request) {
+	u, actor, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	target, err := s.Store.GetMember(r.Context(), r.PathValue("id"), r.PathValue("uid"))
+	if err != nil {
+		writeErr(w, 404, "member not found")
+		return
+	}
+	var in struct {
+		Role  string `json:"role"`
+		Title string `json:"title"`
+	}
+	_ = readJSON(r, &in)
+	if in.Role != "" {
+		if err := s.Business.ChangeRole(r.Context(), actor, target, in.Role); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+	}
+	if in.Title != "" {
+		self := u.ID == target.UserID
+		if err := s.Business.ChangeTitle(r.Context(), actor, target, in.Title, self); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleEnableSpecimen(w http.ResponseWriter, r *http.Request) {
+	actor, target, ok := s.targetMember(w, r)
+	if !ok {
+		return
+	}
+	if err := s.Business.EnableSpecimen(r.Context(), actor, target); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleDisableSpecimen(w http.ResponseWriter, r *http.Request) {
+	actor, target, ok := s.targetMember(w, r)
+	if !ok {
+		return
+	}
+	if err := s.Business.DisableSpecimen(r.Context(), actor, target); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleCaptureSpecimen(w http.ResponseWriter, r *http.Request) {
+	u, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in struct {
+		Method       string `json:"method"`
+		SignaturePNG string `json:"signaturePng"`
+		InitialsPNG  string `json:"initialsPng"`
+	}
+	_ = readJSON(r, &in)
+	sigKey := "specimens/" + m.BusinessID + "/" + m.UserID + "/sig-" + time.Now().UTC().Format("20060102150405")
+	iniKey := "specimens/" + m.BusinessID + "/" + m.UserID + "/ini-" + time.Now().UTC().Format("20060102150405")
+	_ = s.Store.PutBlob(r.Context(), store.Blob{Key: sigKey, ContentType: "image/png", Bytes: []byte(in.SignaturePNG)})
+	_ = s.Store.PutBlob(r.Context(), store.Blob{Key: iniKey, ContentType: "image/png", Bytes: []byte(in.InitialsPNG)})
+	spec, err := s.Business.CaptureSpecimen(r.Context(), u, m, in.Method, sigKey, iniKey)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"specimen": spec})
+}
+
+func (s *Server) handleSpecimenHistory(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	vers, _ := s.Store.ListSpecimenVersions(r.Context(), m.BusinessID, m.UserID)
+	writeJSON(w, 200, map[string]any{"versions": vers})
+}
+
+func (s *Server) handleSwapSpecimen(w http.ResponseWriter, r *http.Request) {
+	u, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in struct{ Version int `json:"version"` }
+	_ = readJSON(r, &in)
+	spec, err := s.Business.SwapSpecimen(r.Context(), u, m, in.Version)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"specimen": spec})
+}
+
+func (s *Server) handleMatcher(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	view, err := s.Business.Matcher(r.Context(), m)
+	if err != nil {
+		writeErr(w, 403, err.Error())
+		return
+	}
+	writeJSON(w, 200, view)
+}
+
+func (s *Server) handleResolve(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in struct {
+		UserID        string `json:"userId"`
+		PersonTitle   string `json:"personTitle"`
+		TemplateID    string `json:"templateId"`
+		TemplateTitle string `json:"templateTitle"`
+		Kind          string `json:"kind"`
+	}
+	_ = readJSON(r, &in)
+	if err := s.Business.ResolveMismatch(r.Context(), m, in.UserID, in.PersonTitle, in.TemplateID, in.TemplateTitle, in.Kind); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
+	_, _, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	alerts, _ := s.Store.ListTitleAlerts(r.Context(), r.PathValue("id"))
+	writeJSON(w, 200, map[string]any{"alerts": alerts})
+}
+
+func (s *Server) handleListTemplates(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	all, _ := s.Store.ListTemplates(r.Context(), m.BusinessID)
+	var out []store.Template
+	for _, t := range all {
+		if business.CanUseTemplate(m, t) || m.Role == store.RoleAdmin || m.Role == store.RoleManager {
+			out = append(out, t)
+		}
+	}
+	writeJSON(w, 200, map[string]any{"templates": out})
+}
+
+func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
+	_, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var t store.Template
+	if err := readJSON(r, &t); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	if tid := r.PathValue("tid"); tid != "" {
+		t.ID = tid
+	}
+	saved, err := s.Templates.Save(r.Context(), m, b, t)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"template": saved})
+}
+
+func (s *Server) handleGetTemplate(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	t, err := s.Store.GetTemplate(r.Context(), m.BusinessID, r.PathValue("tid"))
+	if err != nil {
+		writeErr(w, 404, "template not found")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"template": t})
+}
+
+func (s *Server) handleArchiveTemplate(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	if err := s.Templates.Archive(r.Context(), m, r.PathValue("tid")); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handlePreviewTemplate(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	t, err := s.Store.GetTemplate(r.Context(), m.BusinessID, r.PathValue("tid"))
+	if err != nil {
+		writeErr(w, 404, "template not found")
+		return
+	}
+	pdfBytes, err := s.Templates.Preview(r.Context(), t)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	_, _ = w.Write(pdfBytes)
+}
+
+func (s *Server) handleListPackages(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	list, _ := s.Packages.VisiblePackages(r.Context(), m, false)
+	writeJSON(w, 200, map[string]any{"packages": list})
+}
+
+func (s *Server) handleDraftPackage(w http.ResponseWriter, r *http.Request) {
+	_, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in packages.DraftInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	p, auto, err := s.Packages.Draft(r.Context(), m, b, in)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"package": p, "autoSign": auto})
+}
+
+func (s *Server) loadVisiblePackage(w http.ResponseWriter, r *http.Request) (store.Member, store.Package, bool) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return store.Member{}, store.Package{}, false
+	}
+	p, err := s.Store.GetPackage(r.Context(), m.BusinessID, r.PathValue("pid"))
+	if err != nil {
+		writeErr(w, 404, "document not found")
+		return store.Member{}, store.Package{}, false
+	}
+	tmpls, _ := s.Store.ListTemplates(r.Context(), m.BusinessID)
+	check := p
+	if p.DeletedAt != nil {
+		check.DeletedAt = nil
+	}
+	if !business.CanViewPackage(m, check, tmpls) {
+		writeErr(w, 403, "you cannot view this document")
+		return store.Member{}, store.Package{}, false
+	}
+	return m, p, true
+}
+
+func (s *Server) handleGetPackage(w http.ResponseWriter, r *http.Request) {
+	m, p, ok := s.loadVisiblePackage(w, r)
+	if !ok {
+		return
+	}
+	s.Packages.RecordView(r.Context(), m, p, "viewed", clientIP(r), r.UserAgent())
+	writeJSON(w, 200, map[string]any{"package": p})
+}
+
+func (s *Server) handleSendPackage(w http.ResponseWriter, r *http.Request) {
+	_, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	p, err := s.Packages.Send(r.Context(), m, b, r.PathValue("pid"))
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"package": p, "link": "https://signing.co.za/s/" + p.ShortCode})
+}
+
+func (s *Server) handleCountersign(w http.ResponseWriter, r *http.Request) {
+	u, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	p, err := s.Packages.Countersign(r.Context(), m, u, r.PathValue("pid"))
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"package": p})
+}
+
+func (s *Server) handleDecline(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in struct{ Reason string `json:"reason"` }
+	_ = readJSON(r, &in)
+	if err := s.Packages.Decline(r.Context(), m, r.PathValue("pid"), in.Reason); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleDownloadPDF(w http.ResponseWriter, r *http.Request) {
+	m, p, ok := s.loadVisiblePackage(w, r)
+	if !ok {
+		return
+	}
+	s.Packages.RecordView(r.Context(), m, p, "downloaded", clientIP(r), r.UserAgent())
+	key := p.SignedPDFKey
+	if key == "" {
+		key = p.PDFKey
+	}
+	blob, err := s.Store.GetBlob(r.Context(), key)
+	if err != nil {
+		writeErr(w, 404, "pdf not ready")
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	_, _ = w.Write(blob.Bytes)
+}
+
+func (s *Server) handlePackageAudit(w http.ResponseWriter, r *http.Request) {
+	_, p, ok := s.loadVisiblePackage(w, r)
+	if !ok {
+		return
+	}
+	events, _ := s.Store.ListAudit(r.Context(), p.ID)
+	writeJSON(w, 200, map[string]any{"events": events})
+}
+
+func (s *Server) handleDeletePackage(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	if err := s.Packages.SoftDelete(r.Context(), m, r.PathValue("pid")); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleRestorePackage(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	if err := s.Packages.Restore(r.Context(), m, r.PathValue("pid")); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleTrash(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	list, _ := s.Packages.VisiblePackages(r.Context(), m, true)
+	var trash []store.Package
+	for _, p := range list {
+		if p.DeletedAt != nil {
+			trash = append(trash, p)
+		}
+	}
+	writeJSON(w, 200, map[string]any{"packages": trash})
+}
+
+func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.Store.IncrRate(r.Context(), "sign:"+clientIP(r), time.Minute, s.Cfg.RateSignLimit); err != nil {
+		writeErr(w, 429, "too many requests")
+		return
+	}
+	pin := r.URL.Query().Get("pin")
+	p, err := s.Packages.PublicOpen(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent())
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	var tmpls []store.Template
+	for _, id := range p.TemplateIDs {
+		t, _ := s.Store.GetTemplate(r.Context(), p.BusinessID, id)
+		tmpls = append(tmpls, t)
+	}
+	biz, _ := s.Store.GetBusiness(r.Context(), p.BusinessID)
+	writeJSON(w, 200, map[string]any{"package": p, "templates": tmpls, "business": map[string]string{"name": biz.Name, "brandColor": biz.BrandColor}})
+}
+
+func (s *Server) handlePublicConsent(w http.ResponseWriter, r *http.Request) {
+	if err := s.Packages.Consent(r.Context(), r.PathValue("code"), clientIP(r), r.UserAgent()); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handlePublicField(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		FieldID string `json:"fieldId"`
+		Value   string `json:"value"`
+	}
+	_ = readJSON(r, &in)
+	if err := s.Packages.FillField(r.Context(), r.PathValue("code"), in.FieldID, in.Value, clientIP(r), r.UserAgent()); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handlePublicMark(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		FieldID  string `json:"fieldId"`
+		Kind     string `json:"kind"`
+		Method   string `json:"method"`
+		ImageKey string `json:"imageKey"`
+	}
+	_ = readJSON(r, &in)
+	if err := s.Packages.ApplyMark(r.Context(), r.PathValue("code"), in.FieldID, in.Kind, in.Method, in.ImageKey, clientIP(r), r.UserAgent(), false); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handlePublicMarkAll(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Kind     string `json:"kind"`
+		Method   string `json:"method"`
+		ImageKey string `json:"imageKey"`
+	}
+	_ = readJSON(r, &in)
+	if err := s.Packages.ApplyAll(r.Context(), r.PathValue("code"), in.Kind, in.Method, in.ImageKey, clientIP(r), r.UserAgent()); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handlePublicComplete(w http.ResponseWriter, r *http.Request) {
+	p, err := s.Packages.CompleteClient(r.Context(), r.PathValue("code"), clientIP(r), r.UserAgent())
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"package": p, "message": "Signed — thank you"})
+}
+
+func (s *Server) handleOGPreview(w http.ResponseWriter, r *http.Request) {
+	p, err := s.Store.GetPackageByCode(r.Context(), r.PathValue("code"))
+	if err != nil {
+		writeErr(w, 404, "not found")
+		return
+	}
+	biz, _ := s.Store.GetBusiness(r.Context(), p.BusinessID)
+	writeJSON(w, 200, map[string]string{
+		"title":       biz.Name + " — Document ready to sign on signing.co.za",
+		"description": "A document is ready for you to read and sign.",
+	})
+}
+
+func (s *Server) handleListKeys(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	if m.Role != store.RoleAdmin {
+		writeErr(w, 403, "only an Admin can manage API keys")
+		return
+	}
+	list, _ := s.Store.ListAPIKeys(r.Context(), m.BusinessID)
+	writeJSON(w, 200, map[string]any{"keys": list})
+}
+
+func (s *Server) handleCreateKey(w http.ResponseWriter, r *http.Request) {
+	u, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	if m.Role != store.RoleAdmin {
+		writeErr(w, 403, "only an Admin can manage API keys")
+		return
+	}
+	var in struct {
+		Name   string   `json:"name"`
+		Role   string   `json:"role"`
+		Title  string   `json:"title"`
+		Scopes []string `json:"scopes"`
+	}
+	_ = readJSON(r, &in)
+	if in.Role == "" {
+		in.Role = store.RoleClerk
+	}
+	if err := validate.Role(in.Role); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	raw, _ := crypto.RandomHex(24)
+	id, _ := crypto.RandomHex(8)
+	k := store.APIKey{
+		ID: id, BusinessID: m.BusinessID, Name: in.Name, Prefix: raw[:8], Hash: crypto.SHA256Hex(raw),
+		Role: in.Role, Title: in.Title, UserID: u.ID, Scopes: in.Scopes, CreatedAt: time.Now().UTC(),
+	}
+	if k.Title == "" {
+		k.Title = m.Title
+	}
+	_ = s.Store.PutAPIKey(r.Context(), k)
+	writeJSON(w, 200, map[string]any{"key": k, "secret": "sk_" + raw})
+}
+
+func (s *Server) handleRevokeKey(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	if m.Role != store.RoleAdmin {
+		writeErr(w, 403, "only an Admin can manage API keys")
+		return
+	}
+	list, _ := s.Store.ListAPIKeys(r.Context(), m.BusinessID)
+	for _, k := range list {
+		if k.ID == r.PathValue("kid") {
+			k.Revoked = true
+			_ = s.Store.PutAPIKey(r.Context(), k)
+		}
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleListWebhooks(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	if m.Role != store.RoleAdmin {
+		writeErr(w, 403, "only an Admin can manage webhooks")
+		return
+	}
+	list, _ := s.Store.ListWebhooks(r.Context(), m.BusinessID)
+	writeJSON(w, 200, map[string]any{"webhooks": list})
+}
+
+func (s *Server) handleCreateWebhook(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	if m.Role != store.RoleAdmin {
+		writeErr(w, 403, "only an Admin can manage webhooks")
+		return
+	}
+	var in struct {
+		URL    string   `json:"url"`
+		Events []string `json:"events"`
+	}
+	_ = readJSON(r, &in)
+	id, _ := crypto.RandomHex(8)
+	secret, _ := crypto.RandomHex(16)
+	wh := store.Webhook{ID: id, BusinessID: m.BusinessID, URL: in.URL, Secret: secret, Events: in.Events, CreatedAt: time.Now().UTC()}
+	_ = s.Store.PutWebhook(r.Context(), wh)
+	writeJSON(w, 200, map[string]any{"webhook": wh, "secret": secret})
+}
+
+func (s *Server) handleSealHash(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.Store.IncrRate(r.Context(), "seal:"+clientIP(r), time.Minute, s.Cfg.RateSealLimit); err != nil {
+		writeErr(w, 429, "too many requests")
+		return
+	}
+	var in struct{ Hash string `json:"hash"` }
+	if err := readJSON(r, &in); err != nil || len(in.Hash) != 64 {
+		writeErr(w, 400, "provide a 32-byte SHA-256 hash as hex")
+		return
+	}
+	var digest [32]byte
+	for i := 0; i < 32; i++ {
+		var b byte
+		for j := 0; j < 2; j++ {
+			c := in.Hash[i*2+j]
+			b <<= 4
+			switch {
+			case c >= '0' && c <= '9':
+				b |= c - '0'
+			case c >= 'a' && c <= 'f':
+				b |= c - 'a' + 10
+			case c >= 'A' && c <= 'F':
+				b |= c - 'A' + 10
+			}
+		}
+		digest[i] = b
+	}
+	sig, err := s.Signer.SignHash(r.Context(), digest)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]string{"signature": crypto.SHA256Hex(string(sig))})
+}
+
+// silence unused import if context helpers expand later
+var _ = context.Background

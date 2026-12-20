@@ -1,0 +1,75 @@
+package audit
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/thoughtful-za/signing/internal/crypto"
+	"github.com/thoughtful-za/signing/internal/store"
+)
+
+type Logger struct {
+	Store store.Store
+}
+
+type Entry struct {
+	PackageID  string
+	BusinessID string
+	Action     string
+	State      string
+	ActorType  string
+	UserID     string
+	Name       string
+	Title      string
+	Role       string
+	IP         string
+	UserAgent  string
+	Detail     string
+}
+
+func (l *Logger) Append(ctx context.Context, e Entry) (store.AuditEvent, error) {
+	id, err := crypto.RandomHex(8)
+	if err != nil {
+		return store.AuditEvent{}, err
+	}
+	prev := ""
+	if last, err := l.Store.LastAudit(ctx, e.PackageID); err == nil {
+		prev = last.Hash
+	}
+	now := time.Now().UTC()
+	payload := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s", prev, e.PackageID, e.Action, e.State, e.Name, e.Title, e.UserID, e.Detail, now.Format(time.RFC3339Nano), id)
+	ev := store.AuditEvent{
+		ID:         id,
+		PackageID:  e.PackageID,
+		BusinessID: e.BusinessID,
+		Action:     e.Action,
+		State:      e.State,
+		ActorType:  e.ActorType,
+		UserID:     e.UserID,
+		Name:       e.Name,
+		Title:      e.Title,
+		Role:       e.Role,
+		IP:         e.IP,
+		UserAgent:  e.UserAgent,
+		Detail:     e.Detail,
+		PrevHash:   prev,
+		Hash:       crypto.SHA256Hex(payload),
+		CreatedAt:  now,
+	}
+	if err := l.Store.AppendAudit(ctx, ev); err != nil {
+		return store.AuditEvent{}, err
+	}
+	return ev, nil
+}
+
+func VerifyChain(events []store.AuditEvent) error {
+	prev := ""
+	for i, e := range events {
+		if e.PrevHash != prev {
+			return fmt.Errorf("audit chain break at %d", i)
+		}
+		prev = e.Hash
+	}
+	return nil
+}

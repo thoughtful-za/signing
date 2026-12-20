@@ -1,0 +1,85 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+var (
+	ErrNotFound      = errors.New("not found")
+	ErrConflict      = errors.New("conflict")
+	ErrAuditImmutable = errors.New("audit events are append-only")
+)
+
+// Store is the persistence boundary for the signing platform.
+type Store interface {
+	PutUser(ctx context.Context, u User) error
+	GetUser(ctx context.Context, id string) (User, error)
+	GetUserByEmail(ctx context.Context, email string) (User, error)
+
+	PutSession(ctx context.Context, s Session) error
+	GetSession(ctx context.Context, id string) (Session, error)
+	GetSessionByAccessHash(ctx context.Context, hash string) (Session, error)
+	GetSessionByRefreshHash(ctx context.Context, hash string) (Session, error)
+	GetSessionByPrevRefreshHash(ctx context.Context, hash string) (Session, error)
+	ListSessionsByUser(ctx context.Context, userID string) ([]Session, error)
+	RevokeSessionFamily(ctx context.Context, familyID string) error
+
+	PutOTP(ctx context.Context, o OTP) error
+	GetOTP(ctx context.Context, purpose, target string) (OTP, error)
+
+	PutMagic(ctx context.Context, m MagicLink) error
+	GetMagic(ctx context.Context, tokenHash string) (MagicLink, error)
+
+	IncrRate(ctx context.Context, key string, window time.Duration, limit int) (int, error)
+
+	PutBusiness(ctx context.Context, b Business) error
+	GetBusiness(ctx context.Context, id string) (Business, error)
+	ListBusinessesForUser(ctx context.Context, userID string) ([]Business, error)
+
+	PutMember(ctx context.Context, m Member) error
+	GetMember(ctx context.Context, businessID, userID string) (Member, error)
+	ListMembers(ctx context.Context, businessID string) ([]Member, error)
+	ListMemberships(ctx context.Context, userID string) ([]Member, error)
+
+	PutInvite(ctx context.Context, inv Invite) error
+	GetInvite(ctx context.Context, id string) (Invite, error)
+	GetInviteByTokenHash(ctx context.Context, hash string) (Invite, error)
+	ListInvites(ctx context.Context, businessID string) ([]Invite, error)
+
+	PutSpecimen(ctx context.Context, s Specimen) error
+	GetSpecimen(ctx context.Context, businessID, userID string) (Specimen, error)
+	PutSpecimenVersion(ctx context.Context, v SpecimenVersion) error
+	ListSpecimenVersions(ctx context.Context, businessID, userID string) ([]SpecimenVersion, error)
+
+	PutTemplate(ctx context.Context, t Template) error
+	GetTemplate(ctx context.Context, businessID, id string) (Template, error)
+	ListTemplates(ctx context.Context, businessID string) ([]Template, error)
+
+	PutPackage(ctx context.Context, p Package) error
+	GetPackage(ctx context.Context, businessID, id string) (Package, error)
+	GetPackageByCode(ctx context.Context, code string) (Package, error)
+	ListPackages(ctx context.Context, businessID string) ([]Package, error)
+
+	AppendAudit(ctx context.Context, e AuditEvent) error
+	ListAudit(ctx context.Context, packageID string) ([]AuditEvent, error)
+	LastAudit(ctx context.Context, packageID string) (AuditEvent, error)
+
+	PutAPIKey(ctx context.Context, k APIKey) error
+	GetAPIKeyByHash(ctx context.Context, hash string) (APIKey, error)
+	ListAPIKeys(ctx context.Context, businessID string) ([]APIKey, error)
+
+	PutWebhook(ctx context.Context, w Webhook) error
+	ListWebhooks(ctx context.Context, businessID string) ([]Webhook, error)
+	GetWebhook(ctx context.Context, businessID, id string) (Webhook, error)
+	DeleteWebhook(ctx context.Context, businessID, id string) error
+
+	PutTitleAlert(ctx context.Context, a TitleAlert) error
+	ListTitleAlerts(ctx context.Context, businessID string) ([]TitleAlert, error)
+	ClearTitleAlerts(ctx context.Context, businessID string) error
+
+	PutBlob(ctx context.Context, b Blob) error
+	GetBlob(ctx context.Context, key string) (Blob, error)
+	DeleteBlob(ctx context.Context, key string) error
+}

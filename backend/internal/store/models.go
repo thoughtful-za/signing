@@ -1,0 +1,304 @@
+package store
+
+import "time"
+
+const (
+	RoleAdmin   = "Admin"
+	RoleManager = "Manager"
+	RoleFiler   = "Filer"
+	RoleClerk   = "Clerk"
+
+	MemberActive  = "active"
+	MemberPaused  = "paused"
+	MemberRemoved = "removed"
+
+	PkgDraft         = "draft"
+	PkgSent          = "sent"
+	PkgHalfSigned    = "half-signed"
+	PkgPendingReview = "pending_review"
+	PkgSigned        = "signed"
+	PkgDeclined      = "declined"
+	PkgCancelled     = "cancelled"
+
+	FieldInitials  = "initials"
+	FieldSignature = "signature"
+)
+
+type User struct {
+	ID             string    `json:"id"`
+	FullName       string    `json:"fullName"`
+	Email          string    `json:"email"`
+	Phone          string    `json:"phone"`
+	EmailVerified  bool      `json:"emailVerified"`
+	PhoneVerified  bool      `json:"phoneVerified"`
+	PasswordHash   string    `json:"-"`
+	TOTPEnabled    bool      `json:"totpEnabled"`
+	TOTPSecretEnc  string    `json:"-"`
+	RecoveryHashes []string  `json:"-"`
+	CreatedAt      time.Time `json:"createdAt"`
+	UpdatedAt      time.Time `json:"updatedAt"`
+}
+
+func (u User) FullyVerified() bool {
+	return u.EmailVerified && u.PhoneVerified
+}
+
+type Session struct {
+	ID              string    `json:"id"`
+	UserID          string    `json:"userId"`
+	FamilyID        string    `json:"familyId"`
+	AccessHash      string    `json:"-"`
+	RefreshHash     string    `json:"-"`
+	PrevRefreshHash string    `json:"-"`
+	DeviceLabel     string    `json:"deviceLabel"`
+	IP              string    `json:"ip"`
+	UserAgent       string    `json:"userAgent"`
+	Pending2FA      bool      `json:"pending2fa"`
+	Revoked         bool      `json:"revoked"`
+	AccessExpires   time.Time `json:"accessExpires"`
+	LastActive      time.Time `json:"lastActive"`
+	CreatedAt       time.Time `json:"createdAt"`
+}
+
+type OTP struct {
+	Purpose   string    `json:"purpose"`
+	Target    string    `json:"target"`
+	CodeHash  string    `json:"-"`
+	Attempts  int       `json:"attempts"`
+	Verified  bool      `json:"verified"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type MagicLink struct {
+	TokenHash string    `json:"-"`
+	UserID    string    `json:"userId"`
+	Used      bool      `json:"used"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type RateBucket struct {
+	Key       string    `json:"key"`
+	Count     int       `json:"count"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type Business struct {
+	ID               string    `json:"id"`
+	Name             string    `json:"name"`
+	RegNumber        string    `json:"regNumber"`
+	VATNumber        string    `json:"vatNumber"`
+	Address          string    `json:"address"`
+	ContactEmail     string    `json:"contactEmail"`
+	ContactPhone     string    `json:"contactPhone"`
+	Website          string    `json:"website"`
+	LogoKey          string    `json:"logoKey"`
+	BrandColor       string    `json:"brandColor"`
+	DefaultExpiryDays int      `json:"defaultExpiryDays"`
+	Timezone         string    `json:"timezone"`
+	ReminderDays     int       `json:"reminderDays"`
+	RedirectURL      string    `json:"redirectUrl"`
+	RetentionMonths  int       `json:"retentionMonths"`
+	Require2FAAll    bool      `json:"require2faAll"`
+	CreatedBy        string    `json:"createdBy"`
+	CreatedAt        time.Time `json:"createdAt"`
+	UpdatedAt        time.Time `json:"updatedAt"`
+}
+
+type Member struct {
+	BusinessID      string    `json:"businessId"`
+	UserID          string    `json:"userId"`
+	Name            string    `json:"name"`
+	Title           string    `json:"title"`
+	Role            string    `json:"role"`
+	Status          string    `json:"status"`
+	SpecimenEnabled bool      `json:"specimenEnabled"`
+	JoinedAt        time.Time `json:"joinedAt"`
+	UpdatedAt       time.Time `json:"updatedAt"`
+}
+
+type Invite struct {
+	ID         string    `json:"id"`
+	BusinessID string    `json:"businessId"`
+	Email      string    `json:"email"`
+	Name       string    `json:"name"`
+	Title      string    `json:"title"`
+	Role       string    `json:"role"`
+	TokenHash  string    `json:"-"`
+	InvitedBy  string    `json:"invitedBy"`
+	Accepted   bool      `json:"accepted"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+type Specimen struct {
+	BusinessID      string    `json:"businessId"`
+	UserID          string    `json:"userId"`
+	Enabled         bool      `json:"enabled"`
+	ActiveVersion   int       `json:"activeVersion"`
+	SignatureKey    string    `json:"signatureKey"`
+	InitialsKey     string    `json:"initialsKey"`
+	UpdatedAt       time.Time `json:"updatedAt"`
+}
+
+type SpecimenVersion struct {
+	BusinessID   string    `json:"businessId"`
+	UserID       string    `json:"userId"`
+	Version      int       `json:"version"`
+	SignatureKey string    `json:"signatureKey"`
+	InitialsKey  string    `json:"initialsKey"`
+	ActorID      string    `json:"actorId"`
+	ActorName    string    `json:"actorName"`
+	Action       string    `json:"action"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
+type Field struct {
+	ID                  string   `json:"id"`
+	Type                string   `json:"type"`
+	Label               string   `json:"label"`
+	Party               string   `json:"party"`
+	MaxLength           int      `json:"maxLength"`
+	Options             []string `json:"options,omitempty"`
+	SafeForAutoSign     bool     `json:"safeForAutoSign"`
+	AutoFillSigningDate bool     `json:"autoFillSigningDate"`
+	Page                int      `json:"page"`
+	X                   float64  `json:"x"`
+	Y                   float64  `json:"y"`
+	W                   float64  `json:"w"`
+	H                   float64  `json:"h"`
+	Required            bool     `json:"required"`
+}
+
+type Template struct {
+	ID                         string    `json:"id"`
+	BusinessID                 string    `json:"businessId"`
+	Name                       string    `json:"name"`
+	Kind                       string    `json:"kind"`
+	HeaderHTML                 string    `json:"headerHtml"`
+	BodyHTML                   string    `json:"bodyHtml"`
+	FooterHTML                 string    `json:"footerHtml"`
+	PDFKey                     string    `json:"pdfKey"`
+	Fields                     []Field   `json:"fields"`
+	ViewableByTitles           []string  `json:"viewableByTitles"`
+	SigningTitles              []string  `json:"signingTitles"`
+	CompanySignerType          string    `json:"companySignerType"`
+	CompanySignerID            string    `json:"companySignerId"`
+	AutoSign                   bool      `json:"autoSign"`
+	RequireInitialsEveryPage   bool      `json:"requireInitialsEveryPage"`
+	InitialsCorner             string    `json:"initialsCorner"`
+	ExcludeFinalSignaturePage  bool      `json:"excludeFinalSignaturePage"`
+	ExpiryDays                 int       `json:"expiryDays"`
+	Archived                   bool      `json:"archived"`
+	CreatedBy                  string    `json:"createdBy"`
+	CreatedAt                  time.Time `json:"createdAt"`
+	UpdatedAt                  time.Time `json:"updatedAt"`
+}
+
+type FieldValue struct {
+	Value  string `json:"value"`
+	Locked bool   `json:"locked"`
+	FilledBy string `json:"filledBy"`
+}
+
+type AppliedMark struct {
+	FieldID         string    `json:"fieldId"`
+	Kind            string    `json:"kind"`
+	Method          string    `json:"method"`
+	ImageKey        string    `json:"imageKey"`
+	SpecimenVersion int       `json:"specimenVersion,omitempty"`
+	AppliedAt       time.Time `json:"appliedAt"`
+	Bulk            bool      `json:"bulk"`
+}
+
+type Package struct {
+	ID                    string                `json:"id"`
+	BusinessID            string                `json:"businessId"`
+	Name                  string                `json:"name"`
+	TemplateIDs           []string              `json:"templateIds"`
+	CreatedBy             string                `json:"createdBy"`
+	CreatedByName         string                `json:"createdByName"`
+	CreatedByTitle        string                `json:"createdByTitle"`
+	Status                string                `json:"status"`
+	ShortCode             string                `json:"shortCode"`
+	ExpiryDays            int                   `json:"expiryDays"`
+	ExpiresAt             time.Time             `json:"expiresAt"`
+	AutoSign              bool                  `json:"autoSign"`
+	AutoSignWarning       string                `json:"autoSignWarning,omitempty"`
+	Fields                map[string]FieldValue `json:"fields"`
+	Marks                 []AppliedMark         `json:"marks"`
+	ClientName            string                `json:"clientName"`
+	ClientEmail           string                `json:"clientEmail"`
+	ClientPhone           string                `json:"clientPhone"`
+	PINHash               string                `json:"-"`
+	RequireWhatsApp       bool                  `json:"requireWhatsapp"`
+	RedirectURL           string                `json:"redirectUrl"`
+	Message               string                `json:"message"`
+	PDFKey                string                `json:"pdfKey"`
+	SignedPDFKey          string                `json:"signedPdfKey"`
+	PDFHash               string                `json:"pdfHash"`
+	Consented             bool                  `json:"consented"`
+	CompanySignedBy       string                `json:"companySignedBy,omitempty"`
+	CompanySpecimenVer    int                   `json:"companySpecimenVer,omitempty"`
+	DeclineReason         string                `json:"declineReason,omitempty"`
+	DeletedAt             *time.Time            `json:"deletedAt,omitempty"`
+	DeletedBy             string                `json:"deletedBy,omitempty"`
+	DeletedByName         string                `json:"deletedByName,omitempty"`
+	CreatedAt             time.Time             `json:"createdAt"`
+	UpdatedAt             time.Time             `json:"updatedAt"`
+}
+
+type AuditEvent struct {
+	ID         string    `json:"id"`
+	PackageID  string    `json:"packageId"`
+	BusinessID string    `json:"businessId"`
+	Action     string    `json:"action"`
+	State      string    `json:"state"`
+	ActorType  string    `json:"actorType"`
+	UserID     string    `json:"userId,omitempty"`
+	Name       string    `json:"name"`
+	Title      string    `json:"title,omitempty"`
+	Role       string    `json:"role,omitempty"`
+	IP         string    `json:"ip,omitempty"`
+	UserAgent  string    `json:"userAgent,omitempty"`
+	Detail     string    `json:"detail,omitempty"`
+	PrevHash   string    `json:"prevHash"`
+	Hash       string    `json:"hash"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+type APIKey struct {
+	ID         string    `json:"id"`
+	BusinessID string    `json:"businessId"`
+	Name       string    `json:"name"`
+	Prefix     string    `json:"prefix"`
+	Hash       string    `json:"-"`
+	Role       string    `json:"role"`
+	Title      string    `json:"title"`
+	UserID     string    `json:"userId"`
+	Scopes     []string  `json:"scopes"`
+	Revoked    bool      `json:"revoked"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+type Webhook struct {
+	ID         string    `json:"id"`
+	BusinessID string    `json:"businessId"`
+	URL        string    `json:"url"`
+	Secret     string    `json:"-"`
+	Events     []string  `json:"events"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+type TitleAlert struct {
+	BusinessID string    `json:"businessId"`
+	Title      string    `json:"title"`
+	Kind       string    `json:"kind"`
+	TemplateID string    `json:"templateId"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+type Blob struct {
+	Key         string
+	ContentType string
+	Bytes       []byte
+}

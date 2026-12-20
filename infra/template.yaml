@@ -1,0 +1,340 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: signing.co.za Part 1 signing platform in af-south-1
+
+Parameters:
+  PublicOrigin:
+    Type: String
+    Default: https://signing.co.za
+  SignupCodeSalt:
+    Type: String
+    NoEcho: true
+  SignupCodeHash:
+    Type: String
+    NoEcho: true
+  SessionSecret:
+    Type: String
+    NoEcho: true
+  OTPPepper:
+    Type: String
+    NoEcho: true
+  TOTPKey:
+    Type: String
+    NoEcho: true
+  RespondApiToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+
+Globals:
+  Function:
+    Runtime: provided.al2023
+    Architectures: [arm64]
+    MemorySize: 512
+    Timeout: 29
+    Environment:
+      Variables:
+        AWS_REGION_OVERRIDE: af-south-1
+
+Resources:
+  MainTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: signing-main
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+        - AttributeName: GSI3PK
+          AttributeType: S
+        - AttributeName: GSI3SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+          ProvisionedThroughput:
+            ReadCapacityUnits: 5
+            WriteCapacityUnits: 5
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+          ProvisionedThroughput:
+            ReadCapacityUnits: 5
+            WriteCapacityUnits: 5
+        - IndexName: GSI3
+          KeySchema:
+            - AttributeName: GSI3PK
+              KeyType: HASH
+            - AttributeName: GSI3SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+          ProvisionedThroughput:
+            ReadCapacityUnits: 5
+            WriteCapacityUnits: 5
+      TimeToLiveSpecification:
+        AttributeName: TTL
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  DocsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub signing-docs-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  WebBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub signing-web-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  HashRequestsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: signing-hash-requests
+      VisibilityTimeout: 60
+      MessageRetentionPeriod: 1209600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt HashRequestsDLQ.Arn
+        maxReceiveCount: 5
+
+  HashRequestsDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: signing-hash-requests-dlq
+      MessageRetentionPeriod: 1209600
+
+  HashResponsesQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: signing-hash-responses
+      VisibilityTimeout: 60
+      MessageRetentionPeriod: 1209600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt HashResponsesDLQ.Arn
+        maxReceiveCount: 5
+
+  HashResponsesDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: signing-hash-responses-dlq
+      MessageRetentionPeriod: 1209600
+
+  WebhooksQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: signing-webhooks
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt WebhooksDLQ.Arn
+        maxReceiveCount: 8
+
+  WebhooksDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: signing-webhooks-dlq
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: signing-api
+      Handler: bootstrap
+      CodeUri: ../backend/
+      Description: Go HTTP API for signing.co.za
+      Environment:
+        Variables:
+          STORE: dynamodb
+          TABLE_NAME: !Ref MainTable
+          DOCS_BUCKET: !Ref DocsBucket
+          PUBLIC_ORIGIN: !Ref PublicOrigin
+          SIGNUP_CODE_SALT: !Ref SignupCodeSalt
+          SIGNUP_CODE_HASH: !Ref SignupCodeHash
+          SESSION_SECRET: !Ref SessionSecret
+          OTP_PEPPER: !Ref OTPPepper
+          TOTP_KEY: !Ref TOTPKey
+          COOKIE_SECURE: "true"
+          LOCAL_MODE: "false"
+          SES_FROM: noreply@signing.co.za
+          RESPOND_CHANNEL_ID: "590854"
+          RESPOND_TEMPLATE: sys_auth_copy
+          RESPOND_API_TOKEN: !Ref RespondApiToken
+          HASH_REQUESTS_QUEUE_URL: !Ref HashRequestsQueue
+          HASH_RESPONSES_QUEUE_URL: !Ref HashResponsesQueue
+          SIGNER_MODE: sqs
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MainTable
+        - S3CrudPolicy:
+            BucketName: !Ref DocsBucket
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt HashRequestsQueue.QueueName
+        - SQSPollerPolicy:
+            QueueName: !GetAtt HashResponsesQueue.QueueName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: "*"
+      Events:
+        HttpApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: ANY
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /health
+            Method: GET
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: live
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref PublicOrigin
+        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+        AllowHeaders: [Content-Type, X-CSRF-Token, Authorization]
+        AllowCredentials: true
+
+  HtmlToPdfFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: signing-html-pdf
+      PackageType: Image
+      ImageUri: public.ecr.aws/lambda/provided:al2023
+      MemorySize: 2048
+      Timeout: 60
+      Description: Placeholder definition for the headless Chromium HTML to A4 PDF renderer. Replace ImageUri with the Chromium image before production traffic.
+      Environment:
+        Variables:
+          DOCS_BUCKET: !Ref DocsBucket
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref DocsBucket
+
+  UsbBridgeUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: signing-usb-bridge
+      Policies:
+        - PolicyName: signing-usb-bridge
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:ChangeMessageVisibility
+                  - sqs:GetQueueAttributes
+                Resource: !GetAtt HashRequestsQueue.Arn
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                Resource: !GetAtt HashResponsesQueue.Arn
+
+  WebDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: web
+            DomainName: !GetAtt WebBucket.RegionalDomainName
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+            OriginAccessControlId: !GetAtt WebOAC.Id
+        DefaultCacheBehavior:
+          TargetOriginId: web
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          ForwardedValues:
+            QueryString: false
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+
+  WebOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: signing-web-oac
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+Outputs:
+  ApiUrl:
+    Value: !GetAtt HttpApi.ApiEndpoint
+  TableName:
+    Value: !Ref MainTable
+  DocsBucketName:
+    Value: !Ref DocsBucket
+  HashRequestsQueueUrl:
+    Value: !Ref HashRequestsQueue
+  HashResponsesQueueUrl:
+    Value: !Ref HashResponsesQueue

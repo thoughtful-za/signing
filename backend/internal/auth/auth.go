@@ -1,0 +1,519 @@
+package auth
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/pquerna/otp/totp"
+	"github.com/thoughtful-za/signing/internal/config"
+	"github.com/thoughtful-za/signing/internal/crypto"
+	"github.com/thoughtful-za/signing/internal/notify"
+	"github.com/thoughtful-za/signing/internal/store"
+	"github.com/thoughtful-za/signing/internal/validate"
+)
+
+const (
+	CookieAccess  = "__Host-signing-access"
+	CookieRefresh = "__Host-signing-refresh"
+	CookieCSRF    = "__Host-signing-csrf"
+	AccessTTL     = 15 * time.Minute
+	OTPTTL        = 5 * time.Minute
+	MagicTTL      = 5 * time.Minute
+	MaxOTPTries   = 5
+)
+
+type Service struct {
+	Store  store.Store
+	Notify notify.Notifier
+	Cfg    config.Config
+}
+
+type Tokens struct {
+	Access  string
+	Refresh string
+	CSRF    string
+	Session store.Session
+}
+
+func (s *Service) CheckSignupCode(ctx context.Context, ip, code string) error {
+	if _, err := s.Store.IncrRate(ctx, "signup:"+ip, 15*time.Minute, s.Cfg.RateSignupLimit); err != nil {
+		return fmt.Errorf("too many attempts, try again later")
+	}
+	got := crypto.HashSignupCode(s.Cfg.SignupCodeSalt, code)
+	if !crypto.EqualHash(got, s.Cfg.SignupCodeHash) {
+		return fmt.Errorf("that invitation code is not valid")
+	}
+	return nil
+}
+
+type SignupInput struct {
+	FullName    string
+	Email       string
+	CountryCode string
+	LocalNumber string
+	Password    string
+}
+
+func (s *Service) StartSignup(ctx context.Context, in SignupInput) (store.User, error) {
+	name, err := validate.FullName(in.FullName)
+	if err != nil {
+		return store.User{}, err
+	}
+	email, err := validate.Email(in.Email)
+	if err != nil {
+		return store.User{}, err
+	}
+	phone, err := validate.PhoneE164(in.CountryCode, in.LocalNumber)
+	if err != nil {
+		return store.User{}, err
+	}
+	if err := validate.Password(in.Password); err != nil {
+		return store.User{}, err
+	}
+	if existing, err := s.Store.GetUserByEmail(ctx, email); err == nil {
+		if existing.FullyVerified() {
+			return store.User{}, fmt.Errorf("an account with this email already exists")
+		}
+		return existing, nil
+	}
+	id, err := crypto.RandomHex(12)
+	if err != nil {
+		return store.User{}, err
+	}
+	now := time.Now().UTC()
+	u := store.User{
+		ID:        id,
+		FullName:  name,
+		Email:     email,
+		Phone:     phone,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if in.Password != "" {
+		hash, err := crypto.HashPassword(in.Password)
+		if err != nil {
+			return store.User{}, err
+		}
+		u.PasswordHash = hash
+	}
+	if err := s.Store.PutUser(ctx, u); err != nil {
+		return store.User{}, err
+	}
+	return u, nil
+}
+
+func (s *Service) SendEmailOTP(ctx context.Context, email string) error {
+	email, err := validate.Email(email)
+	if err != nil {
+		return err
+	}
+	code, err := crypto.NumericOTP()
+	if err != nil {
+		return err
+	}
+	otp := store.OTP{
+		Purpose:   "email",
+		Target:    email,
+		CodeHash:  crypto.HashOTP(s.Cfg.OTPPepper, "email", email, code),
+		ExpiresAt: time.Now().UTC().Add(OTPTTL),
+	}
+	if err := s.Store.PutOTP(ctx, otp); err != nil {
+		return err
+	}
+	return s.Notify.SendEmailOTP(ctx, email, code)
+}
+
+func (s *Service) SendWhatsAppOTP(ctx context.Context, phone string) error {
+	code, err := crypto.NumericOTP()
+	if err != nil {
+		return err
+	}
+	otp := store.OTP{
+		Purpose:   "whatsapp",
+		Target:    phone,
+		CodeHash:  crypto.HashOTP(s.Cfg.OTPPepper, "whatsapp", phone, code),
+		ExpiresAt: time.Now().UTC().Add(OTPTTL),
+	}
+	if err := s.Store.PutOTP(ctx, otp); err != nil {
+		return err
+	}
+	return s.Notify.SendWhatsAppOTP(ctx, phone, code)
+}
+
+func (s *Service) VerifyOTP(ctx context.Context, purpose, target, code string) error {
+	if err := validate.OTP(code); err != nil {
+		return err
+	}
+	otp, err := s.Store.GetOTP(ctx, purpose, target)
+	if err != nil {
+		return fmt.Errorf("request a new code")
+	}
+	if time.Now().UTC().After(otp.ExpiresAt) {
+		return fmt.Errorf("that code has expired")
+	}
+	if otp.Verified {
+		return fmt.Errorf("that code has already been used")
+	}
+	if otp.Attempts >= MaxOTPTries {
+		return fmt.Errorf("too many incorrect attempts")
+	}
+	want := crypto.HashOTP(s.Cfg.OTPPepper, purpose, target, code)
+	if !crypto.EqualHash(want, otp.CodeHash) {
+		otp.Attempts++
+		_ = s.Store.PutOTP(ctx, otp)
+		return fmt.Errorf("that code is not correct")
+	}
+	otp.Verified = true
+	return s.Store.PutOTP(ctx, otp)
+}
+
+func (s *Service) MarkEmailVerified(ctx context.Context, userID string) (store.User, error) {
+	u, err := s.Store.GetUser(ctx, userID)
+	if err != nil {
+		return store.User{}, err
+	}
+	u.EmailVerified = true
+	u.UpdatedAt = time.Now().UTC()
+	return u, s.Store.PutUser(ctx, u)
+}
+
+func (s *Service) MarkPhoneVerified(ctx context.Context, userID, phone string) (store.User, error) {
+	u, err := s.Store.GetUser(ctx, userID)
+	if err != nil {
+		return store.User{}, err
+	}
+	if phone != "" {
+		u.Phone = phone
+	}
+	u.PhoneVerified = true
+	u.UpdatedAt = time.Now().UTC()
+	return u, s.Store.PutUser(ctx, u)
+}
+
+func (s *Service) LoginPassword(ctx context.Context, email, password string) (store.User, error) {
+	email, err := validate.Email(email)
+	if err != nil {
+		return store.User{}, err
+	}
+	u, err := s.Store.GetUserByEmail(ctx, email)
+	if err != nil || u.PasswordHash == "" || !crypto.VerifyPassword(u.PasswordHash, password) {
+		return store.User{}, fmt.Errorf("email or password is not correct")
+	}
+	return u, nil
+}
+
+func (s *Service) IssueMagicLink(ctx context.Context, email, origin string) error {
+	email, err := validate.Email(email)
+	if err != nil {
+		return err
+	}
+	u, err := s.Store.GetUserByEmail(ctx, email)
+	if err != nil {
+		return nil
+	}
+	raw, err := crypto.RandomHex(24)
+	if err != nil {
+		return err
+	}
+	ml := store.MagicLink{
+		TokenHash: crypto.SHA256Hex(raw),
+		UserID:    u.ID,
+		ExpiresAt: time.Now().UTC().Add(MagicTTL),
+	}
+	if err := s.Store.PutMagic(ctx, ml); err != nil {
+		return err
+	}
+	link := strings.TrimRight(origin, "/") + "/auth/magic/" + raw
+	body := "Use this link to sign in to signing.co.za. It expires in 5 minutes and works only once:\n\n" + link
+	return s.Notify.SendEmail(ctx, email, "Your signing.co.za sign-in link", body)
+}
+
+func (s *Service) ConsumeMagic(ctx context.Context, raw string) (store.User, error) {
+	ml, err := s.Store.GetMagic(ctx, crypto.SHA256Hex(raw))
+	if err != nil {
+		return store.User{}, fmt.Errorf("that sign-in link is not valid")
+	}
+	if ml.Used || time.Now().UTC().After(ml.ExpiresAt) {
+		return store.User{}, fmt.Errorf("that sign-in link has expired")
+	}
+	ml.Used = true
+	if err := s.Store.PutMagic(ctx, ml); err != nil {
+		return store.User{}, err
+	}
+	return s.Store.GetUser(ctx, ml.UserID)
+}
+
+func (s *Service) CreateSession(ctx context.Context, u store.User, ip, ua string, pending2FA bool) (Tokens, error) {
+	sid, err := crypto.RandomHex(16)
+	if err != nil {
+		return Tokens{}, err
+	}
+	fid, err := crypto.RandomHex(16)
+	if err != nil {
+		return Tokens{}, err
+	}
+	access, err := crypto.RandomHex(24)
+	if err != nil {
+		return Tokens{}, err
+	}
+	refresh, err := crypto.RandomHex(32)
+	if err != nil {
+		return Tokens{}, err
+	}
+	csrf, err := crypto.RandomHex(16)
+	if err != nil {
+		return Tokens{}, err
+	}
+	now := time.Now().UTC()
+	sess := store.Session{
+		ID:            sid,
+		UserID:        u.ID,
+		FamilyID:      fid,
+		AccessHash:    crypto.SHA256Hex(access),
+		RefreshHash:   crypto.SHA256Hex(refresh),
+		DeviceLabel:   deviceLabel(ua),
+		IP:            ip,
+		UserAgent:     ua,
+		Pending2FA:    pending2FA,
+		AccessExpires: now.Add(AccessTTL),
+		LastActive:    now,
+		CreatedAt:     now,
+	}
+	if err := s.Store.PutSession(ctx, sess); err != nil {
+		return Tokens{}, err
+	}
+	return Tokens{Access: access, Refresh: refresh, CSRF: csrf, Session: sess}, nil
+}
+
+func (s *Service) Refresh(ctx context.Context, refresh string) (Tokens, error) {
+	hash := crypto.SHA256Hex(refresh)
+	sess, err := s.Store.GetSessionByRefreshHash(ctx, hash)
+	if err != nil {
+		if stolen, err2 := s.Store.GetSessionByPrevRefreshHash(ctx, hash); err2 == nil {
+			_ = s.Store.RevokeSessionFamily(ctx, stolen.FamilyID)
+			return Tokens{}, fmt.Errorf("session reuse detected")
+		}
+		return Tokens{}, fmt.Errorf("session expired")
+	}
+	if sess.Revoked {
+		return Tokens{}, fmt.Errorf("session expired")
+	}
+	access, err := crypto.RandomHex(24)
+	if err != nil {
+		return Tokens{}, err
+	}
+	next, err := crypto.RandomHex(32)
+	if err != nil {
+		return Tokens{}, err
+	}
+	csrf, err := crypto.RandomHex(16)
+	if err != nil {
+		return Tokens{}, err
+	}
+	sess.PrevRefreshHash = sess.RefreshHash
+	sess.RefreshHash = crypto.SHA256Hex(next)
+	sess.AccessHash = crypto.SHA256Hex(access)
+	sess.AccessExpires = time.Now().UTC().Add(AccessTTL)
+	sess.LastActive = time.Now().UTC()
+	if err := s.Store.PutSession(ctx, sess); err != nil {
+		return Tokens{}, err
+	}
+	return Tokens{Access: access, Refresh: next, CSRF: csrf, Session: sess}, nil
+}
+
+func (s *Service) UserFromAccess(ctx context.Context, access string) (store.User, store.Session, error) {
+	if access == "" {
+		return store.User{}, store.Session{}, fmt.Errorf("not signed in")
+	}
+	sess, err := s.Store.GetSessionByAccessHash(ctx, crypto.SHA256Hex(access))
+	if err != nil || sess.Revoked {
+		return store.User{}, store.Session{}, fmt.Errorf("not signed in")
+	}
+	if time.Now().UTC().After(sess.AccessExpires) {
+		return store.User{}, sess, fmt.Errorf("access expired")
+	}
+	u, err := s.Store.GetUser(ctx, sess.UserID)
+	return u, sess, err
+}
+
+func (s *Service) Complete2FA(ctx context.Context, sess store.Session) error {
+	sess.Pending2FA = false
+	sess.LastActive = time.Now().UTC()
+	return s.Store.PutSession(ctx, sess)
+}
+
+func (s *Service) Logout(ctx context.Context, sess store.Session) error {
+	sess.Revoked = true
+	return s.Store.PutSession(ctx, sess)
+}
+
+func (s *Service) LogoutAll(ctx context.Context, userID string) error {
+	list, err := s.Store.ListSessionsByUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	seen := map[string]struct{}{}
+	for _, sess := range list {
+		if _, ok := seen[sess.FamilyID]; ok {
+			continue
+		}
+		seen[sess.FamilyID] = struct{}{}
+		if err := s.Store.RevokeSessionFamily(ctx, sess.FamilyID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) SetupTOTP(ctx context.Context, u store.User) (secret, url string, err error) {
+	key, err := totp.Generate(totp.GenerateOpts{Issuer: "signing.co.za", AccountName: u.Email})
+	if err != nil {
+		return "", "", err
+	}
+	enc, err := crypto.Encrypt(crypto.KeyFromSecret(s.Cfg.TOTPKey), key.Secret())
+	if err != nil {
+		return "", "", err
+	}
+	u.TOTPSecretEnc = enc
+	u.UpdatedAt = time.Now().UTC()
+	if err := s.Store.PutUser(ctx, u); err != nil {
+		return "", "", err
+	}
+	return key.Secret(), key.URL(), nil
+}
+
+func (s *Service) ConfirmTOTP(ctx context.Context, u store.User, code string) ([]string, error) {
+	secret, err := crypto.Decrypt(crypto.KeyFromSecret(s.Cfg.TOTPKey), u.TOTPSecretEnc)
+	if err != nil {
+		return nil, fmt.Errorf("start 2FA setup first")
+	}
+	if !totp.Validate(code, secret) {
+		return nil, fmt.Errorf("that authenticator code is not correct")
+	}
+	var plain []string
+	var hashes []string
+	for i := 0; i < 8; i++ {
+		c, err := crypto.RandomHex(4)
+		if err != nil {
+			return nil, err
+		}
+		plain = append(plain, c)
+		hashes = append(hashes, crypto.SHA256Hex(c))
+	}
+	u.TOTPEnabled = true
+	u.RecoveryHashes = hashes
+	u.UpdatedAt = time.Now().UTC()
+	return plain, s.Store.PutUser(ctx, u)
+}
+
+func (s *Service) VerifyTOTP(ctx context.Context, u store.User, code string) error {
+	secret, err := crypto.Decrypt(crypto.KeyFromSecret(s.Cfg.TOTPKey), u.TOTPSecretEnc)
+	if err != nil {
+		return fmt.Errorf("2FA is not set up")
+	}
+	if totp.Validate(code, secret) {
+		return nil
+	}
+	h := crypto.SHA256Hex(code)
+	for i, rh := range u.RecoveryHashes {
+		if crypto.EqualHash(h, rh) {
+			u.RecoveryHashes = append(u.RecoveryHashes[:i], u.RecoveryHashes[i+1:]...)
+			_ = s.Store.PutUser(ctx, u)
+			return nil
+		}
+	}
+	return fmt.Errorf("that authenticator code is not correct")
+}
+
+func (s *Service) DisableTOTP(ctx context.Context, u store.User, code string) error {
+	if err := s.VerifyTOTP(ctx, u, code); err != nil {
+		return err
+	}
+	u.TOTPEnabled = false
+	u.UpdatedAt = time.Now().UTC()
+	return s.Store.PutUser(ctx, u)
+}
+
+func (s *Service) SetPassword(ctx context.Context, u store.User, password string) error {
+	if err := validate.Password(password); err != nil {
+		return err
+	}
+	if password == "" {
+		return fmt.Errorf("password is required")
+	}
+	hash, err := crypto.HashPassword(password)
+	if err != nil {
+		return err
+	}
+	u.PasswordHash = hash
+	u.UpdatedAt = time.Now().UTC()
+	return s.Store.PutUser(ctx, u)
+}
+
+func SetAuthCookies(w http.ResponseWriter, t Tokens, secure bool) {
+	writeCookie(w, CookieAccess, t.Access, int(AccessTTL.Seconds()), true, secure)
+	writeCookie(w, CookieRefresh, t.Refresh, 0, true, secure)
+	writeCookie(w, CookieCSRF, t.CSRF, 0, false, secure)
+}
+
+func ClearAuthCookies(w http.ResponseWriter, secure bool) {
+	writeCookie(w, CookieAccess, "", -1, true, secure)
+	writeCookie(w, CookieRefresh, "", -1, true, secure)
+	writeCookie(w, CookieCSRF, "", -1, false, secure)
+}
+
+func writeCookie(w http.ResponseWriter, name, value string, maxAge int, httpOnly, secure bool) {
+	c := &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/",
+		HttpOnly: httpOnly,
+		Secure:   secure || strings.HasPrefix(name, "__Host-"),
+		SameSite: http.SameSiteLaxMode,
+	}
+	if !secure && strings.HasPrefix(name, "__Host-") {
+		// Local HTTP cannot set __Host- cookies without Secure. Keep the prefix in production.
+		c.Secure = false
+		c.Name = strings.TrimPrefix(name, "__Host-")
+	}
+	if maxAge != 0 {
+		c.MaxAge = maxAge
+	}
+	http.SetCookie(w, c)
+}
+
+func CookieValue(r *http.Request, name string, secure bool) string {
+	if c, err := r.Cookie(name); err == nil {
+		return c.Value
+	}
+	if !secure {
+		if c, err := r.Cookie(strings.TrimPrefix(name, "__Host-")); err == nil {
+			return c.Value
+		}
+	}
+	return ""
+}
+
+func deviceLabel(ua string) string {
+	ua = strings.TrimSpace(ua)
+	if ua == "" {
+		return "Unknown device"
+	}
+	if len(ua) > 80 {
+		return ua[:80]
+	}
+	return ua
+}
+
+func DashboardAllowed(u store.User, sess store.Session) error {
+	if !u.FullyVerified() {
+		return fmt.Errorf("verify both email and WhatsApp before opening the dashboard")
+	}
+	if sess.Pending2FA {
+		return fmt.Errorf("enter your authenticator code")
+	}
+	return nil
+}
