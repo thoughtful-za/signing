@@ -31,6 +31,8 @@ cd web && npm run dev
 
 The local API keeps data in memory, prints no secrets, and uses a development hash signer. Email and WhatsApp codes are captured by the in-memory notifier for local flows.
 
+The Vite dev server proxies `/api` to the local Go process. Leave `VITE_API_BASE_URL` unset so the SPA calls same-origin `/api/...`. Set `VITE_API_BASE_URL=https://s.thought.bz` only when a build should talk to the external REST API host.
+
 ```bash
 make test
 ```
@@ -54,15 +56,17 @@ sam deploy --template-file infra/template.yaml --stack-name signing-live \
     SignupCodeSalt=... SignupCodeHash=... SessionSecret=... OTPPepper=... TOTPKey=...
 ```
 
-5. Point `signing.co.za` at CloudFront and the HTTP API.
-6. Replace the HTML-to-PDF function image with the Chromium renderer before production traffic.
-7. Run the office USB-token bridge with credentials that can only read `signing-hash-requests` and write `signing-hash-responses`.
+5. Point `signing.co.za` at CloudFront. The SPA calls same-origin `https://signing.co.za/api/...`, CloudFront forwards `/api/*` to the HTTP API, and `__Host-` session cookies stay on `signing.co.za`.
+6. Point `s.thought.bz` at the HTTP API custom domain in `af-south-1`. External REST clients use `https://s.thought.bz/v1/...` and `https://s.thought.bz/health`. The same Lambda accepts both `/api/v1/...` (CloudFront) and `/v1/...` (`s.thought.bz`).
+7. Build the production SPA with `VITE_API_BASE_URL` unset so the default API base remains same-origin `/api`.
+8. Replace the HTML-to-PDF function image with the Chromium renderer before production traffic.
+9. Run the office USB-token bridge with credentials that can only read `signing-hash-requests` and write `signing-hash-responses`.
 
 SES in `af-south-1` sends from `noreply@signing.co.za`. WhatsApp OTPs use Respond.io channel `590854` and template `sys_auth_copy`.
 
 ## Security notes
 
-- Sessions use `__Host-` cookies (`HttpOnly`, `Secure`, `SameSite=Lax`). Tokens are never stored in `localStorage`.
+- Sessions use `__Host-` cookies (`HttpOnly`, `Secure`, `SameSite=Lax`). Tokens are never stored in `localStorage`. Browser calls stay on `signing.co.za/api` so those cookies remain first-party.
 - Refresh tokens rotate and reuse revokes the session family.
 - The shared invitation code is verified server-side against a salted hash and is IP rate-limited.
 - Every view and download is written to an append-only audit trail with snapshotted member names.

@@ -545,6 +545,45 @@ func TestAutoSignExpiryVisibilityAuditDeleteAPI(t *testing.T) {
 	}
 }
 
+func TestDualMountPaths(t *testing.T) {
+	h := newHarness(t)
+	for _, path := range []string{"/health", "/api/health"} {
+		res, err := h.client.Get(h.srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != 200 || !strings.Contains(string(raw), `"ok"`) {
+			t.Fatalf("%s => %d %s", path, res.StatusCode, raw)
+		}
+	}
+	for _, path := range []string{"/v1/auth/csrf", "/api/v1/auth/csrf"} {
+		res, err := h.client.Get(h.srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 200 {
+			t.Fatalf("%s => %d", path, res.StatusCode)
+		}
+	}
+	status, _, _ := h.do("POST", "/v1/auth/signup/gate", map[string]string{"code": testCode})
+	if status != 200 {
+		t.Fatalf("unprefixed signup gate %d", status)
+	}
+	req, _ := http.NewRequest("POST", h.srv.URL+"/v1/auth/signup/gate", bytes.NewReader([]byte(`{"code":"13579"}`)))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := h.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 403 {
+		t.Fatalf("unprefixed CSRF should apply, got %d", res.StatusCode)
+	}
+}
+
 func TestDynamoItemShape(t *testing.T) {
 	// Repository contract: memory store implements the same Store interface used by Dynamo.
 	st := store.NewMemory()

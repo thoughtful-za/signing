@@ -50,7 +50,30 @@ func New(cfg config.Config, st store.Store, n notify.Notifier, signer signing.Ha
 }
 
 func (s *Server) Handler() http.Handler {
-	return s.withSecurity(s.Mux)
+	// CloudFront sends /api/... from signing.co.za; s.thought.bz sends /v1/... and /health.
+	return stripAPIPrefix(s.withSecurity(s.Mux))
+}
+
+func stripAPIPrefix(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		if path == "/api" || strings.HasPrefix(path, "/api/") {
+			clone := r.Clone(r.Context())
+			clone.URL.Path = strings.TrimPrefix(path, "/api")
+			if clone.URL.Path == "" {
+				clone.URL.Path = "/"
+			}
+			if clone.URL.RawPath != "" {
+				clone.URL.RawPath = strings.TrimPrefix(clone.URL.RawPath, "/api")
+				if clone.URL.RawPath == "" {
+					clone.URL.RawPath = "/"
+				}
+			}
+			next.ServeHTTP(w, clone)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) routes() {
@@ -58,88 +81,82 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok"})
 	})
-	m.HandleFunc("GET /api/v1/auth/csrf", s.handleCSRF)
-	m.HandleFunc("POST /api/v1/auth/signup/gate", s.handleSignupGate)
-	m.HandleFunc("POST /api/v1/auth/signup", s.handleSignup)
-	m.HandleFunc("POST /api/v1/auth/otp/email", s.handleSendEmailOTP)
-	m.HandleFunc("POST /api/v1/auth/otp/email/verify", s.handleVerifyEmailOTP)
-	m.HandleFunc("POST /api/v1/auth/otp/whatsapp", s.handleSendWhatsAppOTP)
-	m.HandleFunc("POST /api/v1/auth/otp/whatsapp/verify", s.handleVerifyWhatsAppOTP)
-	m.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
-	m.HandleFunc("POST /api/v1/auth/magic", s.handleMagic)
-	m.HandleFunc("POST /api/v1/auth/magic/consume", s.handleMagicConsume)
-	m.HandleFunc("POST /api/v1/auth/2fa/login", s.handleLogin2FA)
-	m.HandleFunc("POST /api/v1/auth/refresh", s.handleRefresh)
-	m.HandleFunc("POST /api/v1/auth/logout", s.handleLogout)
-	m.HandleFunc("POST /api/v1/auth/logout-all", s.handleLogoutAll)
-	m.HandleFunc("GET /api/v1/auth/me", s.handleMe)
-	m.HandleFunc("GET /api/v1/auth/sessions", s.handleSessions)
-	m.HandleFunc("DELETE /api/v1/auth/sessions/{id}", s.handleRevokeSession)
-	m.HandleFunc("POST /api/v1/auth/2fa/setup", s.handle2FASetup)
-	m.HandleFunc("POST /api/v1/auth/2fa/confirm", s.handle2FAConfirm)
-	m.HandleFunc("POST /api/v1/auth/2fa/disable", s.handle2FADisable)
-	m.HandleFunc("POST /api/v1/auth/password", s.handleSetPassword)
-	m.HandleFunc("PATCH /api/v1/auth/profile", s.handleProfile)
+	m.HandleFunc("GET /v1/auth/csrf", s.handleCSRF)
+	m.HandleFunc("POST /v1/auth/signup/gate", s.handleSignupGate)
+	m.HandleFunc("POST /v1/auth/signup", s.handleSignup)
+	m.HandleFunc("POST /v1/auth/otp/email", s.handleSendEmailOTP)
+	m.HandleFunc("POST /v1/auth/otp/email/verify", s.handleVerifyEmailOTP)
+	m.HandleFunc("POST /v1/auth/otp/whatsapp", s.handleSendWhatsAppOTP)
+	m.HandleFunc("POST /v1/auth/otp/whatsapp/verify", s.handleVerifyWhatsAppOTP)
+	m.HandleFunc("POST /v1/auth/login", s.handleLogin)
+	m.HandleFunc("POST /v1/auth/magic", s.handleMagic)
+	m.HandleFunc("POST /v1/auth/magic/consume", s.handleMagicConsume)
+	m.HandleFunc("POST /v1/auth/2fa/login", s.handleLogin2FA)
+	m.HandleFunc("POST /v1/auth/refresh", s.handleRefresh)
+	m.HandleFunc("POST /v1/auth/logout", s.handleLogout)
+	m.HandleFunc("POST /v1/auth/logout-all", s.handleLogoutAll)
+	m.HandleFunc("GET /v1/auth/me", s.handleMe)
+	m.HandleFunc("GET /v1/auth/sessions", s.handleSessions)
+	m.HandleFunc("DELETE /v1/auth/sessions/{id}", s.handleRevokeSession)
+	m.HandleFunc("POST /v1/auth/2fa/setup", s.handle2FASetup)
+	m.HandleFunc("POST /v1/auth/2fa/confirm", s.handle2FAConfirm)
+	m.HandleFunc("POST /v1/auth/2fa/disable", s.handle2FADisable)
+	m.HandleFunc("POST /v1/auth/password", s.handleSetPassword)
+	m.HandleFunc("PATCH /v1/auth/profile", s.handleProfile)
 
-	m.HandleFunc("GET /api/v1/businesses", s.handleListBusinesses)
-	m.HandleFunc("POST /api/v1/businesses", s.handleCreateBusiness)
-	m.HandleFunc("GET /api/v1/businesses/{id}", s.handleGetBusiness)
-	m.HandleFunc("PATCH /api/v1/businesses/{id}", s.handlePatchBusiness)
-	m.HandleFunc("GET /api/v1/businesses/{id}/members", s.handleListMembers)
-	m.HandleFunc("POST /api/v1/businesses/{id}/invites", s.handleInvite)
-	m.HandleFunc("POST /api/v1/invites/{token}/accept", s.handleAcceptInvite)
-	m.HandleFunc("POST /api/v1/businesses/{id}/members/{uid}/pause", s.handlePause)
-	m.HandleFunc("POST /api/v1/businesses/{id}/members/{uid}/remove", s.handleRemove)
-	m.HandleFunc("PATCH /api/v1/businesses/{id}/members/{uid}", s.handlePatchMember)
-	m.HandleFunc("POST /api/v1/businesses/{id}/members/{uid}/specimen/enable", s.handleEnableSpecimen)
-	m.HandleFunc("POST /api/v1/businesses/{id}/members/{uid}/specimen/disable", s.handleDisableSpecimen)
-	m.HandleFunc("POST /api/v1/businesses/{id}/specimen", s.handleCaptureSpecimen)
-	m.HandleFunc("GET /api/v1/businesses/{id}/specimen/history", s.handleSpecimenHistory)
-	m.HandleFunc("POST /api/v1/businesses/{id}/specimen/swap", s.handleSwapSpecimen)
-	m.HandleFunc("GET /api/v1/businesses/{id}/title-matcher", s.handleMatcher)
-	m.HandleFunc("POST /api/v1/businesses/{id}/title-matcher/resolve", s.handleResolve)
-	m.HandleFunc("GET /api/v1/businesses/{id}/alerts", s.handleAlerts)
+	m.HandleFunc("GET /v1/businesses", s.handleListBusinesses)
+	m.HandleFunc("POST /v1/businesses", s.handleCreateBusiness)
+	m.HandleFunc("GET /v1/businesses/{id}", s.handleGetBusiness)
+	m.HandleFunc("PATCH /v1/businesses/{id}", s.handlePatchBusiness)
+	m.HandleFunc("GET /v1/businesses/{id}/members", s.handleListMembers)
+	m.HandleFunc("POST /v1/businesses/{id}/invites", s.handleInvite)
+	m.HandleFunc("POST /v1/invites/{token}/accept", s.handleAcceptInvite)
+	m.HandleFunc("POST /v1/businesses/{id}/members/{uid}/pause", s.handlePause)
+	m.HandleFunc("POST /v1/businesses/{id}/members/{uid}/remove", s.handleRemove)
+	m.HandleFunc("PATCH /v1/businesses/{id}/members/{uid}", s.handlePatchMember)
+	m.HandleFunc("POST /v1/businesses/{id}/members/{uid}/specimen/enable", s.handleEnableSpecimen)
+	m.HandleFunc("POST /v1/businesses/{id}/members/{uid}/specimen/disable", s.handleDisableSpecimen)
+	m.HandleFunc("POST /v1/businesses/{id}/specimen", s.handleCaptureSpecimen)
+	m.HandleFunc("GET /v1/businesses/{id}/specimen/history", s.handleSpecimenHistory)
+	m.HandleFunc("POST /v1/businesses/{id}/specimen/swap", s.handleSwapSpecimen)
+	m.HandleFunc("GET /v1/businesses/{id}/title-matcher", s.handleMatcher)
+	m.HandleFunc("POST /v1/businesses/{id}/title-matcher/resolve", s.handleResolve)
+	m.HandleFunc("GET /v1/businesses/{id}/alerts", s.handleAlerts)
 
-	m.HandleFunc("GET /api/v1/businesses/{id}/templates", s.handleListTemplates)
-	m.HandleFunc("POST /api/v1/businesses/{id}/templates", s.handleSaveTemplate)
-	m.HandleFunc("GET /api/v1/businesses/{id}/templates/{tid}", s.handleGetTemplate)
-	m.HandleFunc("PUT /api/v1/businesses/{id}/templates/{tid}", s.handleSaveTemplate)
-	m.HandleFunc("POST /api/v1/businesses/{id}/templates/{tid}/archive", s.handleArchiveTemplate)
-	m.HandleFunc("GET /api/v1/businesses/{id}/templates/{tid}/preview", s.handlePreviewTemplate)
+	m.HandleFunc("GET /v1/businesses/{id}/templates", s.handleListTemplates)
+	m.HandleFunc("POST /v1/businesses/{id}/templates", s.handleSaveTemplate)
+	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}", s.handleGetTemplate)
+	m.HandleFunc("PUT /v1/businesses/{id}/templates/{tid}", s.handleSaveTemplate)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/archive", s.handleArchiveTemplate)
+	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/preview", s.handlePreviewTemplate)
 
-	m.HandleFunc("GET /api/v1/businesses/{id}/packages", s.handleListPackages)
-	m.HandleFunc("POST /api/v1/businesses/{id}/packages", s.handleDraftPackage)
-	m.HandleFunc("GET /api/v1/businesses/{id}/packages/{pid}", s.handleGetPackage)
-	m.HandleFunc("POST /api/v1/businesses/{id}/packages/{pid}/send", s.handleSendPackage)
-	m.HandleFunc("POST /api/v1/businesses/{id}/packages/{pid}/countersign", s.handleCountersign)
-	m.HandleFunc("POST /api/v1/businesses/{id}/packages/{pid}/decline", s.handleDecline)
-	m.HandleFunc("GET /api/v1/businesses/{id}/packages/{pid}/pdf", s.handleDownloadPDF)
-	m.HandleFunc("GET /api/v1/businesses/{id}/packages/{pid}/audit", s.handlePackageAudit)
-	m.HandleFunc("POST /api/v1/businesses/{id}/packages/{pid}/delete", s.handleDeletePackage)
-	m.HandleFunc("POST /api/v1/businesses/{id}/packages/{pid}/restore", s.handleRestorePackage)
-	m.HandleFunc("GET /api/v1/businesses/{id}/trash", s.handleTrash)
-
-	m.HandleFunc("GET /api/v1/sign/{code}", s.handlePublicSign)
-	m.HandleFunc("POST /api/v1/sign/{code}/consent", s.handlePublicConsent)
-	m.HandleFunc("POST /api/v1/sign/{code}/fields", s.handlePublicField)
-	m.HandleFunc("POST /api/v1/sign/{code}/marks", s.handlePublicMark)
-	m.HandleFunc("POST /api/v1/sign/{code}/marks/all", s.handlePublicMarkAll)
-	m.HandleFunc("POST /api/v1/sign/{code}/complete", s.handlePublicComplete)
-	m.HandleFunc("GET /api/v1/sign/{code}/preview", s.handleOGPreview)
-
-	m.HandleFunc("GET /api/v1/businesses/{id}/apikeys", s.handleListKeys)
-	m.HandleFunc("POST /api/v1/businesses/{id}/apikeys", s.handleCreateKey)
-	m.HandleFunc("POST /api/v1/businesses/{id}/apikeys/{kid}/revoke", s.handleRevokeKey)
-	m.HandleFunc("GET /api/v1/businesses/{id}/webhooks", s.handleListWebhooks)
-	m.HandleFunc("POST /api/v1/businesses/{id}/webhooks", s.handleCreateWebhook)
-
-	m.HandleFunc("POST /api/v1/seal/hash", s.handleSealHash)
-
-	// REST parity aliases used by API keys
 	m.HandleFunc("GET /v1/businesses/{id}/packages", s.handleListPackages)
 	m.HandleFunc("POST /v1/businesses/{id}/packages", s.handleDraftPackage)
-	m.HandleFunc("POST /v1/businesses/{id}/templates", s.handleSaveTemplate)
-	m.HandleFunc("GET /v1/businesses/{id}/members", s.handleListMembers)
+	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}", s.handleGetPackage)
+	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/send", s.handleSendPackage)
+	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/countersign", s.handleCountersign)
+	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/decline", s.handleDecline)
+	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/pdf", s.handleDownloadPDF)
+	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/audit", s.handlePackageAudit)
+	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/delete", s.handleDeletePackage)
+	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/restore", s.handleRestorePackage)
+	m.HandleFunc("GET /v1/businesses/{id}/trash", s.handleTrash)
+
+	m.HandleFunc("GET /v1/sign/{code}", s.handlePublicSign)
+	m.HandleFunc("POST /v1/sign/{code}/consent", s.handlePublicConsent)
+	m.HandleFunc("POST /v1/sign/{code}/fields", s.handlePublicField)
+	m.HandleFunc("POST /v1/sign/{code}/marks", s.handlePublicMark)
+	m.HandleFunc("POST /v1/sign/{code}/marks/all", s.handlePublicMarkAll)
+	m.HandleFunc("POST /v1/sign/{code}/complete", s.handlePublicComplete)
+	m.HandleFunc("GET /v1/sign/{code}/preview", s.handleOGPreview)
+
+	m.HandleFunc("GET /v1/businesses/{id}/apikeys", s.handleListKeys)
+	m.HandleFunc("POST /v1/businesses/{id}/apikeys", s.handleCreateKey)
+	m.HandleFunc("POST /v1/businesses/{id}/apikeys/{kid}/revoke", s.handleRevokeKey)
+	m.HandleFunc("GET /v1/businesses/{id}/webhooks", s.handleListWebhooks)
+	m.HandleFunc("POST /v1/businesses/{id}/webhooks", s.handleCreateWebhook)
+
+	m.HandleFunc("POST /v1/seal/hash", s.handleSealHash)
 }
 
 func (s *Server) withSecurity(next http.Handler) http.Handler {
@@ -149,7 +166,7 @@ func (s *Server) withSecurity(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
-			if !strings.HasPrefix(r.URL.Path, "/api/v1/sign/") && r.Header.Get("Authorization") == "" {
+			if !strings.HasPrefix(r.URL.Path, "/v1/sign/") && r.Header.Get("Authorization") == "" {
 				if err := s.checkCSRF(r); err != nil {
 					writeErr(w, 403, err.Error())
 					return
@@ -313,7 +330,9 @@ func publicUser(u store.User) map[string]any {
 }
 
 func (s *Server) handleSignupGate(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Code string `json:"code"` }
+	var in struct {
+		Code string `json:"code"`
+	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
@@ -366,7 +385,9 @@ func (s *Server) handleVerifyEmailOTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct{ Code string `json:"code"` }
+	var in struct {
+		Code string `json:"code"`
+	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
@@ -416,7 +437,9 @@ func (s *Server) handleVerifyWhatsAppOTP(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	var in struct{ Code string `json:"code"` }
+	var in struct {
+		Code string `json:"code"`
+	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
@@ -451,7 +474,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMagic(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Email string `json:"email"` }
+	var in struct {
+		Email string `json:"email"`
+	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
@@ -461,7 +486,9 @@ func (s *Server) handleMagic(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMagicConsume(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Token string `json:"token"` }
+	var in struct {
+		Token string `json:"token"`
+	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
@@ -479,7 +506,9 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct{ Code string `json:"code"` }
+	var in struct {
+		Code string `json:"code"`
+	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
@@ -579,7 +608,9 @@ func (s *Server) handle2FAConfirm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct{ Code string `json:"code"` }
+	var in struct {
+		Code string `json:"code"`
+	}
 	_ = readJSON(r, &in)
 	codes, err := s.Auth.ConfirmTOTP(r.Context(), u, in.Code)
 	if err != nil {
@@ -594,7 +625,9 @@ func (s *Server) handle2FADisable(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct{ Code string `json:"code"` }
+	var in struct {
+		Code string `json:"code"`
+	}
 	_ = readJSON(r, &in)
 	if err := s.Auth.DisableTOTP(r.Context(), u, in.Code); err != nil {
 		writeErr(w, 400, err.Error())
@@ -608,7 +641,9 @@ func (s *Server) handleSetPassword(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct{ Password string `json:"password"` }
+	var in struct {
+		Password string `json:"password"`
+	}
 	_ = readJSON(r, &in)
 	if err := s.Auth.SetPassword(r.Context(), u, in.Password); err != nil {
 		writeErr(w, 400, err.Error())
@@ -622,7 +657,9 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct{ FullName string `json:"fullName"` }
+	var in struct {
+		FullName string `json:"fullName"`
+	}
 	_ = readJSON(r, &in)
 	name, err := validate.FullName(in.FullName)
 	if err != nil {
@@ -722,7 +759,9 @@ func (s *Server) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct{ Title string `json:"title"` }
+	var in struct {
+		Title string `json:"title"`
+	}
 	_ = readJSON(r, &in)
 	mem, err := s.Business.AcceptInvite(r.Context(), u, r.PathValue("token"), in.Title)
 	if err != nil {
@@ -861,7 +900,9 @@ func (s *Server) handleSwapSpecimen(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct{ Version int `json:"version"` }
+	var in struct {
+		Version int `json:"version"`
+	}
 	_ = readJSON(r, &in)
 	spec, err := s.Business.SwapSpecimen(r.Context(), u, m, in.Version)
 	if err != nil {
@@ -1082,7 +1123,9 @@ func (s *Server) handleDecline(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct{ Reason string `json:"reason"` }
+	var in struct {
+		Reason string `json:"reason"`
+	}
 	_ = readJSON(r, &in)
 	if err := s.Packages.Decline(r.Context(), m, r.PathValue("pid"), in.Reason); err != nil {
 		writeErr(w, 400, err.Error())
@@ -1357,7 +1400,9 @@ func (s *Server) handleSealHash(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 429, "too many requests")
 		return
 	}
-	var in struct{ Hash string `json:"hash"` }
+	var in struct {
+		Hash string `json:"hash"`
+	}
 	if err := readJSON(r, &in); err != nil || len(in.Hash) != 64 {
 		writeErr(w, 400, "provide a 32-byte SHA-256 hash as hex")
 		return

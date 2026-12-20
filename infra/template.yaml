@@ -6,6 +6,20 @@ Parameters:
   PublicOrigin:
     Type: String
     Default: https://signing.co.za
+  ExternalApiDomain:
+    Type: String
+    Default: s.thought.bz
+  ApiCertificateArn:
+    Type: String
+    Default: ""
+    Description: ACM certificate ARN in af-south-1 for s.thought.bz
+  WebCertificateArn:
+    Type: String
+    Default: ""
+    Description: ACM certificate ARN in us-east-1 for signing.co.za on CloudFront
+  WebAlias:
+    Type: String
+    Default: signing.co.za
   SignupCodeSalt:
     Type: String
     NoEcho: true
@@ -25,6 +39,10 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
+
+Conditions:
+  HasApiCert: !Not [!Equals [!Ref ApiCertificateArn, ""]]
+  HasWebCert: !Not [!Equals [!Ref WebCertificateArn, ""]]
 
 Globals:
   Function:
@@ -242,6 +260,24 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /health
             Method: GET
+        ApiPrefixed:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/{proxy+}
+            Method: ANY
+        ApiPrefixedHealth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/health
+            Method: GET
+        ExternalV1:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/{proxy+}
+            Method: ANY
 
   HttpApi:
     Type: AWS::Serverless::HttpApi
@@ -253,6 +289,24 @@ Resources:
         AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
         AllowHeaders: [Content-Type, X-CSRF-Token, Authorization]
         AllowCredentials: true
+
+  ApiDomainName:
+    Type: AWS::ApiGatewayV2::DomainName
+    Condition: HasApiCert
+    Properties:
+      DomainName: !Ref ExternalApiDomain
+      DomainNameConfigurations:
+        - CertificateArn: !Ref ApiCertificateArn
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+
+  ApiMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    Condition: HasApiCert
+    Properties:
+      ApiId: !Ref HttpApi
+      DomainName: !Ref ApiDomainName
+      Stage: live
 
   HtmlToPdfFunction:
     Type: AWS::Serverless::Function
@@ -291,18 +345,74 @@ Resources:
                   - sqs:SendMessage
                 Resource: !GetAtt HashResponsesQueue.Arn
 
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${WebBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}
+
+  SpaRewrite:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: signing-spa-rewrite
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Rewrite SPA routes to index.html
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+          if (uri.indexOf('/api') === 0) {
+            return request;
+          }
+          if (uri.indexOf('.') !== -1) {
+            return request;
+          }
+          request.uri = '/index.html';
+          return request;
+        }
+
   WebDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
       DistributionConfig:
         Enabled: true
         DefaultRootObject: index.html
+        Aliases: !If
+          - HasWebCert
+          - [!Ref WebAlias]
+          - !Ref AWS::NoValue
+        ViewerCertificate: !If
+          - HasWebCert
+          - AcmCertificateArn: !Ref WebCertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
         Origins:
           - Id: web
             DomainName: !GetAtt WebBucket.RegionalDomainName
             S3OriginConfig:
               OriginAccessIdentity: ""
             OriginAccessControlId: !GetAtt WebOAC.Id
+          - Id: api
+            DomainName: !Sub ${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+            OriginPath: /live
+            CustomOriginConfig:
+              HTTPPort: 80
+              HTTPSPort: 443
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
         DefaultCacheBehavior:
           TargetOriginId: web
           ViewerProtocolPolicy: redirect-to-https
@@ -310,13 +420,18 @@ Resources:
           CachedMethods: [GET, HEAD]
           ForwardedValues:
             QueryString: false
-        CustomErrorResponses:
-          - ErrorCode: 403
-            ResponseCode: 200
-            ResponsePagePath: /index.html
-          - ErrorCode: 404
-            ResponseCode: 200
-            ResponsePagePath: /index.html
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SpaRewrite.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachedMethods: [GET, HEAD]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            Compress: false
 
   WebOAC:
     Type: AWS::CloudFront::OriginAccessControl
@@ -330,6 +445,13 @@ Resources:
 Outputs:
   ApiUrl:
     Value: !GetAtt HttpApi.ApiEndpoint
+  ExternalApiUrl:
+    Value: !Sub https://${ExternalApiDomain}
+  WebApiPath:
+    Value: /api
+  ApiRegionalDomain:
+    Condition: HasApiCert
+    Value: !GetAtt ApiDomainName.RegionalDomainName
   TableName:
     Value: !Ref MainTable
   DocsBucketName:
