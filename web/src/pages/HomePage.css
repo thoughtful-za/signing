@@ -959,7 +959,7 @@
   font-family: var(--sh-font-mono);
   font-size: 0.64rem;
   color: #64748b;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--signing-border-strong, #cbd5e1);
   padding-top: 0.35rem;
 }
 
