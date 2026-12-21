@@ -521,7 +521,7 @@ function TemplatesPanel({ businessId }: { businessId: string }) {
               </div>
             ))}
             <div className="card">
-              <h3>AI Watchdogs</h3>
+              <h3>AI Security</h3>
               <p className="muted">Reserved slot for later watch rules. Signing itself never uses AI.</p>
             </div>
             <button className="btn" type="button" onClick={save}>

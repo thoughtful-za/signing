@@ -31,7 +31,7 @@ const PHASES: PhaseMeta[] = [
     key: "signing",
     label: "Signing",
     subtitle: "Draft, structure, send & capture legally binding signatures",
-    dogName: "Signing Concierge",
+    dogName: "Helper",
     dogRole: "Guides every clause & signature",
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     stepIds: [0, 1, 2, 3],
@@ -40,7 +40,7 @@ const PHASES: PhaseMeta[] = [
     key: "sealing",
     label: "Sealing",
     subtitle: "Cryptographic AATL proof & tamper-evident ledger",
-    dogName: "Seal Guardian",
+    dogName: "Protector",
     dogRole: "Locks SHA-256 & ECT Act proof",
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
     stepIds: [4],
@@ -49,7 +49,7 @@ const PHASES: PhaseMeta[] = [
     key: "paying",
     label: "Paying",
     subtitle: "Automated invoicing, EFT/PayShap collection & reporting",
-    dogName: "Rescue Dog",
+    dogName: "Tracker",
     dogRole: "Tracks invoices & reconciles cash",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     stepIds: [5, 6, 7],
@@ -63,7 +63,7 @@ const STEPS: FlowStep[] = [
     label: "Agreement",
     phase: "signing",
     phaseLabel: "Signing",
-    dogName: "Signing Concierge",
+    dogName: "Helper",
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     headline: "Start from any commercial or staff agreement",
     detail:
@@ -76,11 +76,11 @@ const STEPS: FlowStep[] = [
     label: "Templatize",
     phase: "signing",
     phaseLabel: "Signing",
-    dogName: "Signing Concierge",
+    dogName: "Helper",
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     headline: "Turn static text into reusable fillable blocks",
     detail:
-      "AI genes map repeating fields—names, SA ID numbers, dates, amounts, and page initials—into validated templates your team or API can trigger in milliseconds.",
+      "AI genes map repeating fields—names, dates, amounts, and page initials—into validated templates your team or API can trigger in milliseconds.",
     artifact: "tpl_za_msa_v4 · 14 validated field slots",
   },
   {
@@ -89,7 +89,7 @@ const STEPS: FlowStep[] = [
     label: "Finalize",
     phase: "signing",
     phaseLabel: "Signing",
-    dogName: "Signing Concierge",
+    dogName: "Helper",
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     headline: "Lock approved terms and pre-fill known values",
     detail:
@@ -102,7 +102,7 @@ const STEPS: FlowStep[] = [
     label: "Client Sign",
     phase: "signing",
     phaseLabel: "Signing",
-    dogName: "Signing Concierge",
+    dogName: "Helper",
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     headline: "Frictionless mobile or desktop signing",
     detail:
@@ -115,11 +115,11 @@ const STEPS: FlowStep[] = [
     label: "Tamperproof Seal",
     phase: "sealing",
     phaseLabel: "Sealing",
-    dogName: "Seal Guardian",
+    dogName: "Protector",
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
     headline: "Cryptographic AATL seal & audit certificate",
     detail:
-      "Seal Guardian embeds an AATL-trusted digital certificate and SHA-256 hash into the PDF. Any single-byte edit immediately breaks verification.",
+      "Protector embeds an AATL-trusted digital certificate and SHA-256 hash into the PDF. Any single-byte edit immediately breaks verification.",
     artifact: "SHA-256 9f86d081...e4b7c21a · ECT Act compliant",
   },
   {
@@ -128,7 +128,7 @@ const STEPS: FlowStep[] = [
     label: "Invoice Client",
     phase: "paying",
     phaseLabel: "Paying",
-    dogName: "Rescue Dog",
+    dogName: "Tracker",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     headline: "Signed terms flow straight into a ZAR invoice",
     detail:
@@ -141,11 +141,11 @@ const STEPS: FlowStep[] = [
     label: "Payment Collection",
     phase: "paying",
     phaseLabel: "Paying",
-    dogName: "Rescue Dog",
+    dogName: "Tracker",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     headline: "Collect EFT & PayShap with live bank matching",
     detail:
-      "Rescue Dog monitors incoming bank references and nudges overdue balances gently, automatically marking agreements paid the moment funds clear.",
+      "Tracker monitors incoming bank references and nudges overdue balances gently, automatically marking agreements paid the moment funds clear.",
     artifact: "PayShap / EFT matched · Ref SIGN-1048 · Cleared",
   },
   {
@@ -154,7 +154,7 @@ const STEPS: FlowStep[] = [
     label: "Report",
     phase: "paying",
     phaseLabel: "Paying",
-    dogName: "Rescue Dog",
+    dogName: "Tracker",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     headline: "Audit-ready revenue, renewal & compliance view",
     detail:

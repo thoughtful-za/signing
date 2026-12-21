@@ -26,7 +26,7 @@ const STAGES: StageMeta[] = [
     kicker: "01 / 06 · Digitalise & Edit",
     title: "Traditional paper wakes up into structured digital clauses",
     desc: "Start zoomed in on a classic South African agreement. Signing.co.za maps static clauses into live editable fields, smart chips, and reusable blocks.",
-    dogName: "Signing Concierge",
+    dogName: "Helper",
     dogNote: "Lifting clauses into editable fields",
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     targetProgress: 0.0,
@@ -36,10 +36,10 @@ const STAGES: StageMeta[] = [
     num: "02",
     shortLabel: "Verify",
     kicker: "02 / 06 · Verify",
-    title: "Every field and SA ID checked before a link goes out",
-    desc: "Watchdog validates required inputs, 13-digit South African ID checksums, dates, and company signing authority with instant Seal Green ticks.",
-    dogName: "Watchdog",
-    dogNote: "SA ID checksum & schema verified",
+    title: "Every field and clause checked before a link goes out",
+    desc: "Security validates required inputs, page initials, dates, signer details, and company signing authority with instant Seal Green ticks before dispatch.",
+    dogName: "Security",
+    dogNote: "Required fields & signer details verified",
     dogImg: "/toolkit/brand/dogs/dog-watchdog-inspecting-512.png",
     targetProgress: 0.24,
   },
@@ -49,8 +49,8 @@ const STAGES: StageMeta[] = [
     shortLabel: "Send",
     kicker: "03 / 06 · Send to Client",
     title: "One compact short link. Zero login friction.",
-    desc: "Rescue Dog delivers a crisp signing.co.za/s/... link over WhatsApp or email so clients fill and review live inputs from any phone or desktop.",
-    dogName: "Rescue Dog",
+    desc: "Tracker delivers a crisp signing.co.za/s/... link over WhatsApp or email so clients fill and review live inputs from any phone or desktop.",
+    dogName: "Tracker",
     dogNote: "Dispatched via short link & live sync",
     dogImg: "/toolkit/brand/dogs/dog-rescue-nudging-512.png",
     targetProgress: 0.44,
@@ -62,7 +62,7 @@ const STAGES: StageMeta[] = [
     kicker: "04 / 06 · Sign",
     title: "Initials on every page and a clean final signature",
     desc: "Capture smooth handwritten or typed initials, a crisp signature stroke, and verified SAST timestamp + IP audit metadata in seconds.",
-    dogName: "Signing Concierge",
+    dogName: "Helper",
     dogNote: "Signature stroke & SAST audit captured",
     dogImg: "/toolkit/brand/dogs/dog-concierge-celebrating-512.png",
     targetProgress: 0.64,
@@ -73,8 +73,8 @@ const STAGES: StageMeta[] = [
     shortLabel: "Seal",
     kicker: "05 / 06 · Seal",
     title: "Cryptographic AATL seal & SHA-256 fingerprint",
-    desc: "Seal Guardian locks the completed agreement with an AATL-trusted certificate and SHA-256 hash—fully tamper-evident and SA ECT Act compliant.",
-    dogName: "Seal Guardian",
+    desc: "Protector locks the completed agreement with an AATL-trusted certificate and SHA-256 hash—fully tamper-evident and SA ECT Act compliant.",
+    dogName: "Protector",
     dogNote: "AATL certificate & SHA-256 locked",
     dogImg: "/toolkit/brand/dogs/dog-guardian-verifying-512.png",
     targetProgress: 0.81,
@@ -86,7 +86,7 @@ const STAGES: StageMeta[] = [
     kicker: "06 / 06 · Complete Digital Trust",
     title: "A luminous, tamper-evident stack ready for your business",
     desc: "Zoom out to a complete archive of digitally signed, cryptographically sealed South African agreements—built for teams, APIs, and AI agents.",
-    dogName: "Seal Guardian",
+    dogName: "Protector",
     dogNote: "All packs sealed & audit-ready",
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
     targetProgress: 0.99,
@@ -399,7 +399,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <img
                             className="s3-finale-dog"
                             src="/toolkit/brand/dogs/dog-guardian-512.png"
-                            alt="Seal Guardian"
+                            alt="Protector"
                             width={84}
                             height={84}
                           />
@@ -438,7 +438,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                       </div>
                     </article>
 
-                    {/* LEAF 5 — Stage 05 Seal (Seal Guardian) */}
+                    {/* LEAF 5 — Stage 05 Seal (Protector) */}
                     <div className="s3-leaf" style={leafStyle(4, 166)}>
                       <div className="s3-face s3-face-front s3-face-digital">
                         <div className="s3-folio-head">
@@ -451,7 +451,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                             <img
                               className="s3-page-dog"
                               src="/toolkit/brand/dogs/dog-guardian-verifying-512.png"
-                              alt="Seal Guardian verifying seal"
+                              alt="Protector verifying seal"
                               width={72}
                               height={72}
                             />
@@ -487,7 +487,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                       </div>
                     </div>
 
-                    {/* LEAF 4 — Stage 04 Sign (Signing Concierge) */}
+                    {/* LEAF 4 — Stage 04 Sign (Helper) */}
                     <div className="s3-leaf" style={leafStyle(3, 168)}>
                       <div className="s3-face s3-face-front s3-face-digital">
                         <div className="s3-folio-head">
@@ -524,11 +524,11 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <img
                             className="s3-page-dog-sm"
                             src="/toolkit/brand/dogs/dog-concierge-celebrating-512.png"
-                            alt="Signing Concierge celebrating"
+                            alt="Helper celebrating"
                             width={48}
                             height={48}
                           />
-                          <span>Signing Concierge captured signature &amp; initials on all 4 pages</span>
+                          <span>Helper captured signature &amp; initials on all 4 pages</span>
                         </div>
                       </div>
                       <div className="s3-face s3-face-back">
@@ -537,7 +537,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                       </div>
                     </div>
 
-                    {/* LEAF 3 — Stage 03 Send to Client (Rescue Dog) */}
+                    {/* LEAF 3 — Stage 03 Send to Client (Tracker) */}
                     <div className="s3-leaf" style={leafStyle(2, 170)}>
                       <div className="s3-face s3-face-front s3-face-hybrid">
                         <div className="s3-folio-head">
@@ -568,11 +568,11 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <img
                             className="s3-page-dog-sm"
                             src="/toolkit/brand/dogs/dog-rescue-nudging-512.png"
-                            alt="Rescue Dog sending link"
+                            alt="Tracker sending link"
                             width={48}
                             height={48}
                           />
-                          <span>Rescue Dog synced client session · 0 logins required</span>
+                          <span>Tracker synced client session · 0 logins required</span>
                         </div>
                       </div>
                       <div className="s3-face s3-face-back">
@@ -581,20 +581,20 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                       </div>
                     </div>
 
-                    {/* LEAF 2 — Stage 02 Verify (Watchdog) */}
+                    {/* LEAF 2 — Stage 02 Verify (Security) */}
                     <div className="s3-leaf" style={leafStyle(1, 172)}>
                       <div className="s3-face s3-face-front s3-face-hybrid">
                         <div className="s3-folio-head">
                           <span className="s3-doc-ref">SCHEMA CHECK · ZA</span>
                           <span className="s3-folio-badge s3-badge-seal">02 · Verify</span>
                         </div>
-                        <h3 className="s3-page-h3">Automated Field &amp; SA ID Verification</h3>
+                        <h3 className="s3-page-h3">Automated Field &amp; Clause Verification</h3>
                         <div className="s3-verify-list">
                           <div className="s3-verify-item">
                             <span className="s3-v-tick">✓</span>
                             <div>
-                              <strong>SA ID Number Format</strong>
-                              <span>900412 5184 08 2 · Luhn checksum valid</span>
+                              <strong>Signer Details &amp; Dates</strong>
+                              <span>Full name, email &amp; effective date complete</span>
                             </div>
                           </div>
                           <div className="s3-verify-item">
@@ -616,11 +616,11 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <img
                             className="s3-page-dog-sm"
                             src="/toolkit/brand/dogs/dog-watchdog-inspecting-512.png"
-                            alt="Watchdog inspecting fields"
+                            alt="Security inspecting fields"
                             width={48}
                             height={48}
                           />
-                          <span>Watchdog cleared all 14 fields with zero warnings</span>
+                          <span>Security cleared all 14 fields with zero warnings</span>
                         </div>
                       </div>
                       <div className="s3-face s3-face-back">
@@ -641,8 +641,8 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           This Agreement is entered into between{" "}
                           <span className="s3-smart-chip">Party A · Company</span> and{" "}
                           <span className="s3-smart-chip is-accent">Party B · Full Name</span>{" "}
-                          holding South African Identity Number{" "}
-                          <span className="s3-smart-chip">SA ID · 13 digits</span>.
+                          for a contract term starting on{" "}
+                          <span className="s3-smart-chip">Effective Date</span>.
                         </p>
                         <div className="s3-paper-lines" aria-hidden="true">
                           <div className="s3-paper-line w-92" />
@@ -657,11 +657,11 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <img
                             className="s3-page-dog-sm"
                             src="/toolkit/brand/dogs/dog-concierge-512.png"
-                            alt="Signing Concierge"
+                            alt="Helper"
                             width={48}
                             height={48}
                           />
-                          <span>Signing Concierge turning static paper into live fields</span>
+                          <span>Helper turning static paper into live fields</span>
                         </div>
                       </div>
                       <div className="s3-face s3-face-back">

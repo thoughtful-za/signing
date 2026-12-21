@@ -688,12 +688,12 @@ export function SignupPage() {
                   ? "/toolkit/brand/dogs/dog-watchdog-inspecting-512.png"
                   : "/toolkit/brand/dogs/dog-concierge-512.png"
               }
-              alt={step === "verify" ? "Watchdog checking verification details" : "Signing Concierge welcoming you"}
+              alt={step === "verify" ? "Security checking verification details" : "Helper welcoming you"}
               width={156}
               height={156}
             />
           </div>
-          <p className="sh-aside-name">{step === "verify" ? "Watchdog" : "Signing Concierge"}</p>
+          <p className="sh-aside-name">{step === "verify" ? "Security" : "Helper"}</p>
           <p className="sh-aside-quote">
             {step === "verify"
               ? "“Check your email and WhatsApp number right next to each code — fix a typo or resend any time.”"
@@ -873,12 +873,12 @@ export function LoginPage() {
             <img
               className="sh-aside-dog"
               src="/toolkit/brand/dogs/dog-concierge-512.png"
-              alt="Signing Concierge"
+              alt="Helper"
               width={156}
               height={156}
             />
           </div>
-          <p className="sh-aside-name">Signing Concierge</p>
+          <p className="sh-aside-name">Helper</p>
           <p className="sh-aside-quote">
             “Good to see you back. Your templates, active signing links, and sealed PDFs are waiting inside.”
           </p>
@@ -949,12 +949,12 @@ export function VerifyGatePage() {
             <img
               className="sh-aside-dog"
               src="/toolkit/brand/dogs/dog-watchdog-inspecting-512.png"
-              alt="Watchdog checking your verification status"
+              alt="Security checking your verification status"
               width={156}
               height={156}
             />
           </div>
-          <p className="sh-aside-name">Watchdog</p>
+          <p className="sh-aside-name">Security</p>
           <p className="sh-aside-quote">
             “Your verified progress is saved automatically. Tick off whichever channel is still pending.”
           </p>
