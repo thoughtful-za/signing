@@ -25,13 +25,38 @@
 .sf-footer-logo {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   text-decoration: none;
   font-weight: 800;
   font-size: 22px;
   letter-spacing: -0.03em;
   color: var(--signing-text-primary);
 }
+.sf-footer-logo .sf-footer-lock {
+  width: auto;
+  height: 22px;
+  flex: none;
+  display: block;
+  color: #017D47;
+}
+[data-theme="dark"] .sf-footer-logo .sf-footer-lock {
+  color: #34D399;
+}
+
+.sf-footer-brand a.sf-footer-wp {
+  color: var(--signing-text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sf-footer-brand a.sf-footer-wp:hover {
+  color: var(--signing-seal-green);
+}
+[data-theme="dark"] .sf-footer-brand a.sf-footer-wp:hover {
+  color: #34D399;
+}
+
 
 .sf-footer-mark {
   display: flex;
