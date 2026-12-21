@@ -199,7 +199,7 @@
   margin: 0 auto;
   padding: 0 clamp(1.25rem, 3vw, 2.25rem);
   display: grid;
-  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
   gap: clamp(1.5rem, 3.5vw, 3.5rem);
   align-items: center;
 }
@@ -420,8 +420,8 @@
 
 .s3-book {
   position: relative;
-  width: min(410px, 84vw);
-  height: 515px;
+  width: min(372px, 82vw);
+  height: 495px;
   transform-style: preserve-3d;
   will-change: transform;
 }

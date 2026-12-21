@@ -82,7 +82,7 @@ const STAGES: StageMeta[] = [
   {
     id: 5,
     num: "06",
-    shortLabel: "Sealed Stack",
+    shortLabel: "Sealed",
     kicker: "06 / 06 · Complete Digital Trust",
     title: "A luminous, tamper-evident stack ready for your business",
     desc: "Zoom out to a complete archive of digitally signed, cryptographically sealed South African agreements—built for teams, APIs, and AI agents.",
@@ -191,7 +191,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
   // Book camera transform: opens zoomed-in, shifts right slightly when pages flip left, zooms out for finale
   const anyFlipped = smoothstep(0.06, 0.28, effectiveP);
   const bookScale = reducedMotion ? (activeStage === 5 ? 0.88 : 1.0) : 1.08 - zoomOut * 0.2;
-  const bookShiftX = (anyFlipped * (1 - zoomOut * 0.45)) * 56;
+  const bookShiftX = anyFlipped * 138;
   const bookRotX = 7 + zoomOut * 8;
   const bookRotY = -6 - zoomOut * 7;
 
@@ -220,9 +220,11 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
     const angle = -f * maxAngle;
     const zIndex = f < 0.5 ? 10 - idx : 1 + idx;
     const liftZ = Math.sin(f * Math.PI) * 18 + (5 - idx) * 1.4;
+    const backFade = f > 0.72 ? 1 - ((f - 0.72) / 0.28) * 0.52 : 1;
     return {
       transform: "translateZ(" + liftZ.toFixed(1) + "px) rotateY(" + angle.toFixed(2) + "deg)",
       zIndex,
+      opacity: Number(backFade.toFixed(3)),
     };
   }
 
