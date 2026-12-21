@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-ZA" data-theme="light">
+<html lang="en-ZA" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -20,7 +20,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <title>Signing.co.za — Electronic signing for South African businesses</title>
     <script>
-      (function(){try{var t=localStorage.getItem('signing-toolkit-theme');if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+      /* Signing.co.za is dark-only (Eric 2026-12-22): ignore any saved light theme. */
+      (function(){document.documentElement.setAttribute('data-theme','dark');try{localStorage.removeItem('signing-toolkit-theme');}catch(e){}})();
     </script>
   </head>
   <body>

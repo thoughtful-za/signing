@@ -191,7 +191,8 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
   // Book camera transform: opens zoomed-in, shifts right slightly when pages flip left, zooms out for finale
   const anyFlipped = smoothstep(0.06, 0.28, effectiveP);
   const bookScale = reducedMotion ? (activeStage === 5 ? 0.88 : 1.0) : 1.08 - zoomOut * 0.2;
-  const bookShiftX = anyFlipped * 138;
+  // Dark-only: turned sheets are white paper, so shift the open spread further right to keep the light left-column copy readable
+  const bookShiftX = anyFlipped * 215;
   const bookRotX = 7 + zoomOut * 8;
   const bookRotY = -6 - zoomOut * 7;
 

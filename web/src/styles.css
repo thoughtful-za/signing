@@ -119,3 +119,57 @@ textarea { min-height: 120px; }
 .badge { display: inline-block; background: #e8f6ee; color: var(--green); border-radius: 999px; padding: 2px 8px; font-size: 13px; font-weight: 700; }
 .alert { background: #fff7e6; border: 1px solid #f0c36d; border-radius: 10px; padding: 12px; margin: 0 0 12px; }
 .canvas { border: 1px dashed var(--line); border-radius: 10px; width: 100%; height: 160px; background: #fff; touch-action: none; }
+
+/* ===== Dark-only app shell (Eric 2026-12-22) =====
+   Dashboard, business/template/package workspace, sessions, security and the public
+   signing view use the dark UI chrome. Document / A4 paper surfaces (.paper) and the
+   signature pad (.canvas) stay Pure Paper #FFFFFF with dark ink. */
+:root {
+  color-scheme: dark;
+  --ink: #e2e8f0;
+  --muted: #94a3b8;
+  --line: #233a59;
+  --bg: #0b1523;
+  --card: #112034;
+  --danger: #fca5a5;
+  color: var(--ink);
+}
+body { background: var(--bg); color: var(--ink); }
+a { color: #34d399; }
+.topbar { background: #0b1523; border-bottom: 1px solid #233a59; }
+.card {
+  background: var(--card);
+  border-color: var(--line);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+h1, h2, h3 { color: #f8fafc; }
+input, select, textarea {
+  background: #0b1523;
+  color: #f8fafc;
+  border-color: #33507a;
+}
+input::placeholder, textarea::placeholder { color: #64748b; }
+.btn.ghost { background: #192b44; color: #f8fafc; border: 1px solid #33507a; }
+.btn.secondary { background: #192b44; }
+.sidepanel { background: #112034; border-color: var(--line); }
+.alert { background: #2e2208; border-color: #6b4e10; color: #fbbf24; }
+.badge { background: #0b2e22; color: #34d399; }
+.table th, .table td { border-bottom-color: var(--line); }
+fieldset { border: 1px solid var(--line); border-radius: 10px; }
+
+/* Document / A4 paper: always white with dark ink, framed by the dark shell */
+.paper {
+  background: #ffffff;
+  color: #1e293b;
+  border-color: #cbd5e1;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+}
+.paper h1, .paper h2, .paper h3 { color: #112034; }
+.paper .muted { color: #475569; }
+.paper label { color: #112034; }
+.paper input, .paper select, .paper textarea {
+  background: #ffffff;
+  color: #112034;
+  border-color: #cbd5e1;
+}
+.canvas { background: #ffffff; border-color: #cbd5e1; }

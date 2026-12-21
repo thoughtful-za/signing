@@ -75,9 +75,9 @@
   display: block;
 }
 
-.sf-footer .sf-logo-dark { display: none; }
-[data-theme="dark"] .sf-footer .sf-logo-light { display: none; }
-[data-theme="dark"] .sf-footer .sf-logo-dark { display: block; }
+/* Dark-only: always show the Inverted White icon in the footer. */
+.sf-footer .sf-logo-light { display: none; }
+.sf-footer .sf-logo-dark { display: block; }
 
 .sf-footer-brand p {
   margin: 14px 0 0;

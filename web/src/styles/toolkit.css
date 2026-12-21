@@ -89,6 +89,45 @@
   --sh-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
 }
 
+/* Dark-only (Eric 2026-12-22): the dark palette is the default on :root, whatever data-theme says. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --signing-bg-canvas: #0B1523;
+  --signing-bg-surface: #112034;
+  --signing-bg-elevated: #192B44;
+  --signing-bg-subtle: #192B44;
+  --signing-border: #233A59;
+  --signing-border-hairline: #233A59;
+  --signing-border-strong: #33507A;
+  --signing-text-primary: #F8FAFC;
+  --signing-text-secondary: #CBD5E1;
+  --signing-text-muted: #94A3B8;
+  --signing-seal-green-dark: #10B981;
+  --signing-seal-green-soft: #0B2E22;
+  --signing-seal-green-border: #17603F;
+  --signing-status-signed-fg: #34D399;
+  --signing-status-signed-bg: #0B2E22;
+  --signing-status-signed-border: #17603F;
+  --signing-status-pending-fg: #FBBF24;
+  --signing-status-pending-bg: #2E2208;
+  --signing-status-pending-border: #6B4E10;
+  --signing-status-expired-fg: #FCA5A5;
+  --signing-status-expired-bg: #331414;
+  --signing-status-expired-border: #7F1D1D;
+  --signing-status-draft-fg: #93C5FD;
+  --signing-status-draft-bg: #10243F;
+  --signing-status-draft-border: #1E3F73;
+  --signing-action-primary-bg: #017D47;
+  --signing-action-primary-bg-hover: #01663A;
+  --signing-action-primary-fg: #FFFFFF;
+  --signing-focus-ring: #10B981;
+  --sh-header-bg: rgba(11, 21, 35, 0.86);
+  --sh-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --sh-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --sh-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
 /* Brand Header (shared across Home, Login, Signup, Verify) */
 .sh-surface {
   font-family: var(--sh-font-sans);
@@ -112,7 +151,6 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  overflow: visible;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   background: var(--sh-header-bg);
@@ -123,8 +161,7 @@
   max-width: 1280px;
   margin: 0 auto;
   padding: 0 24px;
-  min-height: 66px;
-  overflow: visible;
+  min-height: 76px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -143,24 +180,15 @@
   flex-shrink: 0;
 }
 
-/* Header logo icon: enlarged so the bottom ~1/3 pops out below the top bar (Eric 2026-12-22) */
 .sh-brand-icon {
-  width: 80px;
-  height: 80px;
+  width: 52px;
+  height: 52px;
   display: block;
-  position: relative;
-  z-index: 60;
-  margin: -7px 0;
-  transform: translateY(15px);
-  filter: drop-shadow(0 6px 14px rgba(17, 32, 52, 0.22));
-}
-[data-theme="dark"] .sh-brand-icon {
-  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.45));
 }
 
-.sh-logo-dark { display: none; }
-[data-theme="dark"] .sh-logo-light { display: none; }
-[data-theme="dark"] .sh-logo-dark { display: block; }
+/* Dark-only: always show the Inverted White icon in the header. */
+.sh-logo-light { display: none; }
+.sh-logo-dark { display: block; }
 
 .sh-brand-tld {
   color: var(--signing-seal-green);
@@ -198,27 +226,6 @@
   flex-shrink: 0;
 }
 
-.sh-theme-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 12px;
-  border-radius: 9px;
-  border: 1px solid var(--signing-border-strong);
-  background: var(--signing-bg-surface);
-  color: var(--signing-text-primary);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.sh-theme-btn:hover {
-  background: var(--signing-bg-subtle);
-}
-
 /* Toolkit Buttons */
 .sh-btn {
   display: inline-flex;
@@ -237,8 +244,7 @@
   white-space: nowrap;
 }
 
-.sh-btn:focus-visible,
-.sh-theme-btn:focus-visible {
+.sh-btn:focus-visible {
   outline: 2px solid var(--signing-focus-ring);
   outline-offset: 2px;
 }
@@ -300,34 +306,17 @@
   }
   .sh-header-inner {
     padding: 0 16px;
-    min-height: 60px;
+    min-height: 64px;
   }
   .sh-brand-icon {
-    width: 68px;
-    height: 68px;
-    margin: -4px 0;
-    transform: translateY(13px);
+    width: 40px;
+    height: 40px;
   }
   .sh-brand {
     font-size: 19px;
   }
-  .sh-theme-label {
-    display: none;
-  }
   .sh-btn {
     padding: 0 12px;
     font-size: 13px;
-  }
-}
-
-@media (max-width: 640px) {
-  .sh-header-inner {
-    min-height: 56px;
-  }
-  .sh-brand-icon {
-    width: 58px;
-    height: 58px;
-    margin: -1px 0;
-    transform: translateY(15px);
   }
 }

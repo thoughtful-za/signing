@@ -1137,3 +1137,39 @@
     animation: none;
   }
 }
+
+/* ===== Dark-only (Eric 2026-12-22): the 3D flipping-book A4 sheets are printed-paper white ===== */
+.s3-face-front.s3-face-paper,
+.s3-face-front.s3-face-hybrid,
+.s3-face-front.s3-face-digital {
+  background: #ffffff;
+  color: #112034;
+  border-color: rgba(203, 213, 225, 0.9);
+  box-shadow:
+    0 22px 48px rgba(0, 0, 0, 0.5),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.s3-face-front.s3-face-digital {
+  border-color: rgba(1, 125, 71, 0.32);
+}
+/* Paper edges of the stack stay paper-white */
+.s3-stack-edge,
+[data-theme="dark"] .s3-stack-edge {
+  background: linear-gradient(180deg, #ffffff 0%, #e9eef4 100%);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+/* Back of a turned sheet is still paper: keep it white-paper toned on the dark backdrop */
+.s3-face-back,
+[data-theme="dark"] .s3-face-back {
+  background: linear-gradient(135deg, #ffffff 0%, #eef2f7 100%);
+  border-color: rgba(203, 213, 225, 0.9);
+}
+.s3-back-pattern,
+[data-theme="dark"] .s3-back-pattern {
+  border-color: rgba(17, 32, 52, 0.14);
+}
+.s3-back-stamp,
+[data-theme="dark"] .s3-back-stamp {
+  color: rgba(17, 32, 52, 0.42);
+  border-color: rgba(17, 32, 52, 0.2);
+}

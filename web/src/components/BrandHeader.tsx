@@ -1,32 +1,4 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-
-export type SigningTheme = "light" | "dark";
-
-export function useSigningTheme(): [SigningTheme, () => void] {
-  const [theme, setTheme] = useState<SigningTheme>(() => {
-    if (typeof document !== "undefined") {
-      const attr = document.documentElement.getAttribute("data-theme");
-      if (attr === "dark" || attr === "light") return attr;
-    }
-    return "light";
-  });
-
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    try {
-      localStorage.setItem("signing-toolkit-theme", theme);
-    } catch {
-      // ignore storage errors
-    }
-  }, [theme]);
-
-  function toggle() {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
-  }
-
-  return [theme, toggle];
-}
 
 export function BrandHeader({
   user,
@@ -35,8 +7,6 @@ export function BrandHeader({
   user?: { id: string; fullName?: string } | null;
   isHome?: boolean;
 }) {
-  const [theme, toggleTheme] = useSigningTheme();
-
   return (
     <header className="sh-header">
       <div className="sh-header-inner">
@@ -72,17 +42,6 @@ export function BrandHeader({
         </nav>
 
         <div className="sh-header-actions">
-          <button
-            type="button"
-            className="sh-theme-btn"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          >
-            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
-            <span className="sh-theme-label">{theme === "dark" ? "Light" : "Dark"}</span>
-          </button>
-
           {user ? (
             <Link className="sh-btn sh-btn-seal" to="/app">
               Open Workspace
