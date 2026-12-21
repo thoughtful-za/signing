@@ -1,0 +1,1089 @@
+/* signing.co.za Homepage — 5-Stage Scroll-Assembled Layered Document */
+.sh-home {
+  overflow-x: clip;
+}
+
+/* ===== Pinned 5-Stage Scroll Track ===== */
+.sh-track {
+  position: relative;
+  height: 420svh;
+}
+
+.sh-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 640px;
+  overflow: clip;
+  display: flex;
+  align-items: center;
+}
+
+/* Layer 0: Architectural Desk & Ambient Glow (oversized bleed for safe parallax) */
+.sh-layer-bg {
+  position: absolute;
+  inset: -7%;
+  pointer-events: none;
+  will-change: transform;
+  background-color: var(--signing-bg-canvas);
+  background-image:
+    radial-gradient(circle at 72% 38%, rgba(1, 125, 71, 0.10), transparent 44%),
+    radial-gradient(circle at 20% 72%, rgba(17, 32, 52, 0.08), transparent 48%),
+    radial-gradient(rgba(17, 32, 52, 0.11) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 26px 26px;
+}
+
+[data-theme="dark"] .sh-layer-bg {
+  background-image:
+    radial-gradient(circle at 72% 38%, rgba(16, 185, 129, 0.15), transparent 46%),
+    radial-gradient(circle at 20% 72%, rgba(30, 58, 95, 0.35), transparent 52%),
+    radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+}
+
+.sh-stage-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 78px 24px 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  align-items: center;
+  gap: 44px;
+}
+
+/* ===== Left Column: Narrative + 5-Stage Progress Rail ===== */
+.sh-narrative {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sh-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--signing-status-signed-fg);
+  background: var(--signing-status-signed-bg);
+  border: 1px solid var(--signing-status-signed-border);
+}
+
+.sh-eyebrow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--signing-seal-green);
+}
+[data-theme="dark"] .sh-eyebrow-dot {
+  background: #34D399;
+}
+
+.sh-h1 {
+  margin: 0;
+  font-size: clamp(32px, 3.6vw, 48px);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: var(--signing-text-primary);
+}
+
+.sh-h1-accent {
+  color: var(--signing-seal-green);
+}
+[data-theme="dark"] .sh-h1-accent {
+  color: #34D399;
+}
+
+/* Progress Rail */
+.sh-rail-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sh-rail-bar {
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--signing-border);
+  overflow: hidden;
+}
+
+.sh-rail-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--signing-seal-green);
+  transform-origin: left center;
+  will-change: transform;
+}
+[data-theme="dark"] .sh-rail-fill {
+  background: #10B981;
+}
+
+.sh-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sh-rail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--signing-border);
+  background: var(--signing-bg-surface);
+  color: var(--signing-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.sh-rail-btn:hover {
+  color: var(--signing-text-primary);
+  border-color: var(--signing-border-strong);
+}
+
+.sh-rail-btn.is-done {
+  color: var(--signing-status-signed-fg);
+  border-color: var(--signing-status-signed-border);
+  background: var(--signing-status-signed-bg);
+}
+
+.sh-rail-btn.is-active {
+  background: var(--signing-ink-navy);
+  border-color: var(--signing-ink-navy);
+  color: #FFFFFF;
+}
+[data-theme="dark"] .sh-rail-btn.is-active {
+  background: var(--signing-seal-green);
+  border-color: var(--signing-seal-green);
+  color: #FFFFFF;
+}
+
+.sh-rail-num {
+  font-family: var(--sh-font-mono);
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+/* Active Stage Callout */
+.sh-stage-card {
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--signing-bg-surface);
+  border: 1px solid var(--signing-border);
+  box-shadow: var(--sh-shadow-sm);
+}
+
+.sh-stage-kicker {
+  font-family: var(--sh-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--signing-seal-green);
+  margin: 0 0 4px;
+}
+[data-theme="dark"] .sh-stage-kicker {
+  color: #34D399;
+}
+
+.sh-stage-title {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--signing-text-primary);
+}
+
+.sh-stage-desc {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--signing-text-secondary);
+}
+
+.sh-hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sh-scroll-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--signing-text-muted);
+  transition: opacity 0.25s ease;
+}
+
+/* ===== Right Column: 5-Layer Physical Document Stack ===== */
+.sh-doc-viewport {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1200px;
+  min-height: 540px;
+}
+
+.sh-doc-stack {
+  position: relative;
+  width: min(100%, 580px);
+  transform-style: preserve-3d;
+}
+
+.sh-paper-shadow {
+  position: absolute;
+  inset: 14px 10px -10px;
+  border-radius: 16px;
+  background: rgba(11, 21, 35, 0.16);
+  filter: blur(26px);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+[data-theme="dark"] .sh-paper-shadow {
+  background: rgba(0, 0, 0, 0.58);
+}
+
+/* Shared A4-like Paper Grid Skeleton across all 5 independent layers */
+.sh-layer {
+  will-change: transform, opacity;
+}
+
+.sh-layer-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sh-doc-frame {
+  padding: 24px 26px 22px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #112034;
+}
+
+/* Layer 1: Tactile White Draft Paper */
+.sh-layer-draft {
+  position: relative;
+  z-index: 1;
+}
+
+.sh-paper {
+  background: #FFFFFF;
+  border: 1px solid #DCE4EE;
+  box-shadow: 0 10px 30px rgba(17, 32, 52, 0.08);
+}
+[data-theme="dark"] .sh-paper {
+  border-color: #2B4363;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+}
+
+.sh-doc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.sh-doc-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sh-doc-mark {
+  width: 26px;
+  height: auto;
+  display: block;
+}
+
+.sh-doc-org {
+  font-size: 13px;
+  font-weight: 800;
+  color: #112034;
+  line-height: 1.2;
+}
+
+.sh-doc-ref {
+  font-family: var(--sh-font-mono);
+  font-size: 11px;
+  color: #64748B;
+}
+
+.sh-doc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--sh-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.sh-doc-status.st-blocks {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #334155;
+}
+
+.sh-doc-status.st-fill {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #B45309;
+}
+
+.sh-doc-status.st-sign,
+.sh-doc-status.st-seal {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #017D47;
+}
+
+.sh-doc-title-block h2 {
+  margin: 0 0 3px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #112034;
+}
+
+.sh-doc-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.sh-doc-clauses {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #334155;
+}
+
+.sh-doc-clauses p {
+  margin: 0;
+}
+
+.sh-doc-clauses strong {
+  color: #112034;
+}
+
+/* Slot Grids (shared geometry across Layers 1, 2, 3, 4) */
+.sh-slot-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.sh-slot-draft {
+  height: 52px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #EDF2F7;
+  background: #F8FAFC;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.sh-slot-draft-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94A3B8;
+}
+
+.sh-slot-draft-line {
+  height: 2px;
+  width: 72%;
+  border-radius: 2px;
+  background: #E2E8F0;
+}
+
+.sh-sig-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sh-sig-draft {
+  height: 76px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #EDF2F7;
+  background: #F8FAFC;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.sh-doc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid #E2E8F0;
+  font-family: var(--sh-font-mono);
+  font-size: 10.5px;
+  color: #64748B;
+}
+
+/* Ghost spacers for overlay layers so coordinates match pixel-for-pixel */
+.sh-ghost {
+  visibility: hidden;
+  user-select: none;
+}
+
+/* Layer 2: Floating Fillable Field Blocks */
+.sh-layer-blocks {
+  z-index: 2;
+}
+
+.sh-block-slot {
+  height: 52px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1.5px dashed #017D47;
+  background: rgba(236, 253, 245, 0.72);
+  box-shadow: 0 8px 20px rgba(1, 125, 71, 0.14);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: border-style 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sh-block-slot.is-locked {
+  border-style: solid;
+  border-color: #CBD5E1;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: none;
+}
+
+.sh-block-tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #017D47;
+}
+
+.sh-block-slot.is-locked .sh-block-tag {
+  color: #64748B;
+}
+
+.sh-block-pill {
+  font-family: var(--sh-font-mono);
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #D1FAE5;
+  color: #01663A;
+}
+
+.sh-block-sig {
+  height: 76px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1.5px dashed #112034;
+  background: rgba(241, 245, 249, 0.82);
+  box-shadow: 0 8px 20px rgba(17, 32, 52, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: border-style 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sh-block-sig.is-locked {
+  border-style: solid;
+  border-color: #A7F3D0;
+  background: rgba(236, 253, 245, 0.36);
+  box-shadow: none;
+}
+
+.sh-block-sig .sh-block-tag {
+  color: #112034;
+}
+
+/* Layer 3: Realistic Data Fill */
+.sh-layer-fill {
+  z-index: 3;
+}
+
+.sh-fill-slot {
+  height: 52px;
+  padding: 22px 10px 6px;
+  display: flex;
+  align-items: flex-end;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #112034;
+  letter-spacing: -0.01em;
+}
+
+.sh-fill-mono {
+  font-family: var(--sh-font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Layer 4: Ink & Signature SVG Strokes */
+.sh-layer-sign {
+  z-index: 4;
+}
+
+.sh-sign-box {
+  height: 76px;
+  padding: 22px 10px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+}
+
+.sh-sig-svg {
+  width: 100%;
+  height: 44px;
+  overflow: visible;
+}
+
+.sh-sig-meta {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  font-family: var(--sh-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #017D47;
+}
+
+/* Layer 5: Cryptographic Seal & Audit Strip */
+.sh-layer-seal {
+  z-index: 5;
+}
+
+.sh-seal-badge {
+  position: absolute;
+  top: 72px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: #017D47;
+  color: #FFFFFF;
+  border: 2px solid #A7F3D0;
+  box-shadow: 0 14px 32px rgba(1, 125, 71, 0.34);
+}
+
+.sh-seal-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.sh-seal-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+
+.sh-seal-hash {
+  font-family: var(--sh-font-mono);
+  font-size: 10px;
+  color: #D1FAE5;
+  margin-top: 2px;
+}
+
+.sh-audit-strip {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #112034;
+  color: #E2E8F0;
+  font-family: var(--sh-font-mono);
+  font-size: 10.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-shadow: 0 8px 20px rgba(11, 21, 35, 0.25);
+}
+
+.sh-audit-ok {
+  color: #34D399;
+  font-weight: 700;
+}
+
+/* Foreground Dog Parallax Callouts (Stages 3, 4, 5) */
+.sh-dog-float {
+  position: absolute;
+  left: -38px;
+  bottom: -24px;
+  z-index: 8;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.sh-dog-float-img {
+  width: 104px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 18px rgba(11, 21, 35, 0.22));
+  flex-shrink: 0;
+}
+
+.sh-dog-bubble {
+  max-width: 256px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: var(--signing-bg-surface);
+  border: 1px solid var(--signing-border-strong);
+  box-shadow: var(--sh-shadow-md);
+  margin-bottom: 12px;
+}
+
+.sh-dog-name {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--signing-seal-green);
+  margin-bottom: 2px;
+}
+[data-theme="dark"] .sh-dog-name {
+  color: #34D399;
+}
+
+.sh-dog-quote {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--signing-text-primary);
+}
+
+/* ===== Below-the-Fold Sections ===== */
+.sh-section {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 84px 24px;
+}
+
+.sh-section-head {
+  max-width: 680px;
+  margin-bottom: 36px;
+}
+
+.sh-section-kicker {
+  font-family: var(--sh-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--signing-seal-green);
+  margin: 0 0 8px;
+}
+[data-theme="dark"] .sh-section-kicker {
+  color: #34D399;
+}
+
+.sh-section-title {
+  margin: 0 0 10px;
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--signing-text-primary);
+}
+
+.sh-section-sub {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--signing-text-secondary);
+}
+
+/* Four Quiet Helpers */
+.sh-dogs-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.sh-dog-card {
+  background: var(--signing-bg-surface);
+  border: 1px solid var(--signing-border);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--sh-shadow-sm);
+}
+
+.sh-dog-stage {
+  border-radius: 12px;
+  background: var(--signing-bg-subtle);
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sh-dog-card-img {
+  width: 148px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  display: block;
+}
+
+.sh-dog-role {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--signing-text-primary);
+  margin: 0;
+}
+
+.sh-dog-breed {
+  font-family: var(--sh-font-mono);
+  font-size: 11.5px;
+  color: var(--signing-text-muted);
+  margin: -6px 0 0;
+}
+
+.sh-dog-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--signing-text-secondary);
+}
+
+/* Built for South African Trust */
+.sh-trust-band {
+  border-top: 1px solid var(--signing-border);
+  border-bottom: 1px solid var(--signing-border);
+  background: var(--signing-bg-surface);
+}
+
+.sh-trust-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.sh-trust-card {
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--signing-bg-canvas);
+  border: 1px solid var(--signing-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sh-trust-num {
+  font-family: var(--sh-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--signing-seal-green);
+}
+[data-theme="dark"] .sh-trust-num {
+  color: #34D399;
+}
+
+.sh-trust-card h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--signing-text-primary);
+}
+
+.sh-trust-card p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.58;
+  color: var(--signing-text-secondary);
+}
+
+.sh-trust-links {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sh-chip-link {
+  font-family: var(--sh-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--signing-border-strong);
+  background: var(--signing-bg-surface);
+  color: var(--signing-text-primary);
+}
+
+.sh-chip-link:hover {
+  border-color: var(--signing-seal-green);
+  color: var(--signing-seal-green);
+}
+[data-theme="dark"] .sh-chip-link:hover {
+  border-color: #34D399;
+  color: #34D399;
+}
+
+/* CTA Panel */
+.sh-cta-box {
+  border-radius: 20px;
+  padding: 40px 36px;
+  background: #112034;
+  color: #F8FAFC;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.sh-cta-box h2 {
+  margin: 0 0 8px;
+  font-size: clamp(24px, 2.5vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #FFFFFF;
+}
+
+.sh-cta-box p {
+  margin: 0;
+  font-size: 15.5px;
+  color: #CBD5E1;
+  max-width: 560px;
+}
+
+.sh-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sh-btn-on-dark {
+  background: rgba(255, 255, 255, 0.10);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.sh-btn-on-dark:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Footer */
+.sh-footer {
+  border-top: 1px solid var(--signing-border);
+  background: var(--signing-bg-surface);
+}
+
+.sh-footer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.sh-footer-meta {
+  font-size: 13.5px;
+  color: var(--signing-text-secondary);
+}
+
+.sh-footer-meta a {
+  color: var(--signing-seal-green);
+  font-weight: 600;
+  text-decoration: none;
+}
+[data-theme="dark"] .sh-footer-meta a {
+  color: #34D399;
+}
+
+.sh-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--signing-text-secondary);
+}
+
+.sh-footer-links a {
+  text-decoration: none;
+}
+.sh-footer-links a:hover {
+  color: var(--signing-text-primary);
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 1060px) {
+  .sh-stage-inner {
+    grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+    gap: 28px;
+  }
+  .sh-dogs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .sh-track {
+    height: 340svh;
+  }
+  .sh-stage {
+    height: 100svh;
+    min-height: 620px;
+    align-items: flex-start;
+  }
+  .sh-stage-inner {
+    grid-template-columns: 1fr;
+    padding: 72px 16px 20px;
+    gap: 14px;
+  }
+  .sh-h1 {
+    font-size: 28px;
+  }
+  .sh-stage-card {
+    padding: 12px 14px;
+  }
+  .sh-stage-title {
+    font-size: 16px;
+  }
+  .sh-stage-desc {
+    font-size: 13.5px;
+  }
+  .sh-hero-cta {
+    display: none;
+  }
+  .sh-doc-viewport {
+    min-height: auto;
+  }
+  .sh-doc-frame {
+    padding: 16px 16px 16px;
+    gap: 10px;
+  }
+  .sh-doc-clauses {
+    display: none;
+  }
+  .sh-slot-grid {
+    gap: 8px;
+  }
+  .sh-slot-draft,
+  .sh-block-slot,
+  .sh-fill-slot {
+    height: 46px;
+  }
+  .sh-sig-row {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+  .sh-sig-draft,
+  .sh-block-sig,
+  .sh-sign-box {
+    height: 66px;
+  }
+  .sh-seal-badge {
+    top: 56px;
+    right: 12px;
+    padding: 6px 9px;
+  }
+  .sh-dog-float {
+    left: 6px;
+    bottom: -14px;
+  }
+  .sh-dog-float-img {
+    width: 72px;
+  }
+  .sh-dog-bubble {
+    max-width: 215px;
+    padding: 8px 10px;
+  }
+  .sh-trust-grid {
+    grid-template-columns: 1fr;
+  }
+  .sh-section {
+    padding: 56px 16px;
+  }
+  .sh-cta-box {
+    padding: 28px 22px;
+  }
+}
+
+@media (max-width: 560px) {
+  .sh-dogs-grid {
+    grid-template-columns: 1fr;
+  }
+  .sh-audit-strip {
+    font-size: 9.5px;
+  }
+}
+
+/* ===== Reduced Motion Fallback ===== */
+@media (prefers-reduced-motion: reduce) {
+  .sh-track {
+    height: auto;
+  }
+  .sh-stage {
+    position: relative;
+    height: auto;
+    min-height: 0;
+  }
+  .sh-stage-inner {
+    padding-top: 40px;
+    padding-bottom: 56px;
+  }
+  .sh-scroll-cue {
+    display: none;
+  }
+}

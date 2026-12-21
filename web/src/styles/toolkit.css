@@ -1,0 +1,297 @@
+/* signing.co.za UI Toolkit Design Tokens & Shared Chrome */
+:root {
+  color-scheme: light;
+  --signing-ink-navy: #112034;
+  --signing-ink-navy-deep: #0B1523;
+  --signing-ink-navy-hover: #1C324E;
+  --signing-ink-navy-muted: #334B68;
+  --signing-seal-green: #017D47;
+  --signing-seal-green-hover: #01663A;
+  --signing-seal-green-bright: #10B981;
+  --signing-seal-green-soft: #ECFDF5;
+  --signing-seal-green-border: #A7F3D0;
+  --signing-paper-white: #FFFFFF;
+  --signing-paper-tint: #F8FAFC;
+  --signing-paper-subtle: #F1F5F9;
+  --signing-border-hairline: #E2E8F0;
+  --signing-border-strong: #CBD5E1;
+  --signing-text-primary: #112034;
+  --signing-text-secondary: #475569;
+  --signing-text-muted: #64748B;
+  --signing-status-signed-fg: #017D47;
+  --signing-status-signed-bg: #ECFDF5;
+  --signing-status-signed-border: #A7F3D0;
+  --signing-status-pending-fg: #B45309;
+  --signing-status-pending-bg: #FFFBEB;
+  --signing-status-pending-border: #FDE68A;
+  --signing-status-expired-fg: #B91C1C;
+  --signing-status-expired-bg: #FEF2F2;
+  --signing-status-expired-border: #FECACA;
+  --signing-status-draft-fg: #1D4ED8;
+  --signing-status-draft-bg: #EFF6FF;
+  --signing-status-draft-border: #BFDBFE;
+
+  --signing-bg-canvas: var(--signing-paper-tint);
+  --signing-bg-surface: var(--signing-paper-white);
+  --signing-bg-subtle: var(--signing-paper-subtle);
+  --signing-bg-elevated: var(--signing-paper-white);
+  --signing-border: var(--signing-border-hairline);
+  --signing-action-primary-bg: var(--signing-ink-navy);
+  --signing-action-primary-bg-hover: var(--signing-ink-navy-hover);
+  --signing-action-primary-fg: var(--signing-paper-white);
+  --signing-action-seal-bg: var(--signing-seal-green);
+  --signing-action-seal-bg-hover: var(--signing-seal-green-hover);
+  --signing-action-seal-fg: var(--signing-paper-white);
+  --signing-focus-ring: var(--signing-seal-green);
+
+  --sh-font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sh-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sh-header-bg: rgba(255, 255, 255, 0.86);
+  --sh-shadow-sm: 0 1px 2px rgba(17, 32, 52, 0.05);
+  --sh-shadow-md: 0 8px 24px rgba(17, 32, 52, 0.08);
+  --sh-shadow-lg: 0 20px 50px rgba(17, 32, 52, 0.14);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --signing-bg-canvas: #0B1523;
+  --signing-bg-surface: #112034;
+  --signing-bg-elevated: #192B44;
+  --signing-bg-subtle: #192B44;
+  --signing-border: #233A59;
+  --signing-border-hairline: #233A59;
+  --signing-border-strong: #33507A;
+  --signing-text-primary: #F8FAFC;
+  --signing-text-secondary: #CBD5E1;
+  --signing-text-muted: #94A3B8;
+  --signing-seal-green-dark: #10B981;
+  --signing-seal-green-soft: #0B2E22;
+  --signing-seal-green-border: #17603F;
+  --signing-status-signed-fg: #34D399;
+  --signing-status-signed-bg: #0B2E22;
+  --signing-status-signed-border: #17603F;
+  --signing-status-pending-fg: #FBBF24;
+  --signing-status-pending-bg: #2E2208;
+  --signing-status-pending-border: #6B4E10;
+  --signing-status-expired-fg: #FCA5A5;
+  --signing-status-expired-bg: #331414;
+  --signing-status-expired-border: #7F1D1D;
+  --signing-status-draft-fg: #93C5FD;
+  --signing-status-draft-bg: #10243F;
+  --signing-status-draft-border: #1E3F73;
+  --signing-action-primary-bg: #017D47;
+  --signing-action-primary-bg-hover: #01663A;
+  --signing-action-primary-fg: #FFFFFF;
+  --signing-focus-ring: #10B981;
+  --sh-header-bg: rgba(11, 21, 35, 0.86);
+  --sh-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --sh-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --sh-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* Brand Header (shared across Home, Login, Signup, Verify) */
+.sh-surface {
+  font-family: var(--sh-font-sans);
+  color: var(--signing-text-primary);
+  background: var(--signing-bg-canvas);
+  min-height: 100svh;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.sh-surface a {
+  color: inherit;
+}
+
+.sh-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  background: var(--sh-header-bg);
+  border-bottom: 1px solid var(--signing-border);
+}
+
+.sh-header-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sh-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+  color: var(--signing-text-primary);
+  flex-shrink: 0;
+}
+
+.sh-brand-icon {
+  width: 34px;
+  height: 34px;
+  height: auto;
+  display: block;
+}
+
+.sh-logo-dark { display: none; }
+[data-theme="dark"] .sh-logo-light { display: none; }
+[data-theme="dark"] .sh-logo-dark { display: block; }
+
+.sh-brand-tld {
+  color: var(--signing-seal-green);
+}
+[data-theme="dark"] .sh-brand-tld {
+  color: #34D399;
+}
+
+.sh-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sh-nav a {
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--signing-text-secondary);
+  padding: 8px 12px;
+  border-radius: 8px;
+  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.sh-nav a:hover {
+  color: var(--signing-text-primary);
+  background: var(--signing-bg-subtle);
+}
+
+.sh-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.sh-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--signing-border-strong);
+  background: var(--signing-bg-surface);
+  color: var(--signing-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sh-theme-btn:hover {
+  background: var(--signing-bg-subtle);
+}
+
+/* Toolkit Buttons */
+.sh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.sh-btn:focus-visible,
+.sh-theme-btn:focus-visible {
+  outline: 2px solid var(--signing-focus-ring);
+  outline-offset: 2px;
+}
+
+.sh-btn-primary {
+  background: var(--signing-action-primary-bg);
+  color: var(--signing-action-primary-fg);
+}
+.sh-btn-primary:hover {
+  background: var(--signing-action-primary-bg-hover);
+}
+
+.sh-btn-seal {
+  background: var(--signing-seal-green);
+  color: #FFFFFF;
+}
+.sh-btn-seal:hover {
+  background: var(--signing-seal-green-hover);
+}
+
+.sh-btn-outline {
+  background: var(--signing-bg-surface);
+  color: var(--signing-text-primary);
+  border-color: var(--signing-border-strong);
+}
+.sh-btn-outline:hover {
+  background: var(--signing-bg-subtle);
+}
+
+.sh-btn-ghost {
+  background: transparent;
+  color: var(--signing-text-secondary);
+}
+.sh-btn-ghost:hover {
+  background: var(--signing-bg-subtle);
+  color: var(--signing-text-primary);
+}
+
+.sh-btn-sm {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.sh-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sh-mono {
+  font-family: var(--sh-font-mono);
+  font-variant-ligatures: none;
+}
+
+@media (max-width: 960px) {
+  .sh-nav {
+    display: none;
+  }
+  .sh-header-inner {
+    padding: 0 16px;
+    height: 62px;
+  }
+  .sh-theme-label {
+    display: none;
+  }
+  .sh-btn {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}

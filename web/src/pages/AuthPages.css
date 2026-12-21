@@ -1,0 +1,423 @@
+/* signing.co.za Auth Pages (Signup, Login, Inline Per-Row Verification) */
+.sh-auth-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 44px 24px 72px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 28px;
+  align-items: start;
+}
+
+.sh-auth-card {
+  background: var(--signing-bg-surface);
+  border: 1px solid var(--signing-border);
+  border-radius: 18px;
+  padding: 32px;
+  box-shadow: var(--sh-shadow-md);
+}
+
+.sh-auth-kicker {
+  font-family: var(--sh-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--signing-seal-green);
+  margin: 0 0 6px;
+}
+[data-theme="dark"] .sh-auth-kicker {
+  color: #34D399;
+}
+
+.sh-auth-title {
+  margin: 0 0 6px;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--signing-text-primary);
+}
+
+.sh-auth-sub {
+  margin: 0 0 24px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--signing-text-secondary);
+}
+
+/* Step indicator on Signup */
+.sh-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.sh-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--signing-border);
+  background: var(--signing-bg-canvas);
+  color: var(--signing-text-muted);
+}
+
+.sh-step-pill.is-active {
+  background: var(--signing-ink-navy);
+  border-color: var(--signing-ink-navy);
+  color: #FFFFFF;
+}
+[data-theme="dark"] .sh-step-pill.is-active {
+  background: var(--signing-seal-green);
+  border-color: var(--signing-seal-green);
+}
+
+.sh-step-pill.is-done {
+  background: var(--signing-status-signed-bg);
+  border-color: var(--signing-status-signed-border);
+  color: var(--signing-status-signed-fg);
+}
+
+/* Form controls */
+.sh-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sh-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sh-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--signing-text-primary);
+  margin: 0;
+}
+
+.sh-hint {
+  font-size: 12.5px;
+  color: var(--signing-text-muted);
+  margin: 0;
+}
+
+.sh-input,
+.sh-select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--signing-border-strong);
+  background: var(--signing-bg-canvas);
+  color: var(--signing-text-primary);
+  font-size: 14.5px;
+  font-family: var(--sh-font-sans);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sh-input:focus,
+.sh-select:focus {
+  outline: none;
+  border-color: var(--signing-seal-green);
+  box-shadow: 0 0 0 3px rgba(1, 125, 71, 0.16);
+}
+
+.sh-phone-grid {
+  display: grid;
+  grid-template-columns: 165px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sh-pw-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.sh-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-family: var(--sh-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--signing-bg-subtle);
+  color: var(--signing-text-secondary);
+  border: 1px solid var(--signing-border);
+}
+
+.sh-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+/* Alerts */
+.sh-alert {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.sh-alert-error {
+  background: var(--signing-status-expired-bg);
+  border-color: var(--signing-status-expired-border);
+  color: var(--signing-status-expired-fg);
+}
+
+.sh-alert-ok {
+  background: var(--signing-status-signed-bg);
+  border-color: var(--signing-status-signed-border);
+  color: var(--signing-status-signed-fg);
+}
+
+.sh-alert-warn {
+  background: var(--signing-status-pending-bg);
+  border-color: var(--signing-status-pending-border);
+  color: var(--signing-status-pending-fg);
+}
+
+/* ===== Inline Per-Row Verification Cards (Email + WhatsApp) ===== */
+.sh-verify-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sh-vrow {
+  padding: 18px;
+  border-radius: 14px;
+  border: 1.5px solid var(--signing-border-strong);
+  background: var(--signing-bg-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.sh-vrow.is-verified {
+  border-color: var(--signing-status-signed-border);
+  background: var(--signing-status-signed-bg);
+}
+
+.sh-vrow.has-error {
+  border-color: var(--signing-status-expired-border);
+}
+
+.sh-vrow-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sh-vrow-channel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sh-vrow-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--signing-text-primary);
+}
+
+.sh-vrow-target {
+  font-family: var(--sh-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--signing-bg-surface);
+  border: 1px solid var(--signing-border);
+  color: var(--signing-text-primary);
+  word-break: break-all;
+}
+
+.sh-vrow-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1px solid var(--signing-status-pending-border);
+  background: var(--signing-status-pending-bg);
+  color: var(--signing-status-pending-fg);
+}
+
+.sh-vrow-status.is-verified {
+  border-color: var(--signing-status-signed-border);
+  background: var(--signing-seal-green);
+  color: #FFFFFF;
+}
+
+.sh-vrow-inline {
+  display: grid;
+  grid-template-columns: minmax(0, 170px) auto auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.sh-otp-input {
+  font-family: var(--sh-font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-align: center;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+
+.sh-edit-box {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--signing-bg-surface);
+  border: 1px solid var(--signing-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sh-vrow-msg {
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
+  padding: 8px 11px;
+  border-radius: 8px;
+}
+
+.sh-vrow-msg.is-err {
+  background: var(--signing-status-expired-bg);
+  border: 1px solid var(--signing-status-expired-border);
+  color: var(--signing-status-expired-fg);
+}
+
+.sh-vrow-msg.is-info {
+  background: var(--signing-bg-surface);
+  border: 1px solid var(--signing-border);
+  color: var(--signing-text-secondary);
+}
+
+.sh-vrow-msg.is-ok {
+  background: var(--signing-bg-surface);
+  border: 1px solid var(--signing-status-signed-border);
+  color: var(--signing-status-signed-fg);
+}
+
+/* Companion Aside Card */
+.sh-auth-aside {
+  background: var(--signing-bg-surface);
+  border: 1px solid var(--signing-border);
+  border-radius: 18px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--sh-shadow-sm);
+}
+
+.sh-aside-dog-wrap {
+  border-radius: 14px;
+  background: var(--signing-bg-subtle);
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sh-aside-dog {
+  width: 156px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  display: block;
+}
+
+.sh-aside-name {
+  font-family: var(--sh-font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--signing-seal-green);
+  margin: 0;
+}
+[data-theme="dark"] .sh-aside-name {
+  color: #34D399;
+}
+
+.sh-aside-quote {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--signing-text-primary);
+  font-weight: 600;
+}
+
+.sh-aside-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--signing-text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sh-auth-switch {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--signing-border);
+  font-size: 13.5px;
+  color: var(--signing-text-secondary);
+}
+
+.sh-auth-switch a {
+  color: var(--signing-seal-green);
+  font-weight: 700;
+  text-decoration: none;
+}
+[data-theme="dark"] .sh-auth-switch a {
+  color: #34D399;
+}
+
+@media (max-width: 900px) {
+  .sh-auth-main {
+    grid-template-columns: 1fr;
+    padding: 24px 16px 56px;
+  }
+  .sh-auth-card {
+    padding: 22px 18px;
+  }
+  .sh-phone-grid {
+    grid-template-columns: 1fr;
+  }
+  .sh-vrow-inline {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sh-otp-input {
+    grid-column: 1 / -1;
+  }
+}

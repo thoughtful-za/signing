@@ -1,7 +1,9 @@
-import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { HomePage } from "./pages/HomePage";
+import { LoginPage, SignupPage, VerifyGatePage } from "./pages/AuthPages";
 import { api, resetCSRF } from "./api";
-import { collapseSpace, normalizePhone, validateFullName, validateOTP, validateTitle } from "./validate";
+import { collapseSpace, validateTitle } from "./validate";
 
 type User = {
   id: string;
@@ -107,256 +109,6 @@ function Shell({ user, children }: { user: User | null; children: ReactNode }) {
   );
 }
 
-function Home() {
-  return (
-    <section className="card">
-      <h1>Sign agreements with a clear audit trail</h1>
-      <p className="muted">Businesses prepare documents, send a short signing link, and receive a sealed PDF. Data stays in South Africa.</p>
-      <div className="row">
-        <Link className="btn" to="/signup">
-          Create an account
-        </Link>
-        <Link className="btn secondary" to="/login">
-          Log in
-        </Link>
-      </div>
-    </section>
-  );
-}
-
-function Signup() {
-  const nav = useNavigate();
-  const [step, setStep] = useState<"gate" | "form" | "verify">("gate");
-  const [code, setCode] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [country, setCountry] = useState("+27");
-  const [local, setLocal] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPw, setShowPw] = useState(false);
-  const [emailCode, setEmailCode] = useState("");
-  const [waCode, setWaCode] = useState("");
-  const [error, setError] = useState("");
-  const phone = useMemo(() => normalizePhone(country, local), [country, local]);
-
-  async function gate(e: FormEvent) {
-    e.preventDefault();
-    setError("");
-    try {
-      await api("/api/v1/auth/signup/gate", { method: "POST", body: JSON.stringify({ code }) });
-      setStep("form");
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const nameErr = validateFullName(fullName);
-    if (nameErr) {
-      setError(nameErr);
-      return;
-    }
-    setError("");
-    try {
-      await api("/api/v1/auth/signup", {
-        method: "POST",
-        body: JSON.stringify({ fullName, email, countryCode: country, localNumber: local, password }),
-      });
-      setStep("verify");
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
-
-  async function verify(e: FormEvent) {
-    e.preventDefault();
-    setError("");
-    try {
-      if (emailCode) {
-        const otpErr = validateOTP(emailCode);
-        if (otpErr) throw new Error(otpErr);
-        await api("/api/v1/auth/otp/email/verify", { method: "POST", body: JSON.stringify({ code: emailCode }) });
-      }
-      if (waCode) {
-        const otpErr = validateOTP(waCode);
-        if (otpErr) throw new Error(otpErr);
-        await api("/api/v1/auth/otp/whatsapp/verify", { method: "POST", body: JSON.stringify({ code: waCode }) });
-      }
-      const me = await api<{ user: User; needsVerification: boolean }>("/api/v1/auth/me");
-      if (!me.needsVerification) nav("/app");
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
-
-  return (
-    <section className="card">
-      <h1>Create your account</h1>
-      {step === "gate" && (
-        <form onSubmit={gate}>
-          <div className="field">
-            <label htmlFor="invite">Invitation code</label>
-            <input id="invite" name="invite" value={code} onChange={(e) => setCode(e.target.value)} required autoComplete="one-time-code" />
-          </div>
-          <button className="btn" type="submit">
-            Continue
-          </button>
-        </form>
-      )}
-      {step === "form" && (
-        <form onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="fullName">Full name</label>
-            <input id="fullName" name="name" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
-          </div>
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input id="email" name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </div>
-          <fieldset className="field">
-            <legend>Phone number</legend>
-            <div className="phone">
-              <div>
-                <label htmlFor="cc">Country code</label>
-                <select id="cc" name="countryCode" value={country} onChange={(e) => setCountry(e.target.value)}>
-                  <option value="+27">+27 South Africa</option>
-                  <option value="+264">+264 Namibia</option>
-                  <option value="+267">+267 Botswana</option>
-                  <option value="+44">+44 United Kingdom</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="local">Local number</label>
-                <input id="local" name="tel" type="tel" autoComplete="tel-national" value={local} onChange={(e) => setLocal(e.target.value)} required />
-              </div>
-            </div>
-            <p className="muted">Saved as {phone || "+27…"}</p>
-          </fieldset>
-          <div className="field">
-            <label htmlFor="new-password">Password (optional)</label>
-            <input
-              id="new-password"
-              name="new-password"
-              type={showPw ? "text" : "password"}
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <button className="btn ghost" type="button" onClick={() => setShowPw((v) => !v)}>
-              {showPw ? "Hide password" : "Show password"}
-            </button>
-          </div>
-          <button className="btn" type="submit">
-            Create account
-          </button>
-        </form>
-      )}
-      {step === "verify" && (
-        <form onSubmit={verify}>
-          <p>Verify both your email and WhatsApp before opening the dashboard. Progress is saved if you leave.</p>
-          <div className="field">
-            <label htmlFor="email-otp">Email code</label>
-            <p id="email-hint" className="muted">
-              Enter the 6-digit code sent from noreply@signing.co.za.
-            </p>
-            <input id="email-otp" name="emailOtp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={emailCode} onChange={(e) => setEmailCode(e.target.value)} aria-describedby="email-hint" />
-          </div>
-          <div className="field">
-            <label htmlFor="wa-otp">WhatsApp code</label>
-            <input id="wa-otp" name="waOtp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={waCode} onChange={(e) => setWaCode(e.target.value)} />
-          </div>
-          <button className="btn" type="submit">
-            Verify codes
-          </button>
-        </form>
-      )}
-      {error && <p className="error">{error}</p>}
-    </section>
-  );
-}
-
-function Login() {
-  const nav = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [totp, setTotp] = useState("");
-  const [need2fa, setNeed2fa] = useState(false);
-  const [magicSent, setMagicSent] = useState(false);
-  const [error, setError] = useState("");
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setError("");
-    try {
-      const res = await api<{ pending2fa: boolean; needsVerification: boolean }>("/api/v1/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      if (res.pending2fa) {
-        setNeed2fa(true);
-        return;
-      }
-      nav(res.needsVerification ? "/verify" : "/app");
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
-
-  async function finish2fa(e: FormEvent) {
-    e.preventDefault();
-    try {
-      await api("/api/v1/auth/2fa/login", { method: "POST", body: JSON.stringify({ code: totp }) });
-      nav("/app");
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
-
-  async function magic() {
-    await api("/api/v1/auth/magic", { method: "POST", body: JSON.stringify({ email }) });
-    setMagicSent(true);
-  }
-
-  return (
-    <section className="card">
-      <h1>Log in</h1>
-      {!need2fa ? (
-        <form onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="login-email">Email</label>
-            <input id="login-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </div>
-          <div className="field">
-            <label htmlFor="login-password">Password</label>
-            <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </div>
-          <div className="row">
-            <button className="btn" type="submit">
-              Log in
-            </button>
-            <button className="btn ghost" type="button" onClick={magic}>
-              Email me a magic link
-            </button>
-          </div>
-        </form>
-      ) : (
-        <form onSubmit={finish2fa}>
-          <div className="field">
-            <label htmlFor="totp">Authenticator code</label>
-            <input id="totp" inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => setTotp(e.target.value)} />
-          </div>
-          <button className="btn" type="submit">
-            Confirm
-          </button>
-        </form>
-      )}
-      {magicSent && <p className="ok">If that email is registered, a 5-minute sign-in link is on its way.</p>}
-      {error && <p className="error">{error}</p>}
-    </section>
-  );
-}
-
 function MagicConsume() {
   const { token } = useParams();
   const nav = useNavigate();
@@ -370,43 +122,6 @@ function MagicConsume() {
       .catch((err) => setError(err.message));
   }, [token, nav]);
   return <p>{error || "Signing you in…"}</p>;
-}
-
-function VerifyGate() {
-  const nav = useNavigate();
-  const [emailCode, setEmailCode] = useState("");
-  const [waCode, setWaCode] = useState("");
-  const [error, setError] = useState("");
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    try {
-      if (emailCode) await api("/api/v1/auth/otp/email/verify", { method: "POST", body: JSON.stringify({ code: emailCode }) });
-      if (waCode) await api("/api/v1/auth/otp/whatsapp/verify", { method: "POST", body: JSON.stringify({ code: waCode }) });
-      const me = await api<{ needsVerification: boolean }>("/api/v1/auth/me");
-      if (!me.needsVerification) nav("/app");
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
-  return (
-    <section className="card">
-      <h1>Finish verification</h1>
-      <form onSubmit={submit}>
-        <div className="field">
-          <label htmlFor="v-email">Email code</label>
-          <input id="v-email" inputMode="numeric" autoComplete="one-time-code" value={emailCode} onChange={(e) => setEmailCode(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="v-wa">WhatsApp code</label>
-          <input id="v-wa" inputMode="numeric" autoComplete="one-time-code" value={waCode} onChange={(e) => setWaCode(e.target.value)} />
-        </div>
-        <button className="btn" type="submit">
-          Continue
-        </button>
-      </form>
-      {error && <p className="error">{error}</p>}
-    </section>
-  );
 }
 
 function Dashboard() {
@@ -1325,6 +1040,7 @@ function SignPage() {
 }
 
 export default function App() {
+  const location = useLocation();
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -1332,15 +1048,29 @@ export default function App() {
       .then((r) => setUser(r.user))
       .catch(() => setUser(null))
       .finally(() => setReady(true));
-  }, []);
+  }, [location.pathname]);
+
+  if (location.pathname === "/") {
+    return <HomePage user={user} />;
+  }
+  if (location.pathname === "/signup") {
+    return <SignupPage />;
+  }
+  if (location.pathname === "/login") {
+    return <LoginPage />;
+  }
+  if (location.pathname === "/verify") {
+    return <VerifyGatePage />;
+  }
+
   if (!ready) return null;
   return (
     <Shell user={user}>
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/verify" element={<VerifyGate />} />
+        <Route path="/" element={<HomePage user={user} />} />
+        <Route path="/signup" element={<SignupPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/verify" element={<VerifyGatePage />} />
         <Route path="/auth/magic/:token" element={<MagicConsume />} />
         <Route path="/invite/:token" element={<InviteAccept />} />
         <Route path="/s/:code" element={<SignPage />} />
