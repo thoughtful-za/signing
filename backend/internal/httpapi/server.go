@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -310,6 +311,10 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 }
 
 func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, u store.User) {
+	s.issueSessionWith(w, r, u, nil)
+}
+
+func (s *Server) issueSessionWith(w http.ResponseWriter, r *http.Request, u store.User, extra map[string]any) {
 	pending := u.TOTPEnabled
 	tok, err := s.Auth.CreateSession(r.Context(), u, clientIP(r), r.UserAgent(), pending)
 	if err != nil {
@@ -317,9 +322,13 @@ func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, u store.Us
 		return
 	}
 	auth.SetAuthCookies(w, tok, s.Cfg.CookieSecure)
-	writeJSON(w, 200, map[string]any{
+	out := map[string]any{
 		"user": publicUser(u), "pending2fa": pending, "needsVerification": !u.FullyVerified(), "csrf": tok.CSRF,
-	})
+	}
+	for k, v := range extra {
+		out[k] = v
+	}
+	writeJSON(w, 200, out)
 }
 
 func publicUser(u store.User) map[string]any {
@@ -363,9 +372,26 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	_ = s.Auth.SendEmailOTP(r.Context(), u.Email)
-	_ = s.Auth.SendWhatsAppOTP(r.Context(), u.Phone)
-	s.issueSession(w, r, u)
+	emailErr := s.Auth.SendEmailOTP(r.Context(), u.Email)
+	waErr := s.Auth.SendWhatsAppOTP(r.Context(), u.Phone)
+	if emailErr != nil {
+		log.Printf("signup email otp send failed for user %s: %v", u.ID, emailErr)
+	}
+	if waErr != nil {
+		log.Printf("signup whatsapp otp send failed for user %s: %v", u.ID, waErr)
+	}
+	s.issueSessionWith(w, r, u, map[string]any{
+		"emailSent":     emailErr == nil,
+		"whatsappSent":  waErr == nil,
+		"whatsappError": whatsappErrorText(waErr),
+	})
+}
+
+func whatsappErrorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return notify.UserMessage(err)
 }
 
 func (s *Server) handleSendEmailOTP(w http.ResponseWriter, r *http.Request) {
@@ -422,14 +448,23 @@ func (s *Server) handleSendWhatsAppOTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		phone = p
-		u.Phone = p
-		_ = s.Store.PutUser(r.Context(), u)
 	}
+	// Send first; only store a corrected number once WhatsApp accepted the code,
+	// so a failed delivery to a mistyped number does not replace the saved one.
 	if err := s.Auth.SendWhatsAppOTP(r.Context(), phone); err != nil {
-		writeErr(w, 400, err.Error())
+		log.Printf("whatsapp otp resend failed for user %s: %v", u.ID, err)
+		writeJSON(w, 502, map[string]any{"error": notify.UserMessage(err), "whatsappSent": false, "phone": u.Phone})
 		return
 	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	if phone != u.Phone {
+		u.Phone = phone
+		u.PhoneVerified = false
+		if err := s.Store.PutUser(r.Context(), u); err != nil {
+			writeErr(w, 500, "could not save the new phone number")
+			return
+		}
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "whatsappSent": true, "phone": phone, "user": publicUser(u)})
 }
 
 func (s *Server) handleVerifyWhatsAppOTP(w http.ResponseWriter, r *http.Request) {

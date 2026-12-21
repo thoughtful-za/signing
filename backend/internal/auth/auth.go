@@ -77,6 +77,14 @@ func (s *Service) StartSignup(ctx context.Context, in SignupInput) (store.User, 
 		if existing.FullyVerified() {
 			return store.User{}, fmt.Errorf("an account with this email already exists")
 		}
+		// A half-finished signup may be retried with a corrected phone number.
+		if !existing.PhoneVerified && phone != "" && existing.Phone != phone {
+			existing.Phone = phone
+			existing.UpdatedAt = time.Now().UTC()
+			if err := s.Store.PutUser(ctx, existing); err != nil {
+				return store.User{}, err
+			}
+		}
 		return existing, nil
 	}
 	id, err := crypto.RandomHex(12)
