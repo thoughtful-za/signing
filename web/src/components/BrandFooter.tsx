@@ -11,23 +11,7 @@ export function BrandFooter() {
       <div className="sf-footer-inner">
         <div className="sf-footer-grid">
           <div className="sf-footer-brand">
-            <a className="sf-footer-logo" href="/">
-              <img
-                className="sf-logo-light"
-                src="/toolkit/brand/signing-icon-navy.svg"
-                alt=""
-                width={48}
-                height={48}
-              />
-              <img
-                className="sf-logo-dark"
-                src="/toolkit/brand/signing-icon-white.svg"
-                alt=""
-                width={48}
-                height={48}
-              />
-              <span>signing.co.za</span>
-            </a>
+            <a className="sf-footer-logo" href="/">signing.co.za</a>
             <p>
               Free, open-source digital signing and tamper-evident PDF sealing for South African
               businesses.
@@ -66,6 +50,26 @@ export function BrandFooter() {
               </li>
             </ul>
           </nav>
+          <div className="sf-footer-mark">
+            <a href="/" aria-label="signing.co.za home">
+              <img
+                className="sf-logo-light"
+                src="/toolkit/brand/signing-icon-navy.svg"
+                alt="signing.co.za"
+                width={120}
+                height={120}
+                loading="lazy"
+              />
+              <img
+                className="sf-logo-dark"
+                src="/toolkit/brand/signing-icon-white.svg"
+                alt="signing.co.za"
+                width={120}
+                height={120}
+                loading="lazy"
+              />
+            </a>
+          </div>
         </div>
         <div className="sf-fine">
           <p>
