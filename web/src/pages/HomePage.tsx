@@ -190,8 +190,6 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
   const bgTy = -py * 8 - effectiveP * 24;
 
   const draftIn = smoothstep(0.0, 0.16, effectiveP);
-  const paperRx = reducedMotion ? 0 : (1 - draftIn) * 6 - py * 1.8;
-  const paperRy = reducedMotion ? 0 : px * 2.2;
   const paperTy = reducedMotion ? 0 : (1 - draftIn) * 18 + py * 4;
   const paperTx = px * 5;
   const paperScale = reducedMotion ? 1 : 0.965 + draftIn * 0.035;
@@ -334,11 +332,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                         paperTx.toFixed(1) +
                         "px, " +
                         paperTy.toFixed(1) +
-                        "px, 0) rotateX(" +
-                        paperRx.toFixed(2) +
-                        "deg) rotateY(" +
-                        paperRy.toFixed(2) +
-                        "deg) scale(" +
+                        "px, 0) scale(" +
                         paperScale.toFixed(4) +
                         ")",
                     }}
@@ -403,7 +397,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                         <span className="sh-slot-draft-line" />
                       </div>
                       <div className="sh-sig-draft">
-                        <span className="sh-slot-draft-lbl">Employee Signature</span>
+                        <span className="sh-slot-draft-lbl">Full Signature</span>
                         <span className="sh-slot-draft-line" />
                       </div>
                     </div>

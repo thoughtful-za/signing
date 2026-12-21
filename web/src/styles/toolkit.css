@@ -99,8 +99,13 @@
   text-rendering: optimizeLegibility;
 }
 
-.sh-surface a {
+.sh-surface a:not(.sh-btn) {
   color: inherit;
+}
+.sh-surface a.sh-btn-primary,
+.sh-surface a.sh-btn-seal,
+.sh-surface a.sh-btn-on-dark {
+  color: #FFFFFF;
 }
 
 .sh-header {
