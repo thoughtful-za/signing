@@ -320,7 +320,9 @@ export function FlowGenesBand() {
                       <div className="fg-phase-meta">
                         <div className="fg-phase-badge-row">
                           <span className="fg-phase-pill">{phase.label}</span>
-                          <span className="fg-phase-dog-label">{phase.dogName}</span>
+                          {phase.key === "paying" && (
+                            <span className="fg-phase-dog-label">To be released</span>
+                          )}
                         </div>
                         <p className="fg-phase-sub">{phase.subtitle}</p>
                       </div>
