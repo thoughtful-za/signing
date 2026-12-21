@@ -1,0 +1,659 @@
+/* Signing -> Sealing -> Paying — Dog & AI Genes Band */
+.fg-band {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(3.5rem, 6vw, 5.25rem) clamp(1rem, 3vw, 2rem);
+  background:
+    radial-gradient(1200px 420px at 50% 0%, rgba(1, 125, 71, 0.08), transparent 68%),
+    linear-gradient(180deg, #f3f7fa 0%, #eaf1f6 52%, #e6eef4 100%);
+  border-top: 1px solid var(--signing-border);
+  border-bottom: 1px solid var(--signing-border);
+}
+
+[data-theme="dark"] .fg-band {
+  background:
+    radial-gradient(1200px 460px at 50% 0%, rgba(16, 185, 129, 0.14), transparent 68%),
+    linear-gradient(180deg, #0b1626 0%, #0e1c30 55%, #091321 100%);
+}
+
+.fg-bg-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background-image:
+    radial-gradient(rgba(17, 32, 52, 0.09) 1px, transparent 1px),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(1, 125, 71, 0.025) 0px,
+      rgba(1, 125, 71, 0.025) 1px,
+      transparent 1px,
+      transparent 14px
+    );
+  background-size: 24px 24px, 28px 28px;
+}
+
+[data-theme="dark"] .fg-bg-pattern {
+  opacity: 0.35;
+  background-image:
+    radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(16, 185, 129, 0.04) 0px,
+      rgba(16, 185, 129, 0.04) 1px,
+      transparent 1px,
+      transparent 14px
+    );
+}
+
+.fg-bg-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(480px 260px at 16% 58%, rgba(1, 125, 71, 0.09), transparent 70%),
+    radial-gradient(460px 260px at 84% 58%, rgba(56, 189, 248, 0.1), transparent 70%);
+}
+
+[data-theme="dark"] .fg-bg-glow {
+  background:
+    radial-gradient(520px 280px at 18% 58%, rgba(16, 185, 129, 0.14), transparent 70%),
+    radial-gradient(520px 280px at 84% 58%, rgba(56, 189, 248, 0.14), transparent 70%);
+}
+
+.fg-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.fg-header {
+  max-width: 760px;
+  margin: 0 auto 2.25rem;
+  text-align: center;
+}
+
+.fg-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.32rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--signing-seal-green);
+  background: rgba(1, 125, 71, 0.1);
+  border: 1px solid rgba(1, 125, 71, 0.24);
+  margin-bottom: 0.9rem;
+}
+
+[data-theme="dark"] .fg-eyebrow {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+.fg-eyebrow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+
+.fg-title {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.65rem, 2.7vw, 2.35rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--signing-text-primary);
+}
+
+.fg-subtitle {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: var(--signing-text-secondary);
+}
+
+.fg-stage-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.fg-stage {
+  position: relative;
+  min-width: 1020px;
+  padding: 1.25rem 0 1.4rem;
+}
+
+.fg-genes-svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 100%;
+  height: 170px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.fg-helix-lit {
+  stroke-dasharray: 18 10;
+  animation: fg-gene-flow 14s linear infinite;
+}
+
+.fg-helix-b {
+  animation-direction: reverse;
+  animation-duration: 18s;
+}
+
+@keyframes fg-gene-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -280;
+  }
+}
+
+.fg-rung {
+  stroke: rgba(17, 32, 52, 0.14);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+
+[data-theme="dark"] .fg-rung {
+  stroke: rgba(148, 163, 184, 0.22);
+}
+
+.fg-rung.is-lit {
+  stroke: rgba(16, 185, 129, 0.6);
+  stroke-dasharray: none;
+}
+
+.fg-node {
+  fill: #94a3b8;
+  opacity: 0.45;
+  transition: r 0.25s ease, fill 0.25s ease;
+}
+
+.fg-node.is-lit {
+  fill: #10b981;
+  opacity: 0.9;
+}
+
+.fg-node.is-current {
+  fill: #38bdf8;
+  opacity: 1;
+}
+
+.fg-phases {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 4fr 1.35fr 3fr;
+  gap: 0.95rem;
+  align-items: stretch;
+}
+
+.fg-phase-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.05rem 1.05rem 1.15rem;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(17, 32, 52, 0.11);
+  box-shadow: 0 12px 30px rgba(17, 32, 52, 0.06);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+[data-theme="dark"] .fg-phase-card {
+  background: rgba(17, 32, 52, 0.84);
+  border-color: rgba(148, 163, 184, 0.18);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+}
+
+.fg-phase-card.is-active {
+  border-color: rgba(1, 125, 71, 0.55);
+  box-shadow: 0 16px 38px rgba(1, 125, 71, 0.14);
+}
+
+[data-theme="dark"] .fg-phase-card.is-active {
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 16px 40px rgba(16, 185, 129, 0.2);
+}
+
+.fg-phase-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.fg-phase-dog-wrap {
+  flex: 0 0 auto;
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, rgba(1, 125, 71, 0.1), rgba(17, 32, 52, 0.05));
+  border: 1px solid rgba(1, 125, 71, 0.18);
+  padding: 4px;
+}
+
+[data-theme="dark"] .fg-phase-dog-wrap {
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.16), rgba(56, 189, 248, 0.1));
+  border-color: rgba(52, 211, 153, 0.24);
+}
+
+.fg-phase-dog {
+  width: 60px;
+  height: 60px;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  display: block;
+}
+
+.fg-phase-meta {
+  min-width: 0;
+}
+
+.fg-phase-badge-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.2rem;
+}
+
+.fg-phase-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: var(--signing-ink-navy);
+  color: #ffffff;
+}
+
+.fg-phase-sealing .fg-phase-pill {
+  background: var(--signing-seal-green);
+}
+
+.fg-phase-paying .fg-phase-pill {
+  background: #0f4c81;
+}
+
+[data-theme="dark"] .fg-phase-signing .fg-phase-pill {
+  background: #233c5d;
+}
+
+.fg-phase-dog-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--signing-text-muted);
+}
+
+.fg-phase-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--signing-text-secondary);
+}
+
+.fg-steps-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fg-step-slot {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.fg-step-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  padding: 0.62rem 0.68rem;
+  border-radius: 12px;
+  border: 1px solid var(--signing-border-strong);
+  background: var(--signing-bg-surface);
+  color: var(--signing-text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.fg-step-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--signing-seal-green);
+  box-shadow: 0 8px 18px rgba(1, 125, 71, 0.12);
+}
+
+.fg-step-btn:focus-visible {
+  outline: 2px solid var(--signing-focus-ring);
+  outline-offset: 2px;
+}
+
+.fg-step-btn.is-passed {
+  border-color: rgba(1, 125, 71, 0.42);
+  background: var(--signing-seal-green-soft);
+}
+
+.fg-step-btn.is-selected {
+  background: linear-gradient(135deg, #112034 0%, #017d47 100%);
+  border-color: #10b981;
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(1, 125, 71, 0.28);
+}
+
+.fg-step-num {
+  font-family: var(--sh-font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.fg-step-btn.is-selected .fg-step-num {
+  color: #a7f3d0;
+  opacity: 1;
+}
+
+.fg-step-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.fg-step-arrow {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--signing-text-muted);
+  user-select: none;
+}
+
+.fg-detail {
+  margin-top: 1.15rem;
+  padding: 1.15rem 1.35rem;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(17, 32, 52, 0.12);
+  box-shadow: 0 12px 30px rgba(17, 32, 52, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+[data-theme="dark"] .fg-detail {
+  background: rgba(17, 32, 52, 0.92);
+  border-color: rgba(148, 163, 184, 0.2);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
+.fg-detail-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fg-detail-dog-ring {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 30%, rgba(16, 185, 129, 0.22), rgba(17, 32, 52, 0.08));
+  border: 1.5px solid rgba(1, 125, 71, 0.35);
+  padding: 4px;
+}
+
+.fg-detail-dog {
+  width: 56px;
+  height: 56px;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  display: block;
+}
+
+.fg-detail-copy {
+  min-width: 0;
+}
+
+.fg-detail-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.3rem;
+}
+
+.fg-detail-step-num {
+  font-family: var(--sh-font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--signing-text-muted);
+}
+
+.fg-detail-phase {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fg-phase-tag-signing {
+  background: rgba(17, 32, 52, 0.1);
+  color: var(--signing-ink-navy);
+}
+
+[data-theme="dark"] .fg-phase-tag-signing {
+  background: rgba(147, 197, 253, 0.16);
+  color: #93c5fd;
+}
+
+.fg-phase-tag-sealing {
+  background: var(--signing-seal-green-soft);
+  color: var(--signing-seal-green);
+}
+
+[data-theme="dark"] .fg-phase-tag-sealing {
+  color: #34d399;
+}
+
+.fg-phase-tag-paying {
+  background: rgba(15, 76, 129, 0.12);
+  color: #0f4c81;
+}
+
+[data-theme="dark"] .fg-phase-tag-paying {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.fg-detail-companion {
+  font-size: 0.76rem;
+  color: var(--signing-text-muted);
+  font-weight: 600;
+}
+
+.fg-detail-headline {
+  margin: 0 0 0.25rem;
+  font-size: 1.06rem;
+  line-height: 1.3;
+  color: var(--signing-text-primary);
+}
+
+.fg-detail-text {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--signing-text-secondary);
+  max-width: 66ch;
+}
+
+.fg-detail-right {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.6rem;
+  min-width: 240px;
+}
+
+.fg-detail-artifact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 10px;
+  background: var(--signing-bg-subtle);
+  border: 1px solid var(--signing-border);
+  font-family: var(--sh-font-mono);
+  font-size: 0.72rem;
+  color: var(--signing-text-primary);
+  max-width: 310px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fg-artifact-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  flex: 0 0 auto;
+}
+
+.fg-detail-progress {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--signing-border);
+  overflow: hidden;
+}
+
+.fg-detail-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981 0%, #017d47 55%, #38bdf8 100%);
+  transition: width 0.25s ease;
+}
+
+.fg-detail-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fg-nav-btn {
+  padding: 0.48rem 0.88rem;
+  border-radius: 10px;
+  border: 1px solid var(--signing-border-strong);
+  background: var(--signing-bg-surface);
+  color: var(--signing-text-primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.fg-nav-btn:hover {
+  border-color: var(--signing-seal-green);
+}
+
+.fg-nav-btn-primary {
+  background: var(--signing-seal-green);
+  border-color: var(--signing-seal-green);
+  color: #ffffff;
+}
+
+.fg-nav-btn-primary:hover {
+  background: var(--signing-seal-green-hover);
+}
+
+@media (max-width: 960px) {
+  .fg-detail {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fg-detail-right {
+    align-items: stretch;
+    min-width: 0;
+  }
+  .fg-detail-artifact {
+    max-width: 100%;
+  }
+  .fg-detail-nav {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 560px) {
+  .fg-detail-left {
+    align-items: flex-start;
+  }
+  .fg-detail-dog-ring {
+    width: 52px;
+    height: 52px;
+  }
+  .fg-detail-dog {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fg-helix-lit {
+    animation: none;
+  }
+  .fg-step-btn,
+  .fg-phase-card,
+  .fg-detail-progress-fill {
+    transition: none;
+  }
+}

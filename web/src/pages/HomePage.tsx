@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { CSSProperties, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BrandHeader } from "../components/BrandHeader";
 import { BrandFooter } from "../components/BrandFooter";
+import { FlowGenesBand } from "../components/FlowGenesBand";
 import "./HomePage.css";
 
 type StageMeta = {
   id: number;
   num: string;
-  label: string;
+  shortLabel: string;
   kicker: string;
   title: string;
   desc: string;
+  dogName: string;
+  dogNote: string;
+  dogImg: string;
   targetProgress: number;
 };
 
@@ -18,51 +22,78 @@ const STAGES: StageMeta[] = [
   {
     id: 0,
     num: "01",
-    label: "Draft",
-    kicker: "Stage 01 · Draft",
-    title: "Start with a clean South African agreement",
-    desc: "Begin from a structured template with clear clauses, reference numbers, and page layout built for local businesses.",
-    targetProgress: 0.02,
+    shortLabel: "Digitalise",
+    kicker: "01 / 06 · Digitalise & Edit",
+    title: "Traditional paper wakes up into structured digital clauses",
+    desc: "Start zoomed in on a classic South African agreement. Signing.co.za maps static clauses into live editable fields, smart chips, and reusable blocks.",
+    dogName: "Signing Concierge",
+    dogNote: "Lifting clauses into editable fields",
+    dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
+    targetProgress: 0.0,
   },
   {
     id: 1,
     num: "02",
-    label: "Fillable Blocks",
-    kicker: "Stage 02 · Fillable Blocks",
-    title: "Snap fillable fields onto exact slots",
-    desc: "Place structured blocks for full names, SA ID numbers, dates, initials on every page, and the final signature.",
-    targetProgress: 0.28,
+    shortLabel: "Verify",
+    kicker: "02 / 06 · Verify",
+    title: "Every field and SA ID checked before a link goes out",
+    desc: "Watchdog validates required inputs, 13-digit South African ID checksums, dates, and company signing authority with instant Seal Green ticks.",
+    dogName: "Watchdog",
+    dogNote: "SA ID checksum & schema verified",
+    dogImg: "/toolkit/brand/dogs/dog-watchdog-inspecting-512.png",
+    targetProgress: 0.24,
   },
   {
     id: 2,
     num: "03",
-    label: "Fill",
-    kicker: "Stage 03 · Fill",
-    title: "Populate and verify every required field",
-    desc: "Pre-fill known details via API or let signers complete their own fields with clear checks before anything goes out.",
-    targetProgress: 0.49,
+    shortLabel: "Send",
+    kicker: "03 / 06 · Send to Client",
+    title: "One compact short link. Zero login friction.",
+    desc: "Rescue Dog delivers a crisp signing.co.za/s/... link over WhatsApp or email so clients fill and review live inputs from any phone or desktop.",
+    dogName: "Rescue Dog",
+    dogNote: "Dispatched via short link & live sync",
+    dogImg: "/toolkit/brand/dogs/dog-rescue-nudging-512.png",
+    targetProgress: 0.44,
   },
   {
     id: 3,
     num: "04",
-    label: "Sign",
-    kicker: "Stage 04 · Sign",
-    title: "Initials and signature in crisp ink",
-    desc: "Signers open a short signing.co.za/s/ link on phone or desktop, apply page initials, and sign in seconds.",
-    targetProgress: 0.69,
+    shortLabel: "Sign",
+    kicker: "04 / 06 · Sign",
+    title: "Initials on every page and a clean final signature",
+    desc: "Capture smooth handwritten or typed initials, a crisp signature stroke, and verified SAST timestamp + IP audit metadata in seconds.",
+    dogName: "Signing Concierge",
+    dogNote: "Signature stroke & SAST audit captured",
+    dogImg: "/toolkit/brand/dogs/dog-concierge-celebrating-512.png",
+    targetProgress: 0.64,
   },
   {
     id: 4,
     num: "05",
-    label: "Seal",
-    kicker: "Stage 05 · Seal",
-    title: "Lock with a tamper-evident seal & audit trail",
-    desc: "Once every party signs, the document is cryptographically fingerprinted with an ECT Act-ready audit trail.",
-    targetProgress: 0.94,
+    shortLabel: "Seal",
+    kicker: "05 / 06 · Seal",
+    title: "Cryptographic AATL seal & SHA-256 fingerprint",
+    desc: "Seal Guardian locks the completed agreement with an AATL-trusted certificate and SHA-256 hash—fully tamper-evident and SA ECT Act compliant.",
+    dogName: "Seal Guardian",
+    dogNote: "AATL certificate & SHA-256 locked",
+    dogImg: "/toolkit/brand/dogs/dog-guardian-verifying-512.png",
+    targetProgress: 0.81,
+  },
+  {
+    id: 5,
+    num: "06",
+    shortLabel: "Sealed Stack",
+    kicker: "06 / 06 · Complete Digital Trust",
+    title: "A luminous, tamper-evident stack ready for your business",
+    desc: "Zoom out to a complete archive of digitally signed, cryptographically sealed South African agreements—built for teams, APIs, and AI agents.",
+    dogName: "Seal Guardian",
+    dogNote: "All packs sealed & audit-ready",
+    dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
+    targetProgress: 0.99,
   },
 ];
 
-function clamp(v: number, min = 0, max = 1): number {
+function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
@@ -75,38 +106,35 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [reducedStage, setReducedStage] = useState(4);
-  const [pointer, setPointer] = useState({ x: 0, y: 0 });
-  const targetPointerRef = useRef({ x: 0, y: 0 });
-  const currentPointerRef = useRef({ x: 0, y: 0 });
+  const [reducedStage, setReducedStage] = useState(0);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, []);
 
   useEffect(() => {
     if (reducedMotion) return;
     let rafId = 0;
 
-    const computeScroll = () => {
+    const update = () => {
       rafId = 0;
       const track = trackRef.current;
       if (!track) return;
       const rect = track.getBoundingClientRect();
-      const totalScrollable = Math.max(1, track.offsetHeight - window.innerHeight);
-      const p = clamp(-rect.top / totalScrollable, 0, 1);
-      setProgress(p);
+      const scrollable = Math.max(1, track.offsetHeight - window.innerHeight);
+      const scrolled = clamp(-rect.top, 0, scrollable);
+      setProgress(scrolled / scrollable);
     };
 
     const onScroll = () => {
-      if (!rafId) rafId = window.requestAnimationFrame(computeScroll);
+      if (!rafId) rafId = window.requestAnimationFrame(update);
     };
 
-    computeScroll();
+    update();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     return () => {
@@ -116,60 +144,20 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
     };
   }, [reducedMotion]);
 
-  useEffect(() => {
-    if (reducedMotion) return;
-    let rafId = 0;
-    let active = false;
-
-    const tick = () => {
-      const cur = currentPointerRef.current;
-      const tgt = targetPointerRef.current;
-      cur.x += (tgt.x - cur.x) * 0.09;
-      cur.y += (tgt.y - cur.y) * 0.09;
-      setPointer({ x: cur.x, y: cur.y });
-      if (Math.abs(tgt.x - cur.x) > 0.002 || Math.abs(tgt.y - cur.y) > 0.002) {
-        rafId = window.requestAnimationFrame(tick);
-      } else {
-        active = false;
-      }
-    };
-
-    const startTick = () => {
-      if (!active) {
-        active = true;
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
-
-    const onMove = (e: PointerEvent) => {
-      if (window.innerWidth <= 900 || e.pointerType !== "mouse") return;
-      const nx = clamp((e.clientX / window.innerWidth) * 2 - 1, -1, 1);
-      const ny = clamp((e.clientY / window.innerHeight) * 2 - 1, -1, 1);
-      targetPointerRef.current = { x: nx, y: ny };
-      startTick();
-    };
-
-    const onLeave = () => {
-      targetPointerRef.current = { x: 0, y: 0 };
-      startTick();
-    };
-
-    window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("pointerleave", onLeave, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerleave", onLeave);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [reducedMotion]);
-
   const effectiveP = reducedMotion ? STAGES[reducedStage].targetProgress : progress;
 
   const activeStage =
-    effectiveP < 0.18 ? 0 :
-    effectiveP < 0.38 ? 1 :
-    effectiveP < 0.58 ? 2 :
-    effectiveP < 0.78 ? 3 : 4;
+    effectiveP < 0.16
+      ? 0
+      : effectiveP < 0.36
+        ? 1
+        : effectiveP < 0.56
+          ? 2
+          : effectiveP < 0.74
+            ? 3
+            : effectiveP < 0.9
+              ? 4
+              : 5;
 
   function jumpToStage(index: number) {
     if (reducedMotion) {
@@ -184,530 +172,502 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
     window.scrollTo({ top: targetY, behavior: "smooth" });
   }
 
-  const px = reducedMotion ? 0 : pointer.x;
-  const py = reducedMotion ? 0 : pointer.y;
+  // Flip progress [0..1] for each of the 5 right-to-left turning leaves
+  const flips = [
+    smoothstep(0.06, 0.22, effectiveP),
+    smoothstep(0.26, 0.42, effectiveP),
+    smoothstep(0.46, 0.62, effectiveP),
+    smoothstep(0.66, 0.79, effectiveP),
+    smoothstep(0.82, 0.93, effectiveP),
+  ];
 
-  const bgTx = -px * 10;
-  const bgTy = -py * 8 - effectiveP * 24;
+  // Zoom-out finale curve (Stage 6)
+  const zoomOut = smoothstep(0.85, 0.99, effectiveP);
+  // Digital studio atmosphere transition (0 = warm paper studio, 1 = luminous Navy/Seal Green digital trust)
+  const digitalTone = smoothstep(0.08, 0.94, effectiveP);
+  // Signature draw progress on Leaf 4
+  const sigDraw = smoothstep(0.54, 0.68, effectiveP);
 
-  const draftIn = smoothstep(0.0, 0.16, effectiveP);
-  const paperTy = reducedMotion ? 0 : (1 - draftIn) * 18 + py * 4;
-  const paperTx = px * 5;
-  const paperScale = reducedMotion ? 1 : 0.965 + draftIn * 0.035;
+  // Book camera transform: opens zoomed-in, shifts right slightly when pages flip left, zooms out for finale
+  const anyFlipped = smoothstep(0.06, 0.28, effectiveP);
+  const bookScale = reducedMotion ? (activeStage === 5 ? 0.88 : 1.0) : 1.08 - zoomOut * 0.2;
+  const bookShiftX = (anyFlipped * (1 - zoomOut * 0.45)) * 56;
+  const bookRotX = 7 + zoomOut * 8;
+  const bookRotY = -6 - zoomOut * 7;
 
-  const blocksIn = smoothstep(0.15, 0.33, effectiveP);
-  const blocksLocked = effectiveP >= 0.44;
-  const blocksTy = reducedMotion ? 0 : (1 - blocksIn) * -52 + py * 7;
-  const blocksTx = px * 9;
-  const blocksScale = reducedMotion ? 1 : 1.15 - blocksIn * 0.15;
+  const stageStyle = {
+    "--s3-digital": digitalTone.toFixed(3),
+    "--s3-zoom": zoomOut.toFixed(3),
+  } as CSSProperties;
 
-  const fillIn = smoothstep(0.36, 0.53, effectiveP);
-  const fillTy = reducedMotion ? 0 : (1 - fillIn) * -22 + py * 8;
-  const fillTx = px * 10;
-  const fillScale = reducedMotion ? 1 : 1.05 - fillIn * 0.05;
+  const bookStyle = {
+    transform:
+      "translate3d(" +
+      bookShiftX.toFixed(1) +
+      "px, " +
+      (zoomOut * 8).toFixed(1) +
+      "px, 0) scale(" +
+      bookScale.toFixed(3) +
+      ") rotateX(" +
+      bookRotX.toFixed(2) +
+      "deg) rotateY(" +
+      bookRotY.toFixed(2) +
+      "deg)",
+  } as CSSProperties;
 
-  const signIn = smoothstep(0.56, 0.66, effectiveP);
-  const initialsDraw = smoothstep(0.57, 0.69, effectiveP);
-  const fullSigDraw = smoothstep(0.62, 0.78, effectiveP);
-  const signTx = px * 11;
-  const signTy = py * 9;
+  function leafStyle(idx: number, maxAngle: number): CSSProperties {
+    const f = flips[idx];
+    const angle = -f * maxAngle;
+    const zIndex = f < 0.5 ? 10 - idx : 1 + idx;
+    const liftZ = Math.sin(f * Math.PI) * 18 + (5 - idx) * 1.4;
+    return {
+      transform: "translateZ(" + liftZ.toFixed(1) + "px) rotateY(" + angle.toFixed(2) + "deg)",
+      zIndex,
+    };
+  }
 
-  const sealIn = smoothstep(0.77, 0.90, effectiveP);
-  const sealScale = reducedMotion ? 1 : 1.42 - sealIn * 0.42;
-  const sealRot = reducedMotion ? -2 : -8 + sealIn * 6;
-  const sealTy = reducedMotion ? 0 : (1 - sealIn) * -42 + py * 12;
-  const sealTx = px * 14;
-
-  const watchdogOp =
-    reducedMotion
-      ? (reducedStage === 2 ? 1 : 0)
-      : smoothstep(0.37, 0.45, effectiveP) * (1 - smoothstep(0.56, 0.62, effectiveP));
-  const conciergeOp =
-    reducedMotion
-      ? (reducedStage === 3 ? 1 : 0)
-      : smoothstep(0.58, 0.65, effectiveP) * (1 - smoothstep(0.76, 0.81, effectiveP));
-  const guardianOp =
-    reducedMotion
-      ? (reducedStage === 4 ? 1 : 0)
-      : smoothstep(0.80, 0.88, effectiveP);
-
-  const statusMeta =
-    activeStage === 0 ? { cls: "", text: "DRAFT" } :
-    activeStage === 1 ? { cls: "st-blocks", text: "FIELDS READY" } :
-    activeStage === 2 ? { cls: "st-fill", text: "FILLED" } :
-    activeStage === 3 ? { cls: "st-sign", text: "SIGNED" } :
-    { cls: "st-seal", text: "SEALED" };
+  const stage = STAGES[activeStage];
 
   return (
-    <div className="sh-surface sh-home">
+    <div className="sh-surface s3-page">
       <BrandHeader user={user} isHome />
 
-      <main id="content" tabIndex={-1}>
-        <section id="assembly" className="sh-track" ref={trackRef} aria-label="How a document is assembled from draft to seal">
-          <div className="sh-stage">
-            <div
-              className="sh-layer-bg"
-              style={{ transform: "translate3d(" + bgTx.toFixed(1) + "px, " + bgTy.toFixed(1) + "px, 0)" }}
+      <main>
+        <section
+          id="assembly"
+          className="s3-track"
+          ref={trackRef}
+          aria-label="How Signing.co.za transforms paper contracts into cryptographically sealed digital agreements"
+        >
+          <div className="s3-sticky" style={stageStyle}>
+            {/* Rich multi-layer studio backdrop */}
+            <div className="s3-bg-paper-studio" aria-hidden="true" />
+            <div className="s3-bg-digital-studio" aria-hidden="true" />
+            <div className="s3-bg-linen" aria-hidden="true" />
+            <div className="s3-bg-guilloche" aria-hidden="true" />
+            <svg
+              className="s3-bg-rosette"
+              viewBox="0 0 600 600"
               aria-hidden="true"
-            />
+            >
+              <g fill="none" stroke="currentColor" strokeWidth="0.9" opacity="0.22">
+                <circle cx="300" cy="300" r="245" strokeDasharray="4 6" />
+                <circle cx="300" cy="300" r="210" />
+                <circle cx="300" cy="300" r="175" strokeDasharray="2 5" />
+                <circle cx="300" cy="300" r="135" />
+                <ellipse cx="300" cy="300" rx="230" ry="92" transform="rotate(0 300 300)" />
+                <ellipse cx="300" cy="300" rx="230" ry="92" transform="rotate(30 300 300)" />
+                <ellipse cx="300" cy="300" rx="230" ry="92" transform="rotate(60 300 300)" />
+                <ellipse cx="300" cy="300" rx="230" ry="92" transform="rotate(90 300 300)" />
+                <ellipse cx="300" cy="300" rx="230" ry="92" transform="rotate(120 300 300)" />
+                <ellipse cx="300" cy="300" rx="230" ry="92" transform="rotate(150 300 300)" />
+              </g>
+            </svg>
+            <div className="s3-bg-crosshairs" aria-hidden="true">
+              <span className="s3-mark s3-mark-tl" />
+              <span className="s3-mark s3-mark-tr" />
+              <span className="s3-mark s3-mark-bl" />
+              <span className="s3-mark s3-mark-br" />
+            </div>
+            <div className="s3-bg-vignette" aria-hidden="true" />
 
-            <div className="sh-stage-inner">
-              <div className="sh-narrative">
-                <span className="sh-eyebrow">
-                  <span className="sh-eyebrow-dot" aria-hidden="true" />
-                  South African electronic signing
-                </span>
+            {/* Luminous AI Spirit Ribbon sweeping behind the 3D book */}
+            <svg
+              className="s3-spirit-ribbon"
+              viewBox="0 0 1200 600"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="s3-ribbon-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#10B981" stopOpacity="0" />
+                  <stop offset="28%" stopColor="#10B981" stopOpacity="0.45" />
+                  <stop offset="65%" stopColor="#017D47" stopOpacity="0.65" />
+                  <stop offset="88%" stopColor="#38BDF8" stopOpacity="0.5" />
+                  <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                className="s3-ribbon-path"
+                d="M -40,420 C 210,270 390,480 620,310 C 830,155 980,290 1240,180"
+                fill="none"
+                stroke="url(#s3-ribbon-grad)"
+                strokeWidth="3"
+              />
+              <path
+                className="s3-ribbon-path s3-ribbon-path-b"
+                d="M -40,455 C 240,340 430,520 660,350 C 860,205 1010,335 1240,225"
+                fill="none"
+                stroke="url(#s3-ribbon-grad)"
+                strokeWidth="2"
+              />
+            </svg>
 
-                <h1 className="sh-h1">
-                  From draft to <span className="sh-h1-accent">sealed</span> document.
-                </h1>
+            <div className="s3-grid">
+              {/* Left Editorial Panel */}
+              <div className="s3-copy">
+                <div className="s3-kicker">
+                  <span className="s3-kicker-dot" aria-hidden="true" />
+                  <span>{stage.kicker}</span>
+                </div>
 
-                <div className="sh-rail-wrap">
-                  <div className="sh-rail-bar" aria-hidden="true">
-                    <div
-                      className="sh-rail-fill"
-                      style={{ transform: "scaleX(" + Math.max(0.06, effectiveP).toFixed(3) + ")" }}
+                <h1 className="s3-title">{stage.title}</h1>
+                <p className="s3-desc">{stage.desc}</p>
+
+                {/* Active role-dog companion badge */}
+                <div className="s3-dog-card">
+                  <div className="s3-dog-avatar-wrap">
+                    <img
+                      className="s3-dog-avatar"
+                      src={stage.dogImg}
+                      alt={stage.dogName}
+                      width={56}
+                      height={56}
                     />
                   </div>
-                  <div className="sh-rail" role="tablist" aria-label="Document assembly stages">
-                    {STAGES.map((st, idx) => (
-                      <button
-                        key={st.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={activeStage === idx}
-                        className={"sh-rail-btn " + (activeStage === idx ? "is-active" : idx < activeStage ? "is-done" : "")}
-                        onClick={() => jumpToStage(idx)}
-                      >
-                        <span className="sh-rail-num">{st.num}</span>
-                        <span>{st.label}</span>
-                      </button>
-                    ))}
+                  <div className="s3-dog-info">
+                    <span className="s3-dog-name">{stage.dogName}</span>
+                    <span className="s3-dog-note">{stage.dogNote}</span>
                   </div>
                 </div>
 
-                <div className="sh-stage-card" aria-live="polite">
-                  <p className="sh-stage-kicker">{STAGES[activeStage].kicker}</p>
-                  <h2 className="sh-stage-title">{STAGES[activeStage].title}</h2>
-                  <p className="sh-stage-desc">{STAGES[activeStage].desc}</p>
-                </div>
-
-                <div className="sh-hero-cta">
-                  <Link className="sh-btn sh-btn-seal" to={user ? "/app" : "/signup"}>
+                {/* Primary CTAs */}
+                <div className="s3-actions">
+                  <Link
+                    className="sh-btn sh-btn-seal s3-cta-primary"
+                    to={user ? "/app" : "/signup"}
+                  >
                     {user ? "Open Workspace" : "Get started"}
                   </Link>
-                  <a className="sh-btn sh-btn-outline" href="/docs">
-                    Read API Docs
+                  <a className="sh-btn sh-btn-outline s3-cta-secondary" href="/docs">
+                    Read API docs
                   </a>
                 </div>
 
-                <div className="sh-scroll-cue" style={{ opacity: effectiveP < 0.14 ? 1 : 0 }}>
-                  <span aria-hidden="true">↓</span>
-                  <span>Scroll to assemble the agreement</span>
-                </div>
+                {/* Clickable 6-step scrubber rail */}
+                <nav className="s3-rail" aria-label="Agreement transformation stages">
+                  {STAGES.map((item) => {
+                    const isActive = item.id === activeStage;
+                    const isDone = item.id < activeStage;
+                    const cls = [
+                      "s3-rail-btn",
+                      isActive ? "is-active" : "",
+                      isDone ? "is-done" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ");
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={cls}
+                        aria-current={isActive ? "step" : undefined}
+                        onClick={() => jumpToStage(item.id)}
+                      >
+                        <span className="s3-rail-num">{item.num}</span>
+                        <span className="s3-rail-label">{item.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                {!reducedMotion && activeStage === 0 && (
+                  <p className="s3-scroll-hint">Scroll to turn the pages right-to-left ↓</p>
+                )}
               </div>
 
-              <div className="sh-doc-viewport">
-                <div className="sh-doc-stack">
-                  <div
-                    className="sh-paper-shadow"
-                    style={{
-                      opacity: (0.45 + effectiveP * 0.45).toFixed(2),
-                      transform:
-                        "translate3d(" +
-                        (paperTx * 0.6).toFixed(1) +
-                        "px, " +
-                        (12 + effectiveP * 10).toFixed(1) +
-                        "px, 0) scale(" +
-                        (0.96 + effectiveP * 0.04).toFixed(3) +
-                        ")",
-                    }}
-                    aria-hidden="true"
-                  />
+              {/* Right 3D Flipping Page-Stack Stage */}
+              <div className="s3-stage-wrap">
+                <div className="s3-perspective">
+                  <div className="s3-book" style={bookStyle}>
+                    {/* Visible tactile paper-edge thickness under the stack */}
+                    <div className="s3-stack-edge s3-stack-edge-1" aria-hidden="true" />
+                    <div className="s3-stack-edge s3-stack-edge-2" aria-hidden="true" />
+                    <div className="s3-stack-edge s3-stack-edge-3" aria-hidden="true" />
+                    <div className="s3-book-spine" aria-hidden="true" />
 
-                  <article
-                    className="sh-layer sh-layer-draft sh-doc-frame sh-paper"
-                    style={{
-                      transform:
-                        "translate3d(" +
-                        paperTx.toFixed(1) +
-                        "px, " +
-                        paperTy.toFixed(1) +
-                        "px, 0) scale(" +
-                        paperScale.toFixed(4) +
-                        ")",
-                    }}
-                    aria-label="Sample South African Employment Contract Renewal assembling across five stages"
-                  >
-                    <div className="sh-doc-head">
-                      <div className="sh-doc-head-left">
-                        <img
-                          className="sh-doc-mark"
-                          src="/toolkit/brand/signing-icon-navy.svg"
-                          alt=""
-                          width={26}
-                          height={26}
-                        />
-                        <div>
-                          <div className="sh-doc-org">Thought (Pty) Ltd</div>
-                          <div className="sh-doc-ref">DOC-2026-001284</div>
-                        </div>
+                    {/* BASE FOLIO — Stage 06 Finale (Zoomed-out Luminous Sealed Stack) */}
+                    <article className="s3-folio s3-folio-base" aria-label="Stage 06 Complete Sealed Stack">
+                      <div className="s3-folio-glow" aria-hidden="true" />
+                      <div className="s3-folio-head">
+                        <span className="s3-folio-brand">Signing.co.za</span>
+                        <span className="s3-folio-badge s3-badge-seal">AATL Sealed Archive</span>
                       </div>
-                      <span className={"sh-doc-status " + statusMeta.cls}>{statusMeta.text}</span>
-                    </div>
 
-                    <div className="sh-doc-title-block">
-                      <h2>Employment Contract Renewal</h2>
-                      <p className="sh-doc-subtitle">Fixed-term renewal agreement · Republic of South Africa</p>
-                    </div>
-
-                    <div className="sh-doc-clauses">
-                      <p>
-                        <strong>1. Renewal Period.</strong> The Employer renews the Employee’s appointment for twelve (12) months commencing on the Start Date recorded below.
-                      </p>
-                      <p>
-                        <strong>2. Role &amp; Location.</strong> Operations Specialist, Johannesburg, Gauteng, reporting to Operations Management.
-                      </p>
-                      <p>
-                        <strong>3. Notice &amp; Terms.</strong> Governed by South African labour law and mutual written notice as specified below.
-                      </p>
-                    </div>
-
-                    <div className="sh-slot-grid">
-                      <div className="sh-slot-draft">
-                        <span className="sh-slot-draft-lbl">Employee Name</span>
-                        <span className="sh-slot-draft-line" />
-                      </div>
-                      <div className="sh-slot-draft">
-                        <span className="sh-slot-draft-lbl">SA ID Number</span>
-                        <span className="sh-slot-draft-line" />
-                      </div>
-                      <div className="sh-slot-draft">
-                        <span className="sh-slot-draft-lbl">Start Date</span>
-                        <span className="sh-slot-draft-line" />
-                      </div>
-                      <div className="sh-slot-draft">
-                        <span className="sh-slot-draft-lbl">Notice Period</span>
-                        <span className="sh-slot-draft-line" />
-                      </div>
-                    </div>
-
-                    <div className="sh-sig-row">
-                      <div className="sh-sig-draft">
-                        <span className="sh-slot-draft-lbl">Initials · P1</span>
-                        <span className="sh-slot-draft-line" />
-                      </div>
-                      <div className="sh-sig-draft">
-                        <span className="sh-slot-draft-lbl">Full Signature</span>
-                        <span className="sh-slot-draft-line" />
-                      </div>
-                    </div>
-
-                    <div className="sh-doc-foot">
-                      <span>Page 1 of 1</span>
-                      <span>Signing.co.za · ZA</span>
-                    </div>
-                  </article>
-
-                  <div
-                    className="sh-layer sh-layer-overlay sh-layer-blocks sh-doc-frame"
-                    style={{
-                      opacity: blocksIn.toFixed(3),
-                      transform:
-                        "translate3d(" +
-                        blocksTx.toFixed(1) +
-                        "px, " +
-                        blocksTy.toFixed(1) +
-                        "px, 0) scale(" +
-                        blocksScale.toFixed(4) +
-                        ")",
-                    }}
-                    aria-hidden="true"
-                  >
-                    <div className="sh-doc-head sh-ghost">
-                      <div className="sh-doc-head-left">
-                        <div style={{ width: 26, height: 26 }} />
-                        <div>
-                          <div className="sh-doc-org">Thought (Pty) Ltd</div>
-                          <div className="sh-doc-ref">DOC-2026-001284</div>
-                        </div>
-                      </div>
-                      <span className="sh-doc-status">DRAFT</span>
-                    </div>
-                    <div className="sh-doc-title-block sh-ghost">
-                      <h2>Employment Contract Renewal</h2>
-                      <p className="sh-doc-subtitle">Fixed-term renewal agreement · Republic of South Africa</p>
-                    </div>
-                    <div className="sh-doc-clauses sh-ghost">
-                      <p><strong>1. Renewal Period.</strong> The Employer renews the Employee’s appointment for twelve (12) months commencing on the Start Date recorded below.</p>
-                      <p><strong>2. Role &amp; Location.</strong> Operations Specialist, Johannesburg, Gauteng, reporting to Operations Management.</p>
-                      <p><strong>3. Notice &amp; Terms.</strong> Governed by South African labour law and mutual written notice as specified below.</p>
-                    </div>
-
-                    <div className="sh-slot-grid">
-                      <div className={"sh-block-slot " + (blocksLocked ? "is-locked" : "")}>
-                        <span className="sh-block-tag">
-                          <span>Employee Name</span>
-                          <span className="sh-block-pill">TEXT</span>
-                        </span>
-                      </div>
-                      <div className={"sh-block-slot " + (blocksLocked ? "is-locked" : "")}>
-                        <span className="sh-block-tag">
-                          <span>SA ID Number</span>
-                          <span className="sh-block-pill">ID</span>
-                        </span>
-                      </div>
-                      <div className={"sh-block-slot " + (blocksLocked ? "is-locked" : "")}>
-                        <span className="sh-block-tag">
-                          <span>Start Date</span>
-                          <span className="sh-block-pill">DATE</span>
-                        </span>
-                      </div>
-                      <div className={"sh-block-slot " + (blocksLocked ? "is-locked" : "")}>
-                        <span className="sh-block-tag">
-                          <span>Notice Period</span>
-                          <span className="sh-block-pill">TEXT</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="sh-sig-row">
-                      <div className={"sh-block-sig " + (blocksLocked ? "is-locked" : "")}>
-                        <span className="sh-block-tag">
-                          <span>Initials · P1</span>
-                          <span className="sh-block-pill">INIT</span>
-                        </span>
-                      </div>
-                      <div className={"sh-block-sig " + (blocksLocked ? "is-locked" : "")}>
-                        <span className="sh-block-tag">
-                          <span>Full Signature</span>
-                          <span className="sh-block-pill">SIGN</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="sh-doc-foot sh-ghost">
-                      <span>Page 1 of 1</span>
-                      <span>Signing.co.za · ZA</span>
-                    </div>
-                  </div>
-
-                  <div
-                    className="sh-layer sh-layer-overlay sh-layer-fill sh-doc-frame"
-                    style={{
-                      opacity: fillIn.toFixed(3),
-                      transform:
-                        "translate3d(" +
-                        fillTx.toFixed(1) +
-                        "px, " +
-                        fillTy.toFixed(1) +
-                        "px, 0) scale(" +
-                        fillScale.toFixed(4) +
-                        ")",
-                    }}
-                    aria-hidden="true"
-                  >
-                    <div className="sh-doc-head sh-ghost">
-                      <div className="sh-doc-head-left">
-                        <div style={{ width: 26, height: 26 }} />
-                        <div>
-                          <div className="sh-doc-org">Thought (Pty) Ltd</div>
-                          <div className="sh-doc-ref">DOC-2026-001284</div>
-                        </div>
-                      </div>
-                      <span className="sh-doc-status">DRAFT</span>
-                    </div>
-                    <div className="sh-doc-title-block sh-ghost">
-                      <h2>Employment Contract Renewal</h2>
-                      <p className="sh-doc-subtitle">Fixed-term renewal agreement · Republic of South Africa</p>
-                    </div>
-                    <div className="sh-doc-clauses sh-ghost">
-                      <p><strong>1. Renewal Period.</strong> The Employer renews the Employee’s appointment for twelve (12) months commencing on the Start Date recorded below.</p>
-                      <p><strong>2. Role &amp; Location.</strong> Operations Specialist, Johannesburg, Gauteng, reporting to Operations Management.</p>
-                      <p><strong>3. Notice &amp; Terms.</strong> Governed by South African labour law and mutual written notice as specified below.</p>
-                    </div>
-
-                    <div className="sh-slot-grid">
-                      <div className="sh-fill-slot">Sipho Dlamini</div>
-                      <div className="sh-fill-slot sh-fill-mono">900418 5123 08 4</div>
-                      <div className="sh-fill-slot">01 January 2027</div>
-                      <div className="sh-fill-slot">30 calendar days</div>
-                    </div>
-
-                    <div className="sh-sig-row sh-ghost">
-                      <div className="sh-sig-draft" />
-                      <div className="sh-sig-draft" />
-                    </div>
-                    <div className="sh-doc-foot sh-ghost">
-                      <span>Page 1 of 1</span>
-                      <span>Signing.co.za · ZA</span>
-                    </div>
-                  </div>
-
-                  <div
-                    className="sh-layer sh-layer-overlay sh-layer-sign sh-doc-frame"
-                    style={{
-                      opacity: signIn.toFixed(3),
-                      transform: "translate3d(" + signTx.toFixed(1) + "px, " + signTy.toFixed(1) + "px, 0)",
-                    }}
-                    aria-hidden="true"
-                  >
-                    <div className="sh-doc-head sh-ghost">
-                      <div className="sh-doc-head-left">
-                        <div style={{ width: 26, height: 26 }} />
-                        <div>
-                          <div className="sh-doc-org">Thought (Pty) Ltd</div>
-                          <div className="sh-doc-ref">DOC-2026-001284</div>
-                        </div>
-                      </div>
-                      <span className="sh-doc-status">DRAFT</span>
-                    </div>
-                    <div className="sh-doc-title-block sh-ghost">
-                      <h2>Employment Contract Renewal</h2>
-                      <p className="sh-doc-subtitle">Fixed-term renewal agreement · Republic of South Africa</p>
-                    </div>
-                    <div className="sh-doc-clauses sh-ghost">
-                      <p><strong>1. Renewal Period.</strong> The Employer renews the Employee’s appointment for twelve (12) months commencing on the Start Date recorded below.</p>
-                      <p><strong>2. Role &amp; Location.</strong> Operations Specialist, Johannesburg, Gauteng, reporting to Operations Management.</p>
-                      <p><strong>3. Notice &amp; Terms.</strong> Governed by South African labour law and mutual written notice as specified below.</p>
-                    </div>
-                    <div className="sh-slot-grid sh-ghost">
-                      <div className="sh-slot-draft" />
-                      <div className="sh-slot-draft" />
-                      <div className="sh-slot-draft" />
-                      <div className="sh-slot-draft" />
-                    </div>
-
-                    <div className="sh-sig-row">
-                      <div className="sh-sign-box">
-                        <svg className="sh-sig-svg" viewBox="0 0 110 44" fill="none">
-                          <path
-                            d="M28 13 C14 11, 10 22, 22 25 C34 28, 30 38, 14 36 M48 11 L43 36 M48 12 C64 10, 74 18, 68 29 C63 36, 52 37, 43 36"
-                            stroke="#112034"
-                            strokeWidth="2.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeDasharray="220"
-                            strokeDashoffset={(220 * (1 - initialsDraw)).toFixed(1)}
+                      <div className="s3-finale-hero">
+                        <div className="s3-finale-dog-wrap">
+                          <img
+                            className="s3-finale-dog"
+                            src="/toolkit/brand/dogs/dog-guardian-512.png"
+                            alt="Seal Guardian"
+                            width={84}
+                            height={84}
                           />
-                        </svg>
+                        </div>
+                        <h2 className="s3-finale-title">Signed, Sealed &amp; Tamper-Evident</h2>
+                        <p className="s3-finale-sub">
+                          Every page initialled, timestamped in SAST, and cryptographically anchored under the SA ECT Act.
+                        </p>
                       </div>
-                      <div className="sh-sign-box">
-                        <svg className="sh-sig-svg" viewBox="0 0 280 44" fill="none">
-                          <path
-                            d="M24 12 C10 10, 8 21, 20 24 C32 27, 27 37, 11 35 C22 33, 33 27, 39 22 C41 26, 39 33, 44 33 C49 33, 55 23, 58 19 C57 26, 55 37, 53 41 C58 29, 64 21, 70 21 C74 21, 73 30, 79 30 C84 30, 89 14, 92 9 C90 19, 87 30, 91 31 C96 32, 102 22, 107 23 C112 24, 111 31, 118 30 M134 11 L128 34 M134 12 C152 9, 161 18, 154 28 C148 35, 136 35, 128 34 C143 33, 159 24, 166 13 C162 24, 161 32, 168 32 C175 32, 181 23, 186 24 C190 25, 188 32, 195 31 C201 30, 206 23, 211 25 C215 27, 216 31, 224 29 C232 27, 241 24, 254 26"
-                            stroke="#112034"
-                            strokeWidth="2.4"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeDasharray="620"
-                            strokeDashoffset={(620 * (1 - fullSigDraw)).toFixed(1)}
+
+                      <div className="s3-finale-stack-list">
+                        <div className="s3-finale-doc">
+                          <span className="s3-doc-check" aria-hidden="true">✓</span>
+                          <div>
+                            <strong>Master Service Agreement</strong>
+                            <span>SHA-256 9f86d081...e4b7 · 6 pages</span>
+                          </div>
+                          <span className="s3-doc-pill">Sealed</span>
+                        </div>
+                        <div className="s3-finale-doc">
+                          <span className="s3-doc-check" aria-hidden="true">✓</span>
+                          <div>
+                            <strong>Staff Employment Renewal</strong>
+                            <span>Auto-signed + Employee verified · 4 pages</span>
+                          </div>
+                          <span className="s3-doc-pill">Sealed</span>
+                        </div>
+                        <div className="s3-finale-doc">
+                          <span className="s3-doc-check" aria-hidden="true">✓</span>
+                          <div>
+                            <strong>Audit Certificate &amp; Event Log</strong>
+                            <span>AATL Root · SAST 2026-12-22</span>
+                          </div>
+                          <span className="s3-doc-pill">Verified</span>
+                        </div>
+                      </div>
+                    </article>
+
+                    {/* LEAF 5 — Stage 05 Seal (Seal Guardian) */}
+                    <div className="s3-leaf" style={leafStyle(4, 166)}>
+                      <div className="s3-face s3-face-front s3-face-digital">
+                        <div className="s3-folio-head">
+                          <span className="s3-doc-ref">REF · ZA-2026-0842</span>
+                          <span className="s3-folio-badge s3-badge-seal">05 · Seal</span>
+                        </div>
+                        <h3 className="s3-page-h3">Cryptographic AATL Seal</h3>
+                        <div className="s3-seal-medallion">
+                          <div className="s3-seal-ring">
+                            <img
+                              className="s3-page-dog"
+                              src="/toolkit/brand/dogs/dog-guardian-verifying-512.png"
+                              alt="Seal Guardian verifying seal"
+                              width={72}
+                              height={72}
+                            />
+                          </div>
+                          <div className="s3-seal-meta">
+                            <span className="s3-seal-status">AATL CERTIFICATE ACTIVE</span>
+                            <strong>Tamper-Evident PDF Locked</strong>
+                            <code className="s3-hash">sha256: 9f86d081884c7d65...e4b7c21a</code>
+                          </div>
+                        </div>
+                        <div className="s3-meta-grid">
+                          <div className="s3-meta-box">
+                            <span>Compliance</span>
+                            <strong>SA ECT Act s13</strong>
+                          </div>
+                          <div className="s3-meta-box">
+                            <span>Timestamp</span>
+                            <strong>22 Dec 2026 · 14:18 SAST</strong>
+                          </div>
+                          <div className="s3-meta-box">
+                            <span>Integrity</span>
+                            <strong>0 bytes altered</strong>
+                          </div>
+                          <div className="s3-meta-box">
+                            <span>Audit Pack</span>
+                            <strong>Embedded XML + PDF</strong>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="s3-face s3-face-back">
+                        <div className="s3-back-pattern" />
+                        <span className="s3-back-stamp">05 · SEALED</span>
+                      </div>
+                    </div>
+
+                    {/* LEAF 4 — Stage 04 Sign (Signing Concierge) */}
+                    <div className="s3-leaf" style={leafStyle(3, 168)}>
+                      <div className="s3-face s3-face-front s3-face-digital">
+                        <div className="s3-folio-head">
+                          <span className="s3-doc-ref">EXECUTION PAGE · P.04</span>
+                          <span className="s3-folio-badge s3-badge-navy">04 · Sign</span>
+                        </div>
+                        <h3 className="s3-page-h3">Authorised Execution &amp; Initials</h3>
+                        <p className="s3-clause-text">
+                          Signed electronically by the duly authorised representative with verified session metadata and page-by-page initials.
+                        </p>
+                        <div className="s3-sig-panel">
+                          <div className="s3-sig-row">
+                            <span className="s3-sig-label">Client Signature</span>
+                            <span className="s3-initials-chip">Initials: TM</span>
+                          </div>
+                          <svg className="s3-sig-svg" viewBox="0 0 300 72" aria-hidden="true">
+                            <path
+                              d="M 16,52 C 34,14 54,14 52,48 C 50,62 72,18 92,38 C 106,52 124,22 146,34 C 166,44 190,26 218,36 C 242,45 266,28 284,32"
+                              fill="none"
+                              stroke="#017D47"
+                              strokeWidth="3.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeDasharray="380"
+                              strokeDashoffset={Math.round(380 * (1 - Math.max(0.25, sigDraw)))}
+                            />
+                          </svg>
+                          <div className="s3-sig-foot">
+                            <span>Thabo Mokoena · 2026-12-22 14:18 SAST</span>
+                            <span>IP 102.182.xx.14</span>
+                          </div>
+                        </div>
+                        <div className="s3-page-dog-strip">
+                          <img
+                            className="s3-page-dog-sm"
+                            src="/toolkit/brand/dogs/dog-concierge-celebrating-512.png"
+                            alt="Signing Concierge celebrating"
+                            width={48}
+                            height={48}
                           />
-                        </svg>
-                        <span className="sh-sig-meta" style={{ opacity: fullSigDraw > 0.7 ? 1 : 0 }}>
-                          Signed · 21 Dec 2026
-                        </span>
+                          <span>Signing Concierge captured signature &amp; initials on all 4 pages</span>
+                        </div>
+                      </div>
+                      <div className="s3-face s3-face-back">
+                        <div className="s3-back-pattern" />
+                        <span className="s3-back-stamp">04 · SIGNED</span>
                       </div>
                     </div>
 
-                    <div className="sh-doc-foot sh-ghost">
-                      <span>Page 1 of 1</span>
-                      <span>Signing.co.za · ZA</span>
-                    </div>
-                  </div>
-
-                  <div
-                    className="sh-layer sh-layer-overlay sh-layer-seal"
-                    style={{
-                      opacity: sealIn.toFixed(3),
-                      transform: "translate3d(" + sealTx.toFixed(1) + "px, " + sealTy.toFixed(1) + "px, 0)",
-                    }}
-                    aria-hidden="true"
-                  >
-                    <div
-                      className="sh-seal-badge"
-                      style={{
-                        transform: "scale(" + sealScale.toFixed(4) + ") rotate(" + sealRot.toFixed(2) + "deg)",
-                      }}
-                    >
-                      <div className="sh-seal-icon">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="4" y="11" width="16" height="10" rx="2" />
-                          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                        </svg>
+                    {/* LEAF 3 — Stage 03 Send to Client (Rescue Dog) */}
+                    <div className="s3-leaf" style={leafStyle(2, 170)}>
+                      <div className="s3-face s3-face-front s3-face-hybrid">
+                        <div className="s3-folio-head">
+                          <span className="s3-doc-ref">CLIENT DISPATCH · LIVE</span>
+                          <span className="s3-folio-badge s3-badge-blue">03 · Send</span>
+                        </div>
+                        <h3 className="s3-page-h3">Instant Short Link &amp; Live Inputs</h3>
+                        <div className="s3-link-pill">
+                          <span className="s3-link-dot" aria-hidden="true" />
+                          <code>https://signing.co.za/s/k8m2p</code>
+                          <span className="s3-link-tag">WhatsApp · Email</span>
+                        </div>
+                        <div className="s3-live-inputs">
+                          <div className="s3-input-row">
+                            <label>Full Name</label>
+                            <div className="s3-input-val">Thabo Mokoena</div>
+                          </div>
+                          <div className="s3-input-row">
+                            <label>Company</label>
+                            <div className="s3-input-val">Highveld Industrial (Pty) Ltd</div>
+                          </div>
+                          <div className="s3-input-row">
+                            <label>Signing City</label>
+                            <div className="s3-input-val is-typing">Johannesburg, ZA</div>
+                          </div>
+                        </div>
+                        <div className="s3-page-dog-strip">
+                          <img
+                            className="s3-page-dog-sm"
+                            src="/toolkit/brand/dogs/dog-rescue-nudging-512.png"
+                            alt="Rescue Dog sending link"
+                            width={48}
+                            height={48}
+                          />
+                          <span>Rescue Dog synced client session · 0 logins required</span>
+                        </div>
                       </div>
-                      <div>
-                        <div className="sh-seal-title">Sealed · Verified</div>
-                        <div className="sh-seal-hash">SHA-256 e3b0c442…9a8f1b2c</div>
+                      <div className="s3-face s3-face-back">
+                        <div className="s3-back-pattern" />
+                        <span className="s3-back-stamp">03 · SENT</span>
                       </div>
                     </div>
 
-                    <div className="sh-audit-strip">
-                      <span className="sh-audit-ok">✓ ECT Act Audit Locked</span>
-                      <span>Sealed · 21 Dec 2026 · SAST</span>
+                    {/* LEAF 2 — Stage 02 Verify (Watchdog) */}
+                    <div className="s3-leaf" style={leafStyle(1, 172)}>
+                      <div className="s3-face s3-face-front s3-face-hybrid">
+                        <div className="s3-folio-head">
+                          <span className="s3-doc-ref">SCHEMA CHECK · ZA</span>
+                          <span className="s3-folio-badge s3-badge-seal">02 · Verify</span>
+                        </div>
+                        <h3 className="s3-page-h3">Automated Field &amp; SA ID Verification</h3>
+                        <div className="s3-verify-list">
+                          <div className="s3-verify-item">
+                            <span className="s3-v-tick">✓</span>
+                            <div>
+                              <strong>SA ID Number Format</strong>
+                              <span>900412 5184 08 2 · Luhn checksum valid</span>
+                            </div>
+                          </div>
+                          <div className="s3-verify-item">
+                            <span className="s3-v-tick">✓</span>
+                            <div>
+                              <strong>Required Initials &amp; Clauses</strong>
+                              <span>All 4 pages bound to signer role</span>
+                            </div>
+                          </div>
+                          <div className="s3-verify-item">
+                            <span className="s3-v-tick">✓</span>
+                            <div>
+                              <strong>Company Auto-Sign Authority</strong>
+                              <span>Director specimen verified &amp; armed</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="s3-page-dog-strip">
+                          <img
+                            className="s3-page-dog-sm"
+                            src="/toolkit/brand/dogs/dog-watchdog-inspecting-512.png"
+                            alt="Watchdog inspecting fields"
+                            width={48}
+                            height={48}
+                          />
+                          <span>Watchdog cleared all 14 fields with zero warnings</span>
+                        </div>
+                      </div>
+                      <div className="s3-face s3-face-back">
+                        <div className="s3-back-pattern" />
+                        <span className="s3-back-stamp">02 · VERIFIED</span>
+                      </div>
                     </div>
-                  </div>
 
-                  <div
-                    className="sh-dog-float"
-                    style={{
-                      opacity: watchdogOp.toFixed(3),
-                      transform: "translate3d(" + (px * 16).toFixed(1) + "px, " + ((1 - watchdogOp) * 20 + py * 12).toFixed(1) + "px, 0)",
-                    }}
-                    aria-hidden={watchdogOp < 0.2}
-                  >
-                    <img
-                      className="sh-dog-float-img"
-                      src="/toolkit/brand/dogs/dog-watchdog-inspecting-512.png"
-                      alt="Watchdog inspecting document fields"
-                      width={104}
-                      height={104}
-                    />
-                    <div className="sh-dog-bubble">
-                      <div className="sh-dog-name">Watchdog</div>
-                      <p className="sh-dog-quote">“All required fields checked — nothing missing before you send.”</p>
-                    </div>
-                  </div>
-
-                  <div
-                    className="sh-dog-float"
-                    style={{
-                      opacity: conciergeOp.toFixed(3),
-                      transform: "translate3d(" + (px * 16).toFixed(1) + "px, " + ((1 - conciergeOp) * 20 + py * 12).toFixed(1) + "px, 0)",
-                    }}
-                    aria-hidden={conciergeOp < 0.2}
-                  >
-                    <img
-                      className="sh-dog-float-img"
-                      src="/toolkit/brand/dogs/dog-concierge-512.png"
-                      alt="Signing Concierge guiding the signer"
-                      width={104}
-                      height={104}
-                    />
-                    <div className="sh-dog-bubble">
-                      <div className="sh-dog-name">Signing Concierge</div>
-                      <p className="sh-dog-quote">“Initials on page 1, full signature at the bottom — done in seconds.”</p>
-                    </div>
-                  </div>
-
-                  <div
-                    className="sh-dog-float"
-                    style={{
-                      opacity: guardianOp.toFixed(3),
-                      transform: "translate3d(" + (px * 16).toFixed(1) + "px, " + ((1 - guardianOp) * 20 + py * 12).toFixed(1) + "px, 0)",
-                    }}
-                    aria-hidden={guardianOp < 0.2}
-                  >
-                    <img
-                      className="sh-dog-float-img"
-                      src="/toolkit/brand/dogs/dog-guardian-verifying-512.png"
-                      alt="Seal Guardian confirming tamper-evident seal"
-                      width={104}
-                      height={104}
-                    />
-                    <div className="sh-dog-bubble">
-                      <div className="sh-dog-name">Seal Guardian</div>
-                      <p className="sh-dog-quote">“Tamper-evident seal locked — any edit breaks the fingerprint.”</p>
+                    {/* LEAF 1 — Stage 01 Digitalise & Edit (Traditional Paper Waking Up) */}
+                    <div className="s3-leaf" style={leafStyle(0, 174)}>
+                      <div className="s3-face s3-face-front s3-face-paper">
+                        <div className="s3-folio-head">
+                          <span className="s3-doc-ref">COMMERCIAL AGREEMENT · P.01</span>
+                          <span className="s3-folio-badge s3-badge-paper">01 · Digitalise</span>
+                        </div>
+                        <h3 className="s3-paper-title">MASTER SERVICE AGREEMENT</h3>
+                        <p className="s3-paper-clause">
+                          This Agreement is entered into between{" "}
+                          <span className="s3-smart-chip">Party A · Company</span> and{" "}
+                          <span className="s3-smart-chip is-accent">Party B · Full Name</span>{" "}
+                          holding South African Identity Number{" "}
+                          <span className="s3-smart-chip">SA ID · 13 digits</span>.
+                        </p>
+                        <div className="s3-paper-lines" aria-hidden="true">
+                          <div className="s3-paper-line w-92" />
+                          <div className="s3-paper-line w-84" />
+                        </div>
+                        <div className="s3-chip-tray">
+                          <span className="s3-chip-pill">+ Editable Clause</span>
+                          <span className="s3-chip-pill">+ ZAR Schedule</span>
+                          <span className="s3-chip-pill">+ Page Initials</span>
+                        </div>
+                        <div className="s3-page-dog-strip s3-strip-paper">
+                          <img
+                            className="s3-page-dog-sm"
+                            src="/toolkit/brand/dogs/dog-concierge-512.png"
+                            alt="Signing Concierge"
+                            width={48}
+                            height={48}
+                          />
+                          <span>Signing Concierge turning static paper into live fields</span>
+                        </div>
+                      </div>
+                      <div className="s3-face s3-face-back">
+                        <div className="s3-back-pattern" />
+                        <span className="s3-back-stamp">01 · DIGITALISED</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -716,168 +676,8 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
           </div>
         </section>
 
-        <section id="helpers" className="sh-section">
-          <div className="sh-section-head">
-            <p className="sh-section-kicker">Four quiet helpers</p>
-            <h2 className="sh-section-title">Clear guidance at every moment of the agreement</h2>
-            <p className="sh-section-sub">
-              Friendly companions keep senders and signers informed in plain language—from checking fields before dispatch to confirming the final seal.
-            </p>
-          </div>
-
-          <div className="sh-dogs-grid">
-            <article className="sh-dog-card">
-              <div className="sh-dog-stage">
-                <img
-                  className="sh-dog-card-img"
-                  src="/toolkit/brand/dogs/dog-watchdog-inspecting-512.png"
-                  alt="Watchdog — Rhodesian Ridgeback"
-                  width={148}
-                  height={148}
-                  loading="lazy"
-                />
-              </div>
-              <h3 className="sh-dog-role">Watchdog</h3>
-              <p className="sh-dog-breed">Rhodesian Ridgeback</p>
-              <p className="sh-dog-line">
-                Spots missing clauses, blank required slots, and expiry dates before a signing link leaves your desk.
-              </p>
-            </article>
-
-            <article className="sh-dog-card">
-              <div className="sh-dog-stage">
-                <img
-                  className="sh-dog-card-img"
-                  src="/toolkit/brand/dogs/dog-rescue-nudging-512.png"
-                  alt="Rescue Dog — St. Bernard"
-                  width={148}
-                  height={148}
-                  loading="lazy"
-                />
-              </div>
-              <h3 className="sh-dog-role">Rescue Dog</h3>
-              <p className="sh-dog-breed">St. Bernard</p>
-              <p className="sh-dog-line">
-                Sends a calm, timely reminder when a signing link sits unopened so renewals never quietly expire.
-              </p>
-            </article>
-
-            <article className="sh-dog-card">
-              <div className="sh-dog-stage">
-                <img
-                  className="sh-dog-card-img"
-                  src="/toolkit/brand/dogs/dog-concierge-512.png"
-                  alt="Signing Concierge — Golden Retriever"
-                  width={148}
-                  height={148}
-                  loading="lazy"
-                />
-              </div>
-              <h3 className="sh-dog-role">Signing Concierge</h3>
-              <p className="sh-dog-breed">Golden Retriever</p>
-              <p className="sh-dog-line">
-                Welcomes signers and guides them cleanly through initials, signatures, and completion on phone or desktop.
-              </p>
-            </article>
-
-            <article className="sh-dog-card">
-              <div className="sh-dog-stage">
-                <img
-                  className="sh-dog-card-img"
-                  src="/toolkit/brand/dogs/dog-guardian-verifying-512.png"
-                  alt="Seal Guardian — German Shepherd"
-                  width={148}
-                  height={148}
-                  loading="lazy"
-                />
-              </div>
-              <h3 className="sh-dog-role">Seal Guardian</h3>
-              <p className="sh-dog-breed">German Shepherd</p>
-              <p className="sh-dog-line">
-                Confirms the cryptographic fingerprint and ECT Act audit record once every party has signed.
-              </p>
-            </article>
-          </div>
-        </section>
-
-        <section id="trust" className="sh-trust-band">
-          <div className="sh-section">
-            <div className="sh-section-head">
-              <p className="sh-section-kicker">Built for South African trust</p>
-              <h2 className="sh-section-title">Practical signing infrastructure, open by default</h2>
-              <p className="sh-section-sub">
-                Designed around South African workflows, hosted in Cape Town (<span className="sh-mono">af-south-1</span>), and open-sourced under MIT.
-              </p>
-            </div>
-
-            <div className="sh-trust-grid">
-              <article className="sh-trust-card">
-                <span className="sh-trust-num">01 · SIGNING LINKS</span>
-                <h3>Send a link, get it signed</h3>
-                <p>
-                  Share compact <span className="sh-mono">signing.co.za/s/…</span> links with separate Initials and Full Signature blocks that feel effortless on any phone or PC.
-                </p>
-              </article>
-
-              <article className="sh-trust-card">
-                <span className="sh-trust-num">02 · TRANSPARENCY</span>
-                <h3>Open-source MIT transparency</h3>
-                <p>
-                  Built by Thought (Pty) Ltd with an ECT Act-ready append-only audit trail and inspectable source code.
-                </p>
-                <div className="sh-trust-links">
-                  <a
-                    className="sh-chip-link"
-                    href="https://github.com/thoughtful-za/signing"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    github.com/thoughtful-za/signing
-                  </a>
-                  <a className="sh-chip-link" href="/whitepaper">
-                    /whitepaper
-                  </a>
-                </div>
-              </article>
-
-              <article className="sh-trust-card">
-                <span className="sh-trust-num">03 · DEVELOPERS</span>
-                <h3>API &amp; Embed-first</h3>
-                <p>
-                  Automate templates, packages, and embedded signing via <span className="sh-mono">https://s.thought.bz</span> and drop-in <span className="sh-mono">embed.js</span>.
-                </p>
-                <div className="sh-trust-links">
-                  <a className="sh-chip-link" href="/docs">/docs</a>
-                  <a className="sh-chip-link" href="/docs.md">/docs.md</a>
-                  <a className="sh-chip-link" href="/llms.txt">/llms.txt</a>
-                  <a className="sh-chip-link" href="/openapi.json">/openapi.json</a>
-                </div>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        <section className="sh-section">
-          <div className="sh-cta-box">
-            <div>
-              <h2>Ready to send your first agreement?</h2>
-              <p>
-                Create an account to prepare templates, send short signing links, and receive sealed PDFs with a clear audit trail.
-              </p>
-            </div>
-            <div className="sh-cta-actions">
-              <Link className="sh-btn sh-btn-seal" to={user ? "/app" : "/signup"}>
-                {user ? "Open Workspace" : "Get started"}
-              </Link>
-              <a className="sh-btn sh-btn-on-dark" href="/docs">
-                Explore API Docs
-              </a>
-              <a className="sh-btn sh-btn-on-dark" href="/toolkit/ui">
-                UI Toolkit
-              </a>
-            </div>
-          </div>
-        </section>
+        {/* Interactive Signing -> Sealing -> Paying Dog & AI Genes Band directly above BrandFooter */}
+        <FlowGenesBand />
       </main>
 
       <BrandFooter />
