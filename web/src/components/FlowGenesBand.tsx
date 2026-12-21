@@ -39,7 +39,7 @@ const PHASES: PhaseMeta[] = [
   {
     key: "sealing",
     label: "Sealing",
-    subtitle: "Cryptographic AATL proof & tamper-evident ledger",
+    subtitle: "Encrypted and Locked PDF",
     dogName: "Protector",
     dogRole: "Locks SHA-256 & ECT Act proof",
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
