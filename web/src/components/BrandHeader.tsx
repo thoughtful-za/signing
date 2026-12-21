@@ -45,15 +45,15 @@ export function BrandHeader({
             className="sh-brand-icon sh-logo-light"
             src="/toolkit/brand/signing-icon-navy.svg"
             alt=""
-            width={34}
-            height={34}
+            width={52}
+            height={52}
           />
           <img
             className="sh-brand-icon sh-logo-dark"
             src="/toolkit/brand/signing-icon-white.svg"
             alt=""
-            width={34}
-            height={34}
+            width={52}
+            height={52}
           />
           <span>
             signing<span className="sh-brand-tld">.co.za</span>

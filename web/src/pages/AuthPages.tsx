@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { normalizePhone, validateFullName, validateOTP } from "../validate";
 import { BrandHeader } from "../components/BrandHeader";
+import { BrandFooter } from "../components/BrandFooter";
 import "./AuthPages.css";
 
 type VerifyRowProps = {
@@ -705,6 +706,7 @@ export function SignupPage() {
           </ul>
         </aside>
       </main>
+      <BrandFooter />
     </div>
   );
 }
@@ -882,6 +884,7 @@ export function LoginPage() {
           </p>
         </aside>
       </main>
+      <BrandFooter />
     </div>
   );
 }
@@ -957,6 +960,7 @@ export function VerifyGatePage() {
           </p>
         </aside>
       </main>
+      <BrandFooter />
     </div>
   );
 }

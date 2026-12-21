@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BrandHeader } from "../components/BrandHeader";
+import { BrandFooter } from "../components/BrandFooter";
 import "./HomePage.css";
 
 type StageMeta = {
@@ -879,24 +880,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
         </section>
       </main>
 
-      <footer className="sh-footer">
-        <div className="sh-footer-inner">
-          <div className="sh-footer-meta">
-            Thought (Pty) Ltd · MIT Open Source ·{" "}
-            <a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noreferrer">
-              github.com/thoughtful-za/signing
-            </a>
-          </div>
-          <nav className="sh-footer-links" aria-label="Footer">
-            <a href="/docs">API Docs</a>
-            <a href="/docs.md">Markdown</a>
-            <a href="/llms.txt">llms.txt</a>
-            <a href="/openapi.json">OpenAPI</a>
-            <a href="/whitepaper">Whitepaper</a>
-            <a href="/toolkit/ui">UI Toolkit</a>
-          </nav>
-        </div>
-      </footer>
+      <BrandFooter />
     </div>
   );
 }
