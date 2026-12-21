@@ -70,7 +70,7 @@ export function BrandFooter() {
         <div className="sf-fine">
           <p>
             signing.co.za is a thoughtful digital signing project by{" "}
-            <a href="https://thoughtful.co.za/" target="_blank" rel="noopener">
+            <a href="https://thoughtful.co.za/signing" target="_blank" rel="noopener noreferrer">
               Thought (Pty) Ltd
             </a>
             .
