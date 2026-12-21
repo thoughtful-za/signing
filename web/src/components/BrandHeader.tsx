@@ -56,7 +56,7 @@ export function BrandHeader({
             height={52}
           />
           <span>
-            signing<span className="sh-brand-tld">.co.za</span>
+            Signing<span className="sh-brand-tld">.co.za</span>
           </span>
         </Link>
 

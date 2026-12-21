@@ -405,7 +405,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
 
                     <div className="sh-doc-foot">
                       <span>Page 1 of 1</span>
-                      <span>signing.co.za · ZA</span>
+                      <span>Signing.co.za · ZA</span>
                     </div>
                   </article>
 
@@ -488,7 +488,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
 
                     <div className="sh-doc-foot sh-ghost">
                       <span>Page 1 of 1</span>
-                      <span>signing.co.za · ZA</span>
+                      <span>Signing.co.za · ZA</span>
                     </div>
                   </div>
 
@@ -540,7 +540,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                     </div>
                     <div className="sh-doc-foot sh-ghost">
                       <span>Page 1 of 1</span>
-                      <span>signing.co.za · ZA</span>
+                      <span>Signing.co.za · ZA</span>
                     </div>
                   </div>
 
@@ -612,7 +612,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
 
                     <div className="sh-doc-foot sh-ghost">
                       <span>Page 1 of 1</span>
-                      <span>signing.co.za · ZA</span>
+                      <span>Signing.co.za · ZA</span>
                     </div>
                   </div>
 

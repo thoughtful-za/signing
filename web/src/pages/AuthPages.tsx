@@ -530,7 +530,7 @@ export function SignupPage() {
       <main id="content" className="sh-auth-main" tabIndex={-1}>
         <section className="sh-auth-card">
           <p className="sh-auth-kicker">Account onboarding</p>
-          <h1 className="sh-auth-title">Create your signing.co.za account</h1>
+          <h1 className="sh-auth-title">Create your Signing.co.za account</h1>
           <p className="sh-auth-sub">
             Verify your email and WhatsApp number once so every agreement you send carries a clear identity trail.
           </p>
@@ -697,7 +697,7 @@ export function SignupPage() {
           <p className="sh-aside-quote">
             {step === "verify"
               ? "“Check your email and WhatsApp number right next to each code — fix a typo or resend any time.”"
-              : "“Welcome to signing.co.za. Setup takes about a minute, and your data stays in South Africa.”"}
+              : "“Welcome to Signing.co.za. Setup takes about a minute, and your data stays in South Africa.”"}
           </p>
           <ul className="sh-aside-list">
             <li>Each code verifies independently with its own green tick.</li>
@@ -780,7 +780,7 @@ export function LoginPage() {
       <main id="content" className="sh-auth-main" tabIndex={-1}>
         <section className="sh-auth-card">
           <p className="sh-auth-kicker">Workspace access</p>
-          <h1 className="sh-auth-title">{need2fa ? "Two-factor verification" : "Sign in to signing.co.za"}</h1>
+          <h1 className="sh-auth-title">{need2fa ? "Two-factor verification" : "Sign in to Signing.co.za"}</h1>
           <p className="sh-auth-sub">
             {need2fa
               ? "Enter the 6-digit code from your authenticator app to finish signing in."
@@ -864,7 +864,7 @@ export function LoginPage() {
           )}
 
           <div className="sh-auth-switch">
-            New to signing.co.za? <Link to="/signup">Create an account</Link>
+            New to Signing.co.za? <Link to="/signup">Create an account</Link>
           </div>
         </section>
 

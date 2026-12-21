@@ -82,7 +82,7 @@ function Shell({ user, children }: { user: User | null; children: ReactNode }) {
     <>
       <header className="topbar">
         <Link className="brand" to={user ? "/app" : "/"}>
-          signing<span>.co.za</span>
+          Signing<span>.co.za</span>
         </Link>
         <nav aria-label="Primary">
           {user ? (
