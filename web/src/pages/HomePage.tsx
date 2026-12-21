@@ -220,11 +220,9 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
     const angle = -f * maxAngle;
     const zIndex = f < 0.5 ? 10 - idx : 1 + idx;
     const liftZ = Math.sin(f * Math.PI) * 18 + (5 - idx) * 1.4;
-    const backFade = f > 0.72 ? 1 - ((f - 0.72) / 0.28) * 0.52 : 1;
     return {
       transform: "translateZ(" + liftZ.toFixed(1) + "px) rotateY(" + angle.toFixed(2) + "deg)",
       zIndex,
-      opacity: Number(backFade.toFixed(3)),
     };
   }
 
