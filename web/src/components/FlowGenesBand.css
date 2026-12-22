@@ -2,7 +2,7 @@
 .fg-band {
   position: relative;
   overflow: hidden;
-  padding: clamp(3.5rem, 6vw, 5.25rem) clamp(1rem, 3vw, 2rem);
+  padding: clamp(3.5rem, 6vw, 5.25rem) 0;
   background:
     radial-gradient(1200px 420px at 50% 0%, rgba(1, 125, 71, 0.08), transparent 68%),
     linear-gradient(180deg, #f3f7fa 0%, #eaf1f6 52%, #e6eef4 100%);
@@ -64,8 +64,10 @@
 .fg-inner {
   position: relative;
   z-index: 1;
-  max-width: 1280px;
+  max-width: var(--signing-container, 1280px);
   margin: 0 auto;
+  padding: 0 var(--signing-gutter, 24px);
+  box-sizing: border-box;
 }
 
 .fg-header {

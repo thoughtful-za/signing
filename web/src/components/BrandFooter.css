@@ -11,9 +11,10 @@
 }
 
 .sf-footer-inner {
-  max-width: 1200px;
+  max-width: var(--signing-container, 1280px);
   margin: 0 auto;
-  padding: 56px 24px 32px;
+  padding: 56px var(--signing-gutter, 24px) 32px;
+  box-sizing: border-box;
 }
 
 .sf-footer-grid {
@@ -182,7 +183,7 @@
 
 @media (max-width: 560px) {
   .sf-footer-inner {
-    padding: 40px 16px 28px;
+    padding: 40px var(--signing-gutter, 16px) 28px;
   }
   .sf-footer-grid {
     grid-template-columns: minmax(0, 1fr);

@@ -50,6 +50,10 @@
   --sh-shadow-sm: 0 1px 2px rgba(17, 32, 52, 0.05);
   --sh-shadow-md: 0 8px 24px rgba(17, 32, 52, 0.08);
   --sh-shadow-lg: 0 20px 50px rgba(17, 32, 52, 0.14);
+
+  /* Shared page container (header / body / flow band / footer align to the same edges) */
+  --signing-container: 1280px;
+  --signing-gutter: 24px;
 }
 
 [data-theme="dark"] {
@@ -158,9 +162,10 @@
 }
 
 .sh-header-inner {
-  max-width: 1280px;
+  max-width: var(--signing-container);
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 var(--signing-gutter);
+  box-sizing: border-box;
   min-height: 76px;
   display: flex;
   align-items: center;
@@ -305,7 +310,6 @@
     display: none;
   }
   .sh-header-inner {
-    padding: 0 16px;
     min-height: 64px;
   }
   .sh-brand-icon {
@@ -318,5 +322,12 @@
   .sh-btn {
     padding: 0 12px;
     font-size: 13px;
+  }
+}
+
+/* Shared container gutter on small screens */
+@media (max-width: 640px) {
+  :root {
+    --signing-gutter: 16px;
   }
 }
