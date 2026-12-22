@@ -206,8 +206,8 @@ func (s *Service) Invite(ctx context.Context, actor store.Member, email, name, t
 		return store.Invite{}, "", err
 	}
 	link := strings.TrimRight(s.Origin, "/") + "/invite/" + raw
-	body := "You have been invited to join a business on signing.co.za. Open this link to continue:\n\n" + link
-	_ = s.Notify.SendEmail(ctx, email, "Invitation to signing.co.za", body)
+	body := "You have been invited to join a business on Signing.co.za. Open this link to continue:\n\n" + link
+	_ = s.Notify.SendEmail(ctx, email, "Invitation to Signing.co.za", body)
 	return inv, raw, nil
 }
 
@@ -610,7 +610,7 @@ func (s *Service) notifyAdmins(ctx context.Context, members []store.Member, bizN
 			continue
 		}
 		body := fmt.Sprintf("Title mismatch on %s: no active member with an enabled Specimen holds the Title %q.", bizName, title)
-		_ = s.Notify.SendEmail(ctx, u.Email, "Title mismatch on signing.co.za", body)
+		_ = s.Notify.SendEmail(ctx, u.Email, "Title mismatch on Signing.co.za", body)
 	}
 }
 

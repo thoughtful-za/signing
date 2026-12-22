@@ -51,7 +51,7 @@ func (m *Memory) SendEmailOTP(_ context.Context, email, code string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.EmailOTP[email] = code
-	m.Messages = append(m.Messages, Message{Channel: "email-otp", To: email, Code: code, Subject: "Your signing.co.za verification code"})
+	m.Messages = append(m.Messages, Message{Channel: "email-otp", To: email, Code: code, Subject: "Your Signing.co.za verification code"})
 	return nil
 }
 
@@ -108,8 +108,8 @@ func (p *Production) client() *http.Client {
 }
 
 func (p *Production) SendEmailOTP(ctx context.Context, email, code string) error {
-	subject := "Your signing.co.za verification code"
-	body := fmt.Sprintf("Your signing.co.za verification code is %s. It expires in 5 minutes.", code)
+	subject := "Your Signing.co.za verification code"
+	body := fmt.Sprintf("Your Signing.co.za verification code is %s. It expires in 5 minutes.", code)
 	return p.sendEmail(ctx, email, subject, body, renderOTPEmail(code))
 }
 

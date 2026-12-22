@@ -235,8 +235,8 @@ func (s *Service) IssueMagicLink(ctx context.Context, email, origin string) erro
 		return err
 	}
 	link := strings.TrimRight(origin, "/") + "/auth/magic/" + raw
-	body := "Use this link to sign in to signing.co.za. It expires in 5 minutes and works only once:\n\n" + link
-	return s.Notify.SendEmail(ctx, email, "Your signing.co.za sign-in link", body)
+	body := "Use this link to sign in to Signing.co.za. It expires in 5 minutes and works only once:\n\n" + link
+	return s.Notify.SendEmail(ctx, email, "Your Signing.co.za sign-in link", body)
 }
 
 func (s *Service) ConsumeMagic(ctx context.Context, raw string) (store.User, error) {

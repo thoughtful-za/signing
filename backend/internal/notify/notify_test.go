@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -77,9 +78,9 @@ func (rt rewriteTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 
 func TestEmailTemplates(t *testing.T) {
 	otp := renderOTPEmail("275762")
-	magic := renderGenericEmail("Your signing.co.za sign-in link", "Use this link to sign in to signing.co.za. It expires in 5 minutes and works only once:\n\nhttps://signing.co.za/auth/magic/abc123")
-	inv := renderGenericEmail("Invitation to signing.co.za", "You have been invited to join a business on signing.co.za. Open this link to continue:\n\nhttps://signing.co.za/invite/xyz")
-	mis := renderGenericEmail("Title mismatch on signing.co.za", `Title mismatch on Acme & Co: no active member with an enabled Specimen holds the Title "Director".`)
+	magic := renderGenericEmail("Your Signing.co.za sign-in link", "Use this link to sign in to Signing.co.za. It expires in 5 minutes and works only once:\n\nhttps://signing.co.za/auth/magic/abc123")
+	inv := renderGenericEmail("Invitation to Signing.co.za", "You have been invited to join a business on Signing.co.za. Open this link to continue:\n\nhttps://signing.co.za/invite/xyz")
+	mis := renderGenericEmail("Title mismatch on Signing.co.za", `Title mismatch on Acme & Co: no active member with an enabled Specimen holds the Title "Director".`)
 	for name, h := range map[string]string{"otp": otp, "magic": magic, "invite": inv, "mismatch": mis} {
 		for _, want := range []string{emailLogoURL, emailDogURL, "#112034", "Thought (Pty) Ltd"} {
 			if !strings.Contains(h, want) {
@@ -110,5 +111,38 @@ func TestEmailTemplates(t *testing.T) {
 		_ = os.WriteFile(dir+"/magic.html", []byte(magic), 0644)
 		_ = os.WriteFile(dir+"/invite.html", []byte(inv), 0644)
 		_ = os.WriteFile(dir+"/mismatch.html", []byte(mis), 0644)
+	}
+}
+
+func TestEmailBrandCapitalised(t *testing.T) {
+	otp := renderOTPEmail("275762")
+	magic := renderGenericEmail("Your Signing.co.za sign-in link", "Use this link to sign in to Signing.co.za. It expires in 5 minutes and works only once:\n\nhttps://signing.co.za/auth/magic/abc123")
+	inv := renderGenericEmail("Invitation to Signing.co.za", "You have been invited to join a business on Signing.co.za. Open this link to continue:\n\nhttps://signing.co.za/invite/xyz")
+	mis := renderGenericEmail("Title mismatch on Signing.co.za", "Title mismatch on Acme: no active member.")
+	visible := regexp.MustCompile("(^|[^/:@.\\w])signing\\.co\\.za")
+	for name, h := range map[string]string{"otp": otp, "magic": magic, "invite": inv, "mismatch": mis} {
+		// Strip URLs (href/src attributes and link text) before checking visible brand text.
+		stripped := emailURLRE.ReplaceAllString(h, "")
+		if m := visible.FindString(stripped); m != "" {
+			t.Errorf("%s still shows lowercase brand %q", name, m)
+		}
+		if !strings.Contains(h, "Signing<span") || !strings.Contains(h, "&#8203;.co&#8203;.za") {
+			t.Errorf("%s missing capitalised brand wordmark", name)
+		}
+		if strings.Contains(h, "\u200b") || strings.Contains(h, "\u200d") {
+			t.Errorf("%s contains literal zero-width characters instead of entities", name)
+		}
+	}
+	if !strings.Contains(magic, "Signing<span style=\"color:#34D399;text-decoration:none;\">&#8203;.co&#8203;.za</span>") {
+		t.Error("header wordmark should show Signing with .co.za in #34D399")
+	}
+	if !strings.Contains(magic, "Sign in to "+emailBrandHTML) || !strings.Contains(magic, "sign in to "+emailBrandHTML) {
+		t.Error("magic heading/body brand not protected from auto-linking")
+	}
+	if !strings.Contains(magic, `href="https://signing.co.za/auth/magic/abc123"`) || !strings.Contains(magic, ">https://signing.co.za/auth/magic/abc123</a>") {
+		t.Error("magic link URL must stay lowercase and untouched")
+	}
+	if !strings.Contains(mis, ">Title mismatch</td>") {
+		t.Error("mismatch heading should drop the brand suffix")
 	}
 }
