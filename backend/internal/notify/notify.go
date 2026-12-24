@@ -317,10 +317,11 @@ func (p *Production) ensureRespondContact(ctx context.Context, phone string) (bo
 	}
 	if status != 404 {
 		log.Printf("whatsapp contact lookup for %s failed: respond.io status %d: %s", maskPhone(phone), status, strings.TrimSpace(body))
-		return false, &RespondError{Status: status, Detail: body, Message: respondUserMessage(status, body)}
+		return false, &RespondError{Status: status, Detail: body, Message: withRef(respondUserMessage(status, body), "W1")}
 	}
 	ident := strings.TrimPrefix(getURL, "https://api.respond.io/v2/contact/")
-	createBody, _ := json.Marshal(map[string]any{"phone": normalizeRespondPhone(phone)})
+	// Respond.io rejects a new contact without a first name: 403 {"code":403,"message":"First Name: Cannot be empty"}.
+		createBody, _ := json.Marshal(map[string]any{"firstName": "Signing.co.za user", "phone": normalizeRespondPhone(phone)})
 	status, body, err = p.respondRequest(ctx, http.MethodPost, "https://api.respond.io/v2/contact/create_or_update/"+ident, createBody)
 	if err != nil {
 		log.Printf("whatsapp contact create for %s failed before a response: %v", maskPhone(phone), err)
@@ -328,7 +329,7 @@ func (p *Production) ensureRespondContact(ctx context.Context, phone string) (bo
 	}
 	if status >= 300 {
 		log.Printf("whatsapp contact create for %s failed: respond.io status %d: %s", maskPhone(phone), status, strings.TrimSpace(body))
-		return false, &RespondError{Status: status, Detail: body, Message: respondUserMessage(status, body)}
+		return false, &RespondError{Status: status, Detail: body, Message: withRef(respondUserMessage(status, body), "W2")}
 	}
 	log.Printf("whatsapp contact created for %s", maskPhone(phone))
 	return true, nil
@@ -340,6 +341,12 @@ func normalizeRespondPhone(phone string) string {
 		p = "+" + p
 	}
 	return p
+}
+
+// withRef appends a neutral step reference so a failure can be located from the
+// message the user sees: W1 contact lookup, W2 contact create, W3 message send.
+func withRef(msg, ref string) string {
+	return msg + " (ref " + ref + ")"
 }
 
 func isContactNotFound(status int, body string) bool {
@@ -388,7 +395,7 @@ func (p *Production) postRespond(ctx context.Context, phone string, payload map[
 	}
 	if status >= 300 {
 		log.Printf("whatsapp send to %s failed: respond.io status %d: %s", maskPhone(phone), status, strings.TrimSpace(body))
-		return &RespondError{Status: status, Detail: body, Message: respondUserMessage(status, body)}
+		return &RespondError{Status: status, Detail: body, Message: withRef(respondUserMessage(status, body), "W3")}
 	}
 	log.Printf("whatsapp send to %s accepted: respond.io status %d: %s", maskPhone(phone), status, strings.TrimSpace(body))
 	return nil

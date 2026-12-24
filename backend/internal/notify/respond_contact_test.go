@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -26,6 +27,14 @@ func TestWhatsAppCreatesMissingContactBeforeSending(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"id":1}`))
 		case strings.Contains(r.URL.Path, "/contact/create_or_update/"):
+			var in map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			if name, _ := in["firstName"].(string); strings.TrimSpace(name) == "" {
+				// Mirrors live Respond.io: 403 {"code":403,"message":"First Name: Cannot be empty"}.
+				w.WriteHeader(403)
+				_, _ = w.Write([]byte(`{"code":403,"message":"First Name: Cannot be empty"}`))
+				return
+			}
 			contactExists = true
 			_, _ = w.Write([]byte(`{"id":1}`))
 		case strings.HasSuffix(r.URL.Path, "/message"):
@@ -74,5 +83,46 @@ func TestOTPEmailSaysFourHours(t *testing.T) {
 	html := renderOTPEmail("123456")
 	if !strings.Contains(html, "4 hours") || strings.Contains(html, "5 minutes") {
 		t.Fatalf("OTP email expiry wording not updated")
+	}
+}
+
+func TestExistingContactSkipsCreate(t *testing.T) {
+	var calls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.Method+" "+r.URL.Path)
+		if strings.Contains(r.URL.Path, "create_or_update") {
+			w.WriteHeader(403)
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":1}`))
+	}))
+	defer srv.Close()
+	p := &Production{RespondToken: "tok", RespondChannelID: "590854", RespondTemplate: "sys_auth_copy",
+		HTTP: &http.Client{Transport: rewriteTransport{srv.URL}}}
+	if err := p.SendWhatsAppOTP(context.Background(), "+27820000003", "123456"); err != nil {
+		t.Fatalf("existing contact send failed: %v", err)
+	}
+	for _, c := range calls {
+		if strings.Contains(c, "create_or_update") {
+			t.Fatalf("existing contact went through create: %v", calls)
+		}
+	}
+}
+
+func TestSendFailureCarriesStepRef(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`{"id":1}`))
+			return
+		}
+		w.WriteHeader(403)
+		_, _ = w.Write([]byte(`{"code":403,"message":"forbidden"}`))
+	}))
+	defer srv.Close()
+	p := &Production{RespondToken: "tok", RespondChannelID: "590854", RespondTemplate: "sys_auth_copy",
+		HTTP: &http.Client{Transport: rewriteTransport{srv.URL}}}
+	err := p.SendWhatsAppOTP(context.Background(), "+27820000004", "123456")
+	if err == nil || !strings.Contains(UserMessage(err), "(ref W3)") {
+		t.Fatalf("expected send step ref, got %v", err)
 	}
 }
