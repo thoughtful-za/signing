@@ -109,7 +109,7 @@ func (p *Production) client() *http.Client {
 
 func (p *Production) SendEmailOTP(ctx context.Context, email, code string) error {
 	subject := "Your Signing.co.za verification code"
-	body := fmt.Sprintf("Your Signing.co.za verification code is %s. It expires in 5 minutes.", code)
+	body := fmt.Sprintf("Your Signing.co.za verification code is %s. It expires in 4 hours.", code)
 	return p.sendEmail(ctx, email, subject, body, renderOTPEmail(code))
 }
 
@@ -164,6 +164,12 @@ func UserMessage(err error) string {
 	return "We could not send your WhatsApp code right now. Please try again in a moment."
 }
 
+const (
+	msgWhatsAppOurSide   = "We could not send your WhatsApp code right now because of a problem on our side. Please try again in a moment."
+	msgWhatsAppBadNumber = "We could not deliver a WhatsApp code to that number. Please check the phone number and try again."
+	msgWhatsAppNoWA      = "That number does not appear to be able to receive WhatsApp messages. Please check the number or use a different WhatsApp number."
+)
+
 func respondUserMessage(status int, detail string) string {
 	d := strings.ToLower(detail)
 	switch {
@@ -171,12 +177,17 @@ func respondUserMessage(status int, detail string) string {
 		return "WhatsApp delivery is not available right now. Please try again later or contact support."
 	case status == 429:
 		return "Too many WhatsApp codes were requested. Please wait a minute and try again."
-	case status == 404 || strings.Contains(d, "phone") || strings.Contains(d, "identifier") || strings.Contains(d, "not a valid"):
-		return "We could not deliver a WhatsApp code to that number. Please check the phone number and try again."
+	case strings.Contains(d, "contact not found"):
+		// The number is fine; the contact is missing on our Respond.io workspace.
+		return msgWhatsAppOurSide
+	case strings.Contains(d, "undeliverable") || strings.Contains(d, "not a whatsapp") || strings.Contains(d, "not on whatsapp") || strings.Contains(d, "not registered"):
+		return msgWhatsAppNoWA
+	case strings.Contains(d, "invalid phone") || strings.Contains(d, "phone number is invalid") || strings.Contains(d, "phone is invalid") || strings.Contains(d, "not a valid phone"):
+		return msgWhatsAppBadNumber
 	case status == 449:
 		return "WhatsApp is still preparing this contact. Please try again in a minute."
 	default:
-		return "We could not send your WhatsApp code right now. Please try again in a moment."
+		return msgWhatsAppOurSide
 	}
 }
 
@@ -257,6 +268,84 @@ func maskPhone(phone string) string {
 	return phone[:4] + strings.Repeat("*", len(phone)-6) + phone[len(phone)-2:]
 }
 
+// respondContactURL builds a Respond.io contact URL for phone:+E164.
+func respondContactURL(phone, suffix string) (string, error) {
+	msgURL, err := respondContactMessageURL(phone)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix(msgURL, "/message") + suffix, nil
+}
+
+func (p *Production) respondRequest(ctx context.Context, method, endpoint string, body []byte) (int, string, error) {
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, rd)
+	if err != nil {
+		return 0, "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+p.RespondToken)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	res, err := p.client().Do(req)
+	if err != nil {
+		return 0, "", err
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(res.Body, 2048))
+	return res.StatusCode, string(b), nil
+}
+
+// ensureRespondContact makes sure the phone exists as a Respond.io contact.
+// Respond.io's send endpoint answers 404 "Contact not found!" for a phone that
+// has never been a contact, so a first-time signup number must be created first.
+// It returns created=true when the contact did not exist before.
+func (p *Production) ensureRespondContact(ctx context.Context, phone string) (bool, error) {
+	getURL, err := respondContactURL(phone, "")
+	if err != nil {
+		return false, err
+	}
+	status, body, err := p.respondRequest(ctx, http.MethodGet, getURL, nil)
+	if err != nil {
+		log.Printf("whatsapp contact lookup for %s failed before a response: %v", maskPhone(phone), err)
+		return false, &RespondError{Detail: err.Error(), Message: "We could not reach WhatsApp right now. Please try again in a moment."}
+	}
+	if status < 300 {
+		return false, nil
+	}
+	if status != 404 {
+		log.Printf("whatsapp contact lookup for %s failed: respond.io status %d: %s", maskPhone(phone), status, strings.TrimSpace(body))
+		return false, &RespondError{Status: status, Detail: body, Message: respondUserMessage(status, body)}
+	}
+	ident := strings.TrimPrefix(getURL, "https://api.respond.io/v2/contact/")
+	createBody, _ := json.Marshal(map[string]any{"phone": normalizeRespondPhone(phone)})
+	status, body, err = p.respondRequest(ctx, http.MethodPost, "https://api.respond.io/v2/contact/create_or_update/"+ident, createBody)
+	if err != nil {
+		log.Printf("whatsapp contact create for %s failed before a response: %v", maskPhone(phone), err)
+		return false, &RespondError{Detail: err.Error(), Message: "We could not reach WhatsApp right now. Please try again in a moment."}
+	}
+	if status >= 300 {
+		log.Printf("whatsapp contact create for %s failed: respond.io status %d: %s", maskPhone(phone), status, strings.TrimSpace(body))
+		return false, &RespondError{Status: status, Detail: body, Message: respondUserMessage(status, body)}
+	}
+	log.Printf("whatsapp contact created for %s", maskPhone(phone))
+	return true, nil
+}
+
+func normalizeRespondPhone(phone string) string {
+	p := strings.TrimSpace(phone)
+	if !strings.HasPrefix(p, "+") {
+		p = "+" + p
+	}
+	return p
+}
+
+func isContactNotFound(status int, body string) bool {
+	return status == 404 && strings.Contains(strings.ToLower(body), "contact not found")
+}
+
 func (p *Production) postRespond(ctx context.Context, phone string, payload map[string]any) error {
 	endpoint, err := respondContactMessageURL(phone)
 	if err != nil {
@@ -267,24 +356,40 @@ func (p *Production) postRespond(ctx context.Context, phone string, payload map[
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(b))
+	created, err := p.ensureRespondContact(ctx, phone)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+p.RespondToken)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
-	res, err := p.client().Do(req)
-	if err != nil {
-		log.Printf("whatsapp send to %s failed before a response: %v", maskPhone(phone), err)
-		return &RespondError{Detail: err.Error(), Message: "We could not reach WhatsApp right now. Please try again in a moment."}
+	// A freshly created contact can take a few seconds to become visible to the
+	// send endpoint (Respond.io documents 404 "Contact not found!" meanwhile).
+	waits := []time.Duration{0, 1500 * time.Millisecond, 3 * time.Second, 5 * time.Second}
+	if !created {
+		waits = waits[:2]
 	}
-	defer res.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(res.Body, 2048))
-	if res.StatusCode >= 300 {
-		log.Printf("whatsapp send to %s failed: respond.io status %d: %s", maskPhone(phone), res.StatusCode, strings.TrimSpace(string(body)))
-		return &RespondError{Status: res.StatusCode, Detail: string(body), Message: respondUserMessage(res.StatusCode, string(body))}
+	var status int
+	var body string
+	for i, w := range waits {
+		if w > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(w):
+			}
+		}
+		status, body, err = p.respondRequest(ctx, http.MethodPost, endpoint, b)
+		if err != nil {
+			log.Printf("whatsapp send to %s failed before a response: %v", maskPhone(phone), err)
+			return &RespondError{Detail: err.Error(), Message: "We could not reach WhatsApp right now. Please try again in a moment."}
+		}
+		if !isContactNotFound(status, body) {
+			break
+		}
+		log.Printf("whatsapp send to %s: contact not visible yet (attempt %d)", maskPhone(phone), i+1)
 	}
-	log.Printf("whatsapp send to %s accepted: respond.io status %d: %s", maskPhone(phone), res.StatusCode, strings.TrimSpace(string(body)))
+	if status >= 300 {
+		log.Printf("whatsapp send to %s failed: respond.io status %d: %s", maskPhone(phone), status, strings.TrimSpace(body))
+		return &RespondError{Status: status, Detail: body, Message: respondUserMessage(status, body)}
+	}
+	log.Printf("whatsapp send to %s accepted: respond.io status %d: %s", maskPhone(phone), status, strings.TrimSpace(body))
 	return nil
 }

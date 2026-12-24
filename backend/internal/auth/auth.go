@@ -20,7 +20,7 @@ const (
 	CookieRefresh = "__Host-signing-refresh"
 	CookieCSRF    = "__Host-signing-csrf"
 	AccessTTL     = 15 * time.Minute
-	OTPTTL        = 5 * time.Minute
+	OTPTTL        = 4 * time.Hour
 	MagicTTL      = 5 * time.Minute
 	MaxOTPTries   = 5
 )
@@ -118,64 +118,146 @@ func (s *Service) SendEmailOTP(ctx context.Context, email string) error {
 	if err != nil {
 		return err
 	}
-	code, err := crypto.NumericOTP()
+	code, err := s.issueOTP(ctx, "email", email)
 	if err != nil {
-		return err
-	}
-	otp := store.OTP{
-		Purpose:   "email",
-		Target:    email,
-		CodeHash:  crypto.HashOTP(s.Cfg.OTPPepper, "email", email, code),
-		ExpiresAt: time.Now().UTC().Add(OTPTTL),
-	}
-	if err := s.Store.PutOTP(ctx, otp); err != nil {
 		return err
 	}
 	return s.Notify.SendEmailOTP(ctx, email, code)
 }
 
 func (s *Service) SendWhatsAppOTP(ctx context.Context, phone string) error {
-	code, err := crypto.NumericOTP()
+	code, err := s.issueOTP(ctx, "whatsapp", phone)
 	if err != nil {
 		return err
 	}
-	otp := store.OTP{
-		Purpose:   "whatsapp",
-		Target:    phone,
-		CodeHash:  crypto.HashOTP(s.Cfg.OTPPepper, "whatsapp", phone, code),
-		ExpiresAt: time.Now().UTC().Add(OTPTTL),
-	}
-	if err := s.Store.PutOTP(ctx, otp); err != nil {
-		return err
-	}
 	return s.Notify.SendWhatsAppOTP(ctx, phone, code)
+}
+
+// issueOTP returns the code to send for purpose/target.
+//
+// If an unused, unexpired code with fewer than MaxOTPTries wrong attempts exists
+// and can be re-derived (it has a nonce), the same code is returned and its
+// expiry is renewed to OTPTTL from now. The wrong-attempt counter is kept.
+// Otherwise a new code is created with a fresh counter. Records written in the
+// old format (no stored hash or no nonce) are replaced by a new code.
+//
+// Writes are conditional on the revision that was read, so concurrent requests
+// cannot store two different codes: the loser re-reads and reuses the winner's.
+func (s *Service) issueOTP(ctx context.Context, purpose, target string) (string, error) {
+	for i := 0; i < 8; i++ {
+		now := time.Now().UTC()
+		cur, err := s.Store.GetOTP(ctx, purpose, target)
+		exists := err == nil
+		if err != nil && err != store.ErrNotFound {
+			return "", err
+		}
+		if exists {
+			if code, ok := s.reusableOTP(cur, purpose, target, now); ok {
+				next := cur
+				next.ExpiresAt = now.Add(OTPTTL)
+				next.Rev = cur.Rev + 1
+				swapped, err := s.Store.CompareAndSwapOTP(ctx, next, cur.Rev, true)
+				if err != nil {
+					return "", err
+				}
+				if swapped {
+					return code, nil
+				}
+				continue
+			}
+		}
+		nonce, err := crypto.RandomHex(16)
+		if err != nil {
+			return "", err
+		}
+		code := crypto.DeriveOTP(s.Cfg.OTPPepper, purpose, target, nonce)
+		next := store.OTP{
+			Purpose:   purpose,
+			Target:    target,
+			Nonce:     nonce,
+			CodeHash:  crypto.HashOTP(s.Cfg.OTPPepper, purpose, target, code),
+			ExpiresAt: now.Add(OTPTTL),
+			Rev:       1,
+		}
+		if exists {
+			next.Rev = cur.Rev + 1
+		}
+		swapped, err := s.Store.CompareAndSwapOTP(ctx, next, cur.Rev, exists)
+		if err != nil {
+			return "", err
+		}
+		if swapped {
+			return code, nil
+		}
+	}
+	return "", fmt.Errorf("could not prepare a verification code, try again")
+}
+
+func (s *Service) reusableOTP(cur store.OTP, purpose, target string, now time.Time) (string, bool) {
+	if cur.Verified || cur.Attempts >= MaxOTPTries || !now.Before(cur.ExpiresAt) {
+		return "", false
+	}
+	if cur.Nonce == "" || cur.CodeHash == "" {
+		return "", false
+	}
+	code := crypto.DeriveOTP(s.Cfg.OTPPepper, purpose, target, cur.Nonce)
+	if !crypto.EqualHash(crypto.HashOTP(s.Cfg.OTPPepper, purpose, target, code), cur.CodeHash) {
+		// Secret changed since the code was issued; it could never verify.
+		return "", false
+	}
+	return code, true
 }
 
 func (s *Service) VerifyOTP(ctx context.Context, purpose, target, code string) error {
 	if err := validate.OTP(code); err != nil {
 		return err
 	}
-	otp, err := s.Store.GetOTP(ctx, purpose, target)
-	if err != nil {
-		return fmt.Errorf("request a new code")
+	for i := 0; i < 8; i++ {
+		otp, err := s.Store.GetOTP(ctx, purpose, target)
+		if err != nil {
+			return fmt.Errorf("request a new code")
+		}
+		if time.Now().UTC().After(otp.ExpiresAt) {
+			return fmt.Errorf("that code has expired, request a new code")
+		}
+		if otp.Verified {
+			return fmt.Errorf("that code has already been used")
+		}
+		if otp.Attempts >= MaxOTPTries {
+			return fmt.Errorf("too many incorrect attempts, request a new code")
+		}
+		if otp.CodeHash == "" {
+			// Old-format record whose hash was never stored.
+			return fmt.Errorf("that code is no longer valid, request a new code")
+		}
+		want := crypto.HashOTP(s.Cfg.OTPPepper, purpose, target, code)
+		next := otp
+		next.Rev = otp.Rev + 1
+		if !crypto.EqualHash(want, otp.CodeHash) {
+			next.Attempts++
+			swapped, err := s.Store.CompareAndSwapOTP(ctx, next, otp.Rev, true)
+			if err != nil {
+				return err
+			}
+			if !swapped {
+				continue
+			}
+			if next.Attempts >= MaxOTPTries {
+				return fmt.Errorf("too many incorrect attempts, request a new code")
+			}
+			return fmt.Errorf("that code is not correct")
+		}
+		next.Verified = true
+		swapped, err := s.Store.CompareAndSwapOTP(ctx, next, otp.Rev, true)
+		if err != nil {
+			return err
+		}
+		if !swapped {
+			continue
+		}
+		return nil
 	}
-	if time.Now().UTC().After(otp.ExpiresAt) {
-		return fmt.Errorf("that code has expired")
-	}
-	if otp.Verified {
-		return fmt.Errorf("that code has already been used")
-	}
-	if otp.Attempts >= MaxOTPTries {
-		return fmt.Errorf("too many incorrect attempts")
-	}
-	want := crypto.HashOTP(s.Cfg.OTPPepper, purpose, target, code)
-	if !crypto.EqualHash(want, otp.CodeHash) {
-		otp.Attempts++
-		_ = s.Store.PutOTP(ctx, otp)
-		return fmt.Errorf("that code is not correct")
-	}
-	otp.Verified = true
-	return s.Store.PutOTP(ctx, otp)
+	return fmt.Errorf("could not check that code, try again")
 }
 
 func (s *Service) MarkEmailVerified(ctx context.Context, userID string) (store.User, error) {

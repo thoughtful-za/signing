@@ -28,6 +28,10 @@ type Store interface {
 
 	PutOTP(ctx context.Context, o OTP) error
 	GetOTP(ctx context.Context, purpose, target string) (OTP, error)
+	// CompareAndSwapOTP writes next only if the stored record still has revision
+	// expectRev. expectRev 0 with exists false means "create only if absent".
+	// It returns false (and no error) when another writer won the race.
+	CompareAndSwapOTP(ctx context.Context, next OTP, expectRev int64, exists bool) (bool, error)
 
 	PutMagic(ctx context.Context, m MagicLink) error
 	GetMagic(ctx context.Context, tokenHash string) (MagicLink, error)

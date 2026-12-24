@@ -105,6 +105,17 @@ func HashSignupCode(salt, code string) string {
 	return SHA256Hex(salt + ":" + strings.TrimSpace(code))
 }
 
+// DeriveOTP returns the 6-digit code for a stored nonce. The same pepper,
+// purpose, target and nonce always give the same code, so a resend can repeat
+// the code without storing it. The nonce is random per record.
+func DeriveOTP(pepper, purpose, target, nonce string) string {
+	mac := hmac.New(sha256.New, []byte(pepper))
+	mac.Write([]byte("otp-code:" + purpose + ":" + target + ":" + nonce))
+	sum := mac.Sum(nil)
+	n := uint64(sum[0])<<24 | uint64(sum[1])<<16 | uint64(sum[2])<<8 | uint64(sum[3])
+	return fmt.Sprintf("%06d", n%1000000)
+}
+
 func HashOTP(pepper, purpose, target, code string) string {
 	return SHA256Hex(pepper + ":" + purpose + ":" + target + ":" + code)
 }

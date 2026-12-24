@@ -208,6 +208,21 @@ func (m *Memory) PutOTP(_ context.Context, o OTP) error {
 	return nil
 }
 
+func (m *Memory) CompareAndSwapOTP(_ context.Context, next OTP, expectRev int64, exists bool) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur, ok := m.otps[otpKey(next.Purpose, next.Target)]
+	if !exists {
+		if ok {
+			return false, nil
+		}
+	} else if !ok || cur.Rev != expectRev {
+		return false, nil
+	}
+	m.otps[otpKey(next.Purpose, next.Target)] = next
+	return true, nil
+}
+
 func (m *Memory) GetOTP(_ context.Context, purpose, target string) (OTP, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

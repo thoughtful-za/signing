@@ -61,12 +61,20 @@ type Session struct {
 }
 
 type OTP struct {
-	Purpose   string    `json:"purpose"`
-	Target    string    `json:"target"`
-	CodeHash  string    `json:"-"`
+	Purpose string `json:"purpose"`
+	Target  string `json:"target"`
+	// CodeHash must be persisted. It was tagged json:"-" until Dec 2026, so the
+	// DynamoDB JSON blob dropped it and every verification failed.
+	CodeHash string `json:"codeHash,omitempty"`
+	// Nonce lets the server re-derive the same code on resend (HMAC with a server
+	// secret). The code itself is never stored. Empty on records written before
+	// reusable codes were introduced.
+	Nonce     string    `json:"nonce,omitempty"`
 	Attempts  int       `json:"attempts"`
 	Verified  bool      `json:"verified"`
 	ExpiresAt time.Time `json:"expiresAt"`
+	// Rev increments on every conditional write and guards concurrent updates.
+	Rev int64 `json:"rev,omitempty"`
 }
 
 type MagicLink struct {

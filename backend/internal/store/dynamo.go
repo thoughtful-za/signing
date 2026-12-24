@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -250,13 +251,79 @@ func (d *Dynamo) PutOTP(ctx context.Context, o OTP) error {
 	if err != nil {
 		return err
 	}
-	return d.put(ctx, item{PK: "OTP#" + o.Purpose + "#" + o.Target, SK: "META", TTL: ttlUnix(o.ExpiresAt), Data: data, Type: "otp"})
+	it := item{PK: "OTP#" + o.Purpose + "#" + o.Target, SK: "META", TTL: ttlUnix(o.ExpiresAt), Data: data, Type: "otp"}
+	av, err := attributevalue.MarshalMap(it)
+	if err != nil {
+		return err
+	}
+	if o.Rev != 0 {
+		av["Rev"] = &types.AttributeValueMemberN{Value: strconv.FormatInt(o.Rev, 10)}
+	}
+	_, err = d.client.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(d.table), Item: av})
+	return err
 }
 
+// GetOTP reads the code record strongly consistently, so a verify that follows a
+// send or resend never sees the previous record.
 func (d *Dynamo) GetOTP(ctx context.Context, purpose, target string) (OTP, error) {
 	var o OTP
-	err := d.get(ctx, "OTP#"+purpose+"#"+target, "META", &o)
+	err := d.getConsistent(ctx, "OTP#"+purpose+"#"+target, "META", &o)
 	return o, err
+}
+
+func (d *Dynamo) getConsistent(ctx context.Context, pk, sk string, dest any) error {
+	out, err := d.client.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName:      aws.String(d.table),
+		ConsistentRead: aws.Bool(true),
+		Key: map[string]types.AttributeValue{
+			"PK": &types.AttributeValueMemberS{Value: pk},
+			"SK": &types.AttributeValueMemberS{Value: sk},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	if out.Item == nil {
+		return ErrNotFound
+	}
+	var it item
+	if err := attributevalue.UnmarshalMap(out.Item, &it); err != nil {
+		return err
+	}
+	return json.Unmarshal([]byte(it.Data), dest)
+}
+
+func (d *Dynamo) CompareAndSwapOTP(ctx context.Context, next OTP, expectRev int64, exists bool) (bool, error) {
+	data, err := encode(next)
+	if err != nil {
+		return false, err
+	}
+	it := item{PK: "OTP#" + next.Purpose + "#" + next.Target, SK: "META", TTL: ttlUnix(next.ExpiresAt), Data: data, Type: "otp"}
+	av, err := attributevalue.MarshalMap(it)
+	if err != nil {
+		return false, err
+	}
+	av["Rev"] = &types.AttributeValueMemberN{Value: strconv.FormatInt(next.Rev, 10)}
+	in := &dynamodb.PutItemInput{TableName: aws.String(d.table), Item: av}
+	switch {
+	case !exists:
+		in.ConditionExpression = aws.String("attribute_not_exists(PK)")
+	case expectRev == 0:
+		// Records written before revisions existed have no Rev attribute.
+		in.ConditionExpression = aws.String("attribute_exists(PK) AND attribute_not_exists(Rev)")
+	default:
+		in.ConditionExpression = aws.String("Rev = :rev")
+		in.ExpressionAttributeValues = map[string]types.AttributeValue{":rev": &types.AttributeValueMemberN{Value: strconv.FormatInt(expectRev, 10)}}
+	}
+	_, err = d.client.PutItem(ctx, in)
+	var ccf *types.ConditionalCheckFailedException
+	if errors.As(err, &ccf) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (d *Dynamo) PutMagic(ctx context.Context, m MagicLink) error {

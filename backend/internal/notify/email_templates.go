@@ -46,11 +46,11 @@ type emailContent struct {
 
 func renderOTPEmail(code string) string {
 	return renderEmailLayout(emailContent{
-		Preheader: "Your Signing.co.za verification code is " + code + ". It expires in 5 minutes.",
+		Preheader: "Your Signing.co.za verification code is " + code + ". It expires in 4 hours.",
 		Heading:   "Verify your email",
 		Intro:     "Enter this code on Signing.co.za to confirm your email address.",
 		Code:      code,
-		CodeNote:  "This code expires in 5 minutes. If you did not request it, you can ignore this email.",
+		CodeNote:  "This code expires in 4 hours. If you did not request it, you can ignore this email.",
 	})
 }
 
