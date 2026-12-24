@@ -4,6 +4,7 @@ import { HomePage } from "./pages/HomePage";
 import { LoginPage, SignupPage, VerifyGatePage } from "./pages/AuthPages";
 import { api, resetCSRF } from "./api";
 import { collapseSpace, validateTitle } from "./validate";
+import { cleanOTP, focusField, focusSoon, isDesktopPointer } from "./formFocus";
 
 type User = {
   id: string;
@@ -919,23 +920,50 @@ function InviteAccept() {
   const [local, setLocal] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const otpRef = useRef<HTMLInputElement>(null);
+  const localRef = useRef<HTMLInputElement>(null);
   const nav = useNavigate();
+
+  // Desktop: start in the first empty field.
+  useEffect(() => {
+    if (!isDesktopPointer()) return;
+    const id = window.requestAnimationFrame(() => {
+      if (localRef.current && !localRef.current.value) focusField(localRef.current);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, []);
+
   async function sendWA(e: FormEvent) {
     e.preventDefault();
+    if (sending) return;
+    setError("");
+    setSending(true);
     try {
       await api("/api/v1/auth/otp/whatsapp", { method: "POST", body: JSON.stringify({ countryCode: country, localNumber: local }) });
+      focusSoon(() => otpRef.current);
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setSending(false);
     }
   }
   async function accept(e: FormEvent) {
     e.preventDefault();
+    if (joining) return;
+    setJoining(true);
     try {
       if (code) await api("/api/v1/auth/otp/whatsapp/verify", { method: "POST", body: JSON.stringify({ code }) });
       await api(`/api/v1/invites/${token}/accept`, { method: "POST", body: JSON.stringify({ title }) });
       nav("/app");
     } catch (err) {
       setError((err as Error).message);
+      const msg = (err as Error).message.toLowerCase();
+      if (msg.includes("code")) focusSoon(() => otpRef.current, true);
+      else if (msg.includes("title")) document.getElementById("join-title")?.focus();
+    } finally {
+      setJoining(false);
     }
   }
   return (
@@ -945,26 +973,40 @@ function InviteAccept() {
       <form onSubmit={sendWA}>
         <div className="phone">
           <input aria-label="Country code" value={country} onChange={(e) => setCountry(e.target.value)} />
-          <input aria-label="Local number" type="tel" value={local} onChange={(e) => setLocal(e.target.value)} />
+          <input ref={localRef} aria-label="Local number" type="tel" autoComplete="tel-national" value={local} onChange={(e) => setLocal(e.target.value)} />
         </div>
-        <button className="btn ghost" type="submit">
-          Send WhatsApp code
+        <button className="btn ghost" type="submit" disabled={sending} aria-busy={sending}>
+          {sending ? "Sending…" : "Send WhatsApp code"}
         </button>
       </form>
       <form onSubmit={accept}>
         <div className="field">
           <label htmlFor="inv-otp">WhatsApp code</label>
-          <input id="inv-otp" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
+          <input
+            ref={otpRef}
+            id="inv-otp"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            enterKeyHint="next"
+            value={code}
+            aria-invalid={error && error.toLowerCase().includes("code") ? true : undefined}
+            aria-describedby={error ? "inv-error" : undefined}
+            onChange={(e) => setCode(cleanOTP(e.target.value))}
+          />
         </div>
         <div className="field">
           <label htmlFor="join-title">Title</label>
-          <input id="join-title" value={title} onChange={(e) => setTitle(e.target.value)} required />
+          <input id="join-title" autoComplete="organization-title" enterKeyHint="done" value={title} onChange={(e) => setTitle(e.target.value)} required />
         </div>
-        <button className="btn" type="submit">
-          Join business
+        <button className="btn" type="submit" disabled={joining} aria-busy={joining}>
+          {joining ? "Joining…" : "Join business"}
         </button>
       </form>
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <p className="error" id="inv-error" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

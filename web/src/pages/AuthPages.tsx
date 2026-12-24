@@ -1,8 +1,9 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { normalizePhone, validateFullName, validateOTP } from "../validate";
 import { BrandHeader } from "../components/BrandHeader";
+import { cleanOTP, focusField, focusSoon, isDesktopPointer } from "../formFocus";
 import { BrandFooter } from "../components/BrandFooter";
 import "./AuthPages.css";
 
@@ -21,6 +22,8 @@ type VerifyRowProps = {
     fullName: string;
     password: string;
   };
+  /** Codes were just sent by the signup submit, so focus the first code box on mount. */
+  focusCodeOnMount?: boolean;
   onAllVerified: () => void;
 };
 
@@ -80,6 +83,37 @@ function InlineVerificationRows(props: VerifyRowProps) {
 
   const editPhonePreview = useMemo(() => normalizePhone(country, local), [country, local]);
 
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const waInputRef = useRef<HTMLInputElement>(null);
+  // Value of a code that was rejected, so a later focus can select it for replacement.
+  const emailRejected = useRef<string | null>(null);
+  const waRejected = useRef<string | null>(null);
+  const emailCodeRef = useRef("");
+  const waCodeRef = useRef("");
+  emailCodeRef.current = emailCode;
+  waCodeRef.current = waCode;
+
+  function focusEmailCode() {
+    const select = emailRejected.current !== null && emailRejected.current === emailCodeRef.current;
+    focusSoon(() => emailInputRef.current, select);
+  }
+  function focusWaCode() {
+    const select = waRejected.current !== null && waRejected.current === waCodeRef.current;
+    focusSoon(() => waInputRef.current, select);
+  }
+
+  // First code box when the rows appear: always right after signup sent the codes,
+  // otherwise (opening /verify) only on desktop so phones do not pop the keyboard.
+  useEffect(() => {
+    if (!props.focusCodeOnMount && !isDesktopPointer()) return;
+    const id = window.requestAnimationFrame(() => {
+      if (!emailVerified && emailInputRef.current) focusField(emailInputRef.current);
+      else if (!waVerified && waInputRef.current) focusField(waInputRef.current);
+    });
+    return () => window.cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (emailCooldown <= 0) return;
     const id = window.setTimeout(() => setEmailCooldown((c) => Math.max(0, c - 1)), 1000);
@@ -108,9 +142,13 @@ function InlineVerificationRows(props: VerifyRowProps) {
       });
       setEmailVerified(true);
       setEmailInfo("Email verified.");
+      emailRejected.current = null;
+      if (!waVerified) focusWaCode();
     } catch (err) {
       const msg = (err as Error).message || "Email code is incorrect.";
       setEmailErr("Email code: " + msg);
+      emailRejected.current = cleaned;
+      focusSoon(() => emailInputRef.current, true);
     } finally {
       setEmailBusy(false);
     }
@@ -118,11 +156,17 @@ function InlineVerificationRows(props: VerifyRowProps) {
 
   async function resendEmail() {
     setEmailErr("");
+    // Focus inside the tap itself so mobile Safari opens the keyboard.
+    focusField(emailInputRef.current, emailRejected.current !== null && emailRejected.current === emailCode);
+    const before = emailCode;
     setEmailBusy(true);
     try {
       await api("/api/v1/auth/otp/email", { method: "POST", body: "{}" });
       setEmailInfo("Fresh 6-digit code sent to " + email + ".");
       setEmailCooldown(30);
+      // Do not select a code the user started typing while the send was running.
+      const unchanged = emailCodeRef.current === before;
+      focusSoon(() => emailInputRef.current, unchanged && emailRejected.current !== null && emailRejected.current === before);
     } catch (err) {
       setEmailErr((err as Error).message || "Could not resend email code.");
     } finally {
@@ -159,6 +203,8 @@ function InlineVerificationRows(props: VerifyRowProps) {
         } else {
           setEmailInfo("Updated email and sent a fresh 6-digit code to " + nextEmail + ".");
           setEmailCooldown(30);
+          emailRejected.current = null;
+          focusSoon(() => emailInputRef.current);
         }
       } else {
         setEmail(nextEmail);
@@ -166,6 +212,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
         await api("/api/v1/auth/otp/email", { method: "POST", body: "{}" });
         setEmailInfo("Fresh 6-digit code sent to " + nextEmail + ".");
         setEmailCooldown(30);
+        focusSoon(() => emailInputRef.current);
       }
     } catch (err) {
       setEmailErr((err as Error).message || "Could not update email address.");
@@ -190,9 +237,13 @@ function InlineVerificationRows(props: VerifyRowProps) {
       });
       setWaVerified(true);
       setWaInfo("WhatsApp verified.");
+      waRejected.current = null;
+      if (!emailVerified) focusEmailCode();
     } catch (err) {
       const msg = (err as Error).message || "WhatsApp code is incorrect.";
       setWaErr("WhatsApp code: " + msg);
+      waRejected.current = cleaned;
+      focusSoon(() => waInputRef.current, true);
     } finally {
       setWaBusy(false);
     }
@@ -200,11 +251,15 @@ function InlineVerificationRows(props: VerifyRowProps) {
 
   async function resendWhatsApp() {
     setWaErr("");
+    focusField(waInputRef.current, waRejected.current !== null && waRejected.current === waCode);
+    const before = waCode;
     setWaBusy(true);
     try {
       await api("/api/v1/auth/otp/whatsapp", { method: "POST", body: "{}" });
       setWaInfo("Fresh 6-digit WhatsApp code sent to " + phoneDisplay + ".");
       setWaCooldown(30);
+      const unchanged = waCodeRef.current === before;
+      focusSoon(() => waInputRef.current, unchanged && waRejected.current !== null && waRejected.current === before);
     } catch (err) {
       setWaErr((err as Error).message || "Could not send WhatsApp code.");
     } finally {
@@ -231,6 +286,8 @@ function InlineVerificationRows(props: VerifyRowProps) {
       setEditingPhone(false);
       setWaInfo("Updated number and sent a fresh WhatsApp code to " + nextE164 + ".");
       setWaCooldown(30);
+      waRejected.current = null;
+      focusSoon(() => waInputRef.current);
     } catch (err) {
       setWaErr((err as Error).message || "Could not send WhatsApp code to " + nextE164 + ".");
     } finally {
@@ -276,8 +333,17 @@ function InlineVerificationRows(props: VerifyRowProps) {
               id="edit-email-input"
               className="sh-input"
               type="email"
+              autoComplete="email"
+              spellCheck={false}
+              enterKeyHint="send"
               value={draftEmail}
               onChange={(e) => setDraftEmail(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (!emailBusy) void saveEmailEdit();
+                }
+              }}
             />
             <div className="sh-form-actions">
               <button type="button" className="sh-btn sh-btn-seal sh-btn-sm" disabled={emailBusy} onClick={saveEmailEdit}>
@@ -291,26 +357,34 @@ function InlineVerificationRows(props: VerifyRowProps) {
         )}
 
         {!emailVerified && (
-          <div className="sh-vrow-inline">
+          <form
+            className="sh-vrow-inline"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!emailBusy && emailCode.length >= 6) void verifyEmail();
+            }}
+          >
             <input
+              ref={emailInputRef}
               id="email-otp"
               aria-label="6-digit Email code"
               className="sh-input sh-otp-input"
               inputMode="numeric"
               autoComplete="one-time-code"
+              enterKeyHint="done"
               placeholder="000000"
-              maxLength={6}
               value={emailCode}
+              aria-invalid={emailErr ? true : undefined}
+              aria-describedby={emailErr ? "email-otp-error" : undefined}
               onChange={(e) => {
-                setEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                setEmailCode(cleanOTP(e.target.value));
                 if (emailErr) setEmailErr("");
               }}
             />
             <button
-              type="button"
+              type="submit"
               className="sh-btn sh-btn-seal sh-btn-sm"
               disabled={emailBusy || emailCode.length < 6}
-              onClick={verifyEmail}
             >
               {emailBusy ? "Checking…" : "Verify"}
             </button>
@@ -322,11 +396,11 @@ function InlineVerificationRows(props: VerifyRowProps) {
             >
               {emailCooldown > 0 ? "Resend (" + emailCooldown + "s)" : "Resend"}
             </button>
-          </div>
+          </form>
         )}
 
         {emailErr && (
-          <div className="sh-vrow-msg is-err" role="alert">
+          <div className="sh-vrow-msg is-err" role="alert" id="email-otp-error">
             {emailErr}
           </div>
         )}
@@ -380,8 +454,15 @@ function InlineVerificationRows(props: VerifyRowProps) {
                   className="sh-input"
                   type="tel"
                   autoComplete="tel-national"
+                  enterKeyHint="send"
                   value={local}
                   onChange={(e) => setLocal(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (!waBusy) void savePhoneEdit();
+                    }
+                  }}
                 />
               </div>
             </div>
@@ -398,26 +479,34 @@ function InlineVerificationRows(props: VerifyRowProps) {
         )}
 
         {!waVerified && (
-          <div className="sh-vrow-inline">
+          <form
+            className="sh-vrow-inline"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!waBusy && waCode.length >= 6) void verifyWhatsApp();
+            }}
+          >
             <input
+              ref={waInputRef}
               id="wa-otp"
               aria-label="6-digit WhatsApp code"
               className="sh-input sh-otp-input"
               inputMode="numeric"
               autoComplete="one-time-code"
+              enterKeyHint="done"
               placeholder="000000"
-              maxLength={6}
               value={waCode}
+              aria-invalid={waErr ? true : undefined}
+              aria-describedby={waErr ? "wa-otp-error" : undefined}
               onChange={(e) => {
-                setWaCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                setWaCode(cleanOTP(e.target.value));
                 if (waErr) setWaErr("");
               }}
             />
             <button
-              type="button"
+              type="submit"
               className="sh-btn sh-btn-seal sh-btn-sm"
               disabled={waBusy || waCode.length < 6}
-              onClick={verifyWhatsApp}
             >
               {waBusy ? "Checking…" : "Verify"}
             </button>
@@ -429,11 +518,11 @@ function InlineVerificationRows(props: VerifyRowProps) {
             >
               {waCooldown > 0 ? "Resend (" + waCooldown + "s)" : "Resend"}
             </button>
-          </div>
+          </form>
         )}
 
         {waErr && (
-          <div className="sh-vrow-msg is-err" role="alert">
+          <div className="sh-vrow-msg is-err" role="alert" id="wa-otp-error">
             {waErr}
           </div>
         )}
@@ -476,16 +565,54 @@ export function SignupPage() {
   }>({});
 
   const phone = useMemo(() => normalizePhone(country, local), [country, local]);
+  const [errorField, setErrorField] = useState<string | null>(null);
+  const gateRef = useRef<HTMLFormElement>(null);
+  const detailsRef = useRef<HTMLFormElement>(null);
+
+  // Desktop: put the cursor in the first field when a step opens.
+  useEffect(() => {
+    if (!isDesktopPointer()) return;
+    const id = window.requestAnimationFrame(() => {
+      const form = step === "gate" ? gateRef.current : step === "form" ? detailsRef.current : null;
+      const first = form?.querySelector<HTMLInputElement>("input");
+      if (first && !first.value) focusField(first);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [step]);
+
+  // After a failed submit, focus the field the error belongs to.
+  useEffect(() => {
+    if (!error || !errorField) return;
+    const el = document.getElementById(errorField);
+    if (el) {
+      (el as HTMLElement).focus();
+      if (el instanceof HTMLInputElement && el.type !== "password" && el.value) el.select();
+    }
+  }, [error, errorField]);
+
+  function failSignup(message: string) {
+    const m = message.toLowerCase();
+    let field: string | null = null;
+    if (step === "gate") field = "invite";
+    else if (m.includes("name")) field = "fullName";
+    else if (m.includes("email")) field = "email";
+    else if (m.includes("phone") || m.includes("country")) field = "local";
+    else if (m.includes("password")) field = "new-password";
+    setErrorField(field);
+    setError(message);
+  }
 
   async function gate(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setError("");
+    setErrorField(null);
     setBusy(true);
     try {
       await api("/api/v1/auth/signup/gate", { method: "POST", body: JSON.stringify({ code }) });
       setStep("form");
     } catch (err) {
-      setError((err as Error).message);
+      failSignup((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -493,12 +620,14 @@ export function SignupPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     const nameErr = validateFullName(fullName);
     if (nameErr) {
-      setError(nameErr);
+      failSignup(nameErr);
       return;
     }
     setError("");
+    setErrorField(null);
     setBusy(true);
     try {
       const res = await api<{
@@ -518,7 +647,7 @@ export function SignupPage() {
       });
       setStep("verify");
     } catch (err) {
-      setError((err as Error).message);
+      failSignup((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -548,7 +677,7 @@ export function SignupPage() {
           </div>
 
           {step === "gate" && (
-            <form className="sh-form" onSubmit={gate}>
+            <form className="sh-form" onSubmit={gate} ref={gateRef}>
               <div className="sh-field">
                 <label className="sh-label" htmlFor="invite">Invitation code</label>
                 <p className="sh-hint">Enter your early-access invitation code to continue.</p>
@@ -560,9 +689,11 @@ export function SignupPage() {
                   onChange={(e) => setCode(e.target.value)}
                   required
                   autoComplete="one-time-code"
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? "signup-gate-error" : undefined}
                 />
               </div>
-              {error && <div className="sh-alert sh-alert-error" role="alert">{error}</div>}
+              {error && <div className="sh-alert sh-alert-error" role="alert" id="signup-gate-error">{error}</div>}
               <div className="sh-form-actions">
                 <button className="sh-btn sh-btn-seal" type="submit" disabled={busy}>
                   {busy ? "Checking…" : "Continue"}
@@ -572,7 +703,7 @@ export function SignupPage() {
           )}
 
           {step === "form" && (
-            <form className="sh-form" onSubmit={submit}>
+            <form className="sh-form" onSubmit={submit} ref={detailsRef}>
               <div className="sh-field">
                 <label className="sh-label" htmlFor="fullName">Full name</label>
                 <input
@@ -580,6 +711,9 @@ export function SignupPage() {
                   name="name"
                   className="sh-input"
                   autoComplete="name"
+                  enterKeyHint="next"
+                  aria-invalid={error && errorField === "fullName" ? true : undefined}
+                  aria-describedby={error && errorField === "fullName" ? "signup-error" : undefined}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required
@@ -594,6 +728,10 @@ export function SignupPage() {
                   type="email"
                   className="sh-input"
                   autoComplete="username"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  aria-invalid={error && errorField === "email" ? true : undefined}
+                  aria-describedby={error && errorField === "email" ? "signup-error" : undefined}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -620,6 +758,9 @@ export function SignupPage() {
                       type="tel"
                       className="sh-input"
                       autoComplete="tel-national"
+                      enterKeyHint="next"
+                      aria-invalid={error && errorField === "local" ? true : undefined}
+                      aria-describedby={error && errorField === "local" ? "signup-error" : undefined}
                       placeholder="071 234 5678"
                       value={local}
                       onChange={(e) => setLocal(e.target.value)}
@@ -639,6 +780,9 @@ export function SignupPage() {
                     className="sh-input"
                     type={showPw ? "text" : "password"}
                     autoComplete="new-password"
+                    enterKeyHint="done"
+                    aria-invalid={error && errorField === "new-password" ? true : undefined}
+                    aria-describedby={error && errorField === "new-password" ? "signup-error" : undefined}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
@@ -649,7 +793,7 @@ export function SignupPage() {
                 <p className="sh-hint">You can sign in with a password or an email magic link.</p>
               </div>
 
-              {error && <div className="sh-alert sh-alert-error" role="alert">{error}</div>}
+              {error && <div className="sh-alert sh-alert-error" role="alert" id="signup-error">{error}</div>}
 
               <div className="sh-form-actions">
                 <button className="sh-btn sh-btn-seal" type="submit" disabled={busy}>
@@ -670,6 +814,7 @@ export function SignupPage() {
               initialEmailError={deliveryState.emailError}
               initialWhatsappError={deliveryState.whatsappError}
               signupContext={{ fullName, password }}
+              focusCodeOnMount
               onAllVerified={() => nav("/app")}
             />
           )}
@@ -721,10 +866,44 @@ export function LoginPage() {
   const [magicSent, setMagicSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [errorField, setErrorField] = useState<string | null>(null);
+
+  // Desktop: start in the email field.
+  useEffect(() => {
+    if (!isDesktopPointer()) return;
+    const id = window.requestAnimationFrame(() => {
+      const el = document.getElementById("login-email") as HTMLInputElement | null;
+      if (el && !el.value) focusField(el);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, []);
+
+  // When the authenticator step opens, focus its code box.
+  useEffect(() => {
+    if (!need2fa) return;
+    const id = window.requestAnimationFrame(() => focusField(document.getElementById("totp")));
+    return () => window.cancelAnimationFrame(id);
+  }, [need2fa]);
+
+  // After a failed submit, focus the field the error belongs to.
+  useEffect(() => {
+    if (!error || !errorField) return;
+    const el = document.getElementById(errorField);
+    if (!el) return;
+    el.focus();
+    if (el instanceof HTMLInputElement && el.inputMode === "numeric" && el.value) el.select();
+  }, [error, errorField]);
+
+  function failLogin(message: string, field: string | null) {
+    setErrorField(field);
+    setError(message);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setError("");
+    setErrorField(null);
     setBusy(true);
     try {
       const res = await api<{ pending2fa: boolean; needsVerification: boolean }>("/api/v1/auth/login", {
@@ -737,7 +916,8 @@ export function LoginPage() {
       }
       nav(res.needsVerification ? "/verify" : "/app");
     } catch (err) {
-      setError((err as Error).message);
+      const msg = (err as Error).message;
+      failLogin(msg, msg.toLowerCase().includes("password is required") ? "login-password" : "login-email");
     } finally {
       setBusy(false);
     }
@@ -745,30 +925,34 @@ export function LoginPage() {
 
   async function finish2fa(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setError("");
+    setErrorField(null);
     setBusy(true);
     try {
       await api("/api/v1/auth/2fa/login", { method: "POST", body: JSON.stringify({ code: totp }) });
       nav("/app");
     } catch (err) {
-      setError((err as Error).message);
+      failLogin((err as Error).message, "totp");
     } finally {
       setBusy(false);
     }
   }
 
   async function magic() {
+    if (busy) return;
     if (!email.trim()) {
-      setError("Enter your email address first so we know where to send the sign-in link.");
+      failLogin("Enter your email address first so we know where to send the sign-in link.", "login-email");
       return;
     }
     setError("");
+    setErrorField(null);
     setBusy(true);
     try {
       await api("/api/v1/auth/magic", { method: "POST", body: JSON.stringify({ email }) });
       setMagicSent(true);
     } catch (err) {
-      setError((err as Error).message);
+      failLogin((err as Error).message, "login-email");
     } finally {
       setBusy(false);
     }
@@ -793,9 +977,14 @@ export function LoginPage() {
                 <label className="sh-label" htmlFor="login-email">Email address</label>
                 <input
                   id="login-email"
+                  name="email"
                   type="email"
                   className="sh-input"
                   autoComplete="username"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  aria-invalid={error && errorField === "login-email" ? true : undefined}
+                  aria-describedby={error && errorField === "login-email" ? "login-error" : undefined}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -807,9 +996,13 @@ export function LoginPage() {
                 <div className="sh-pw-row">
                   <input
                     id="login-password"
+                    name="password"
                     type={showPw ? "text" : "password"}
                     className="sh-input"
                     autoComplete="current-password"
+                    enterKeyHint="go"
+                    aria-invalid={error && errorField === "login-password" ? true : undefined}
+                    aria-describedby={error && errorField === "login-password" ? "login-error" : undefined}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
@@ -824,7 +1017,7 @@ export function LoginPage() {
                   If <strong>{email}</strong> is registered, a 5-minute sign-in link is on its way from noreply@signing.co.za.
                 </div>
               )}
-              {error && <div className="sh-alert sh-alert-error" role="alert">{error}</div>}
+              {error && <div className="sh-alert sh-alert-error" role="alert" id="login-error">{error}</div>}
 
               <div className="sh-form-actions">
                 <button className="sh-btn sh-btn-seal" type="submit" disabled={busy}>
@@ -844,14 +1037,16 @@ export function LoginPage() {
                   className="sh-input sh-otp-input"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  maxLength={6}
+                  enterKeyHint="done"
                   placeholder="000000"
                   value={totp}
-                  onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? "totp-error" : undefined}
+                  onChange={(e) => setTotp(cleanOTP(e.target.value))}
                   required
                 />
               </div>
-              {error && <div className="sh-alert sh-alert-error" role="alert">{error}</div>}
+              {error && <div className="sh-alert sh-alert-error" role="alert" id="totp-error">{error}</div>}
               <div className="sh-form-actions">
                 <button className="sh-btn sh-btn-seal" type="submit" disabled={busy}>
                   {busy ? "Verifying…" : "Confirm code"}
