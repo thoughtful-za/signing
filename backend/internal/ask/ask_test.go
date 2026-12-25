@@ -15,20 +15,26 @@ import (
 	"github.com/thoughtful-za/signing/internal/store"
 )
 
+// fakeAI is a stand-in Gemini generateContent server.
 type fakeAI struct {
 	mu       sync.Mutex
 	calls    int
 	lastBody map[string]any
+	lastKey  string
 	lastAuth string
+	lastURL  string
 	reply    string
 	delay    time.Duration
 	status   int
+	raw      string // if set, sent as the response body instead of a normal answer
 }
 
 func (f *fakeAI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.calls++
+	f.lastKey = r.Header.Get("x-goog-api-key")
 	f.lastAuth = r.Header.Get("Authorization")
+	f.lastURL = r.URL.RequestURI()
 	raw, _ := io.ReadAll(r.Body)
 	_ = json.Unmarshal(raw, &f.lastBody)
 	delay, status, reply := f.delay, f.status, f.reply
@@ -46,15 +52,26 @@ func (f *fakeAI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if reply == "" {
 		reply = "2FA means a second check with a 6-digit code from an app on your phone."
 	}
+	f.mu.Lock()
+	rawResp := f.raw
+	f.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"output": []map[string]any{{
-			"type":    "message",
-			"content": []map[string]any{{"type": "output_text", "text": reply}},
+	if rawResp != "" {
+		_, _ = w.Write([]byte(rawResp))
+		return
+	}
+	_ = json.NewEncoder(w).Encode(geminiReply(reply))
+}
+
+func geminiReply(text string) map[string]any {
+	return map[string]any{
+		"candidates": []map[string]any{{
+			"content":      map[string]any{"role": "model", "parts": []map[string]any{{"text": text}}},
+			"finishReason": "STOP",
 		}},
-		"usage": map[string]int{"input_tokens": 4000, "output_tokens": 120},
-	})
+		"usageMetadata": map[string]int{"promptTokenCount": 4000, "candidatesTokenCount": 120},
+	}
 }
 
 func (f *fakeAI) sent() string {
@@ -110,14 +127,20 @@ func TestAnswersAndSendsOnlyAllowedData(t *testing.T) {
 	if !strings.Contains(sent, "Page: /help/enable-2fa\\n") || !strings.Contains(sent, "How do I sign up?") {
 		t.Fatalf("unexpected payload: %s", sent)
 	}
-	if !strings.Contains(sent, "\"store\":false") {
-		t.Fatalf("store must be false: %s", sent)
+	if !strings.Contains(sent, "\"systemInstruction\"") || !strings.Contains(sent, "Answer rules for the Signing.co.za answers box") {
+		t.Fatalf("rules not sent as system instruction: %s", sent[:200])
 	}
-	if !strings.Contains(sent, "\"model\":\"gpt-6-luna\"") {
-		t.Fatalf("default model missing: %s", sent)
+	if !strings.Contains(sent, "\"role\":\"model\"") {
+		t.Fatalf("history answer should use the model role: %s", sent)
 	}
-	if f.lastAuth != "Bearer test-key-not-real" {
-		t.Fatalf("auth header not sent")
+	if f.lastURL != "/models/gemini-3.5-flash-lite:generateContent" {
+		t.Fatalf("unexpected request path %s", f.lastURL)
+	}
+	if f.lastKey != "test-key-not-real" {
+		t.Fatalf("key not sent in x-goog-api-key")
+	}
+	if f.lastAuth != "" || strings.Contains(f.lastURL, "key=") {
+		t.Fatalf("key must only travel in the x-goog-api-key header")
 	}
 }
 
@@ -210,6 +233,50 @@ func TestTimeout(t *testing.T) {
 	}
 }
 
+func TestModelFromConfig(t *testing.T) {
+	f := &fakeAI{}
+	s := setup(t, f, Config{Model: "gemini-3.1-flash-lite"})
+	if _, err := s.Ask(context.Background(), "1.1.1.1", Request{Question: "What is 2FA?"}); err != nil {
+		t.Fatal(err)
+	}
+	if f.lastURL != "/models/gemini-3.1-flash-lite:generateContent" {
+		t.Fatalf("model not taken from config: %s", f.lastURL)
+	}
+	f2 := &fakeAI{}
+	s2 := setup(t, f2, Config{Model: "../bad?key=x"})
+	if _, err := s2.Ask(context.Background(), "1.1.1.1", Request{Question: "What is 2FA?"}); !errors.Is(err, ErrUpstream) || f2.calls != 0 {
+		t.Fatalf("bad model name accepted: %v calls=%d", err, f2.calls)
+	}
+}
+
+func TestBlockedEmptyAndRateErrors(t *testing.T) {
+	type fakeCase struct {
+		status int
+		raw    string
+	}
+	cases := map[string]fakeCase{
+		"prompt blocked": {raw: `{"promptFeedback":{"blockReason":"SAFETY"}}`},
+		"no candidates":  {raw: `{"candidates":[]}`},
+		"safety stop":    {raw: `{"candidates":[{"content":{"parts":[{"text":"partial"}]},"finishReason":"SAFETY"}]}`},
+		"empty text":     {raw: `{"candidates":[{"content":{"parts":[]},"finishReason":"MAX_TOKENS"}]}`},
+		"thought only":   {raw: `{"candidates":[{"content":{"parts":[{"text":"thinking","thought":true}]},"finishReason":"STOP"}]}`},
+		"rate limited":   {status: 429, raw: `{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}`},
+		"bad key":        {status: 400, raw: `{"error":{"code":400}}`},
+		"not json":       {raw: `<html>`},
+	}
+	for name, c := range cases {
+		f := &fakeAI{status: c.status, raw: c.raw}
+		s := setup(t, f, Config{})
+		res, err := s.Ask(context.Background(), "1.1.1.1", Request{Question: "What is 2FA?"})
+		if !errors.Is(err, ErrUpstream) || res.Answer != "" {
+			t.Errorf("%s: res=%+v err=%v", name, res, err)
+		}
+	}
+	if !strings.Contains(ErrUpstream.Error(), "sterling@thoughtful.co.za") {
+		t.Fatalf("error message should point to the contact email")
+	}
+}
+
 func TestUpstreamError(t *testing.T) {
 	f := &fakeAI{status: 500}
 	s := setup(t, f, Config{})
@@ -258,5 +325,22 @@ func TestZeroBudgetSwitchesOff(t *testing.T) {
 	}
 	if got := s.Status(context.Background()); got != StatusDailyLimit {
 		t.Fatalf("status = %s", got)
+	}
+}
+
+func TestFixLinkLabels(t *testing.T) {
+	cases := map[string]string{
+		"See [Specimen](https://signing.co.za/features).":             "See [Features](https://signing.co.za/features).",
+		"[API documentation](https://signing.co.za/features)":         "[Features](https://signing.co.za/features)",
+		"[How to turn on 2FA](https://signing.co.za/help/enable-2fa)": "[How to turn on 2FA](https://signing.co.za/help/enable-2fa)",
+		"[Roles explained](/help/roles)":                              "[Roles explained](/help/roles)",
+		"[Sign Up](https://signing.co.za/signup)":                     "[Sign Up](https://signing.co.za/signup)",
+		"[Inscription](https://signing.co.za/signup)":                 "[Inscription](https://signing.co.za/signup)",
+		"Open [your link](https://signing.co.za/s/abc).":              "Open your link.",
+	}
+	for in, want := range cases {
+		if got := FixLinkLabels(in); got != want {
+			t.Errorf("FixLinkLabels(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

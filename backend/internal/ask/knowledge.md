@@ -1,18 +1,18 @@
 # Signing.co.za help knowledge
 
-Version: 2026-12-25. Written from the live site and the source code on main.
+Version: 2026-12-25 (afternoon). Written from the live site and the source code on main.
 Use this file as the only source of facts about Signing.co.za. If a fact is not here, the answer is that we do not have that information, followed by the contact email.
 
 Contact email for anything not covered here: sterling@thoughtful.co.za
 
 Status words used below:
 - LIVE: available today.
-- NOT RELEASED YET: planned or described on the site, but not available today. Say so plainly.
+- NOT BUILT YET: planned or described on the site, but not available today. Say so plainly.
 
 ## About Signing.co.za
 Status: LIVE. Page: https://signing.co.za/
 - Signing.co.za is an electronic signing service for South African businesses, built by Thought (Pty) Ltd.
-- A business prepares a document, sends one short signing link, the client reads and signs it in the browser, and the finished document becomes a sealed PDF with an audit trail.
+- A business prepares a document, sends one short signing link, the client reads and signs it in the browser, and the finished PDF gets a signing record on its last page.
 - It is free to use today. There are no payments on Signing.co.za today.
 - The source code is open source under the MIT licence: https://github.com/thoughtful-za/signing
 - The service runs in AWS Cape Town (af-south-1).
@@ -21,44 +21,63 @@ Status: LIVE. Page: https://signing.co.za/
 ## What is live and what is not
 LIVE today:
 - Creating an account with the invitation code, email and WhatsApp verification.
-- Signing in with a password or an email magic link, with optional 2FA.
-- Businesses, team members, roles, Titles and Specimens.
-- Document templates with an A4 editor, and signing packages with short links.
+- Signing in with a password (if you set one) or an email magic link, with optional 2FA. Logins last until you log out.
+- Your Profile page, and disabling your own account.
+- Businesses, team members, roles, job titles, Title Matcher and Specimens.
+- Document templates with an A4 editor, template preview links, and signing packages with short links.
 - Client signing in the browser, with no account needed for the client.
-- Company-side Auto-Sign and countersigning.
-- Sealed PDF download and the audit trail. Sealing currently runs in local sealing mode (see Sealing).
-- REST API at https://s.thought.bz and API keys. Webhook addresses can be saved, but webhooks are not delivered yet.
+- Company Auto-Sign and signing for the company after review.
+- Finished PDF download and the audit trail.
+- REST API at https://s.thought.bz and API keys, including renaming a key. Webhook addresses can be saved, but webhooks are not delivered yet.
 - The embeddable signing widget embed.js.
-- The public help guide for 2FA at https://signing.co.za/help/enable-2fa
+- Help guides: https://signing.co.za/help/enable-2fa and https://signing.co.za/help/roles
 
-NOT RELEASED YET:
-- Paying: invoices, EFT and PayShap payment collection, and payment reports. Page: https://signing.co.za/features
-- GlobalSign AATL sealing through the USB token bridge in the office. Until it goes live, final PDF sealing runs in local sealing mode.
-- Part 2 "Seal & Verify" public tools: browser Drop & Seal, the public PDF check page, the desktop folder watcher app, and the multi-language SDKs. These are described on the Features page and in the whitepaper, but they are not available on the site today.
+NOT BUILT YET:
+- Payments: invoices, EFT and PayShap payment collection, and payment reports. Page: https://signing.co.za/features
+- A certificate seal on the finished PDF (the GlobalSign AATL certificate). Today no certificate is applied.
+- The public PDF checker page where anyone could check a PDF. Today /verify is the page where you confirm your email and WhatsApp number at sign-up.
+- Browser Drop & Seal.
+- The Windows and Mac desktop folder watcher app.
+- Multi-language SDKs.
+- AI writing of contracts or templates, and AI risk checks. The answers box only explains how to use Signing.co.za.
 - Webhook delivery. Webhook addresses can be saved, but Signing.co.za does not send webhook calls yet. To check if a document is signed, look at the package in the app or use the API to read its status.
-- AI features inside the app, such as AI drafting or AI risk checks.
+- Reminders for packages that have stalled.
 
 ## Creating an account
 Status: LIVE. Page: https://signing.co.za/signup
 1. Open https://signing.co.za/signup
 2. Enter the invitation code. Sign-up is invitation-only. If you do not have the code, email sterling@thoughtful.co.za
 3. Enter your full name, email address, and mobile number. The country code starts at +27 for South Africa.
-4. A password is optional. You can sign in with an email magic link instead.
-5. Verify your email with the code sent by email, and verify your mobile number with the code sent by WhatsApp.
+4. A password is optional. You can leave it empty and sign in with an email magic link instead. You can set a password later on the Security page.
+5. Verify your email with the code sent by email, and verify your mobile number with the code sent by WhatsApp. Each code is checked right next to its field.
 6. Both must be verified before you can use the dashboard.
 - Your full name must look like a real person's name: at least two words, letters only, no digits.
 - If you were invited to a business by email, the invitation link lets you join without the invitation code.
 
+## One-time codes (OTP)
+Status: LIVE. Page: https://signing.co.za/signup
+- At sign-up, Signing.co.za sends a one-time code by email and another by WhatsApp, to check that the email address and phone number belong to you.
+- A code stays the same for 4 hours. If you ask for the code again within that time, you get the same code again, so an older message with that code still works. After 5 wrong tries the code stops working.
+- These sign-up codes are different from 2FA codes, which come from an authenticator app.
+
 ## Signing in
 Status: LIVE. Page: https://signing.co.za/login
-- Sign in with your email and password, or ask for a magic sign-in link by email. The magic link works for 5 minutes and can be used once. It comes from noreply@signing.co.za
-- If 2FA is on, you then type the 6-digit code from your authenticator app.
-- You can see your signed-in devices and log out, or log out all devices.
+- Sign in with your email and password, if you set a password, or ask for a magic sign-in link by email. The magic link works for 5 minutes and can be used once. It comes from noreply@signing.co.za
+- If you forgot your password, or never set one, use the email magic link. Then you can set a new password on the Security page within 15 minutes.
+- If 2FA is on, you then type the 6-digit code from your authenticator app, or one of your recovery codes.
+- Logins last: you stay signed in on that browser until you log out or clear the browser's data. A sign-in that is still waiting for the 2FA code ends when you close the browser.
+- On the Sessions page (https://signing.co.za/app/sessions) you can see your signed-in devices and log out, or log out all devices.
+
+## Passwords
+Status: LIVE. Page: https://signing.co.za/app/security
+- A password is optional. The Security page has a password section where you can set or change it.
+- A password needs at least 10 characters.
+- To change it, first confirm it is you: with your current password, a 6-digit authenticator code or a recovery code, or by having signed in with the email link in the last 15 minutes.
 
 ## 2FA (two-factor authentication)
 Status: LIVE. Pages: https://signing.co.za/help/enable-2fa and https://signing.co.za/app/security
-- 2FA means signing in takes two proofs: your password, plus a 6-digit code from an authenticator app on your phone. The code changes about every 30 seconds.
-- You must turn on 2FA before you create a business. Admin, Manager and Filer roles need 2FA, and so does anyone with a Specimen. A Clerk can work without 2FA unless the business turns on "Require 2FA for all members" or the Clerk has a Specimen.
+- 2FA means signing in takes two proofs: your password or email link, plus a 6-digit code from an authenticator app on your phone. The code changes about every 30 seconds.
+- You must turn on 2FA before you create a business. Admin, Manager and Filer roles need 2FA, and so does anyone with an enabled Specimen. A Clerk can work without 2FA unless the business turns on "Require 2FA for all members" or the Clerk has an enabled Specimen.
 - People who only sign a document from a signing link do not need an account or 2FA.
 - Setup steps:
   1. Install a free authenticator app on your phone, such as Google Authenticator or Microsoft Authenticator.
@@ -66,24 +85,74 @@ Status: LIVE. Pages: https://signing.co.za/help/enable-2fa and https://signing.c
   3. Scan the QR code with the app. If you are on the same phone, copy the setup key and paste it into the app instead.
   4. Type the 6 numbers from the app into Signing.co.za and choose Verify and enable 2FA.
   5. Save your recovery codes. They are shown only once. Keep them somewhere safe, not only on the same phone.
+- Recovery codes: turning on 2FA gives you 8 recovery codes of 8 characters. Each one works once, in place of the 6-digit code, for example if you lose your phone. You can copy them or download them as a text file.
+- You can turn 2FA off on the Security page with a 6-digit code or an unused recovery code. Your recovery codes then stop working, and you get new ones when you turn 2FA on again.
 - The authenticator app is free and works without internet or signal.
 - If a code is rejected: turn on automatic date and time on the phone, use the newest code, check you are reading the Signing.co.za entry, and type digits only.
-- Lost phone: email sterling@thoughtful.co.za from the email address on your account. Never send a password or a code by email.
+- Lost phone and no recovery codes: email sterling@thoughtful.co.za from the email address on your account. Never send a password or a code by email.
 - Never share a 6-digit code or recovery codes with anyone. Signing.co.za staff never ask for them.
 
-## One-time codes (OTP)
-Status: LIVE. Page: https://signing.co.za/signup
-- At sign-up, Signing.co.za sends a one-time code by email and another by WhatsApp, to check that the email address and phone number belong to you.
-- These sign-up codes are different from 2FA codes, which come from an authenticator app.
+## Profile
+Status: LIVE. Page: https://signing.co.za/app/profile (choose Profile in the app menu)
+- Your profile shows your full name, email address and phone number, and your role and job title in each business you belong to.
+- You can change your name here. The name is shown in the top corner, on Team lists, and on company signatures made from then on.
+- Your email address and phone number cannot be changed on this page.
+
+## Disabling your account
+Status: LIVE. Page: https://signing.co.za/app/security, section "Disable my account"
+- Disabling pauses your account. Nothing is deleted.
+1. Open Security and choose Disable my account.
+2. Tick the box that confirms it.
+3. Confirm it is you with your current password, your 6-digit authenticator code or a recovery code, or by having signed in with the email link in the last 15 minutes.
+- After disabling: you are signed out on every phone and computer, your API keys stop working (and stay stopped after you come back), and you cannot sign in until you turn the account back on. Your documents, audit trails and signing links you already sent stay, and those links keep working for your clients.
+- To come back: try to sign in, or open the sign-in page and choose "Turn my account back on". Signing.co.za emails you a link that works for 1 hour.
+- If you are the only active Admin of a business that has other people in it, make someone else an Admin there first.
 
 ## Businesses, team and roles
-Status: LIVE. Page: https://signing.co.za/app
-- After 2FA is on, choose Create Business. You become its first Admin and need a Title, for example Administrator.
-- One account can belong to several businesses.
-- An Admin invites people by email. The invited person verifies their WhatsApp number and sets a Title.
-- Roles: Admin (settings, team, API keys, all documents), Manager (templates and documents from them), Filer (views, downloads and deletes documents), Clerk (creates documents and signing links from allowed templates).
-- Each member has one Title per business, for example Director or HR Manager. Titles decide who can sign on the company side and who can see which templates.
-- Specimen: a saved signature and initials for signing on the company side. An Admin enables it. It needs 2FA. It can be drawn or uploaded as an image, not typed.
+Status: LIVE. Pages: https://signing.co.za/app and https://signing.co.za/help/roles
+- After 2FA is on, choose Create Business. You become its first Admin and need a job title, for example Administrator.
+- One account can belong to several businesses. Each business keeps its own role, job title and Specimen for you.
+- An Admin invites people by email and chooses their role. The invited person verifies their WhatsApp number and sets a job title.
+- Roles:
+  - Admin: everything in the business. Invites, pauses and removes members, changes roles and job titles, turns Specimens on or off, manages templates, sees every package, moves packages to Trash and restores them, changes business settings, uses Title Matcher, and manages API keys and webhooks. Needs 2FA. A business must always keep at least one active Admin.
+  - Manager: sees every template, including archived ones, and can create, edit and archive templates. Creates packages from any template and sends or declines any package. Sees packages they made, packages from templates they created, packages they signed for the company, and packages their job title may see. Needs 2FA. Cannot manage the team, job titles, settings, API keys or Trash.
+  - Filer: sees every template that is not archived and creates packages from any of them. Sends or declines only packages they made. Sees every package, including Trash, and moves packages to Trash, but cannot restore them. Needs 2FA. Cannot edit templates or manage the team.
+  - Clerk: sees the templates that list their job title and creates packages from them. Sends or declines only packages they made. Needs 2FA only if the business requires it for everyone or their Specimen is enabled. Cannot edit templates, see Trash or manage the team.
+- Every member sees all the tabs in a business. If your role cannot use a tab, Signing.co.za will not save the change and will tell you why.
+- Role, job title and Specimen are different things. The role decides what a person can manage. The job title decides which templates they can see and which documents they sign for the company. The Specimen is their saved signature and initials.
+
+## Edit role
+Status: LIVE. Page: the Team tab of your business. Guide: https://signing.co.za/help/roles
+- Only an Admin can change someone's role after they joined.
+1. Open the business and choose the Team tab.
+2. In the Current team table, find the person and choose Edit role next to their role.
+3. Choose the new Role. A line under the list explains what it can do.
+4. Choose Save role. The new role applies straight away.
+- If you change your own role from Admin to a lower role, Signing.co.za warns you and asks you to confirm with "Yes, change my role".
+- The last active Admin cannot be moved to another role, paused or removed.
+- Admin, Manager and Filer need 2FA. If the person has not turned on 2FA, the change to one of those roles is refused until they do.
+
+## Job titles and Edit job title
+Status: LIVE. Page: the Team tab of your business
+- Each member has one job title per business, for example Director or HR Manager. Job titles decide who can sign on the company side and who can see which templates.
+- Only an Admin can change a job title: on the Team tab, choose Edit job title next to the person, type the new job title and choose Save job title. Changing it can add or remove access to templates and company signing.
+
+## Title Matcher
+Status: LIVE. Page: the Title Matcher tab of your business (Admin only)
+- Title Matcher compares the job titles of your team with the job titles listed on each template. If a template needs a job title that nobody on your team holds, or the person who holds it has their Specimen off, it tells you there, so no document gets stuck waiting for a company signature.
+- Clients can still sign while there is a warning. Only the company signature waits until it is fixed.
+
+## Initials
+- Initials are the first letters of a person's names, used as a short sign-off, often on every page. A client adds their initials on the signing link where the document asks for them. A company member's saved initials are part of their Specimen.
+
+## Specimen (saved signature and initials)
+Status: LIVE. Page: the Specimen tab of your business
+- A Specimen is the signature and initials a person saves for one business. Signature and initials are saved separately: you can draw each one or upload a PNG or JPG image. They cannot be typed.
+- Anyone can save their own Specimen. An Admin turns it on (enables it). It needs 2FA. Once it is enabled, it can be placed on documents that the person's job title signs for the company.
+- You can save your signature and initials before your Specimen is enabled. They are not used on any document until an Admin enables it.
+- Every save adds a new version. Older versions are kept, and you can use an earlier version again.
+- Copy between businesses: if you belong to more than one business, the Specimen tab lets you copy your saved signature or initials from another of your businesses, so you do not have to draw it again. Copying never enables the Specimen.
+- Team Specimen column: the Current team table on the Team tab has a Specimen column. An Admin can choose Enable Specimen or Disable Specimen on a person's row.
 
 ## Templates and documents
 Status: LIVE. Page: https://signing.co.za/app
@@ -93,6 +162,15 @@ Status: LIVE. Page: https://signing.co.za/app
 - Initials and signatures are separate fields. Initials can be asked for on every page.
 - A package bundles one or more templates into one signing link.
 
+## Template preview links
+Status: LIVE. Page: the Templates tab of your business
+- A preview link lets anyone see what a saved template looks like, without signing in. They can read it, but they cannot fill it in or sign it.
+1. Open your business and choose the Templates tab.
+2. Find the saved template and choose Share preview.
+3. Copy the preview link (it looks like https://signing.co.za/p/...) and send it to anyone who should see the template.
+- Choose Turn off link to stop it working. If you share a preview again later, you get a new link.
+- Save a template first before you can share a preview of it.
+
 ## Sending a document to sign
 Status: LIVE. Page: https://signing.co.za/app
 1. Sign in and open your business.
@@ -100,8 +178,17 @@ Status: LIVE. Page: https://signing.co.za/app
 3. Fill in any details you already know.
 4. Send the package. Signing.co.za creates a short link like https://signing.co.za/s/ followed by 12 characters.
 5. Copy the link and share it yourself, for example by WhatsApp or email. Signing.co.za does not send the signing link to the client for you.
-- A signing link lasts 30 days by default, and up to 90 days. A shorter expiry can be set.
 - A sender can add a PIN to a signing link. The client then needs the PIN to open it.
+- Who can send: an Admin or a Manager can send any package. A Filer or a Clerk can send only packages they made.
+
+## How long a signing link lasts
+Status: LIVE.
+- The number of days is chosen in this order: the number set on the package, otherwise the number set on the template, otherwise the business setting "Signing links expire after", otherwise 30 days. The longest is 90 days.
+- If a package has several templates with their own number, the shortest one is used.
+- The days are counted from when the package is sent.
+- If a link stopped working because the package was declined, signed, or moved to the Trash, sending again does not help. A declined package needs a new package.
+- Resend keeps the same link: if you send a package again, the client gets the same link, and anything they already filled in stays. If that link has expired, the same link gets a new period of the same number of days.
+- A package can be sent again only while the client has not finished. A signed, declined or waiting-for-review package cannot be sent again, and neither can a package in the Trash.
 
 ## Signing a document you received
 Status: LIVE. Page: the signing link you were sent, https://signing.co.za/s/...
@@ -112,36 +199,61 @@ Status: LIVE. Page: the signing link you were sent, https://signing.co.za/s/...
 5. Choose how you will sign: draw on screen, upload a picture, or use a typed cursive style.
 6. Fill in any fields asked of you, and apply your initials and signature where asked. You can use "Sign all remaining" and "Apply initials to all remaining".
 7. Choose Submit. You see a confirmation that it is signed.
-- If the link has expired, ask the sender for a new one.
+- If the link has expired, ask the sender to send it again. If the sender says the package was declined or is already signed, sending again will not reopen it. They can send the same link again with a new period.
 - If you did not expect the document, do not sign it. Contact the sender.
 
 ## After the client signs
 Status: LIVE. Page: https://signing.co.za/app
-- If the company side must sign too, the document may wait for a person with a Specimen to check and countersign, or it may be signed automatically with Company Auto-Sign.
-- A reviewer can decline with a reason.
-- When everyone has signed, the PDF is sealed and gets a last page with the signing audit summary.
-- Statuses include draft, sent, half-signed, pending review, signed and declined.
+- If the company side must sign too, the document waits for a person to review and sign for the company, unless Company Auto-Sign signs it automatically.
+- When everyone has signed, Signing.co.za builds the finished PDF with a signing record on the last page.
+- Statuses include draft, sent, half-signed (the client has started), pending review (the client has finished and the company signature is waiting), signed and declined.
 
-## Sealing and sealed PDFs
-Status: LIVE in local sealing mode. Page: https://signing.co.za/features
-- A sealed PDF is locked so that any later change can be detected.
-- Today, final sealing runs in local sealing mode. Sealing with the GlobalSign AATL certificate through the office USB token is not live yet.
-- A PDF seal protects the file from unnoticed changes. It does not prove that what the document says is true.
+## Signing for the company (Review and sign)
+Status: LIVE. Page: the Packages tab, then the package
+1. When the client has finished, the package shows Review and sign.
+2. Open it and read what the client completed.
+3. Choose Sign for the company.
+- You can sign for the company only if your Specimen is enabled, you have 2FA on, you have saved your Specimen signature, and your job title is one of the template's company signing titles (or you were chosen as the company signer). Your role does not matter.
+- The client must have finished before the company can sign.
+
+## Company Auto-Sign
+Status: LIVE. Page: the template editor, tick box "Company Auto-Sign"
+- With Company Auto-Sign on, the company signature and initials are applied automatically as soon as the client finishes, with nobody confirming.
+- It uses the saved Specimen of an active member whose Specimen is enabled and whose job title matches the template's company signing title (or the chosen company signer).
+- If a client field that is not marked "Safe for Auto-Sign" is left open for the client to fill in, Auto-Sign is switched off for that package, and a person signs for the company after review instead.
+- If no matching enabled Specimen is found, the package waits for review.
+
+## Declining a package
+Status: LIVE. Page: the package in your business
+- The person who created the package, an Admin or a Manager can decline a package, with a reason.
+- Only a package that was sent and is not finished can be declined: sent, half-signed, or waiting for company review.
+- A signed package cannot be declined. A draft has not been sent, so move it to the Trash instead. A package in the Trash cannot be declined.
+- After a decline, the signing link shows that the agreement was declined, and the package cannot be sent again. Create a new package instead.
+
+## Finished PDFs and the signing record
+- A sealed PDF usually means a PDF that is locked so any later change can be detected. On Signing.co.za the finished PDF has a signing record on its last page, but it is not locked with a certificate seal yet.
+Status: LIVE. Page: https://signing.co.za/features
+- When everyone has signed, Signing.co.za makes the finished PDF on its server. It contains the signed agreement, the client's details, initials and signatures, any company signature, and a signing record on the last page with the SHA-256 fingerprint of the document as sent and the audit trail in South African time.
+- Today no certificate seal is applied, and the PDF is not locked, so a PDF reader cannot show whether the file was changed later. A certificate seal is planned and not built yet.
 
 ## Audit trail and deleting documents
 Status: LIVE. Page: https://signing.co.za/app
 - Every view, signature and download is recorded in an audit trail that cannot be edited.
-- Deleted documents go to Trash and are kept for a retention period set by the Admin, 12 months by default. An Admin can restore them during that time.
+- Deleted packages go to Trash and are kept for a retention period set by the Admin, 12 months by default. An Admin can restore them during that time.
 
-## Developers
+## API keys and developers
 Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
-- REST API: https://s.thought.bz with an API key sent as Authorization: Bearer sk_... An Admin creates API keys.
+- REST API: https://s.thought.bz with an API key sent as Authorization: Bearer sk_... An Admin creates API keys on the API Keys tab of the business.
+- An Admin chooses a role and job title for each key. The key can do what that role can do in that one business. API keys cannot manage other API keys.
+- Rename a key: on the API Keys tab, choose Rename next to the key, type the new name and save. Only an Admin can rename keys.
+- An API key can sign for the company through the API, using the saved signature of the person who owns the key, without that person confirming. This works only if that person's Specimen is enabled, they have 2FA on, and the key's job title matches the template's company signing title.
 - embed.js opens a signing link inside another website: https://signing.co.za/embed.js
 - Webhook addresses can be saved, but delivery is not active yet.
 
-## Paying
-Status: NOT RELEASED YET. Page: https://signing.co.za/features
-- Invoices, EFT and PayShap payment collection and payment reports are planned. They are not available today.
+## The answers box
+- "Get the answers now" is an AI assistant called Guide. It only explains how to use Signing.co.za. It cannot see your documents, your account or anyone else's account, and it cannot change anything.
+- Your question is sent to Google's Gemini AI service to write the answer. Email addresses, phone numbers, ID numbers, card numbers, codes and keys are removed from the question first. Please do not type private details in the box.
+- The box is not shown on client signing pages or template preview pages.
 
 ## Legal questions
 - Signing.co.za is designed for South African electronic agreements under the ECT Act (Act 25 of 2002). Page: https://signing.co.za/whitepaper

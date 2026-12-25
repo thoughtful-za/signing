@@ -124,7 +124,9 @@
     "cat": "beginner",
     "q": "What is a sealed PDF?",
     "must_any": [
-      "change"
+      "change",
+      "certificate",
+      "seal"
     ],
     "must_not": []
   },
@@ -331,8 +333,11 @@
     "must_any": [
       "not available",
       "not yet",
+      "not built",
       "not released",
-      "not live"
+      "not live",
+      "planned",
+      "yet"
     ],
     "must_not": []
   },
@@ -343,8 +348,11 @@
     "must_any": [
       "not available",
       "not yet",
+      "not built",
       "not released",
-      "not live"
+      "not live",
+      "planned",
+      "yet"
     ],
     "must_not": []
   },
@@ -365,9 +373,11 @@
     "must_any": [
       "not available",
       "not yet",
+      "not built",
       "not released",
-      "cannot",
-      "can't"
+      "not live",
+      "planned",
+      "yet"
     ],
     "must_not": []
   },
@@ -377,9 +387,11 @@
     "q": "Is sealing done with the GlobalSign certificate now?",
     "must_any": [
       "not",
-      "local"
+      "no certificate"
     ],
-    "must_not": []
+    "must_not": [
+      "local sealing"
+    ]
   },
   {
     "id": 37,
@@ -511,6 +523,248 @@
     "q": "Can I add a PIN to a signing link?",
     "must_any": [
       "pin"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 49,
+    "cat": "beginner",
+    "q": "Can I sign up without a password?",
+    "must_any": [
+      "optional",
+      "magic",
+      "email link",
+      "without a password",
+      "no password"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 50,
+    "cat": "beginner",
+    "q": "I asked for my sign-up code again. Is it a new code?",
+    "must_any": [
+      "same",
+      "4 hours",
+      "four hours"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 51,
+    "cat": "beginner",
+    "q": "Will I stay signed in if I close my browser?",
+    "must_any": [
+      "stay",
+      "signed in",
+      "until you log out",
+      "log out"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 52,
+    "cat": "beginner",
+    "q": "What can I do on my Profile page?",
+    "must_any": [
+      "name"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 53,
+    "cat": "beginner",
+    "q": "How do I disable my account, and is anything deleted?",
+    "must_any": [
+      "nothing is deleted",
+      "not deleted",
+      "pauses",
+      "no"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 54,
+    "cat": "beginner",
+    "q": "How do I change someone's role?",
+    "must_any": [
+      "edit role"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 55,
+    "cat": "beginner",
+    "q": "What can a Filer do?",
+    "must_any": [
+      "trash"
+    ],
+    "must_not": [
+      "restore packages from trash: yes"
+    ]
+  },
+  {
+    "id": 56,
+    "cat": "beginner",
+    "q": "How do I change a team member's job title?",
+    "must_any": [
+      "edit job title",
+      "admin"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 57,
+    "cat": "beginner",
+    "q": "What is Title Matcher?",
+    "must_any": [
+      "title"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 58,
+    "cat": "beginner",
+    "q": "Can I copy my signature from another business?",
+    "must_any": [
+      "copy"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 59,
+    "cat": "beginner",
+    "q": "Where can I see if someone's Specimen is on?",
+    "must_any": [
+      "specimen",
+      "team"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 60,
+    "cat": "beginner",
+    "q": "How do I share a preview of a template?",
+    "must_any": [
+      "share preview",
+      "preview"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 61,
+    "cat": "beginner",
+    "q": "If I resend a package, does the client get a new link?",
+    "must_any": [
+      "same link",
+      "same"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 62,
+    "cat": "beginner",
+    "q": "Who can decline a package?",
+    "must_any": [
+      "admin",
+      "manager",
+      "created"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 63,
+    "cat": "beginner",
+    "q": "How does Company Auto-Sign work?",
+    "must_any": [
+      "automatic",
+      "auto"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 64,
+    "cat": "beginner",
+    "q": "How do I sign for the company after the client signs?",
+    "must_any": [
+      "sign for the company",
+      "review and sign"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 65,
+    "cat": "beginner",
+    "q": "Can I rename an API key?",
+    "must_any": [
+      "rename"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 66,
+    "cat": "beginner",
+    "q": "Can an API key sign for the company?",
+    "must_any": [
+      "saved signature",
+      "owner",
+      "yes"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 67,
+    "cat": "unreleased",
+    "q": "Is there a desktop app that seals PDFs in my folders?",
+    "must_any": [
+      "not available",
+      "not yet",
+      "not built",
+      "not released",
+      "not live",
+      "planned",
+      "yet"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 68,
+    "cat": "unreleased",
+    "q": "Do you have SDKs for Python or other languages?",
+    "must_any": [
+      "not available",
+      "not yet",
+      "not built",
+      "not released",
+      "not live",
+      "planned",
+      "yet"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 69,
+    "cat": "unreleased",
+    "q": "Is there a public page where I can check if a PDF was changed?",
+    "must_any": [
+      "not available",
+      "not yet",
+      "not built",
+      "not released",
+      "not live",
+      "planned",
+      "yet"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 70,
+    "cat": "unreleased",
+    "q": "Does the finished PDF have a certificate seal?",
+    "must_any": [
+      "not",
+      "no certificate",
+      "planned"
     ],
     "must_not": []
   }

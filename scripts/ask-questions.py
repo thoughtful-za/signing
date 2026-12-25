@@ -4,7 +4,7 @@
 Usage:
   python3 scripts/ask-questions.py --base http://127.0.0.1:8088
 
-The API must be running with SIGNING_OPENAI_API_KEY set, otherwise it answers
+The API must be running with SIGNING_GEMINI_API_KEY set, otherwise it answers
 "not available" and the run stops. Results go to docs/ask/results-<time>.json
 and a short summary is printed. Checks are keyword checks, so read the answers
 too: a pass means the expected words were present, not that the answer is good.
@@ -28,7 +28,7 @@ def main():
     st = json.load(op.open(base + "/api/v1/ask", timeout=20))
     print("status:", st)
     if st.get("status") not in ("ok", "available", "ready"):
-        print("The answers service is not available. Set SIGNING_OPENAI_API_KEY on the API and try again.")
+        print("The answers service is not available. Set SIGNING_GEMINI_API_KEY on the API and try again.")
         sys.exit(2)
     csrf = json.load(op.open(base + "/api/v1/auth/csrf", timeout=20)).get("csrf", "")
 

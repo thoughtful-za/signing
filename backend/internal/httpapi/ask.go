@@ -12,26 +12,26 @@ import (
 
 // The answers box ("Get the answers now"). Settings come from the environment:
 //
-//	SIGNING_OPENAI_API_KEY   OpenAI key. When empty, the box is hidden.
-//	ASK_MODEL                Model name. Default gpt-6-luna.
-//	ASK_OPENAI_BASE_URL      API base. Default https://api.openai.com/v1
+//	SIGNING_GEMINI_API_KEY   Gemini API key. When empty, the box is hidden.
+//	ASK_MODEL                Gemini model name. Default gemini-3.5-flash-lite.
+//	ASK_GEMINI_BASE_URL      API base. Default https://generativelanguage.googleapis.com/v1beta
 //	ASK_TIMEOUT_MS           Model call timeout. Default 15000.
 //	ASK_IP_LIMIT             Questions per IP per window. Default 10.
 //	ASK_IP_WINDOW_MINUTES    Window length. Default 10.
 //	ASK_DAILY_BUDGET_USD     Hard daily spending ceiling in US dollars. Default 1.00. 0 switches the box to the fallback.
-//	ASK_INPUT_USD_PER_MTOK   Model input price per million tokens. Default 0.10.
-//	ASK_OUTPUT_USD_PER_MTOK  Model output price per million tokens. Default 0.50.
+//	ASK_INPUT_USD_PER_MTOK   Model input price per million tokens. Default 0.30.
+//	ASK_OUTPUT_USD_PER_MTOK  Model output price per million tokens. Default 2.50.
 func askConfigFromEnv() ask.Config {
 	return ask.Config{
-		APIKey:         os.Getenv("SIGNING_OPENAI_API_KEY"),
+		APIKey:         os.Getenv("SIGNING_GEMINI_API_KEY"),
 		Model:          os.Getenv("ASK_MODEL"),
-		BaseURL:        os.Getenv("ASK_OPENAI_BASE_URL"),
+		BaseURL:        os.Getenv("ASK_GEMINI_BASE_URL"),
 		Timeout:        time.Duration(envInt("ASK_TIMEOUT_MS", 15000)) * time.Millisecond,
 		IPLimit:        envInt("ASK_IP_LIMIT", 10),
 		IPWindow:       time.Duration(envInt("ASK_IP_WINDOW_MINUTES", 10)) * time.Minute,
 		DailyBudgetUSD: envFloat("ASK_DAILY_BUDGET_USD", 1.00),
-		InputUSDPerM:   envFloat("ASK_INPUT_USD_PER_MTOK", 0.10),
-		OutputUSDPerM:  envFloat("ASK_OUTPUT_USD_PER_MTOK", 0.50),
+		InputUSDPerM:   envFloat("ASK_INPUT_USD_PER_MTOK", ask.DefaultInputUSDPerM),
+		OutputUSDPerM:  envFloat("ASK_OUTPUT_USD_PER_MTOK", ask.DefaultOutputUSDPerM),
 	}
 }
 

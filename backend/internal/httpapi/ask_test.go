@@ -75,7 +75,7 @@ func postAsk(t *testing.T, base, csrf string, cookies []*http.Cookie, payload an
 }
 
 func TestAskEndpointWithoutKey(t *testing.T) {
-	t.Setenv("SIGNING_OPENAI_API_KEY", "")
+	t.Setenv("SIGNING_GEMINI_API_KEY", "")
 	srv := newAskServer(t)
 	res, err := http.Get(srv.URL + "/api/v1/ask")
 	if err != nil {
@@ -97,13 +97,13 @@ func TestAskEndpointWithoutKey(t *testing.T) {
 func TestAskEndpointCSRFAndAnswer(t *testing.T) {
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"output": []map[string]any{{"type": "message", "content": []map[string]any{{"type": "output_text", "text": "Open the link, read the document, then sign."}}}},
-			"usage":  map[string]int{"input_tokens": 3000, "output_tokens": 50},
+			"candidates": []map[string]any{{"content": map[string]any{"role": "model", "parts": []map[string]any{{"text": "Open the link, read the document, then sign."}}}, "finishReason": "STOP"}},
+			"usageMetadata": map[string]int{"promptTokenCount": 3000, "candidatesTokenCount": 50},
 		})
 	}))
 	defer fake.Close()
-	t.Setenv("SIGNING_OPENAI_API_KEY", "test-key-not-real")
-	t.Setenv("ASK_OPENAI_BASE_URL", fake.URL)
+	t.Setenv("SIGNING_GEMINI_API_KEY", "test-key-not-real")
+	t.Setenv("ASK_GEMINI_BASE_URL", fake.URL)
 	srv := newAskServer(t)
 
 	res, err := http.Get(srv.URL + "/api/v1/ask")

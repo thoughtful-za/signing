@@ -6,9 +6,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -25,6 +25,16 @@ var Rules string
 type RateStore interface {
 	IncrRate(ctx context.Context, key string, window time.Duration, limit int) (int, error)
 }
+
+// Gemini defaults. Prices are the paid-tier list prices for
+// gemini-3.5-flash-lite in US dollars per million tokens, from
+// https://ai.google.dev/gemini-api/docs/pricing (checked 2026-12-25).
+const (
+	DefaultModel         = "gemini-3.5-flash-lite"
+	DefaultBaseURL       = "https://generativelanguage.googleapis.com/v1beta"
+	DefaultInputUSDPerM  = 0.30
+	DefaultOutputUSDPerM = 2.50
+)
 
 type Config struct {
 	APIKey  string
@@ -46,10 +56,10 @@ type Config struct {
 
 func (c *Config) defaults() {
 	if c.Model == "" {
-		c.Model = "gpt-6-luna"
+		c.Model = DefaultModel
 	}
 	if c.BaseURL == "" {
-		c.BaseURL = "https://api.openai.com/v1"
+		c.BaseURL = DefaultBaseURL
 	}
 	if c.Timeout == 0 {
 		c.Timeout = 15 * time.Second
@@ -61,10 +71,10 @@ func (c *Config) defaults() {
 		c.IPWindow = 10 * time.Minute
 	}
 	if c.InputUSDPerM == 0 {
-		c.InputUSDPerM = 0.10
+		c.InputUSDPerM = DefaultInputUSDPerM
 	}
 	if c.OutputUSDPerM == 0 {
-		c.OutputUSDPerM = 0.50
+		c.OutputUSDPerM = DefaultOutputUSDPerM
 	}
 	if c.MaxQuestion == 0 {
 		c.MaxQuestion = 500
@@ -82,6 +92,9 @@ type Service struct {
 	Rates  RateStore
 	Client *http.Client
 	Now    func() time.Time
+	// Usage, if set, receives the token counts and cost of each answered
+	// question. Used only by local cost measurement; it never sees text.
+	Usage func(inputTokens, outputTokens int, usd float64)
 }
 
 func New(cfg Config, rates RateStore) *Service {
@@ -179,9 +192,18 @@ type Result struct {
 	Answer string `json:"answer,omitempty"`
 }
 
-type inputMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+type content struct {
+	Role  string `json:"role,omitempty"`
+	Parts []part `json:"parts"`
+}
+
+type part struct {
+	Text    string `json:"text"`
+	Thought bool   `json:"thought,omitempty"`
+}
+
+func textContent(role, text string) content {
+	return content{Role: role, Parts: []part{{Text: text}}}
 }
 
 // Ask answers one question. The returned error never contains question text.
@@ -213,7 +235,7 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 		return Result{Status: StatusDailyLimit}, nil
 	}
 
-	msgs := []inputMessage{}
+	msgs := []content{}
 	hist := in.History
 	if len(hist) > 3 {
 		hist = hist[len(hist)-3:]
@@ -222,10 +244,10 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 		hq := clip(strings.TrimSpace(t.Question), 500)
 		ha := clip(strings.TrimSpace(t.Answer), 1500)
 		if hq != "" {
-			msgs = append(msgs, inputMessage{Role: "user", Content: Redact(hq)})
+			msgs = append(msgs, textContent("user", Redact(hq)))
 		}
 		if ha != "" {
-			msgs = append(msgs, inputMessage{Role: "assistant", Content: Redact(ha)})
+			msgs = append(msgs, textContent("model", Redact(ha)))
 		}
 	}
 	page := CleanPage(in.Page)
@@ -233,7 +255,7 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 	if page != "" {
 		user = "Page: " + page + "\n" + user
 	}
-	msgs = append(msgs, inputMessage{Role: "user", Content: user})
+	msgs = append(msgs, textContent("user", user))
 
 	answer, usedUnits, err := s.call(ctx, msgs)
 	if err != nil {
@@ -253,14 +275,23 @@ func clip(s string, n int) string {
 	return string(r[:n])
 }
 
-func (s *Service) call(ctx context.Context, msgs []inputMessage) (string, int, error) {
+var modelName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,80}$`)
+
+// call asks Gemini for one answer with generateContent:
+// POST {base}/models/{model}:generateContent, key in the x-goog-api-key header.
+// Errors never include the key, the URL or any question text.
+func (s *Service) call(ctx context.Context, msgs []content) (string, int, error) {
+	if !modelName.MatchString(s.Cfg.Model) {
+		return "", 0, ErrUpstream
+	}
 	body := map[string]any{
-		"model":             s.Cfg.Model,
-		"instructions":      Rules + "\n\n# Knowledge\n\n" + Knowledge,
-		"input":             msgs,
-		"store":             false,
-		"max_output_tokens": s.Cfg.MaxOutputTok,
-		"reasoning":         map[string]string{"effort": "none"},
+		"systemInstruction": textContent("", Rules+"\n\n# Knowledge\n\n"+Knowledge),
+		"contents":          msgs,
+		"generationConfig": map[string]any{
+			"maxOutputTokens": s.Cfg.MaxOutputTok,
+			// Flash-Lite thinks very little by default; keep it that way for speed and cost.
+			"thinkingConfig": map[string]any{"thinkingLevel": "minimal"},
+		},
 	}
 	buf, err := json.Marshal(body)
 	if err != nil {
@@ -268,12 +299,13 @@ func (s *Service) call(ctx context.Context, msgs []inputMessage) (string, int, e
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.Cfg.Timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(s.Cfg.BaseURL, "/")+"/responses", bytes.NewReader(buf))
+	url := strings.TrimRight(s.Cfg.BaseURL, "/") + "/models/" + s.Cfg.Model + ":generateContent"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(buf))
 	if err != nil {
 		return "", 0, ErrUpstream
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+s.Cfg.APIKey)
+	req.Header.Set("x-goog-api-key", s.Cfg.APIKey)
 	resp, err := s.Client.Do(req)
 	if err != nil {
 		return "", 0, ErrUpstream
@@ -284,37 +316,48 @@ func (s *Service) call(ctx context.Context, msgs []inputMessage) (string, int, e
 		return "", 0, ErrUpstream
 	}
 	var out struct {
-		Output []struct {
-			Type    string `json:"type"`
-			Content []struct {
-				Type string `json:"type"`
-				Text string `json:"text"`
-			} `json:"content"`
-		} `json:"output"`
+		Candidates []struct {
+			Content      content `json:"content"`
+			FinishReason string  `json:"finishReason"`
+		} `json:"candidates"`
+		PromptFeedback struct {
+			BlockReason string `json:"blockReason"`
+		} `json:"promptFeedback"`
 		Usage struct {
-			InputTokens  int `json:"input_tokens"`
-			OutputTokens int `json:"output_tokens"`
-		} `json:"usage"`
+			PromptTokens     int `json:"promptTokenCount"`
+			CandidatesTokens int `json:"candidatesTokenCount"`
+			ThoughtsTokens   int `json:"thoughtsTokenCount"`
+		} `json:"usageMetadata"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return "", 0, ErrUpstream
 	}
+	if out.PromptFeedback.BlockReason != "" || len(out.Candidates) == 0 {
+		return "", 0, ErrUpstream
+	}
+	c := out.Candidates[0]
+	switch c.FinishReason {
+	case "", "STOP", "MAX_TOKENS":
+	default:
+		// SAFETY, RECITATION, BLOCKLIST, PROHIBITED_CONTENT and others: no answer.
+		return "", 0, ErrUpstream
+	}
 	var sb strings.Builder
-	for _, o := range out.Output {
-		if o.Type != "message" {
-			continue
-		}
-		for _, c := range o.Content {
-			if c.Type == "output_text" {
-				sb.WriteString(c.Text)
-			}
+	for _, p := range c.Content.Parts {
+		if !p.Thought {
+			sb.WriteString(p.Text)
 		}
 	}
-	answer := CleanAnswer(sb.String(), s.Cfg.MaxAnswer)
+	answer := FixLinkLabels(CleanAnswer(sb.String(), s.Cfg.MaxAnswer))
 	if answer == "" {
 		return "", 0, ErrUpstream
 	}
-	usd := float64(out.Usage.InputTokens)*s.Cfg.InputUSDPerM/1e6 + float64(out.Usage.OutputTokens)*s.Cfg.OutputUSDPerM/1e6
+	// Thinking tokens are billed as output tokens.
+	outTokens := out.Usage.CandidatesTokens + out.Usage.ThoughtsTokens
+	usd := float64(out.Usage.PromptTokens)*s.Cfg.InputUSDPerM/1e6 + float64(outTokens)*s.Cfg.OutputUSDPerM/1e6
+	if s.Usage != nil {
+		s.Usage(out.Usage.PromptTokens, outTokens, usd)
+	}
 	return answer, int(usd/spendUnitUSD) + 1, nil
 }
 
@@ -342,4 +385,54 @@ func CleanAnswer(s string, max int) string {
 	return s
 }
 
-var _ = fmt.Sprintf
+var mdLink = regexp.MustCompile(`\[([^\]\n]{1,120})\]\((https://(?:www\.)?signing\.co\.za)?(/[A-Za-z0-9/_.#-]*)\)`)
+
+// pageNames maps public pages to the label a link to them should carry.
+var pageNames = []struct {
+	prefix string
+	label  string
+	words  []string
+}{
+	{"/", "Home", []string{"home"}},
+	{"/features", "Features", []string{"feature"}},
+	{"/docs", "API docs", []string{"api", "doc", "developer"}},
+	{"/whitepaper", "Whitepaper", []string{"whitepaper"}},
+	{"/help/enable-2fa", "How to turn on 2FA", []string{"2fa", "two-factor", "two factor", "authenticator", "recovery"}},
+	{"/help/roles", "Roles explained", []string{"role"}},
+	{"/signup", "Sign up", []string{"sign up", "sign-up", "signup", "account", "inscri", "registr"}},
+	{"/login", "Sign in", []string{"sign in", "sign-in", "signin", "login", "log in", "magic"}},
+	{"/app/security", "Security", []string{"security"}},
+	{"/app/profile", "Profile", []string{"profile"}},
+	{"/app", "Your dashboard", []string{"dashboard", "app"}},
+}
+
+// FixLinkLabels renames a link whose label names a different page from the one
+// it opens, for example [Specimen](https://signing.co.za/features) becomes
+// [Features](https://signing.co.za/features). Links to signing or preview
+// links are turned into plain text.
+func FixLinkLabels(s string) string {
+	return mdLink.ReplaceAllStringFunc(s, func(m string) string {
+		g := mdLink.FindStringSubmatch(m)
+		label, host, path := g[1], g[2], g[3]
+		if strings.HasPrefix(path, "/s/") || strings.HasPrefix(path, "/p/") {
+			return label
+		}
+		clean := strings.TrimRight(path, "/")
+		if clean == "" {
+			clean = "/"
+		}
+		for _, p := range pageNames {
+			if p.prefix != clean {
+				continue
+			}
+			low := strings.ToLower(label)
+			for _, w := range p.words {
+				if strings.Contains(low, w) {
+					return m
+				}
+			}
+			return "[" + p.label + "](" + host + path + ")"
+		}
+		return m
+	})
+}

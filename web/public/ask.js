@@ -4,7 +4,8 @@
  *   <script src="/ask.js" defer></script>
  * Optional inline version inside page content:
  *   <div data-signing-answers="inline"></div>
- * It never shows on client signing pages (/s/...), and never on other websites.
+ * It never shows on client signing pages (/s/...), template preview pages (/p/...),
+ * inside embedded frames, or on other websites.
  */
 (function () {
   "use strict";
@@ -24,8 +25,9 @@
     } catch (e) {}
   }
 
+  // Client signing pages (/s/...) and shared template preview pages (/p/...).
   function isSigningPage() {
-    return /^\/s(\/|$)/.test(location.pathname);
+    return /^\/(s|p)(\/|$)/.test(location.pathname);
   }
   if (isSigningPage()) return;
   if (window.top !== window.self) return; // never inside the embed.js frame
@@ -534,7 +536,7 @@
     launcher.style.top = (hb + 10) + "px";
   }
 
-  // Client-side navigation in the app: hide on /s/ pages.
+  // Client-side navigation in the app: hide on /s/ and /p/ pages.
   function watchRoute() {
     var check = function () {
       var hide = isSigningPage();
