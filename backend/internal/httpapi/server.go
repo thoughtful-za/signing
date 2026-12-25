@@ -306,19 +306,45 @@ func withCookieValue(r *http.Request, name, value string) *http.Request {
 	return clone
 }
 
+type storageErr struct {
+	err error
+}
+
+func (e storageErr) Error() string { return e.err.Error() }
+func (e storageErr) Unwrap() error { return e.err }
+
+func writeStorageErr(w http.ResponseWriter, err error) {
+	log.Printf("storage error: %v", err)
+	w.Header().Set("Retry-After", "1")
+	writeErr(w, 503, "temporary storage error; please try again")
+}
+
 func (s *Server) current(r *http.Request) (store.User, store.Session, *store.APIKey, error) {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		raw := strings.TrimPrefix(h, "Bearer ")
 		raw = strings.TrimPrefix(raw, "sk_")
 		k, err := s.Store.GetAPIKeyByHash(r.Context(), crypto.SHA256Hex(raw))
-		if err != nil || k.Revoked {
+		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return store.User{}, store.Session{}, nil, errString("invalid API key")
+			}
+			return store.User{}, store.Session{}, nil, storageErr{err: err}
+		}
+		if k.Revoked {
 			return store.User{}, store.Session{}, nil, errString("invalid API key")
 		}
 		u, err := s.Store.GetUser(r.Context(), k.UserID)
 		if err != nil {
-			return u, store.Session{}, &k, err
+			if errors.Is(err, store.ErrNotFound) {
+				return store.User{}, store.Session{}, nil, errString("invalid API key")
+			}
+			return store.User{}, store.Session{}, nil, storageErr{err: err}
 		}
-		if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil || blocked {
+		blocked, berr := s.Account.IsDisabled(r.Context(), u.ID)
+		if berr != nil {
+			return store.User{}, store.Session{}, nil, storageErr{err: berr}
+		}
+		if blocked {
 			return store.User{}, store.Session{}, nil, errString("invalid API key")
 		}
 		markKeyUsed(r, &k)
@@ -340,11 +366,18 @@ func (s *Server) current(r *http.Request) (store.User, store.Session, *store.API
 		}
 		u, err = s.Store.GetUser(r.Context(), rs.UserID)
 		if err != nil {
-			return u, rs, nil, err
+			if errors.Is(err, store.ErrNotFound) {
+				return u, rs, nil, err
+			}
+			return store.User{}, store.Session{}, nil, storageErr{err: err}
 		}
 		sess = rs
 	}
-	if blocked, berr := s.Account.SessionBlocked(r.Context(), u.ID, sess); berr != nil || blocked {
+	blocked, berr := s.Account.SessionBlocked(r.Context(), u.ID, sess)
+	if berr != nil {
+		return store.User{}, store.Session{}, nil, storageErr{err: berr}
+	}
+	if blocked {
 		return store.User{}, store.Session{}, nil, errString("not signed in")
 	}
 	return u, sess, nil, nil
@@ -372,6 +405,11 @@ func (s *Server) requireUserAllowPending2FA(w http.ResponseWriter, r *http.Reque
 func (s *Server) requireUserOrKey(w http.ResponseWriter, r *http.Request) (store.User, store.Session, *store.APIKey, bool) {
 	u, sess, key, err := s.current(r)
 	if err != nil {
+		var se storageErr
+		if errors.As(err, &se) {
+			writeStorageErr(w, se.err)
+			return store.User{}, store.Session{}, nil, false
+		}
 		writeErr(w, 401, "sign in to continue")
 		return store.User{}, store.Session{}, nil, false
 	}
@@ -837,7 +875,14 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, _ := s.Store.ListSessionsByUser(r.Context(), u.ID)
+	list, err := s.Store.ListSessionsByUser(r.Context(), u.ID)
+	if err != nil {
+		writeStorageErr(w, err)
+		return
+	}
+	if list == nil {
+		list = []store.Session{}
+	}
 	writeJSON(w, 200, map[string]any{"sessions": list})
 }
 
@@ -1022,7 +1067,14 @@ func (s *Server) handleListBusinesses(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"businesses": []store.Business{b}})
 		return
 	}
-	list, _ := s.Store.ListBusinessesForUser(r.Context(), u.ID)
+	list, err := s.Store.ListBusinessesForUser(r.Context(), u.ID)
+	if err != nil {
+		writeStorageErr(w, err)
+		return
+	}
+	if list == nil {
+		list = []store.Business{}
+	}
 	writeJSON(w, 200, map[string]any{"businesses": list})
 }
 
@@ -1508,7 +1560,14 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	alerts, _ := s.Store.ListTitleAlerts(r.Context(), r.PathValue("id"))
+	alerts, err := s.Store.ListTitleAlerts(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeStorageErr(w, err)
+		return
+	}
+	if alerts == nil {
+		alerts = []store.TitleAlert{}
+	}
 	writeJSON(w, 200, map[string]any{"alerts": alerts})
 }
 
@@ -1517,8 +1576,12 @@ func (s *Server) handleListTemplates(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	all, _ := s.Store.ListTemplates(r.Context(), m.BusinessID)
-	var out []store.Template
+	all, err := s.Store.ListTemplates(r.Context(), m.BusinessID)
+	if err != nil {
+		writeStorageErr(w, err)
+		return
+	}
+	out := []store.Template{}
 	for _, t := range all {
 		if business.CanUseTemplate(m, t) || m.Role == store.RoleAdmin || m.Role == store.RoleManager {
 			out = append(out, t)
@@ -1597,7 +1660,14 @@ func (s *Server) handleListPackages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, _ := s.Packages.VisiblePackages(r.Context(), m, false)
+	list, err := s.Packages.VisiblePackages(r.Context(), m, false)
+	if err != nil {
+		writeStorageErr(w, err)
+		return
+	}
+	if list == nil {
+		list = []store.Package{}
+	}
 	writeJSON(w, 200, map[string]any{"packages": list})
 }
 
@@ -1722,7 +1792,14 @@ func (s *Server) handlePackageAudit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	events, _ := s.Store.ListAudit(r.Context(), p.ID)
+	events, err := s.Store.ListAudit(r.Context(), p.ID)
+	if err != nil {
+		writeStorageErr(w, err)
+		return
+	}
+	if events == nil {
+		events = []store.AuditEvent{}
+	}
 	writeJSON(w, 200, map[string]any{"events": events})
 }
 
@@ -1755,8 +1832,12 @@ func (s *Server) handleTrash(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, _ := s.Packages.VisiblePackages(r.Context(), m, true)
-	var trash []store.Package
+	list, err := s.Packages.VisiblePackages(r.Context(), m, true)
+	if err != nil {
+		writeStorageErr(w, err)
+		return
+	}
+	trash := []store.Package{}
 	for _, p := range list {
 		if p.DeletedAt != nil {
 			trash = append(trash, p)
@@ -2039,7 +2120,14 @@ func (s *Server) handleListWebhooks(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "only an Admin can manage webhooks")
 		return
 	}
-	list, _ := s.Store.ListWebhooks(r.Context(), m.BusinessID)
+	list, err := s.Store.ListWebhooks(r.Context(), m.BusinessID)
+	if err != nil {
+		writeStorageErr(w, err)
+		return
+	}
+	if list == nil {
+		list = []store.Webhook{}
+	}
 	writeJSON(w, 200, map[string]any{"webhooks": list})
 }
 
