@@ -162,17 +162,22 @@ func TestStorageErrorsNeverMaskAs401OrEmptyList(t *testing.T) {
 	fs.failListPkgs = nil
 	fs.mu.Unlock()
 
-	// Storage error on ListTemplates -> 503 on /packages, /trash, and /templates.
+	// Storage error on ListTemplates -> 503 on /templates.
+	// An Admin's package list does not read templates, because an Admin can
+	// see every package without them, so a template read failure does not
+	// change that list.
 	fs.mu.Lock()
 	fs.failListTmpls = throttle
 	fs.mu.Unlock()
+	if st, _ := h.doKey("GET", "/api/v1/businesses/"+bizID+"/templates", secret, nil); st != 503 {
+		t.Fatalf("throttled templates: expected 503, got %d", st)
+	}
 	for _, path := range []string{
 		"/api/v1/businesses/" + bizID + "/packages",
 		"/api/v1/businesses/" + bizID + "/trash",
-		"/api/v1/businesses/" + bizID + "/templates",
 	} {
-		if st, _ := h.doKey("GET", path, secret, nil); st != 503 {
-			t.Fatalf("throttled templates on %s: expected 503, got %d", path, st)
+		if st, _ := h.doKey("GET", path, secret, nil); st != 200 {
+			t.Fatalf("admin list while templates fail %s: expected 200, got %d", path, st)
 		}
 	}
 	fs.mu.Lock()

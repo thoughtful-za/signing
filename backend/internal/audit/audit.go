@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"errors"
 	"context"
 	"fmt"
 	"time"
@@ -56,8 +57,13 @@ func (l *Logger) Append(ctx context.Context, e Entry) (store.AuditEvent, error) 
 		return store.AuditEvent{}, err
 	}
 	prev := ""
-	if last, err := l.Store.LastAudit(ctx, e.PackageID); err == nil {
+	last, err := l.Store.LastAudit(ctx, e.PackageID)
+	if err == nil {
 		prev = last.Hash
+	} else if !errors.Is(err, store.ErrNotFound) {
+		// Starting a new chain because the last event could not be read would
+		// break the tamper-evident record.
+		return store.AuditEvent{}, err
 	}
 	now := time.Now().UTC()
 	viaAPI := e.ViaAPI || (e.ActorType == "member" && IsViaAPI(ctx))

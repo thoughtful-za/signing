@@ -20,6 +20,17 @@ type FakeDynamoClient struct {
 	items          map[string]map[string]types.AttributeValue
 	GetCalls       int
 	ConsistentGets int
+	PutCalls       int
+	QueryCalls     int
+	DeleteCalls    int
+
+	// Fail, when set, is asked before every call with the operation name
+	// ("GetItem", "PutItem", "Query", "DeleteItem") and the partition key.
+	// A non-nil result is returned as the call's error, to inject throttling.
+	Fail func(op, pk string) error
+
+	// Trace records each call, for counting tests.
+	Trace []string
 }
 
 func NewFakeDynamoClient() *FakeDynamoClient {
@@ -42,6 +53,50 @@ func fakeKey(m map[string]types.AttributeValue) (string, error) {
 	return pk.Value + "\x00" + sk.Value, nil
 }
 
+func keySK(m map[string]types.AttributeValue) string {
+	if sk, ok := m["SK"].(*types.AttributeValueMemberS); ok {
+		return sk.Value
+	}
+	return ""
+}
+
+func keyPK(m map[string]types.AttributeValue) string {
+	if pk, ok := m["PK"].(*types.AttributeValueMemberS); ok {
+		return pk.Value
+	}
+	return ""
+}
+
+func queryPKValue(in *dynamodb.QueryInput) string {
+	for _, v := range in.ExpressionAttributeValues {
+		if sv, ok := v.(*types.AttributeValueMemberS); ok {
+			return sv.Value
+		}
+	}
+	return ""
+}
+
+func (f *FakeDynamoClient) fail(op, pk string) error {
+	if f.Fail == nil {
+		return nil
+	}
+	return f.Fail(op, pk)
+}
+
+// Counts returns the number of read calls (GetItem and Query) and write calls
+// (PutItem and DeleteItem) made so far.
+func (f *FakeDynamoClient) Counts() (reads, writes int) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	return f.GetCalls + f.QueryCalls, f.PutCalls + f.DeleteCalls
+}
+
+func (f *FakeDynamoClient) ResetCounts() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.GetCalls, f.ConsistentGets, f.PutCalls, f.QueryCalls, f.DeleteCalls = 0, 0, 0, 0, 0
+}
+
 func cloneAVMap(src map[string]types.AttributeValue) map[string]types.AttributeValue {
 	dst := make(map[string]types.AttributeValue, len(src))
 	for k, v := range src {
@@ -53,6 +108,11 @@ func cloneAVMap(src map[string]types.AttributeValue) map[string]types.AttributeV
 func (f *FakeDynamoClient) PutItem(_ context.Context, in *dynamodb.PutItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.PutCalls++
+	f.Trace = append(f.Trace, "Put "+keyPK(in.Item)+" "+keySK(in.Item))
+	if err := f.fail("PutItem", keyPK(in.Item)); err != nil {
+		return nil, err
+	}
 	k, err := fakeKey(in.Item)
 	if err != nil {
 		return nil, err
@@ -112,6 +172,11 @@ func (f *FakeDynamoClient) PutItem(_ context.Context, in *dynamodb.PutItemInput,
 func (f *FakeDynamoClient) GetItem(_ context.Context, in *dynamodb.GetItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error) {
 	f.mu.Lock()
 	f.GetCalls++
+	f.Trace = append(f.Trace, "Get "+keyPK(in.Key)+" "+keySK(in.Key))
+	if err := f.fail("GetItem", keyPK(in.Key)); err != nil {
+		f.mu.Unlock()
+		return nil, err
+	}
 	if aws.ToBool(in.ConsistentRead) {
 		f.ConsistentGets++
 	}
@@ -131,6 +196,10 @@ func (f *FakeDynamoClient) GetItem(_ context.Context, in *dynamodb.GetItemInput,
 func (f *FakeDynamoClient) DeleteItem(_ context.Context, in *dynamodb.DeleteItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.DeleteItemOutput, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.DeleteCalls++
+	if err := f.fail("DeleteItem", keyPK(in.Key)); err != nil {
+		return nil, err
+	}
 	k, err := fakeKey(in.Key)
 	if err != nil {
 		return nil, err
@@ -140,6 +209,13 @@ func (f *FakeDynamoClient) DeleteItem(_ context.Context, in *dynamodb.DeleteItem
 }
 
 func (f *FakeDynamoClient) Query(_ context.Context, in *dynamodb.QueryInput, _ ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
+	f.mu.Lock()
+	f.QueryCalls++
+	f.Trace = append(f.Trace, "Query "+queryPKValue(in))
+	f.mu.Unlock()
+	if err := f.fail("Query", queryPKValue(in)); err != nil {
+		return nil, err
+	}
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if aws.ToString(in.IndexName) != "" && aws.ToBool(in.ConsistentRead) {
@@ -188,6 +264,14 @@ func (f *FakeDynamoClient) Query(_ context.Context, in *dynamodb.QueryInput, _ .
 		}
 		return av < bv
 	})
+	if in.ScanIndexForward != nil && !*in.ScanIndexForward {
+		for i, j := 0, len(matched)-1; i < j; i, j = i+1, j-1 {
+			matched[i], matched[j] = matched[j], matched[i]
+		}
+	}
+	if in.Limit != nil && int(*in.Limit) < len(matched) {
+		matched = matched[:*in.Limit]
+	}
 	return &dynamodb.QueryOutput{Items: matched}, nil
 }
 

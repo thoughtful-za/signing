@@ -119,7 +119,7 @@ func (d *Dynamo) PutIdempotencyIfAbsent(ctx context.Context, rec IdempotencyReco
 }
 
 func (d *Dynamo) ReplaceIdempotency(ctx context.Context, prev, next IdempotencyRecord) (bool, error) {
-	it, err := d.getItem(ctx, idemPK(prev.BusinessID, prev.Caller, prev.Key), "META")
+	it, err := d.getItemFresh(ctx, idemPK(prev.BusinessID, prev.Caller, prev.Key), "META")
 	if err != nil {
 		return false, err
 	}

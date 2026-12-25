@@ -149,7 +149,7 @@ func (s *Server) previewTemplateFor(w http.ResponseWriter, r *http.Request) (sto
 	}
 	t, err := s.Store.GetTemplate(r.Context(), m.BusinessID, r.PathValue("tid"))
 	if err != nil {
-		writeErr(w, 404, "template not found")
+		writeLookupErr(w, err, 404, "template not found")
 		return u, m, t, ps, false
 	}
 	if !canShareTemplatePreview(m, t) {
@@ -314,7 +314,7 @@ func (s *Server) handlePublicTemplatePreview(w http.ResponseWriter, r *http.Requ
 		limit = 60
 	}
 	if _, err := s.Store.IncrRate(r.Context(), "tplpreview:"+clientIP(r), time.Minute, limit); err != nil {
-		writeErr(w, 429, "too many requests")
+		rateLimited(w, err, "", "too many requests")
 		return
 	}
 	token := r.PathValue("token")
@@ -324,22 +324,38 @@ func (s *Server) handlePublicTemplatePreview(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	l, err := ps.GetTemplatePreviewByTokenHash(r.Context(), crypto.SHA256Hex(token))
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		writeStorageErr(w, err)
+		return
+	}
 	if err != nil || !l.Active || l.Token != token {
 		previewUnavailable(w)
 		return
 	}
 	// The template's current link must still be this token.
 	cur, err := ps.GetTemplatePreview(r.Context(), l.BusinessID, l.TemplateID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		writeStorageErr(w, err)
+		return
+	}
 	if err != nil || !cur.Active || cur.TokenHash != l.TokenHash {
 		previewUnavailable(w)
 		return
 	}
 	t, err := s.Store.GetTemplate(r.Context(), l.BusinessID, l.TemplateID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		writeStorageErr(w, err)
+		return
+	}
 	if err != nil || t.Archived {
 		previewUnavailable(w)
 		return
 	}
 	biz, err := s.Store.GetBusiness(r.Context(), l.BusinessID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		writeStorageErr(w, err)
+		return
+	}
 	if err != nil {
 		previewUnavailable(w)
 		return

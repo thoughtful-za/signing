@@ -84,7 +84,7 @@ func (m *Memory) CompareAndSwapPackage(_ context.Context, prev, next Package) (b
 func (d *Dynamo) CompareAndSwapPackage(ctx context.Context, prev, next Package) (bool, error) {
 	// Compare against the bytes as stored, so the check does not depend on how
 	// the record was encoded when it was written.
-	it, err := d.getItem(ctx, "BIZ#"+prev.BusinessID, "PKG#"+prev.ID)
+	it, err := d.getItemFresh(ctx, "BIZ#"+prev.BusinessID, "PKG#"+prev.ID)
 	if err != nil {
 		return false, err
 	}
@@ -122,9 +122,12 @@ func (d *Dynamo) CompareAndSwapPackage(ctx context.Context, prev, next Package) 
 	if err != nil {
 		return false, err
 	}
-	if next.ShortCode != "" {
-		// Old CODE# records are left in place on purpose: links sent earlier keep
-		// resolving to the package, as they do today.
+	if next.ShortCode != "" && next.ShortCode != prev.ShortCode {
+		// The CODE# record only points a signing link at its package;
+		// GetPackageByCode then reads the package itself. Rewriting it on every
+		// save doubled the writes of each field save, so it is written only when
+		// a link is first given or changes. Old CODE# records are left in place
+		// on purpose: links sent earlier keep resolving to the package.
 		if err := d.put(ctx, item{PK: "CODE#" + next.ShortCode, SK: "META", GSI3PK: "CODE#" + next.ShortCode, GSI3SK: "META", Data: data, Type: "package-code"}); err != nil {
 			return false, err
 		}

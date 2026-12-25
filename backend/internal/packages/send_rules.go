@@ -98,10 +98,26 @@ func (s *Service) resendExisting(ctx context.Context, actor store.Member, p stor
 // change returns false when the package should not be written (for example it
 // was declined meanwhile); its error is then returned to the caller.
 func (s *Service) updatePackage(ctx context.Context, businessID, pkgID string, change func(cur *store.Package) (bool, error)) (store.Package, error) {
+	return s.updatePackageFrom(ctx, businessID, pkgID, nil, change)
+}
+
+// updatePackageFrom is updatePackage. When known is the package as this
+// request read it and nothing in this request has written it since, the first
+// attempt starts from known instead of reading it again. The compare-and-swap
+// still checks the stored package, so a change made meanwhile is never
+// overwritten; after a conflict the next attempt reads fresh.
+func (s *Service) updatePackageFrom(ctx context.Context, businessID, pkgID string, known *store.Package, change func(cur *store.Package) (bool, error)) (store.Package, error) {
 	for attempt := 0; attempt < 8; attempt++ {
-		cur, err := s.Store.GetPackage(ctx, businessID, pkgID)
-		if err != nil {
-			return store.Package{}, err
+		var cur store.Package
+		if attempt == 0 && known != nil {
+			cur = known.Clone()
+		} else {
+			// Always read what is stored now, never a copy read earlier in this request.
+			var err error
+			cur, err = s.Store.GetPackage(store.WithoutRequestCache(ctx), businessID, pkgID)
+			if err != nil {
+				return store.Package{}, err
+			}
 		}
 		prev := cur.Clone()
 		write, err := change(&cur)
@@ -148,7 +164,8 @@ func clientEditableNow(p store.Package) error {
 // to the latest stored package so a decline or another client change that
 // landed meanwhile is never overwritten.
 func (s *Service) saveClientEdit(ctx context.Context, p store.Package, edit func(cur *store.Package) error) (store.Package, error) {
-	return s.updatePackage(ctx, p.BusinessID, p.ID, func(cur *store.Package) (bool, error) {
+	known := p.Clone()
+	return s.updatePackageFrom(ctx, p.BusinessID, p.ID, &known, func(cur *store.Package) (bool, error) {
 		if err := clientEditableNow(*cur); err != nil {
 			return false, err
 		}

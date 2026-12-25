@@ -98,6 +98,10 @@ func (s *Server) handleAskFeedback(w http.ResponseWriter, r *http.Request) {
 	}
 	// Limit repeat votes from one connection. The IP is only a rate key and is never saved.
 	if _, err := s.Store.IncrRate(r.Context(), "ask-vote:"+clientIP(r), 10*time.Minute, 30); err != nil {
+		if !errors.Is(err, store.ErrConflict) {
+			writeStorageErr(w, err)
+			return
+		}
 		w.Header().Set("Retry-After", "600")
 		writeErr(w, 429, "too many votes, please wait a few minutes")
 		return

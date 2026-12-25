@@ -1,6 +1,7 @@
 package main
 
 import (
+	"time"
 	"bytes"
 	"context"
 	"io"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/aws/retry"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -53,7 +55,18 @@ func build(cfg appconfig.Config) (http.Handler, error) {
 		if err != nil {
 			return nil, err
 		}
-		dyn := store.NewDynamo(dynamodb.NewFromConfig(awsCfg), cfg.TableName)
+		// Retry throttled DynamoDB calls with exponential backoff and full
+		// jitter. Throttling retries start from a 1 s base, so each wait is at
+		// most 1 s here: five attempts wait at most about 4 s per call, and a
+		// request makes several calls. The request context ends with the
+		// Lambda's 29 s limit, which stops retries early. A call that still
+		// fails is answered with 503 and Retry-After.
+		dyn := store.NewDynamo(dynamodb.NewFromConfig(awsCfg, func(o *dynamodb.Options) {
+			o.Retryer = retry.NewStandard(func(so *retry.StandardOptions) {
+				so.MaxAttempts = 5
+				so.MaxBackoff = time.Second
+			})
+		}), cfg.TableName)
 		if cfg.DocsBucket != "" {
 			s3c := s3.NewFromConfig(awsCfg)
 			dyn.WithBlobs(

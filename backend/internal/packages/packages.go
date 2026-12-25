@@ -377,6 +377,9 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 func (s *Service) openPublicPackage(ctx context.Context, code, pin string, requireEditable bool) (store.Package, error) {
 	p, err := s.Store.GetPackageByCode(ctx, code)
 	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			return store.Package{}, store.StorageFault(err)
+		}
 		return store.Package{}, fmt.Errorf("this signing link is not valid")
 	}
 	if p.DeletedAt != nil {
@@ -431,6 +434,9 @@ func (s *Service) PublicDocumentPDFKind(ctx context.Context, code, pin, ip, ua s
 	if p.Status == store.PkgSigned && p.SignedPDFKey != "" {
 		blob, err := s.Store.GetBlob(ctx, p.SignedPDFKey)
 		if err != nil {
+			if !errors.Is(err, store.ErrNotFound) {
+				return nil, false, store.StorageFault(err)
+			}
 			return nil, false, fmt.Errorf("signed PDF not found")
 		}
 		_, _ = s.Audit.Append(ctx, audit.Entry{
@@ -444,6 +450,9 @@ func (s *Service) PublicDocumentPDFKind(ctx context.Context, code, pin, ip, ua s
 	}
 	blob, err := s.Store.GetBlob(ctx, p.PDFKey)
 	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			return nil, false, store.StorageFault(err)
+		}
 		return nil, false, fmt.Errorf("document PDF not found")
 	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
@@ -755,6 +764,9 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 	if !p.Consented {
 		return store.Package{}, fmt.Errorf("confirm that you agree to sign electronically")
 	}
+	// The package as stored when this request read it, before auto-filled dates
+	// change the copy below.
+	loaded := p.Clone()
 
 	marksByField := map[string]store.AppliedMark{}
 	hasAnyInitials := false
@@ -816,7 +828,7 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 
 	firstCompletion := false
 	completedFields := p.Fields
-	p, err = s.updatePackage(ctx, p.BusinessID, p.ID, func(cur *store.Package) (bool, error) {
+	p, err = s.updatePackageFrom(ctx, p.BusinessID, p.ID, &loaded, func(cur *store.Package) (bool, error) {
 		if cur.DeletedAt != nil {
 			return false, fmt.Errorf("this document is no longer available")
 		}
@@ -874,7 +886,11 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 }
 
 func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap store.PackageSnapshot) (store.Package, error) {
-	members, _ := s.Store.ListMembers(ctx, p.BusinessID)
+	members, err := s.Store.ListMembers(ctx, p.BusinessID)
+	if err != nil {
+		// A failed read must not send the package to review as if nobody could sign.
+		return store.Package{}, store.StorageFault(err)
+	}
 	var signer *store.Member
 	var titles []string
 	var explicitID string
@@ -913,6 +929,9 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 		return p, nil
 	}
 	spec, err := s.Store.GetSpecimen(ctx, p.BusinessID, signer.UserID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return store.Package{}, store.StorageFault(err)
+	}
 	if err != nil || spec.ActiveVersion == 0 {
 		if saved, err := s.saveProgress(ctx, p, func(cur *store.Package) {
 			cur.Status = store.PkgPendingReview
@@ -989,6 +1008,9 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 		return store.Package{}, fmt.Errorf("this package is not routed to your Title")
 	}
 	spec, err := s.Store.GetSpecimen(ctx, actor.BusinessID, actor.UserID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return store.Package{}, store.StorageFault(err)
+	}
 	if err != nil || spec.ActiveVersion == 0 {
 		return store.Package{}, fmt.Errorf("register your Specimen signature first")
 	}
@@ -1094,8 +1116,11 @@ func recordSpecimenImages(p *store.Package, signerID string, spec store.Specimen
 // the signing time: the latest row created at or before the company signing
 // audit event. If that cannot be decided, fall back to the first row with the
 // recorded number, as before. Nothing stored is changed.
-func (s *Service) legacySpecimenKeys(ctx context.Context, p store.Package, events []store.AuditEvent) (string, string) {
-	vers, _ := s.Store.ListSpecimenVersions(ctx, p.BusinessID, p.CompanySignedBy)
+func (s *Service) legacySpecimenKeys(ctx context.Context, p store.Package, events []store.AuditEvent) (string, string, error) {
+	vers, verr := s.Store.ListSpecimenVersions(ctx, p.BusinessID, p.CompanySignedBy)
+	if verr != nil {
+		return "", "", verr
+	}
 	var matching []store.SpecimenVersion
 	for _, v := range vers {
 		if v.Version == p.CompanySpecimenVer {
@@ -1127,14 +1152,14 @@ func (s *Service) legacySpecimenKeys(ctx context.Context, p store.Package, event
 				}
 			}
 			if active != nil && active.SignatureKey != "" {
-				return active.SignatureKey, active.InitialsKey
+				return active.SignatureKey, active.InitialsKey, nil
 			}
 		}
 	}
 	if len(matching) > 0 {
-		return matching[0].SignatureKey, matching[0].InitialsKey
+		return matching[0].SignatureKey, matching[0].InitialsKey, nil
 	}
-	return "", ""
+	return "", "", nil
 }
 
 func (s *Service) resolveCompanySpecimen(ctx context.Context, p store.Package, events []store.AuditEvent) (*pdf.CompanySignAsset, error) {
@@ -1150,7 +1175,11 @@ func (s *Service) resolveCompanySpecimen(ctx context.Context, p store.Package, e
 		// Recorded when the company signed: the exact images active then.
 		sigKey, iniKey = p.CompanySpecimenSigKey, p.CompanySpecimenIniKey
 	} else {
-		sigKey, iniKey = s.legacySpecimenKeys(ctx, p, events)
+		var lerr error
+		sigKey, iniKey, lerr = s.legacySpecimenKeys(ctx, p, events)
+		if lerr != nil {
+			return nil, fmt.Errorf("could not load company specimen history: %w", store.StorageFault(lerr))
+		}
 	}
 	if sigKey == "" {
 		spec, err := s.Store.GetSpecimen(ctx, p.BusinessID, p.CompanySignedBy)
@@ -1171,6 +1200,8 @@ func (s *Service) resolveCompanySpecimen(ctx context.Context, p store.Package, e
 	if iniKey != "" {
 		if ib, err := s.Store.GetBlob(ctx, iniKey); err == nil {
 			iniBytes = ib.Bytes
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return nil, fmt.Errorf("company specimen initials image could not be loaded: %w", store.StorageFault(err))
 		}
 	}
 	action := "countersigned"
@@ -1231,8 +1262,15 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		}
 	}
 
-	events, _ := s.Store.ListAudit(ctx, p.ID)
-	biz, _ := s.Store.GetBusiness(ctx, p.BusinessID)
+	events, err := s.Store.ListAudit(ctx, p.ID)
+	if err != nil {
+		// Never seal a signed PDF whose Signing Record is missing its history.
+		return store.Package{}, fmt.Errorf("cannot seal package: signing record could not be loaded: %w", store.StorageFault(err))
+	}
+	biz, err := s.Store.GetBusiness(ctx, p.BusinessID)
+	if err != nil {
+		return store.Package{}, fmt.Errorf("cannot seal package: business could not be loaded: %w", store.StorageFault(err))
+	}
 
 	compAsset, err := s.resolveCompanySpecimen(ctx, p, events)
 	if err != nil {
@@ -1362,10 +1400,8 @@ func (s *Service) VisiblePackages(ctx context.Context, actor store.Member, inclu
 	if err != nil {
 		return nil, err
 	}
-	tmpls, err := s.Store.ListTemplates(ctx, actor.BusinessID)
-	if err != nil {
-		return nil, err
-	}
+	var tmpls []store.Template
+	loadedTemplates := false
 	var out []store.Package
 	for _, p := range all {
 		if p.DeletedAt != nil && !includeTrash {
@@ -1377,6 +1413,14 @@ func (s *Service) VisiblePackages(ctx context.Context, actor store.Member, inclu
 		check := p
 		if includeTrash {
 			check.DeletedAt = nil
+		}
+		if !loadedTemplates && business.PackageViewNeedsTemplates(actor, check) {
+			var terr error
+			tmpls, terr = s.Store.ListTemplates(ctx, actor.BusinessID)
+			if terr != nil {
+				return nil, terr
+			}
+			loadedTemplates = true
 		}
 		if business.CanViewPackage(actor, check, tmpls) || s.routedCompanySigner(ctx, actor, p) {
 			out = append(out, p)
@@ -1413,13 +1457,20 @@ func (s *Service) routedCompanySigner(ctx context.Context, actor store.Member, p
 // RecordedCompanySpecimenImages returns the company Specimen images a signed
 // package shows: the keys recorded when the company signed, or for older
 // packages the history row that was active at the signing time.
-func (s *Service) RecordedCompanySpecimenImages(ctx context.Context, p store.Package) (string, string) {
+func (s *Service) RecordedCompanySpecimenImages(ctx context.Context, p store.Package) (string, string, error) {
 	if p.CompanySignedBy == "" {
-		return "", ""
+		return "", "", nil
 	}
 	if p.CompanySpecimenSigKey != "" {
-		return p.CompanySpecimenSigKey, p.CompanySpecimenIniKey
+		return p.CompanySpecimenSigKey, p.CompanySpecimenIniKey, nil
 	}
-	events, _ := s.Store.ListAudit(ctx, p.ID)
-	return s.legacySpecimenKeys(ctx, p, events)
+	events, err := s.Store.ListAudit(ctx, p.ID)
+	if err != nil {
+		return "", "", store.StorageFault(err)
+	}
+	sig, ini, err := s.legacySpecimenKeys(ctx, p, events)
+	if err != nil {
+		return "", "", store.StorageFault(err)
+	}
+	return sig, ini, nil
 }
