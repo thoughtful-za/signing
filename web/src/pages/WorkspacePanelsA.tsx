@@ -12,6 +12,7 @@ import {
   packageRowClass,
   sortPackagesForList,
 } from "./PackageListBits";
+import { TemplateSharePreview } from "./TemplateSharePreview";
 
 
 function inheritedExpiry(templates: Template[], picked: string[], businessExpiry: number): number {
@@ -524,6 +525,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
             ))}
           </div>
         )}
+        <TemplateSharePreview businessId={businessId} templates={templates} current={current} />
       </section>
 
       <div className={panel ? "sa-grid-main-aside" : ""}>
