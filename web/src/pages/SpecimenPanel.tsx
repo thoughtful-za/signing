@@ -366,7 +366,11 @@ function SpecimenBlock({
       <p id={helpId} className="sp-help">
         {savedPng ? (
           <>
-            <strong className="sp-help-lead">Draw a new {label} to replace the current one.</strong> Use the white pad
+            <strong className="sp-help-lead">
+              {label === "initials"
+                ? "Draw new initials to replace the current ones."
+                : "Draw a new " + label + " to replace the current one."}
+            </strong> Use the white pad
             below with a finger, pen or mouse, or upload an image. Then press Save {label}.
           </>
         ) : (

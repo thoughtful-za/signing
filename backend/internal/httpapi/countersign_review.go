@@ -326,10 +326,14 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		if !u.TOTPEnabled {
 			add("no_2fa", "Two-factor authentication (2FA) is not turned on for your account.")
 		}
-		if !m.SpecimenEnabled {
-			add("specimen_not_enabled", "Your Specimen is not enabled for this business.")
-		} else if !specSaved {
-			add("specimen_not_saved", "You have not saved your Specimen signature yet.")
+		// A Specimen that is not enabled is never used, even if it is saved.
+		switch {
+		case !m.SpecimenEnabled && !specSaved:
+			add("specimen_not_enabled_not_saved", "Your Specimen is not enabled for this business, and you have not saved your signature and initials yet.")
+		case !m.SpecimenEnabled:
+			add("specimen_not_enabled", "Your Specimen is saved, but it is not enabled for this business, so it cannot be used to sign yet.")
+		case !specSaved:
+			add("specimen_not_saved", "Your Specimen is enabled, but you have not saved your signature and initials yet.")
 		}
 	}
 	canSign := waiting && routed && u.TOTPEnabled && m.SpecimenEnabled && specSaved

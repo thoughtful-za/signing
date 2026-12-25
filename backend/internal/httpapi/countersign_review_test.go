@@ -147,14 +147,44 @@ func TestReviewBlockedStates(t *testing.T) {
 	pkgID, code := f.sendDraft(t, tmpl, "Blocked states")
 	f.clientFinish(t, code)
 
-	// Specimen not enabled
+	// Neither enabled nor saved
 	_, rv := f.review(t, pkgID)
-	if !hasCode(blockerCodes(rv), "specimen_not_enabled") {
-		t.Fatalf("expected specimen_not_enabled, got %v", blockerCodes(rv))
+	if !hasCode(blockerCodes(rv), "specimen_not_enabled_not_saved") {
+		t.Fatalf("expected specimen_not_enabled_not_saved, got %v", blockerCodes(rv))
 	}
-	// Specimen enabled but not saved
+	// Saved before being enabled: a Specimen that is not enabled is never used
+	st, b, _ := h.do("POST", "/api/v1/businesses/"+f.bizID+"/specimen", map[string]any{
+		"method": "draw", "signaturePng": makeTestPNGDataURL(t, 40, 16, false), "initialsPng": makeTestPNGDataURL(t, 20, 16, false),
+	})
+	if st != 200 {
+		t.Fatalf("save before enable %d %v", st, b)
+	}
+	_, rv = f.review(t, pkgID)
+	codes := blockerCodes(rv)
+	if !hasCode(codes, "specimen_not_enabled") || hasCode(codes, "specimen_not_saved") || hasCode(codes, "specimen_not_enabled_not_saved") {
+		t.Fatalf("expected only specimen_not_enabled when saved but not enabled, got %v", codes)
+	}
+	if rv["countersign"].(map[string]any)["canSign"].(bool) {
+		t.Fatal("saved but not enabled must not be able to sign")
+	}
+	st, b, _ = h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkgID+"/countersign", map[string]any{})
+	if st != 400 {
+		t.Fatalf("countersign with Specimen not enabled should fail, got %d %v", st, b)
+	}
+	// Enabled and saved
 	h.do("POST", "/api/v1/businesses/"+f.bizID+"/members/"+f.uid+"/specimen/enable", map[string]any{})
 	_, rv = f.review(t, pkgID)
+	if !rv["countersign"].(map[string]any)["canSign"].(bool) {
+		t.Fatalf("enabled and saved should be able to sign: %v", rv["countersign"])
+	}
+
+	// Enabled but not saved: another business owner
+	g := setupCountersignBiz2(t)
+	tmplG := g.template(t, false, []string{"Administrator"})
+	pkgG, codeG := g.sendDraft(t, tmplG, "Enabled not saved")
+	g.clientFinish(t, codeG)
+	g.h.do("POST", "/api/v1/businesses/"+g.bizID+"/members/"+g.uid+"/specimen/enable", map[string]any{})
+	_, rv = g.review(t, pkgG)
 	if !hasCode(blockerCodes(rv), "specimen_not_saved") {
 		t.Fatalf("expected specimen_not_saved, got %v", blockerCodes(rv))
 	}
@@ -174,7 +204,7 @@ func TestReviewBlockedStates(t *testing.T) {
 	if !hasCode(blockerCodes(rv), "wrong_title") {
 		t.Fatalf("expected wrong_title, got %v", blockerCodes(rv))
 	}
-	st, _, _ := h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkg2+"/countersign", map[string]any{})
+	st, _, _ = h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkg2+"/countersign", map[string]any{})
 	if st != 400 {
 		t.Fatalf("wrong title countersign should fail, got %d", st)
 	}
@@ -217,8 +247,8 @@ func TestRoutedSignerWithoutSpecimenCanSeePackage(t *testing.T) {
 		t.Fatalf("routed signer review %d %v", st, rv)
 	}
 	codes := blockerCodes(rv)
-	if !hasCode(codes, "specimen_not_enabled") || !hasCode(codes, "no_2fa") {
-		t.Fatalf("expected specimen_not_enabled and no_2fa, got %v", codes)
+	if !hasCode(codes, "specimen_not_enabled_not_saved") || !hasCode(codes, "no_2fa") {
+		t.Fatalf("expected specimen_not_enabled_not_saved and no_2fa, got %v", codes)
 	}
 	h.cookie = adminCookies
 }
@@ -339,6 +369,20 @@ type csFixture struct {
 	h     *harness
 	bizID string
 	uid   string
+}
+
+func setupCountersignBiz2(t *testing.T) csFixture {
+	t.Helper()
+	h := newHarness(t)
+	h.signup("Owner Two", "owner2@example.co.za", "071 777 2244")
+	h.verifyBoth("owner2@example.co.za", "+27717772244")
+	h.enable2FA()
+	status, body, _ := h.do("POST", "/api/v1/businesses", map[string]any{"name": "Second Advisory", "title": "Administrator"})
+	if status != 200 {
+		t.Fatalf("create business %d %v", status, body)
+	}
+	me, _ := h.store.GetUserByEmail(t.Context(), "owner2@example.co.za")
+	return csFixture{h: h, bizID: body["business"].(map[string]any)["id"].(string), uid: me.ID}
 }
 
 func setupCountersignBiz(t *testing.T) csFixture {

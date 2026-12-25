@@ -130,6 +130,18 @@ export function blockerHelp(b: Blocker, businessId: string, viewer: { role: stri
         : {
             text: "Ask an Admin of this business to enable your Specimen on the Team tab.",
           };
+    case "specimen_not_enabled_not_saved":
+      return viewer.role === "Admin"
+        ? {
+            text: "Open the Specimen tab and save your signature and initials. Then, as an Admin, open the Team tab and press Enable Specimen next to your own name.",
+            linkLabel: "Open the Specimen tab",
+            href: base + "?tab=specimen",
+          }
+        : {
+            text: "Open the Specimen tab and save your signature and initials. Then ask an Admin of this business to enable your Specimen on the Team tab.",
+            linkLabel: "Open the Specimen tab",
+            href: base + "?tab=specimen",
+          };
     case "specimen_not_saved":
       return {
         text: "Open the Specimen tab, draw or upload your signature and initials, and save them.",
