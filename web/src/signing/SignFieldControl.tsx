@@ -1,0 +1,469 @@
+import { useEffect, useState } from "react";
+import { normalizePhone } from "../validate";
+import { isCompanyParty, isMarkType, validateSignField } from "./fieldValidation";
+import { MarkKind, SignAppliedMark, SignField, SignFieldValue } from "./types";
+
+export type FieldSaveState = "idle" | "saving" | "saved" | "error";
+
+function splitPhoneValue(raw: string): { cc: string; local: string } {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return { cc: "+27", local: "" };
+  if (trimmed.startsWith("+27")) {
+    return { cc: "+27", local: trimmed.slice(3).trim() };
+  }
+  const m = trimmed.match(/^(\+\d{1,4})\s*(.*)$/);
+  if (m) return { cc: m[1], local: m[2] };
+  return { cc: "+27", local: trimmed };
+}
+
+function fieldHint(field: SignField): string {
+  switch (field.type) {
+    case "idpassport":
+      return "13-digit SA ID number or passport number (6 to 15 letters and numbers)";
+    case "phone":
+      return "Defaults to +27 (South Africa). Leading 0 is removed automatically.";
+    case "email":
+      return "Format: name@example.co.za";
+    case "date":
+      return "Choose a date from the calendar.";
+    case "fullname":
+      return "Enter your first name and surname.";
+    default:
+      return "";
+  }
+}
+
+export function SignFieldControl({
+  field,
+  fieldValue,
+  appliedMark,
+  saveState,
+  saveError,
+  forceShowError,
+  businessName,
+  disabled,
+  onChangeValue,
+  onCommitValue,
+  onOpenMark,
+}: {
+  field: SignField;
+  fieldValue?: SignFieldValue;
+  appliedMark?: SignAppliedMark;
+  saveState: FieldSaveState;
+  saveError?: string;
+  forceShowError: boolean;
+  businessName: string;
+  disabled: boolean;
+  onChangeValue: (fieldId: string, value: string) => void;
+  onCommitValue: (field: SignField, value: string) => void;
+  onOpenMark: (field: SignField, kind: MarkKind) => void;
+}) {
+  const [touched, setTouched] = useState(false);
+  const rawVal = fieldValue?.value || "";
+  const [phoneParts, setPhoneParts] = useState(() => splitPhoneValue(rawVal));
+
+  useEffect(() => {
+    if (field.type === "phone") {
+      setPhoneParts(splitPhoneValue(rawVal));
+    }
+  }, [field.type, rawVal]);
+
+  const domId = "sign-field-" + field.id;
+  const hintId = domId + "-hint";
+  const errId = domId + "-err";
+  const isCompany = isCompanyParty(field.party) || Boolean(fieldValue?.locked);
+
+  // Company / locked read-only field
+  if (isCompany) {
+    const displayVal = rawVal.trim();
+    return (
+      <div className="sp-field sp-field-readonly" id={domId}>
+        <div className="sp-field-top">
+          <span className="sp-field-label">{field.label}</span>
+          <span className="sp-chip-readonly">{businessName} (read-only)</span>
+        </div>
+        <div className="sp-readonly-box">
+          {isMarkType(field.type) ? (
+            <span className="sp-readonly-muted">
+              {displayVal || "Completed by " + businessName}
+            </span>
+          ) : displayVal ? (
+            <span>{displayVal}</span>
+          ) : (
+            <span className="sp-readonly-muted">To be completed by {businessName}</span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Signature or Initials box
+  if (isMarkType(field.type)) {
+    const kind: MarkKind = field.type === "initials" ? "initials" : "signature";
+    const kindWord = kind === "initials" ? "initials" : "signature";
+    const showMissing = forceShowError && !appliedMark;
+
+    return (
+      <div
+        className={
+          "sp-field sp-mark-field" +
+          (appliedMark ? " is-done" : "") +
+          (showMissing ? " is-error" : "")
+        }
+        id={domId}
+      >
+        <div className="sp-field-top">
+          <span className="sp-field-label">
+            {field.label} <span className="sp-req" aria-hidden="true">*</span>
+            <span className="sr-only"> (required)</span>
+          </span>
+          {appliedMark ? (
+            <span className="sp-chip-done">
+              {kind === "initials" ? "Initialled" : "Signed"} ({appliedMark.method})
+            </span>
+          ) : (
+            <span className="sp-chip-todo">Required</span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className={
+            "sp-mark-box" +
+            (kind === "initials" ? " is-initials" : "") +
+            (appliedMark ? " has-mark" : "")
+          }
+          onClick={() => onOpenMark(field, kind)}
+          disabled={disabled}
+          aria-describedby={showMissing ? errId : undefined}
+        >
+          {appliedMark ? (
+            <span className="sp-mark-applied-wrap">
+              {appliedMark.imagePng ? (
+                <img
+                  src={appliedMark.imagePng}
+                  alt={"Applied " + kindWord + " for " + field.label}
+                  className={"sp-mark-img" + (kind === "initials" ? " is-initials" : "")}
+                />
+              ) : (
+                <span className="sp-mark-text-fallback">
+                  {kind === "initials" ? "Initials applied" : "Signature applied"} ({appliedMark.method})
+                </span>
+              )}
+              <span className="sp-mark-change-hint">Tap to change</span>
+            </span>
+          ) : (
+            <span className="sp-mark-empty-cta">
+              <span className="sp-mark-cta-title">Tap to add your {kindWord}</span>
+              <span className="sp-mark-cta-sub">Draw, upload a picture, or type</span>
+            </span>
+          )}
+        </button>
+
+        {showMissing && (
+          <div id={errId} className="sp-paper-error" role="alert">
+            Please add your {kindWord} here before submitting.
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Interactive client input field
+  const required = field.required !== false;
+  const validationErr = validateSignField(field, rawVal);
+  const showValidationErr = Boolean((touched || forceShowError) && validationErr);
+  const activeErr = saveError || (showValidationErr ? validationErr : null);
+  const hint = fieldHint(field);
+  const describedBy = [hint ? hintId : "", activeErr ? errId : ""].filter(Boolean).join(" ") || undefined;
+
+  function handleBlur(val: string) {
+    setTouched(true);
+    onCommitValue(field, val);
+  }
+
+  const statusChip =
+    saveState === "saving" ? (
+      <span className="sp-chip-saving">Saving...</span>
+    ) : saveState === "error" ? (
+      <span className="sp-chip-err">Not saved</span>
+    ) : saveState === "saved" && !activeErr && rawVal.trim() !== "" ? (
+      <span className="sp-chip-done">Saved</span>
+    ) : required ? (
+      <span className="sp-chip-todo">Required</span>
+    ) : (
+      <span className="sp-chip-readonly">Optional</span>
+    );
+
+  // Checkbox field
+  if (field.type === "checkbox") {
+    const checked = rawVal === "true" || rawVal === "yes" || rawVal === "1";
+    return (
+      <div className={"sp-field" + (activeErr ? " is-error" : "")} id={domId}>
+        <label className="sp-paper-check">
+          <input
+            type="checkbox"
+            checked={checked}
+            disabled={disabled}
+            aria-invalid={activeErr ? "true" : undefined}
+            aria-describedby={describedBy}
+            onChange={(e) => {
+              const next = e.target.checked ? "true" : "";
+              setTouched(true);
+              onChangeValue(field.id, next);
+              onCommitValue(field, next);
+            }}
+          />
+          <span className="sp-paper-check-text">
+            {field.label}
+            {required && (
+              <>
+                {" "}
+                <span className="sp-req" aria-hidden="true">*</span>
+                <span className="sr-only"> (required)</span>
+              </>
+            )}
+          </span>
+        </label>
+        {activeErr && (
+          <div id={errId} className="sp-paper-error" role="alert">
+            {activeErr}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Radio field
+  if (field.type === "radio") {
+    const options = field.options && field.options.length > 0 ? field.options : ["Yes", "No"];
+    return (
+      <fieldset className={"sp-field sp-paper-fieldset" + (activeErr ? " is-error" : "")} id={domId}>
+        <div className="sp-field-top">
+          <legend className="sp-field-label">
+            {field.label}
+            {required && (
+              <>
+                {" "}
+                <span className="sp-req" aria-hidden="true">*</span>
+                <span className="sr-only"> (required)</span>
+              </>
+            )}
+          </legend>
+          {statusChip}
+        </div>
+        <div className="sp-radio-list" role="radiogroup" aria-invalid={activeErr ? "true" : undefined}>
+          {options.map((opt) => (
+            <label key={opt} className={"sp-radio-row" + (rawVal === opt ? " is-checked" : "")}>
+              <input
+                type="radio"
+                name={"sign-radio-" + field.id}
+                value={opt}
+                checked={rawVal === opt}
+                disabled={disabled}
+                onChange={() => {
+                  setTouched(true);
+                  onChangeValue(field.id, opt);
+                  onCommitValue(field, opt);
+                }}
+              />
+              <span>{opt}</span>
+            </label>
+          ))}
+        </div>
+        {activeErr && (
+          <div id={errId} className="sp-paper-error" role="alert">
+            {activeErr}
+          </div>
+        )}
+      </fieldset>
+    );
+  }
+
+  // Phone field (+27 default + local number)
+  if (field.type === "phone") {
+    return (
+      <div className={"sp-field" + (activeErr ? " is-error" : "")} id={domId}>
+        <div className="sp-field-top">
+          <label className="sp-field-label" htmlFor={domId + "-local"}>
+            {field.label}
+            {required && (
+              <>
+                {" "}
+                <span className="sp-req" aria-hidden="true">*</span>
+                <span className="sr-only"> (required)</span>
+              </>
+            )}
+          </label>
+          {statusChip}
+        </div>
+        {hint && (
+          <div id={hintId} className="sp-paper-hint">
+            {hint}
+          </div>
+        )}
+        <div className="sp-phone-grid">
+          <input
+            type="text"
+            className="sp-paper-input sp-phone-cc"
+            aria-label={field.label + " country code"}
+            value={phoneParts.cc}
+            disabled={disabled}
+            onChange={(e) => {
+              const cc = e.target.value;
+              setPhoneParts((prev) => ({ ...prev, cc }));
+              const combined = phoneParts.local.trim() ? normalizePhone(cc, phoneParts.local) : "";
+              onChangeValue(field.id, combined);
+            }}
+            onBlur={() => {
+              const combined = phoneParts.local.trim()
+                ? normalizePhone(phoneParts.cc, phoneParts.local)
+                : "";
+              handleBlur(combined);
+            }}
+          />
+          <input
+            id={domId + "-local"}
+            type="tel"
+            autoComplete="tel-national"
+            className="sp-paper-input"
+            placeholder="82 123 4567"
+            value={phoneParts.local}
+            disabled={disabled}
+            aria-invalid={activeErr ? "true" : undefined}
+            aria-describedby={describedBy}
+            onChange={(e) => {
+              const local = e.target.value;
+              setPhoneParts((prev) => ({ ...prev, local }));
+              const combined = local.trim() ? normalizePhone(phoneParts.cc, local) : "";
+              onChangeValue(field.id, combined);
+            }}
+            onBlur={() => {
+              const combined = phoneParts.local.trim()
+                ? normalizePhone(phoneParts.cc, phoneParts.local)
+                : "";
+              handleBlur(combined);
+            }}
+          />
+        </div>
+        {activeErr && (
+          <div id={errId} className="sp-paper-error" role="alert">
+            {activeErr}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className={"sp-field" + (activeErr ? " is-error" : "")} id={domId}>
+      <div className="sp-field-top">
+        <label className="sp-field-label" htmlFor={domId + "-input"}>
+          {field.label}
+          {required && (
+            <>
+              {" "}
+              <span className="sp-req" aria-hidden="true">*</span>
+              <span className="sr-only"> (required)</span>
+            </>
+          )}
+        </label>
+        {statusChip}
+      </div>
+
+      {hint && (
+        <div id={hintId} className="sp-paper-hint">
+          {hint}
+        </div>
+      )}
+
+      {field.type === "multiline" ? (
+        <textarea
+          id={domId + "-input"}
+          className="sp-paper-input sp-paper-textarea"
+          value={rawVal}
+          disabled={disabled}
+          maxLength={field.maxLength && field.maxLength > 0 ? field.maxLength : undefined}
+          aria-invalid={activeErr ? "true" : undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => onChangeValue(field.id, e.target.value)}
+          onBlur={(e) => handleBlur(e.target.value)}
+        />
+      ) : field.type === "dropdown" ? (
+        <select
+          id={domId + "-input"}
+          className="sp-paper-input"
+          value={rawVal}
+          disabled={disabled}
+          aria-invalid={activeErr ? "true" : undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => {
+            const next = e.target.value;
+            setTouched(true);
+            onChangeValue(field.id, next);
+            onCommitValue(field, next);
+          }}
+        >
+          <option value="">Choose an option...</option>
+          {(field.options || []).map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          id={domId + "-input"}
+          className="sp-paper-input"
+          type={
+            field.type === "email"
+              ? "email"
+              : field.type === "date"
+                ? "date"
+                : "text"
+          }
+          inputMode={field.type === "number" ? "decimal" : undefined}
+          autoComplete={
+            field.type === "fullname"
+              ? "name"
+              : field.type === "email"
+                ? "email"
+                : field.type === "location"
+                  ? "street-address"
+                  : undefined
+          }
+          placeholder={
+            field.type === "idpassport"
+              ? "e.g. 9001015009086 or A01234567"
+              : field.type === "email"
+                ? "name@example.co.za"
+                : field.type === "location"
+                  ? "e.g. 14 Rivonia Road, Sandton, Johannesburg"
+                  : field.type === "fullname"
+                    ? "e.g. Thabo Mokoena"
+                    : ""
+          }
+          value={rawVal}
+          disabled={disabled}
+          maxLength={field.maxLength && field.maxLength > 0 ? field.maxLength : undefined}
+          aria-invalid={activeErr ? "true" : undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => onChangeValue(field.id, e.target.value)}
+          onBlur={(e) => handleBlur(e.target.value)}
+        />
+      )}
+
+      {Boolean(field.maxLength && field.maxLength > 0 && rawVal.length > field.maxLength * 0.75) && (
+        <div className="sp-paper-counter">
+          {rawVal.length} / {field.maxLength} characters
+        </div>
+      )}
+
+      {activeErr && (
+        <div id={errId} className="sp-paper-error" role="alert">
+          {activeErr}
+        </div>
+      )}
+    </div>
+  );
+}

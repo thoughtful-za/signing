@@ -8,9 +8,10 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { HomePage } from "./pages/HomePage";
 import { InviteAcceptPage } from "./pages/InviteAcceptPage";
 import { SecurityPage } from "./pages/SecurityPage";
+import { SignPage } from "./pages/SignPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
-import { Business, Pack, Template, User } from "./types";
+import { Business, User } from "./types";
 
 function MagicConsume() {
   const { token } = useParams();
@@ -37,102 +38,6 @@ function MagicConsume() {
         {error || "Checking your sign-in link now."}
       </p>
     </section>
-  );
-}
-
-function SignPage() {
-  const { code } = useParams();
-  const [data, setData] = useState<{
-    package: Pack;
-    templates: Template[];
-    business: { name: string };
-  } | null>(null);
-  const [error, setError] = useState("");
-  const [method, setMethod] = useState<"draw" | "upload" | "typed">("draw");
-  const [done, setDone] = useState(false);
-
-  useEffect(() => {
-    api<typeof data>(`/api/v1/sign/${code}`)
-      .then(setData)
-      .catch((e) => setError((e as Error).message));
-  }, [code]);
-
-  async function consent() {
-    await api(`/api/v1/sign/${code}/consent`, { method: "POST", body: "{}" });
-  }
-  async function mark(fieldId: string, kind: string) {
-    await api(`/api/v1/sign/${code}/marks`, {
-      method: "POST",
-      body: JSON.stringify({ fieldId, kind, method }),
-    });
-  }
-  async function all(kind: string) {
-    await api(`/api/v1/sign/${code}/marks/all`, {
-      method: "POST",
-      body: JSON.stringify({ kind, method }),
-    });
-  }
-  async function complete() {
-    await api(`/api/v1/sign/${code}/complete`, { method: "POST", body: "{}" });
-    setDone(true);
-    window.parent?.postMessage({ type: "signing.completed", code }, "*");
-  }
-
-  return (
-    <main id="content" className="wrap" tabIndex={-1}>
-      {error ? (
-        <p className="error">{error}</p>
-      ) : !data ? (
-        <p>Loading document…</p>
-      ) : done ? (
-        <section className="card">
-          <h1>Signed, thank you</h1>
-        </section>
-      ) : (
-        <section className="card">
-          <h1>{data.business.name}</h1>
-          <p>Read each page, apply initials where asked, then sign.</p>
-          <button className="btn ghost" type="button" onClick={consent}>
-            I agree to sign electronically
-          </button>
-          <div className="field">
-            <label htmlFor="method">How you will sign</label>
-            <select
-              id="method"
-              value={method}
-              onChange={(e) => setMethod(e.target.value as typeof method)}
-            >
-              <option value="draw">Draw on screen</option>
-              <option value="upload">Upload a picture</option>
-              <option value="typed">Typed cursive style</option>
-            </select>
-          </div>
-          {data.templates.flatMap((t) =>
-            t.fields.map((f) => (
-              <div key={f.id} className="card">
-                <strong>{f.label}</strong>
-                {(f.type === "signature" || f.type === "initials") && (
-                  <button className="btn" type="button" onClick={() => mark(f.id, f.type)}>
-                    Apply {f.type}
-                  </button>
-                )}
-              </div>
-            )),
-          )}
-          <div className="row">
-            <button className="btn ghost" type="button" onClick={() => all("signature")}>
-              Sign all remaining
-            </button>
-            <button className="btn ghost" type="button" onClick={() => all("initials")}>
-              Apply initials to all remaining
-            </button>
-            <button className="btn" type="button" onClick={complete}>
-              Submit
-            </button>
-          </div>
-        </section>
-      )}
-    </main>
   );
 }
 
