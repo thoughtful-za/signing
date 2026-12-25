@@ -526,17 +526,28 @@ func (s *Service) FillField(ctx context.Context, code, pin, fieldID, value, ip, 
 	if f.MaxLength > 0 && len([]rune(value)) > f.MaxLength {
 		return fmt.Errorf("this field is limited to %d characters", f.MaxLength)
 	}
+	unchanged := false
 	if _, err := s.saveClientEdit(ctx, p, func(cur *store.Package) error {
+		unchanged = false
 		if cur.Fields == nil {
 			cur.Fields = map[string]store.FieldValue{}
 		}
 		if cur.Fields[fieldID].Locked {
 			return fmt.Errorf("this field is locked")
 		}
+		// Saving the value that is already stored is not a change, so it adds
+		// no "Filled in" line to the signing record.
+		if prev, ok := cur.Fields[fieldID]; ok && prev.Value == value {
+			unchanged = true
+			return nil
+		}
 		cur.Fields[fieldID] = store.FieldValue{Value: value, FilledBy: "client"}
 		return nil
 	}); err != nil {
 		return err
+	}
+	if unchanged {
+		return nil
 	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
 		PackageID: p.ID, BusinessID: p.BusinessID, Action: "field_filled", State: p.Status,

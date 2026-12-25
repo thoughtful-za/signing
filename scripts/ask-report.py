@@ -21,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 BUCKET = os.environ.get("ASK_LOG_BUCKET", "signing-docs-600891677675")
 PREFIX = "ask-log/"
@@ -30,13 +31,42 @@ STOP = set("""a an the and or to of in on for is it my me i you your how do does
 this that be are was have has from at by as if not no please signing sign co za""".split())
 
 
+class AWSError(Exception):
+    pass
+
+
 def aws(*args):
     env = dict(os.environ)
     env.setdefault("AWS_DEFAULT_REGION", REGION)
     p = subprocess.run(["aws", *args], capture_output=True, text=True, env=env)
     if p.returncode != 0:
-        sys.exit("AWS CLI failed: " + p.stderr.strip()[:300])
+        err = p.stderr.strip()
+        if "AccessDenied" in err or "Access Denied" in err or "not authorized" in err:
+            action = "s3:GetObject" if len(args) > 1 and args[1] == "get-object" else "s3:ListBucket"
+            raise AWSError(
+                "Access denied: the AWS credentials in use are not allowed %s on s3://%s/%s. "
+                "Nothing was read. Ask for that permission to be added, then run this again." % (action, BUCKET, PREFIX)
+            )
+        raise AWSError("AWS CLI failed: " + err[:300])
     return p.stdout
+
+
+def get_record(key):
+    """Download one record to a temp file and return its text.
+
+    AWS CLI v1 needs --key and an outfile, and writing to /dev/stdout is not
+    reliable, so the object goes to a temporary file that is removed after."""
+    fd, path = tempfile.mkstemp(prefix="ask-report-", suffix=".json")
+    os.close(fd)
+    try:
+        aws("s3api", "get-object", "--bucket", BUCKET, "--key", key, path)
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 
 def safe(text, n=220):
@@ -74,7 +104,7 @@ def load(start, end, local_dir=None):
                 key = obj["Key"]
                 if not key.startswith(PREFIX) or not key.endswith(".json"):
                     continue
-                body = aws("s3api", "get-object", "--bucket", BUCKET, key, "/dev/stdout")
+                body = get_record(key)
                 try:
                     records.append(json.loads(body))
                 except json.JSONDecodeError:
@@ -143,7 +173,10 @@ def main():
         sys.exit("dates must be YYYY-MM-DD")
     if end < start:
         sys.exit("end date is before start date")
-    records = load(start, end, a.local_dir)
+    try:
+        records = load(start, end, a.local_dir)
+    except AWSError as e:
+        sys.exit(str(e))
     if a.json:
         for r in records:
             print(json.dumps(r, ensure_ascii=False))

@@ -514,9 +514,8 @@ export function SignFieldControl({
           onChange={(e) => {
             const next = e.target.value;
             onChangeValue(field.id, next);
-            if (field.type === "date" && next && !validateSignField(field, next)) {
-              onCommitValue(field, next);
-            }
+            // Dates are saved by the signing page once the signer leaves the box
+            // or stops typing, so a half-typed date is never saved.
           }}
           onBlur={(e) => handleInlineBlur(e.target.value)}
         />
@@ -853,9 +852,8 @@ export function SignFieldControl({
           onChange={(e) => {
             const next = e.target.value;
             onChangeValue(field.id, next);
-            if (field.type === "date" && next && !validateSignField(field, next)) {
-              onCommitValue(field, next);
-            }
+            // Dates are saved by the signing page once the signer leaves the box
+            // or stops typing, so a half-typed date is never saved.
           }}
           onBlur={(e) => handleBlur(e.target.value)}
         />

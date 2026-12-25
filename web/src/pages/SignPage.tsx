@@ -27,6 +27,13 @@ import {
   SignPayload,
   normalizeSignPayload,
 } from "../signing/types";
+import {
+  DATE_SAVE_DELAY_MS,
+  clearPendingDate,
+  dateReadyToSave,
+  readPendingDate,
+  writePendingDate,
+} from "../signing/dateSave";
 import "../components/AppShell.css";
 import "./SignPage.css";
 
@@ -68,6 +75,15 @@ function loadCachedPreview(code: string, fieldId: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function findFieldIn(pl: SignPayload, fieldId: string): SignField | null {
+  for (const doc of pl.documents) {
+    for (const f of doc.fields) {
+      if (f.id === fieldId) return f;
+    }
+  }
+  return null;
 }
 
 function saveCachedPreview(code: string, fieldId: string, png: string) {
@@ -145,6 +161,15 @@ export function SignPage() {
   const submitErrorRef = useRef<HTMLDivElement | null>(null);
   const submitLockRef = useRef(false);
   const savedValuesRef = useRef<Record<string, string>>({});
+  // Latest value typed in each field, updated at once (state can lag a render).
+  const latestValuesRef = useRef<Record<string, string>>({});
+  // One save chain per field, so saves reach the server in the order they were made.
+  const saveChainRef = useRef<Record<string, Promise<unknown>>>({});
+  const dateTimersRef = useRef<Record<string, number>>({});
+  const payloadRef = useRef<SignPayload | null>(null);
+  const signedDoneRef = useRef(false);
+  // Dates the signer changed on this page (auto-filled dates they never touched are not included).
+  const editedDatesRef = useRef<Set<string>>(new Set());
   const [justCompleted, setJustCompleted] = useState(false);
 
   const pinHeaders = useCallback((): Record<string, string> => {
@@ -222,8 +247,43 @@ export function SignPage() {
           }
         }
         savedValuesRef.current = initialSaved;
+
+        // A date changed just before the page was closed or reloaded may not have
+        // reached the server. If this tab kept it, put it back and save it again.
+        const restoreIds: string[] = [];
+        const openForSigning = norm.package.status === "sent" || norm.package.status === "half-signed";
+        if (openForSigning && code) {
+          for (const doc of norm.documents) {
+            for (const f of doc.fields) {
+              if (f.type !== "date" || isCompanyParty(f.party) || mergedValues[f.id]?.locked) continue;
+              const pending = readPendingDate(code, f.id);
+              if (pending === null) continue;
+              const serverVal = norm.values[f.id]?.value ?? "";
+              if (pending === serverVal || !dateReadyToSave(f, pending)) {
+                clearPendingDate(code, f.id);
+                continue;
+              }
+              mergedValues[f.id] = { ...(mergedValues[f.id] || {}), value: pending };
+              restoreIds.push(f.id);
+              editedDatesRef.current.add(f.id);
+            }
+          }
+        }
+        const latest: Record<string, string> = {};
+        for (const [fid, fv] of Object.entries(mergedValues)) latest[fid] = fv?.value ?? "";
+        latestValuesRef.current = latest;
+        payloadRef.current = norm;
+        signedDoneRef.current = !openForSigning;
         setFieldSaveState(initialStates);
         setPayload(norm);
+        if (restoreIds.length > 0) {
+          window.setTimeout(() => {
+            for (const fid of restoreIds) {
+              const f = findFieldIn(norm, fid);
+              if (f) void handleCommitValue(f, latestValuesRef.current[fid] ?? "");
+            }
+          }, 0);
+        }
         setValues(mergedValues);
         setMarks(hydratedMarks);
         setLastMarkByKind(nextLast);
@@ -313,6 +373,7 @@ export function SignPage() {
   }
 
   function handleChangeValue(fieldId: string, val: string) {
+    latestValuesRef.current[fieldId] = val;
     setValues((prev) => ({
       ...prev,
       [fieldId]: { ...(prev[fieldId] || {}), value: val },
@@ -322,16 +383,72 @@ export function SignPage() {
     }
     setFieldSaveError((prev) => (prev[fieldId] ? { ...prev, [fieldId]: "" } : prev));
     setSubmitBanner("");
+    const field = payloadRef.current ? findFieldIn(payloadRef.current, fieldId) : null;
+    if (field && field.type === "date") {
+      editedDatesRef.current.add(fieldId);
+      // Keep a complete date in this tab until the server confirms it, so a
+      // close or reload straight after the change does not lose it.
+      if (code && dateReadyToSave(field, val) && val.trim() !== "" && savedValuesRef.current[fieldId] !== val) {
+        writePendingDate(code, fieldId, val);
+      } else if (code && savedValuesRef.current[fieldId] === val) {
+        clearPendingDate(code, fieldId);
+      }
+      scheduleDateSave(field);
+    }
   }
 
-  async function handleCommitValue(field: SignField, val: string): Promise<boolean> {
+  function scheduleDateSave(field: SignField) {
+    cancelDateTimer(field.id);
+    dateTimersRef.current[field.id] = window.setTimeout(() => {
+      delete dateTimersRef.current[field.id];
+      const val = latestValuesRef.current[field.id] ?? "";
+      if (!dateReadyToSave(field, val)) return;
+      if ((savedValuesRef.current[field.id] ?? "") === val) return;
+      void handleCommitValue(field, val);
+    }, DATE_SAVE_DELAY_MS);
+  }
+
+  function cancelDateTimer(fieldId: string) {
+    const t = dateTimersRef.current[fieldId];
+    if (t) {
+      window.clearTimeout(t);
+      delete dateTimersRef.current[fieldId];
+    }
+  }
+
+  // Saves run one at a time per field, in the order they were asked for, so an
+  // older value can never land on the server after a newer one.
+  function handleCommitValue(field: SignField, val: string): Promise<boolean> {
+    if (field.type === "date") cancelDateTimer(field.id);
+    const prev = saveChainRef.current[field.id] || Promise.resolve();
+    const run = () => commitValueNow(field, val);
+    const next = prev.then(run, run);
+    saveChainRef.current[field.id] = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
+  async function commitValueNow(field: SignField, val: string): Promise<boolean> {
+    const current = () => latestValuesRef.current[field.id] ?? val;
+    if (field.type === "date" && val.trim() !== "" && !dateReadyToSave(field, val)) {
+      // Half-typed (for example year 0002) or invalid: wait for a complete date.
+      return false;
+    }
     const err = validateSignField(field, val);
     if (err) {
       setFieldSaveState((prev) => ({ ...prev, [field.id]: "idle" }));
       return false;
     }
     if (savedValuesRef.current[field.id] === val && val.trim() !== "") {
-      setFieldSaveState((prev) => ({ ...prev, [field.id]: "saved" }));
+      if (current() === val) {
+        setFieldSaveState((prev) => ({ ...prev, [field.id]: "saved" }));
+      }
+      return true;
+    }
+    // A newer value is already typed in this field: skip this older one.
+    if (current() !== val) {
       return true;
     }
     setFieldSaveState((prev) => ({ ...prev, [field.id]: "saving" }));
@@ -343,9 +460,18 @@ export function SignPage() {
         body: JSON.stringify({ fieldId: field.id, value: val }),
       });
       savedValuesRef.current[field.id] = val;
-      setFieldSaveState((prev) => ({ ...prev, [field.id]: "saved" }));
+      if (code && field.type === "date" && readPendingDate(code, field.id) === val) {
+        clearPendingDate(code, field.id);
+      }
+      // "Saved" only when the server confirmed exactly what is in the box now.
+      if (current() === val) {
+        setFieldSaveState((prev) => ({ ...prev, [field.id]: "saved" }));
+      } else {
+        setFieldSaveState((prev) => ({ ...prev, [field.id]: "idle" }));
+      }
       return true;
     } catch (e) {
+      if (current() !== val) return false;
       setFieldSaveState((prev) => ({ ...prev, [field.id]: "error" }));
       setFieldSaveError((prev) => ({
         ...prev,
@@ -357,6 +483,59 @@ export function SignPage() {
       return false;
     }
   }
+
+  // Page closed, reloaded or hidden straight after a date change: send any
+  // complete date the server has not confirmed yet, with keepalive so the
+  // browser still delivers it while the page goes away.
+  const flushDatesOnLeave = useCallback(() => {
+    const pl = payloadRef.current;
+    if (!pl || !code || signedDoneRef.current) return;
+    const seen = new Set<string>();
+    for (const doc of pl.documents) {
+      for (const f of doc.fields) {
+        if (seen.has(f.id) || f.type !== "date" || isCompanyParty(f.party)) continue;
+        if (!editedDatesRef.current.has(f.id)) continue;
+        seen.add(f.id);
+        cancelDateTimer(f.id);
+        const val = latestValuesRef.current[f.id] ?? "";
+        if (!dateReadyToSave(f, val) || val.trim() === "") continue;
+        if ((savedValuesRef.current[f.id] ?? "") === val) continue;
+        writePendingDate(code, f.id, val);
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        const body: Record<string, string> = { fieldId: f.id, value: val };
+        if (activePinRef.current) {
+          headers["X-Signing-PIN"] = activePinRef.current;
+          body.pin = activePinRef.current;
+        }
+        try {
+          void fetch(resolveApiUrl("/api/v1/sign/" + encodeURIComponent(code) + "/fields"), {
+            method: "POST",
+            headers,
+            body: JSON.stringify(body),
+            keepalive: true,
+            credentials: "include",
+          }).catch(() => undefined);
+        } catch {
+          // The copy kept in this tab is saved again when the link is reopened.
+        }
+      }
+    }
+  }, [code]);
+
+  useEffect(() => {
+    const onHide = () => flushDatesOnLeave();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushDatesOnLeave();
+    };
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      for (const t of Object.values(dateTimersRef.current)) window.clearTimeout(t);
+      dateTimersRef.current = {};
+    };
+  }, [flushDatesOnLeave]);
 
   async function handleToggleConsent(nextChecked: boolean) {
     if (consentSaving) return;
@@ -578,6 +757,7 @@ export function SignPage() {
     // Flush every unsaved client field (dates, text, etc.) before completing
     submitLockRef.current = true;
     setSubmitting(true);
+    for (const fid of Object.keys(dateTimersRef.current)) cancelDateTimer(fid);
     try {
       const seenFieldIds = new Set<string>();
       for (const doc of payload.documents) {
@@ -586,8 +766,15 @@ export function SignPage() {
             continue;
           }
           seenFieldIds.add(f.id);
-          const curVal = values[f.id]?.value ?? "";
+          const curVal = latestValuesRef.current[f.id] ?? values[f.id]?.value ?? "";
           const prevSaved = savedValuesRef.current[f.id];
+          if (f.type === "date" && curVal.trim() !== "" && !dateReadyToSave(f, curVal)) {
+            setSubmitBanner(
+              "Finish choosing " + f.label + ", then click Submit signed agreement again.",
+            );
+            jumpToItem("sign-field-" + f.id);
+            return;
+          }
           const needsSave =
             curVal !== (prevSaved ?? "") ||
             (curVal.trim() !== "" && fieldSaveState[f.id] !== "saved");
@@ -618,6 +805,7 @@ export function SignPage() {
       );
 
       const nextStatus = res.package?.status || "signed";
+      signedDoneRef.current = true;
       setPayload((prev) =>
         prev
           ? {
