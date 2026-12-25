@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, api, resolveApiUrl } from "../api";
+import { AgreementDownloads } from "../components/AgreementDownloads";
 import { StatusBadge } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
 import { SignFieldValue } from "../signing/types";
@@ -35,6 +36,7 @@ type ReviewPackage = {
   deletedAt?: string | null;
   fields?: Record<string, SignFieldValue>;
   autoSign?: boolean;
+  documentPdfs?: { index: number; templateId?: string; name: string; pdfHash?: string; signedHash?: string }[];
 };
 
 type Eligible = { userId: string; name: string; title: string; specimenEnabled: boolean; specimenSaved: boolean };
@@ -291,6 +293,10 @@ export function PackageDetailPage() {
     signerName: companySigned ? data.company.signedByName : undefined,
   };
   const clientName = p.clientName || "the client";
+  const splitAgreements =
+    Array.isArray(p.documentPdfs) && p.documentPdfs.length > 1
+      ? p.documentPdfs.map((d, i) => ({ index: i + 1, name: d.name || "Agreement " + (i + 1) }))
+      : [];
   const canSign = data.countersign.canSign && phase !== "done";
   const blockers = data.countersign.blockers || [];
 
@@ -348,17 +354,31 @@ export function PackageDetailPage() {
                 <strong>{phase === "done" ? "Signed for the company." : "This package is signed by everyone."}</strong>{" "}
                 The finished PDF has the client's details and marks
                 {companySigned ? " and the company signature" : ""}.
-                <div className="cs-actions">
-                  <button
-                    className="sa-btn sa-btn-primary"
-                    type="button"
-                    disabled={downloading}
-                    aria-busy={downloading}
-                    onClick={() => downloadPdf(p.name)}
-                  >
-                    {downloading ? "Preparing PDF…" : "Download finished PDF"}
-                  </button>
-                </div>
+                {splitAgreements.length > 1 ? (
+                  <AgreementDownloads
+                    agreements={splitAgreements}
+                    packageName={p.name}
+                    mode="signed"
+                    documentPdfPath={(n) =>
+                      "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/documents/" + n + "/pdf?download=1"
+                    }
+                    zipPath={() =>
+                      "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/documents.zip"
+                    }
+                  />
+                ) : (
+                  <div className="cs-actions">
+                    <button
+                      className="sa-btn sa-btn-primary"
+                      type="button"
+                      disabled={downloading}
+                      aria-busy={downloading}
+                      onClick={() => downloadPdf(p.name)}
+                    >
+                      {downloading ? "Preparing PDF…" : "Download finished PDF"}
+                    </button>
+                  </div>
+                )}
                 {downloadError && (
                   <p className="cs-inline-error" role="alert">
                     {downloadError}
@@ -373,11 +393,25 @@ export function PackageDetailPage() {
           <div className="sa-notice sa-notice-ok" role="status">
             <div>
               <strong>This package is signed.</strong> The finished PDF is ready.
-              <div className="cs-actions">
-                <button className="sa-btn sa-btn-primary" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
-                  {downloading ? "Preparing PDF…" : "Download finished PDF"}
-                </button>
-              </div>
+              {splitAgreements.length > 1 ? (
+                <AgreementDownloads
+                  agreements={splitAgreements}
+                  packageName={p.name}
+                  mode="signed"
+                  documentPdfPath={(n) =>
+                    "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/documents/" + n + "/pdf?download=1"
+                  }
+                  zipPath={() =>
+                    "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/documents.zip"
+                  }
+                />
+              ) : (
+                <div className="cs-actions">
+                  <button className="sa-btn sa-btn-primary" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
+                    {downloading ? "Preparing PDF…" : "Download finished PDF"}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -450,22 +484,49 @@ export function PackageDetailPage() {
             </div>
             {p.status !== "draft" && data.documents.length > 0 && !signed && (
               <>
-              <div className="cs-actions">
-                <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
-                  {downloading
-                    ? "Preparing PDF…"
-                    : waitingCopy
-                      ? "Download copy with the client's details"
-                      : p.status === "declined" && p.clientCompletedAt
-                        ? "Download PDF as sent, without the client's details"
-                        : "Download PDF as sent"}
-                </button>
-                {waitingCopy && (
-                  <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name, true)}>
-                    Download PDF as sent
+              {splitAgreements.length > 1 ? (
+                <AgreementDownloads
+                  agreements={splitAgreements}
+                  packageName={p.name}
+                  mode={waitingCopy ? "waiting" : "sent"}
+                  showOriginalOption={waitingCopy}
+                  documentPdfPath={(n, orig) =>
+                    "/api/v1/businesses/" +
+                    encodeURIComponent(id) +
+                    "/packages/" +
+                    encodeURIComponent(pid) +
+                    "/documents/" +
+                    n +
+                    "/pdf?download=1" +
+                    (orig ? "&original=1" : "")
+                  }
+                  zipPath={(orig) =>
+                    "/api/v1/businesses/" +
+                    encodeURIComponent(id) +
+                    "/packages/" +
+                    encodeURIComponent(pid) +
+                    "/documents.zip" +
+                    (orig ? "?original=1" : "")
+                  }
+                />
+              ) : (
+                <div className="cs-actions">
+                  <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
+                    {downloading
+                      ? "Preparing PDF…"
+                      : waitingCopy
+                        ? "Download copy with the client's details"
+                        : p.status === "declined" && p.clientCompletedAt
+                          ? "Download PDF as sent, without the client's details"
+                          : "Download PDF as sent"}
                   </button>
-                )}
-              </div>
+                  {waitingCopy && (
+                    <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name, true)}>
+                      Download PDF as sent
+                    </button>
+                  )}
+                </div>
+              )}
               {waitingCopy && (
                 <p className="sa-hint cs-pdf-note">
                   The copy shows what {clientName} filled in and signed. The company has not signed yet, so it is not the

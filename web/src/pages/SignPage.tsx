@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, us
 import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
 import { ApiError, api, resolveApiUrl } from "../api";
+import { AgreementDownloads } from "../components/AgreementDownloads";
 import { RoleIllustration, StatusBadge } from "../components/AppUI";
 import { BrandFooter } from "../components/BrandFooter";
 import { BrandHeader } from "../components/BrandHeader";
@@ -1083,25 +1084,55 @@ export function SignPage() {
                 " to review and counter-sign."
               : "All required signing steps are complete and recorded on Signing.co.za."}
           </p>
-          <div className="sp-state-actions">
-            <button
-              type="button"
-              className="sa-btn sa-btn-ghost"
-              onClick={handleOpenPdf}
-              disabled={pdfOpening}
-            >
-              {pdfOpening ? "Opening PDF..." : waitingCompany ? "Open copy with your details" : "Open signed PDF"}
-            </button>
-            {payload.package.redirectUrl && (
-              <a
-                className="sa-btn sa-btn-primary"
-                href={payload.package.redirectUrl}
-                rel="noopener noreferrer"
+          {payload.package.separateDocumentPdfs && payload.documents.length > 1 ? (
+            <>
+              <AgreementDownloads
+                agreements={payload.documents.map((d, i) => ({
+                  index: d.index || i + 1,
+                  name: d.name,
+                  filename: d.filename,
+                }))}
+                packageName={payload.package.name}
+                mode={waitingCompany ? "waiting" : "signed"}
+                documentPdfPath={(n) =>
+                  "/api/v1/sign/" + encodeURIComponent(code) + "/documents/" + n + "/pdf?download=1"
+                }
+                zipPath={() => "/api/v1/sign/" + encodeURIComponent(code) + "/documents.zip"}
+                headers={pinHeaders()}
+              />
+              {payload.package.redirectUrl && (
+                <div className="sp-state-actions" style={{ marginTop: 14 }}>
+                  <a
+                    className="sa-btn sa-btn-primary"
+                    href={payload.package.redirectUrl}
+                    rel="noopener noreferrer"
+                  >
+                    Continue to {payload.business.name}
+                  </a>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="sp-state-actions">
+              <button
+                type="button"
+                className="sa-btn sa-btn-ghost"
+                onClick={handleOpenPdf}
+                disabled={pdfOpening}
               >
-                Continue to {payload.business.name}
-              </a>
-            )}
-          </div>
+                {pdfOpening ? "Opening PDF..." : waitingCompany ? "Open copy with your details" : "Open signed PDF"}
+              </button>
+              {payload.package.redirectUrl && (
+                <a
+                  className="sa-btn sa-btn-primary"
+                  href={payload.package.redirectUrl}
+                  rel="noopener noreferrer"
+                >
+                  Continue to {payload.business.name}
+                </a>
+              )}
+            </div>
+          )}
           {waitingCompany && (
             <p className="sp-state-desc sp-pdf-note" style={{ marginTop: 12 }}>
               The PDF shows what you filled in and signed. {payload.business.name} has not signed yet, so it is

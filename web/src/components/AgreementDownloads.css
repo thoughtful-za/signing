@@ -1,0 +1,75 @@
+.agd-wrap {
+  margin-top: 14px;
+  text-align: left;
+}
+
+.agd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.agd-heading {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #112034;
+}
+
+.agd-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.agd-info {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.agd-name {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #112034;
+  overflow-wrap: anywhere;
+}
+
+.agd-meta {
+  display: block;
+  font-size: 0.8rem;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.agd-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.agd-error {
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+  color: #b91c1c;
+  font-weight: 500;
+}
