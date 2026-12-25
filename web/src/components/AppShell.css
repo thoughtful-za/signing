@@ -1696,3 +1696,16 @@ dialog.sa-key-dialog::backdrop {
 .sa-team-table .sa-btn {
   white-space: nowrap;
 }
+
+
+/* Role picker help line and link to /help/roles */
+.sa-role-help {
+  line-height: 1.5;
+}
+.sa-role-help a {
+  color: var(--signing-seal-text, #34d399);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}

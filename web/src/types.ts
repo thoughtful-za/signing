@@ -97,9 +97,10 @@ export const FIELD_TYPES: [string, string][] = [
   ["signature", "Signature"],
 ];
 
+// Short line shown under each role picker. Keep in step with /help/roles.
 export const ROLE_DESCRIPTIONS: Record<string, string> = {
-  Admin: "Full control of the business, settings, team, templates and documents. Needs 2FA.",
-  Manager: "Manages team members, templates and signing packages. Needs 2FA.",
-  Filer: "Creates and sends signing packages and manages records. Needs 2FA.",
-  Clerk: "Sends and tracks signing packages for templates matching their title.",
+  Admin: "Admin: runs the business, including the team, roles, job titles, settings and API keys. Needs 2FA.",
+  Manager: "Manager: creates and edits templates, and creates and sends packages, including ones other people made. Needs 2FA.",
+  Filer: "Filer: creates packages from any template, sends the ones they made, sees every package and can move packages to Trash. Needs 2FA.",
+  Clerk: "Clerk: creates packages from templates their job title can use, and sends the packages they made.",
 };

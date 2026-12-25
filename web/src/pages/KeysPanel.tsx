@@ -2,6 +2,7 @@ import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } fr
 import { api } from "../api";
 import { EmptyState, StatusBadge } from "../components/AppUI";
 import { asList } from "../lists";
+import { RoleHelp } from "../components/RoleHelp";
 
 type ApiKeyRow = {
   id: string;
@@ -248,12 +249,14 @@ export function KeysPanel({ businessId }: { businessId: string }) {
               className="sa-select"
               value={role}
               onChange={(e) => setRole(e.target.value)}
+              aria-describedby="key-role-help"
             >
               <option value="Clerk">Clerk</option>
               <option value="Filer">Filer</option>
               <option value="Manager">Manager</option>
               <option value="Admin">Admin</option>
             </select>
+            <RoleHelp role={role} id="key-role-help" />
           </div>
         </div>
         <button
