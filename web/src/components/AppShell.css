@@ -1325,3 +1325,239 @@ dialog.sa-key-dialog::backdrop {
     flex: 1 1 auto;
   }
 }
+
+/* Company Specimen: separate Signature and Initials blocks */
+.sp-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 4px 0 18px;
+  padding: 0;
+}
+.sp-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--signing-text-primary);
+}
+.sp-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #112034;
+  color: #fff;
+  font-size: 13px;
+}
+.sp-step-done .sp-step-num {
+  background: #017d47;
+}
+.sp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.sp-block {
+  border: 1px solid var(--signing-border, #e2e8f0);
+  border-radius: 14px;
+  padding: 16px;
+  background: rgba(11, 21, 35, 0.45);
+  min-width: 0;
+}
+.sp-block-attention {
+  border-color: #d97706;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.15);
+}
+.sp-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sp-block-title {
+  margin: 0;
+  font-size: 18px;
+  color: var(--signing-text-primary);
+}
+.sp-block-sub {
+  margin: 6px 0 12px;
+  color: var(--signing-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sp-chip {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sp-chip-ok {
+  background: #e6f4ec;
+  color: #015c34;
+}
+.sp-chip-todo {
+  background: #fef3c7;
+  color: #92400e;
+}
+.sp-chip-inline {
+  margin-left: 6px;
+}
+.sp-saved {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #112034;
+}
+.sp-saved-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  flex: none;
+}
+.sp-saved-img {
+  max-height: 56px;
+  max-width: calc(100% - 90px);
+  object-fit: contain;
+}
+.sp-saved-empty {
+  color: #475569;
+  font-size: 14px;
+}
+.sp-attention-note {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sp-help {
+  margin: 12px 0 8px;
+  font-size: 14px;
+  color: var(--signing-text-secondary);
+  line-height: 1.5;
+}
+.sp-pad-wrap {
+  position: relative;
+}
+.sp-pad,
+.sp-upload-preview {
+  display: block;
+  width: 100%;
+  background: #ffffff;
+  border: 1.5px dashed #94a3b8;
+  border-radius: 12px;
+  touch-action: none;
+  cursor: crosshair;
+}
+.sp-pad-signature .sp-pad,
+.sp-pad-signature .sp-upload-preview {
+  height: 180px;
+}
+.sp-pad-initials .sp-pad,
+.sp-pad-initials .sp-upload-preview {
+  height: 180px;
+}
+.sp-pad:focus-visible {
+  outline: 3px solid #017d47;
+  outline-offset: 2px;
+}
+.sp-upload-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-style: solid;
+  border-color: #017d47;
+  cursor: default;
+}
+.sp-upload-preview img {
+  max-width: 90%;
+  max-height: 85%;
+  object-fit: contain;
+}
+.sp-pad-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  color: #94a3b8;
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.sp-pad-wrap::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 38px;
+  border-bottom: 1px solid #e2e8f0;
+  pointer-events: none;
+}
+.sp-upload-preview + .sp-pad-hint,
+.sp-pad-wrap:has(.sp-upload-preview)::after {
+  display: none;
+}
+.sp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sp-actions .sa-btn {
+  min-height: 44px;
+}
+.sp-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.sp-msg {
+  margin-top: 12px;
+}
+.sp-hist-img {
+  display: block;
+  max-height: 44px;
+  max-width: 150px;
+  object-fit: contain;
+  background: #fff;
+}
+.sp-copied {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #92400e;
+}
+@media (max-width: 820px) {
+  .sp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .sp-block {
+    padding: 12px;
+  }
+  .sp-actions .sa-btn {
+    flex: 1 1 auto;
+  }
+}

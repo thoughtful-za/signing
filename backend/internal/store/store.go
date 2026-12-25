@@ -61,6 +61,10 @@ type Store interface {
 
 	PutSpecimen(ctx context.Context, s Specimen) error
 	GetSpecimen(ctx context.Context, businessID, userID string) (Specimen, error)
+	// CompareAndSwapSpecimen writes next only if the stored Specimen still equals
+	// prev (prev == nil means no Specimen is stored yet). It returns false, nil
+	// when another write landed first, so the caller can reload and retry.
+	CompareAndSwapSpecimen(ctx context.Context, next Specimen, prev *Specimen) (bool, error)
 	PutSpecimenVersion(ctx context.Context, v SpecimenVersion) error
 	ListSpecimenVersions(ctx context.Context, businessID, userID string) ([]SpecimenVersion, error)
 

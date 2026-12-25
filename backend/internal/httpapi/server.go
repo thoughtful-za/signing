@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -124,6 +125,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/members/{uid}/specimen/enable", s.handleEnableSpecimen)
 	m.HandleFunc("POST /v1/businesses/{id}/members/{uid}/specimen/disable", s.handleDisableSpecimen)
 	m.HandleFunc("POST /v1/businesses/{id}/specimen", s.handleCaptureSpecimen)
+	m.HandleFunc("GET /v1/businesses/{id}/specimen", s.handleGetSpecimen)
 	m.HandleFunc("GET /v1/businesses/{id}/specimen/history", s.handleSpecimenHistory)
 	m.HandleFunc("POST /v1/businesses/{id}/specimen/swap", s.handleSwapSpecimen)
 	m.HandleFunc("GET /v1/businesses/{id}/title-matcher", s.handleMatcher)
@@ -1168,9 +1170,22 @@ func (s *Server) handleCaptureSpecimen(w http.ResponseWriter, r *http.Request) {
 		Method       string `json:"method"`
 		SignaturePNG string `json:"signaturePng"`
 		InitialsPNG  string `json:"initialsPng"`
+		// Part is optional. Empty keeps the original behaviour: a new version with
+		// the signature (required) and the initials as sent. "signature" or
+		// "initials" replaces only that image and keeps the other one as stored.
+		Part string `json:"part"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")
+		return
+	}
+	part := strings.ToLower(strings.TrimSpace(in.Part))
+	if part != "" && part != business.SpecimenPartSignature && part != business.SpecimenPartInitials {
+		writeErr(w, 400, "part must be signature or initials")
+		return
+	}
+	if part != "" {
+		s.handleCaptureSpecimenPart(w, r, u, m, in.Method, part, in.SignaturePNG, in.InitialsPNG)
 		return
 	}
 	sigBytes, _, _, err := pdf.DecodePNGDataURL(in.SignaturePNG)
@@ -1178,7 +1193,7 @@ func (s *Server) handleCaptureSpecimen(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "signaturePng: "+err.Error())
 		return
 	}
-	ts := time.Now().UTC().Format("20060102150405")
+	ts := specimenStamp()
 	sigKey := "specimens/" + m.BusinessID + "/" + m.UserID + "/sig-" + ts + ".png"
 	if err := s.Store.PutBlob(r.Context(), store.Blob{Key: sigKey, ContentType: "image/png", Bytes: sigBytes}); err != nil {
 		writeErr(w, 500, "could not save specimen signature")
@@ -1205,13 +1220,130 @@ func (s *Server) handleCaptureSpecimen(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"specimen": spec})
 }
 
+// specimenStamp makes a unique suffix for stored Specimen image keys, so two
+// saves in the same second never write to the same key.
+func specimenStamp() string {
+	suffix, err := crypto.RandomHex(4)
+	if err != nil {
+		suffix = fmt.Sprintf("%d", time.Now().UnixNano())
+	}
+	return time.Now().UTC().Format("20060102150405") + "-" + suffix
+}
+
+func (s *Server) handleCaptureSpecimenPart(w http.ResponseWriter, r *http.Request, u store.User, m store.Member, method, part, signaturePNG, initialsPNG string) {
+	dataURL, field := signaturePNG, "signaturePng"
+	if part == business.SpecimenPartInitials {
+		dataURL, field = initialsPNG, "initialsPng"
+	}
+	if strings.TrimSpace(dataURL) == "" {
+		writeErr(w, 400, field+": the "+part+" image is missing; draw it or upload an image")
+		return
+	}
+	raw, _, _, err := pdf.DecodePNGDataURL(dataURL)
+	if err != nil {
+		writeErr(w, 400, field+": "+err.Error())
+		return
+	}
+	if pdf.IsBlankMark(raw) {
+		writeErr(w, 400, field+": "+pdf.BlankSpecimenMessage(part))
+		return
+	}
+	prefix := "sig-"
+	if part == business.SpecimenPartInitials {
+		prefix = "ini-"
+	}
+	key := "specimens/" + m.BusinessID + "/" + m.UserID + "/" + prefix + specimenStamp() + ".png"
+	if err := s.Store.PutBlob(r.Context(), store.Blob{Key: key, ContentType: "image/png", Bytes: raw}); err != nil {
+		writeErr(w, 500, "could not save specimen "+part)
+		return
+	}
+	spec, err := s.Business.CaptureSpecimenPart(r.Context(), u, m, method, part, key)
+	if err != nil {
+		if errors.Is(err, business.ErrSpecimenConflict) {
+			writeErrCode(w, 409, "specimen_conflict", err.Error())
+			return
+		}
+		writeBizErr(w, 400, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"specimen": spec})
+}
+
+// specimenImages loads the signature and initials images for stored keys.
+func (s *Server) specimenImages(r *http.Request, sigKey, iniKey string) (sig, ini string, copied bool) {
+	var sigRaw, iniRaw []byte
+	if sigKey != "" {
+		if b, err := s.Store.GetBlob(r.Context(), sigKey); err == nil {
+			sigRaw = b.Bytes
+			sig = pdf.SpecimenImageDataURL(b.Bytes)
+		}
+	}
+	if iniKey != "" {
+		if b, err := s.Store.GetBlob(r.Context(), iniKey); err == nil {
+			iniRaw = b.Bytes
+			ini = pdf.SpecimenImageDataURL(b.Bytes)
+		}
+	}
+	return sig, ini, pdf.SpecimenImagesSame(sigRaw, iniRaw)
+}
+
+// handleGetSpecimen returns the caller's own current Specimen with both images.
+// initialsCopiedFromSignature is true when the stored initials are the same
+// picture as the signature, which happened when the earlier page saved one
+// drawing as both.
+func (s *Server) handleGetSpecimen(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	out := map[string]any{
+		"specimenEnabled":             m.SpecimenEnabled,
+		"activeVersion":               0,
+		"signaturePng":                "",
+		"initialsPng":                 "",
+		"initialsCopiedFromSignature": false,
+	}
+	if spec, err := s.Store.GetSpecimen(r.Context(), m.BusinessID, m.UserID); err == nil {
+		sig, ini, copied := s.specimenImages(r, spec.SignatureKey, spec.InitialsKey)
+		out["activeVersion"] = spec.ActiveVersion
+		out["signaturePng"] = sig
+		out["initialsPng"] = ini
+		out["initialsCopiedFromSignature"] = copied
+		out["updatedAt"] = spec.UpdatedAt
+	}
+	writeJSON(w, 200, out)
+}
+
 func (s *Server) handleSpecimenHistory(w http.ResponseWriter, r *http.Request) {
 	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
 	if !ok {
 		return
 	}
 	vers, _ := s.Store.ListSpecimenVersions(r.Context(), m.BusinessID, m.UserID)
-	writeJSON(w, 200, map[string]any{"versions": vers})
+	active := 0
+	if spec, err := s.Store.GetSpecimen(r.Context(), m.BusinessID, m.UserID); err == nil {
+		active = spec.ActiveVersion
+	}
+	// Each entry keeps every stored field and adds both images for display.
+	rows := make([]map[string]any, 0, len(vers))
+	for _, v := range vers {
+		sig, ini, copied := s.specimenImages(r, v.SignatureKey, v.InitialsKey)
+		rows = append(rows, map[string]any{
+			"businessId":                  v.BusinessID,
+			"userId":                      v.UserID,
+			"version":                     v.Version,
+			"signatureKey":                v.SignatureKey,
+			"initialsKey":                 v.InitialsKey,
+			"actorId":                     v.ActorID,
+			"actorName":                   v.ActorName,
+			"action":                      v.Action,
+			"createdAt":                   v.CreatedAt,
+			"signaturePng":                sig,
+			"initialsPng":                 ini,
+			"initialsCopiedFromSignature": copied,
+		})
+	}
+	writeJSON(w, 200, map[string]any{"versions": rows, "activeVersion": active})
 }
 
 func (s *Server) handleSwapSpecimen(w http.ResponseWriter, r *http.Request) {

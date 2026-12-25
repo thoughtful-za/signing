@@ -427,6 +427,22 @@ func (m *Memory) PutSpecimen(_ context.Context, s Specimen) error {
 	return nil
 }
 
+func (m *Memory) CompareAndSwapSpecimen(_ context.Context, next Specimen, prev *Specimen) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := specKey(next.BusinessID, next.UserID)
+	cur, ok := m.specimens[k]
+	if prev == nil {
+		if ok {
+			return false, nil
+		}
+	} else if !ok || cur != *prev {
+		return false, nil
+	}
+	m.specimens[k] = next
+	return true, nil
+}
+
 func (m *Memory) GetSpecimen(_ context.Context, businessID, userID string) (Specimen, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

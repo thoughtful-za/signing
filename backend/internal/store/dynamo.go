@@ -714,6 +714,50 @@ func (d *Dynamo) PutSpecimen(ctx context.Context, s Specimen) error {
 	return d.put(ctx, item{PK: "BIZ#" + s.BusinessID, SK: "SPECIMEN#" + s.UserID, Data: data, Type: "specimen"})
 }
 
+func (d *Dynamo) CompareAndSwapSpecimen(ctx context.Context, next Specimen, prev *Specimen) (bool, error) {
+	data, err := encode(next)
+	if err != nil {
+		return false, err
+	}
+	av, err := attributevalue.MarshalMap(item{PK: "BIZ#" + next.BusinessID, SK: "SPECIMEN#" + next.UserID, Data: data, Type: "specimen"})
+	if err != nil {
+		return false, err
+	}
+	in := &dynamodb.PutItemInput{TableName: aws.String(d.table), Item: av}
+	if prev == nil {
+		in.ConditionExpression = aws.String("attribute_not_exists(PK)")
+	} else {
+		// Read the exact stored text and make sure it still decodes to prev, then
+		// only write if the stored text has not changed since that read.
+		cur, err := d.getItem(ctx, "BIZ#"+next.BusinessID, "SPECIMEN#"+next.UserID)
+		if errors.Is(err, ErrNotFound) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		var stored Specimen
+		if err := json.Unmarshal([]byte(cur.Data), &stored); err != nil {
+			return false, err
+		}
+		if stored != *prev {
+			return false, nil
+		}
+		in.ConditionExpression = aws.String("attribute_exists(PK) AND #d = :prev")
+		in.ExpressionAttributeNames = map[string]string{"#d": "Data"}
+		in.ExpressionAttributeValues = map[string]types.AttributeValue{":prev": &types.AttributeValueMemberS{Value: cur.Data}}
+	}
+	_, err = d.client.PutItem(ctx, in)
+	var ccf *types.ConditionalCheckFailedException
+	if errors.As(err, &ccf) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 func (d *Dynamo) GetSpecimen(ctx context.Context, businessID, userID string) (Specimen, error) {
 	var s Specimen
 	err := d.get(ctx, "BIZ#"+businessID, "SPECIMEN#"+userID, &s)

@@ -429,36 +429,141 @@ func (s *Service) CaptureSpecimen(ctx context.Context, u store.User, m store.Mem
 	if method != "draw" && method != "upload" {
 		return store.Specimen{}, fmt.Errorf("draw on screen or upload an image")
 	}
-	spec, err := s.Store.GetSpecimen(ctx, m.BusinessID, m.UserID)
-	if err != nil {
-		spec = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: true}
+	// Written with compare-and-swap so a full save never reuses a version number
+	// that a simultaneous save of one part has just taken. The result is the same
+	// as before: both images are replaced by what this request sent.
+	for attempt := 0; attempt < 8; attempt++ {
+		var prev *store.Specimen
+		cur, err := s.Store.GetSpecimen(ctx, m.BusinessID, m.UserID)
+		if err == nil {
+			c := cur
+			prev = &c
+		} else {
+			cur = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: true}
+		}
+		next := cur.ActiveVersion + 1
+		if cur.ActiveVersion == 0 {
+			vers, _ := s.Store.ListSpecimenVersions(ctx, m.BusinessID, m.UserID)
+			next = len(vers) + 1
+		}
+		now := time.Now().UTC()
+		spec := cur
+		spec.Enabled = true
+		spec.ActiveVersion = next
+		spec.SignatureKey = signatureKey
+		spec.InitialsKey = initialsKey
+		spec.UpdatedAt = now
+		ok, err := s.Store.CompareAndSwapSpecimen(ctx, spec, prev)
+		if err != nil {
+			return store.Specimen{}, err
+		}
+		if !ok {
+			continue
+		}
+		ver := store.SpecimenVersion{
+			BusinessID:   m.BusinessID,
+			UserID:       m.UserID,
+			Version:      next,
+			SignatureKey: signatureKey,
+			InitialsKey:  initialsKey,
+			ActorID:      u.ID,
+			ActorName:    u.FullName,
+			Action:       "capture",
+			CreatedAt:    now,
+		}
+		if err := s.Store.PutSpecimenVersion(ctx, ver); err != nil {
+			return store.Specimen{}, err
+		}
+		return spec, nil
 	}
-	next := spec.ActiveVersion + 1
-	if spec.ActiveVersion == 0 {
-		vers, _ := s.Store.ListSpecimenVersions(ctx, m.BusinessID, m.UserID)
-		next = len(vers) + 1
+	return store.Specimen{}, ErrSpecimenConflict
+}
+
+// SpecimenPart names which image a partial Specimen save replaces.
+const (
+	SpecimenPartSignature = "signature"
+	SpecimenPartInitials  = "initials"
+)
+
+// ErrSpecimenConflict is returned when repeated concurrent saves kept changing
+// the Specimen before this save could be written.
+var ErrSpecimenConflict = fmt.Errorf("your Specimen was changed by another save at the same moment; please try again")
+
+// CaptureSpecimenPart saves a new Specimen version that replaces only the
+// signature or only the initials and keeps the other image exactly as it is
+// stored now. The read, merge and write are retried when another save lands in
+// between, so two tabs saving different parts never overwrite each other.
+// Stored versions are only ever appended, never changed.
+func (s *Service) CaptureSpecimenPart(ctx context.Context, u store.User, m store.Member, method, part, key string) (store.Specimen, error) {
+	if !m.SpecimenEnabled {
+		return store.Specimen{}, fmt.Errorf("your Specimen is not enabled")
 	}
-	now := time.Now().UTC()
-	ver := store.SpecimenVersion{
-		BusinessID:   m.BusinessID,
-		UserID:       m.UserID,
-		Version:      next,
-		SignatureKey: signatureKey,
-		InitialsKey:  initialsKey,
-		ActorID:      u.ID,
-		ActorName:    u.FullName,
-		Action:       "capture",
-		CreatedAt:    now,
+	if !u.TOTPEnabled {
+		return store.Specimen{}, err2FA{msg: "enable 2FA to update your Specimen"}
 	}
-	if err := s.Store.PutSpecimenVersion(ctx, ver); err != nil {
-		return store.Specimen{}, err
+	if method == "typed" || method == "font" {
+		return store.Specimen{}, fmt.Errorf("a business Specimen must be drawn or uploaded")
 	}
-	spec.Enabled = true
-	spec.ActiveVersion = next
-	spec.SignatureKey = signatureKey
-	spec.InitialsKey = initialsKey
-	spec.UpdatedAt = now
-	return spec, s.Store.PutSpecimen(ctx, spec)
+	if method != "draw" && method != "upload" {
+		return store.Specimen{}, fmt.Errorf("draw on screen or upload an image")
+	}
+	if part != SpecimenPartSignature && part != SpecimenPartInitials {
+		return store.Specimen{}, fmt.Errorf("part must be signature or initials")
+	}
+	if key == "" {
+		return store.Specimen{}, fmt.Errorf("the image is missing")
+	}
+	for attempt := 0; attempt < 8; attempt++ {
+		var prev *store.Specimen
+		cur, err := s.Store.GetSpecimen(ctx, m.BusinessID, m.UserID)
+		if err == nil {
+			c := cur
+			prev = &c
+		} else {
+			cur = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: true}
+		}
+		next := cur.ActiveVersion + 1
+		if cur.ActiveVersion == 0 {
+			vers, _ := s.Store.ListSpecimenVersions(ctx, m.BusinessID, m.UserID)
+			next = len(vers) + 1
+		}
+		now := time.Now().UTC()
+		out := cur
+		out.Enabled = true
+		out.ActiveVersion = next
+		out.UpdatedAt = now
+		action := "capture"
+		if part == SpecimenPartSignature {
+			out.SignatureKey = key
+			action = "capture_signature"
+		} else {
+			out.InitialsKey = key
+			action = "capture_initials"
+		}
+		ok, err := s.Store.CompareAndSwapSpecimen(ctx, out, prev)
+		if err != nil {
+			return store.Specimen{}, err
+		}
+		if !ok {
+			continue
+		}
+		ver := store.SpecimenVersion{
+			BusinessID:   m.BusinessID,
+			UserID:       m.UserID,
+			Version:      next,
+			SignatureKey: out.SignatureKey,
+			InitialsKey:  out.InitialsKey,
+			ActorID:      u.ID,
+			ActorName:    u.FullName,
+			Action:       action,
+			CreatedAt:    now,
+		}
+		if err := s.Store.PutSpecimenVersion(ctx, ver); err != nil {
+			return store.Specimen{}, err
+		}
+		return out, nil
+	}
+	return store.Specimen{}, ErrSpecimenConflict
 }
 
 func (s *Service) SwapSpecimen(ctx context.Context, u store.User, m store.Member, version int) (store.Specimen, error) {
@@ -471,7 +576,7 @@ func (s *Service) SwapSpecimen(ctx context.Context, u store.User, m store.Member
 	}
 	var found *store.SpecimenVersion
 	for i := range vers {
-		if vers[i].Version == version && vers[i].Action == "capture" {
+		if vers[i].Version == version && strings.HasPrefix(vers[i].Action, "capture") {
 			found = &vers[i]
 		}
 	}
@@ -502,8 +607,8 @@ func (s *Service) SwapSpecimen(ctx context.Context, u store.User, m store.Member
 }
 
 type MatcherView struct {
-	People    []store.Member   `json:"people"`
-	Templates []store.Template `json:"templates"`
+	People    []store.Member     `json:"people"`
+	Templates []store.Template   `json:"templates"`
 	Alerts    []store.TitleAlert `json:"alerts"`
 }
 
