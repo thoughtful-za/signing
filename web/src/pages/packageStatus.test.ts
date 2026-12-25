@@ -39,6 +39,10 @@ describe("packageStatus", () => {
   });
   it("labels audit actions", () => {
     expect(auditLabel("countersigned")).toBe("Signed for the company");
+    expect(auditLabel("viewed", "client")).toBe("Opened signing link");
+    expect(auditLabel("viewed", "member")).toBe("Opened in the dashboard");
+    expect(auditLabel("viewed_dashboard", "member")).toBe("Opened in the dashboard");
+    expect(auditLabel("resent")).toBe("Resent signing link");
   });
   it("never uses an em dash in visible labels", () => {
     for (const s of ["draft", "sent", "half-signed", "pending_review", "signed", "declined"]) {

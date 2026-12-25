@@ -530,7 +530,7 @@ func TestAutoSignExpiryVisibilityAuditDeleteAPI(t *testing.T) {
 	foundView, foundDownload := false, false
 	for _, ev := range events {
 		m := ev.(map[string]any)
-		if m["action"] == "viewed" && m["name"] == "Thandi Mokoena" {
+		if m["action"] == "viewed_dashboard" && m["name"] == "Thandi Mokoena" {
 			foundView = true
 		}
 		if m["action"] == "downloaded" {

@@ -138,7 +138,9 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "you cannot view this document")
 		return
 	}
-	s.Packages.RecordView(r.Context(), m, p, "viewed", clientIP(r), r.UserAgent())
+	if !viaAPIKey {
+		s.Packages.RecordView(r.Context(), m, p, "viewed_dashboard", clientIP(r), r.UserAgent())
+	}
 
 	resp := map[string]any{
 		"package":      p,

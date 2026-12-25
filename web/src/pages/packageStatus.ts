@@ -83,7 +83,9 @@ export function formatWhen(iso?: string | null): string {
 const AUDIT_LABELS: Record<string, string> = {
   drafted: "Package drafted",
   sent: "Signing link created",
-  viewed: "Opened",
+  resent: "Resent signing link",
+  viewed: "Opened signing link",
+  viewed_dashboard: "Opened in the dashboard",
   downloaded: "PDF downloaded",
   downloaded_sent_pdf: "Client downloaded the PDF",
   consented: "Client agreed to sign electronically",
@@ -102,7 +104,10 @@ const AUDIT_LABELS: Record<string, string> = {
   restored: "Restored from Trash",
 };
 
-export function auditLabel(action: string): string {
+export function auditLabel(action: string, actorType?: string): string {
+  if (action === "viewed" && actorType === "member") {
+    return "Opened in the dashboard";
+  }
   return AUDIT_LABELS[action] || action.replace(/_/g, " ");
 }
 

@@ -1100,14 +1100,21 @@ func formatMethod(method string) string {
 	}
 }
 
-func formatAuditAction(action string) string {
-	switch strings.ToLower(strings.TrimSpace(action)) {
+func formatAuditAction(e store.AuditEvent) string {
+	switch strings.ToLower(strings.TrimSpace(e.Action)) {
 	case "drafted":
 		return "Draft created"
 	case "sent":
 		return "Sent for signing"
+	case "resent":
+		return "Resent signing link"
 	case "viewed":
+		if strings.EqualFold(e.ActorType, "member") {
+			return "Opened in the dashboard"
+		}
 		return "Opened signing link"
+	case "viewed_dashboard":
+		return "Opened in the dashboard"
 	case "downloaded_sent_pdf":
 		return "Opened the PDF"
 	case "downloaded":
@@ -1139,7 +1146,7 @@ func formatAuditAction(action string) string {
 	case "restored":
 		return "Restored from trash"
 	default:
-		s := strings.ReplaceAll(strings.TrimSpace(action), "_", " ")
+		s := strings.ReplaceAll(strings.TrimSpace(e.Action), "_", " ")
 		if s == "" {
 			return ""
 		}
@@ -1287,9 +1294,12 @@ func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
 		if e.Title != "" {
 			actor += " (" + e.Title + ")"
 		}
+		if e.ViaAPI {
+			actor += " via API"
+		}
 		vals := []string{
 			formatSASTShort(e.CreatedAt),
-			formatAuditAction(e.Action),
+			formatAuditAction(e),
 			actor,
 			formatAuditState(e.State),
 			formatAuditDetail(e.Detail, in.FieldLabels),

@@ -319,6 +319,7 @@ type AuditEvent struct {
 	IP         string    `json:"ip,omitempty"`
 	UserAgent  string    `json:"userAgent,omitempty"`
 	Detail     string    `json:"detail,omitempty"`
+	ViaAPI     bool      `json:"viaApi,omitempty"`
 	PrevHash   string    `json:"prevHash"`
 	Hash       string    `json:"hash"`
 	CreatedAt  time.Time `json:"createdAt"`
