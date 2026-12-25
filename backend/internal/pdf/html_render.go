@@ -62,7 +62,7 @@ func validateHTMLNodes(nodes []*html.Node, docTitle string) error {
 		if n.Type == html.ElementNode {
 			tag := strings.ToLower(n.Data)
 			if unsupportedRenderTags[tag] {
-				return fmt.Errorf("document %q contains unsupported <%s> content that cannot be rendered into the PDF", docTitle, tag)
+				return fmt.Errorf("template %q contains unsupported <%s> content that cannot be rendered into the PDF; remove it and try again", docTitle, tag)
 			}
 			if tag == "script" || tag == "style" {
 				return nil
@@ -1187,4 +1187,22 @@ func (r *htmlRenderer) ensureSpace(needed float64) {
 	if r.doc.GetY()+needed > r.breakTrigger {
 		r.doc.AddPage()
 	}
+}
+
+// ValidateTemplateHTML checks header, body, and footer HTML for unsupported tags
+// (such as <img>, <svg>, <iframe>, <form>, <video>) before a template is saved or sent.
+func ValidateTemplateHTML(title, headerHTML, bodyHTML, footerHTML string) error {
+	for _, fragment := range []string{headerHTML, bodyHTML, footerHTML} {
+		if strings.TrimSpace(fragment) == "" {
+			continue
+		}
+		root, err := parseHTMLFragment(fragment)
+		if err != nil {
+			return err
+		}
+		if err := validateHTMLNodes(root, title); err != nil {
+			return err
+		}
+	}
+	return nil
 }

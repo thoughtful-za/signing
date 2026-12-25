@@ -89,6 +89,41 @@ func (h *harness) capture(res *http.Response) {
 	}
 }
 
+func (h *harness) doWithHeader(method, path string, body any, hdrKey, hdrVal string) (int, map[string]any, []byte) {
+	h.t.Helper()
+	var rdr io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rdr = bytes.NewReader(b)
+	}
+	req, err := http.NewRequest(method, h.srv.URL+path, rdr)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if hdrKey != "" {
+		req.Header.Set(hdrKey, hdrVal)
+	}
+	if method != http.MethodGet {
+		req.Header.Set("X-CSRF-Token", h.csrf)
+	}
+	for _, c := range h.cookie {
+		req.AddCookie(c)
+	}
+	res, err := h.client.Do(req)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	h.capture(res)
+	raw, _ := io.ReadAll(res.Body)
+	var parsed map[string]any
+	_ = json.Unmarshal(raw, &parsed)
+	return res.StatusCode, parsed, raw
+}
+
 func (h *harness) do(method, path string, body any) (int, map[string]any, []byte) {
 	h.t.Helper()
 	var rdr io.Reader

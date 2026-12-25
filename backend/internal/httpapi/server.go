@@ -1398,13 +1398,21 @@ func (s *Server) handleTrash(w http.ResponseWriter, r *http.Request) {
 }
 
 func signingPIN(r *http.Request, bodyPIN string) string {
-	if q := r.URL.Query().Get("pin"); q != "" {
-		return q
-	}
 	if h := r.Header.Get("X-Signing-Pin"); h != "" {
 		return h
 	}
 	return bodyPIN
+}
+
+func writePublicSignErr(w http.ResponseWriter, err error) {
+	if errors.Is(err, packages.ErrLegacyPackage) {
+		writeJSON(w, 410, map[string]string{
+			"error": "This signing link was made with an older version of Signing.co.za. Please ask the sender to send you a new link.",
+			"code":  "legacy_package",
+		})
+		return
+	}
+	writeErr(w, 400, err.Error())
 }
 
 type publicDocumentView struct {
@@ -1435,7 +1443,7 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 	pin := signingPIN(r, "")
 	p, snap, err := s.Packages.PublicOpen(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent())
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writePublicSignErr(w, err)
 		return
 	}
 	docs := make([]publicDocumentView, 0, len(snap.Documents))
@@ -1520,7 +1528,7 @@ func (s *Server) handlePublicConsent(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = readJSON(r, &in)
 	if err := s.Packages.Consent(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), clientIP(r), r.UserAgent()); err != nil {
-		writeErr(w, 400, err.Error())
+		writePublicSignErr(w, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -1534,7 +1542,7 @@ func (s *Server) handlePublicField(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = readJSON(r, &in)
 	if err := s.Packages.FillField(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), in.FieldID, in.Value, clientIP(r), r.UserAgent()); err != nil {
-		writeErr(w, 400, err.Error())
+		writePublicSignErr(w, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -1555,7 +1563,7 @@ func (s *Server) handlePublicMark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Packages.ApplyMark(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), in.FieldID, in.Kind, in.Method, in.ImagePNG, clientIP(r), r.UserAgent(), false); err != nil {
-		writeErr(w, 400, err.Error())
+		writePublicSignErr(w, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -1575,7 +1583,7 @@ func (s *Server) handlePublicMarkAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Packages.ApplyAll(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), in.Kind, in.Method, in.ImagePNG, clientIP(r), r.UserAgent()); err != nil {
-		writeErr(w, 400, err.Error())
+		writePublicSignErr(w, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -1588,7 +1596,7 @@ func (s *Server) handlePublicComplete(w http.ResponseWriter, r *http.Request) {
 	_ = readJSON(r, &in)
 	p, err := s.Packages.CompleteClient(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), clientIP(r), r.UserAgent())
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writePublicSignErr(w, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"package": p, "message": "Signed. Thank you"})

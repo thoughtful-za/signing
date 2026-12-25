@@ -1369,20 +1369,87 @@
   min-width: 0;
 }
 
-@media (max-width: 520px) {
+.sp-inline-wrap-grow {
+  width: 100%;
+}
+
+.sp-inline-textarea {
+  width: 100%;
+  min-width: 180px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
   .sp-prose table {
     display: block;
     overflow-x: auto;
     max-width: 100%;
   }
 
-  .sp-inline-input {
-    min-width: 0;
-    width: min(220px, 100%);
+  /* Stack cells in tables that hold interactive fields so long emails and addresses fit cleanly at 360px */
+  .sp-prose table:has(.sp-inline-wrap, .sp-inline-mark-btn) {
+    display: block;
+    overflow-x: visible;
+    width: 100%;
   }
 
-  .sp-prose td .sp-inline-input {
+  .sp-prose table:has(.sp-inline-wrap, .sp-inline-mark-btn) thead {
+    display: none;
+  }
+
+  .sp-prose table:has(.sp-inline-wrap, .sp-inline-mark-btn) tbody,
+  .sp-prose table:has(.sp-inline-wrap, .sp-inline-mark-btn) tr,
+  .sp-prose table:has(.sp-inline-wrap, .sp-inline-mark-btn) th,
+  .sp-prose table:has(.sp-inline-wrap, .sp-inline-mark-btn) td {
+    display: block;
     width: 100%;
-    min-width: 140px;
+    box-sizing: border-box;
+  }
+
+  .sp-prose table:has(.sp-inline-wrap, .sp-inline-mark-btn) tr {
+    border: 1px solid var(--sp-paper-border);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+
+  .sp-prose table:has(.sp-inline-wrap, .sp-inline-mark-btn) th,
+  .sp-prose table:has(.sp-inline-wrap, .sp-inline-mark-btn) td {
+    border: 0;
+    border-bottom: 1px solid var(--sp-paper-border);
+    padding: 8px 10px;
+  }
+
+  .sp-prose table:has(.sp-inline-wrap, .sp-inline-mark-btn) tr > :last-child {
+    border-bottom: 0;
+  }
+
+  .sp-inline-input {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .sp-prose td .sp-inline-input,
+  .sp-prose th .sp-inline-input {
+    width: 100%;
+    min-width: 0;
+    font-size: 0.9375rem;
+  }
+
+  .sp-prose td .sp-inline-phone,
+  .sp-prose th .sp-inline-phone {
+    width: 100%;
+  }
+
+  .sp-prose td .sp-inline-phone-local,
+  .sp-prose th .sp-inline-phone-local {
+    flex: 1 1 160px;
+    min-width: 0;
   }
 }

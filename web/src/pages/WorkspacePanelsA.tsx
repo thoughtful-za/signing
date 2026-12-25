@@ -265,6 +265,11 @@ export function PackagesPanel({
                       </td>
                       <td>
                         <StatusBadge tone={packBadgeTone(p.status)}>{p.status}</StatusBadge>
+                        {p.status !== "draft" && !p.snapshotKey && (
+                          <div className="sa-hint" style={{ marginTop: 6, color: "var(--signing-warning-text, #92400e)" }}>
+                            Sent with an older version. Create and send a new package if the client still needs to sign.
+                          </div>
+                        )}
                       </td>
                       <td>
                         <div className="sa-row">
@@ -482,7 +487,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
             />
           </div>
           <p style={{ margin: 0, fontSize: 13, color: "#475569" }}>
-            This white A4 surface matches the paginated PDF your signer will read and sign.
+            This white A4 surface matches the paginated PDF your signer will read and sign. Use text, headings, lists, quotes, tables and {"{{field}}"} markers. Uploaded PDF files, embedded images, SVG graphics, iframes, forms and video cannot be sent yet.
           </p>
         </article>
 

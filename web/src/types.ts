@@ -60,6 +60,7 @@ export type Pack = {
   name: string;
   status: string;
   shortCode: string;
+  snapshotKey?: string;
   autoSign: boolean;
   autoSignWarning?: string;
   templateIds: string[];

@@ -729,22 +729,24 @@ export function SignPage() {
       detail: "Please try again in a moment.",
     };
     const dogRole =
-      f.kind === "expired"
+      f.kind === "expired" || f.kind === "legacy"
         ? "rescue-resting"
         : f.kind === "network"
           ? "watchdog-inspecting"
           : "guardian-lying";
-    const badgeTone = f.kind === "network" ? "pending" : "expired";
+    const badgeTone = f.kind === "network" || f.kind === "legacy" ? "pending" : "expired";
     const badgeLabel =
-      f.kind === "expired"
-        ? "Link expired"
-        : f.kind === "declined"
-          ? "Declined"
-          : f.kind === "deleted"
-            ? "Unavailable"
-            : f.kind === "invalid"
-              ? "Invalid link"
-              : "Connection issue";
+      f.kind === "legacy"
+        ? "Older link"
+        : f.kind === "expired"
+          ? "Link expired"
+          : f.kind === "declined"
+            ? "Declined"
+            : f.kind === "deleted"
+              ? "Unavailable"
+              : f.kind === "invalid"
+                ? "Invalid link"
+                : "Connection issue";
 
     return renderShell(
       <div className="sp-state-wrap">

@@ -73,6 +73,7 @@ export type LinkFailureKind =
   | "expired"
   | "declined"
   | "deleted"
+  | "legacy"
   | "network";
 
 function asRecord(v: unknown): Record<string, unknown> {
@@ -138,8 +139,13 @@ function normalizeMarks(raw: unknown): SignAppliedMark[] {
     const r = asRecord(item);
     const kind = r.kind === "initials" ? "initials" : r.kind === "signature" ? "signature" : null;
     if (!kind) continue;
+    const rawMethod = typeof r.method === "string" ? r.method.toLowerCase() : "";
     const method: MarkMethod =
-      r.method === "upload" ? "upload" : r.method === "typed" ? "typed" : "draw";
+      rawMethod === "upload" || rawMethod === "uploaded"
+        ? "upload"
+        : rawMethod === "typed"
+          ? "typed"
+          : "draw";
     out.push({
       fieldId: asString(r.fieldId),
       kind,

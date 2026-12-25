@@ -228,6 +228,18 @@ export function classifyOpenError(
       detail: "The sender protected this document with a PIN. Enter it below to read and sign.",
     };
   }
+  if (
+    c === "legacy_package" ||
+    lower.includes("older version") ||
+    lower.includes("immutable document snapshot")
+  ) {
+    return {
+      kind: "legacy",
+      title: "This signing link needs to be sent again",
+      detail:
+        "This link was made with an older version of Signing.co.za. Please ask the person who sent it to create and send you a fresh link.",
+    };
+  }
   if (c === "expired" || lower.includes("expired")) {
     return {
       kind: "expired",

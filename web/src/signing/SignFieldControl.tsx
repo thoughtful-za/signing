@@ -319,6 +319,33 @@ export function SignFieldControl({
       );
     }
 
+    if (field.type === "multiline" || field.type === "location") {
+      return (
+        <span className={"sp-inline-wrap sp-inline-wrap-grow" + (activeErr ? " is-error" : "")} id={domId}>
+          <textarea
+            id={domId + "-input"}
+            rows={field.type === "multiline" ? 3 : 2}
+            className={"sp-inline-input sp-inline-textarea" + (isSaved ? " is-saved" : "")}
+            aria-label={ariaLabel}
+            placeholder={field.label + (required ? " *" : "")}
+            title={fieldHint(field) || field.label}
+            value={rawVal}
+            disabled={disabled}
+            maxLength={field.maxLength && field.maxLength > 0 ? field.maxLength : undefined}
+            aria-invalid={activeErr ? "true" : undefined}
+            aria-describedby={activeErr ? errId : undefined}
+            onChange={(e) => onChangeValue(field.id, e.target.value)}
+            onBlur={() => handleInlineBlur(rawVal)}
+          />
+          {activeErr && (
+            <span id={errId} className="sp-inline-field-err" role="alert">
+              {activeErr}
+            </span>
+          )}
+        </span>
+      );
+    }
+
     return (
       <span className={"sp-inline-wrap" + (activeErr ? " is-error" : "")} id={domId}>
         <input

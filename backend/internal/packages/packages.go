@@ -3,6 +3,7 @@ package packages
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -15,6 +16,28 @@ import (
 	"github.com/thoughtful-za/signing/internal/store"
 	"github.com/thoughtful-za/signing/internal/templates"
 )
+
+var ErrLegacyPackage = errors.New("this signing link was made with an older version of Signing.co.za; ask the sender for a new link")
+
+func normalizeMarkMethod(method string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(method)) {
+	case "draw", "drawn":
+		return "draw", nil
+	case "upload", "uploaded":
+		return "upload", nil
+	case "typed":
+		return "typed", nil
+	default:
+		return "", fmt.Errorf("draw, upload or choose a typed style")
+	}
+}
+
+func validateTemplateForSending(t store.Template) error {
+	if strings.EqualFold(t.Kind, "pdf") || strings.TrimSpace(t.PDFKey) != "" {
+		return fmt.Errorf("uploaded PDF template %q cannot be sent yet; create an HTML template instead", t.Name)
+	}
+	return pdf.ValidateTemplateHTML(t.Name, t.HeaderHTML, t.BodyHTML, t.FooterHTML)
+}
 
 const AutoSignWarning = "Client input on this field disables Company Auto-Sign, so a [Title] Specimen will need to review and countersign after the client signs. Fill and lock it now to keep Auto-Sign."
 
@@ -219,7 +242,7 @@ func renderDocsFromSnapshot(snap store.PackageSnapshot) []pdf.DocumentInput {
 
 func (s *Service) LoadSnapshot(ctx context.Context, p store.Package) (store.PackageSnapshot, error) {
 	if p.SnapshotKey == "" {
-		return store.PackageSnapshot{}, fmt.Errorf("this package has no immutable document snapshot; download document.pdf to view the original sent document")
+		return store.PackageSnapshot{}, ErrLegacyPackage
 	}
 	blob, err := s.Store.GetBlob(ctx, p.SnapshotKey)
 	if err != nil {
@@ -247,6 +270,9 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	for _, id := range p.TemplateIDs {
 		t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
 		if err != nil {
+			return store.Package{}, err
+		}
+		if err := validateTemplateForSending(t); err != nil {
 			return store.Package{}, err
 		}
 		tmpls = append(tmpls, t)
@@ -458,9 +484,11 @@ func (s *Service) ApplyMark(ctx context.Context, code, pin, fieldID, kind, metho
 	if kind != store.FieldInitials && kind != store.FieldSignature {
 		return fmt.Errorf("initials and signature are separate actions")
 	}
-	if method != "draw" && method != "upload" && method != "typed" {
-		return fmt.Errorf("draw, upload or choose a typed style")
+	normMethod, err := normalizeMarkMethod(method)
+	if err != nil {
+		return err
 	}
+	method = normMethod
 	if fieldID == "page-initials" && kind == store.FieldInitials {
 		needsPageInit := false
 		for _, d := range snap.Documents {
@@ -533,9 +561,11 @@ func (s *Service) ApplyAll(ctx context.Context, code, pin, kind, method, imagePN
 	if kind != store.FieldInitials && kind != store.FieldSignature {
 		return fmt.Errorf("initials and signature are separate actions")
 	}
-	if method != "draw" && method != "upload" && method != "typed" {
-		return fmt.Errorf("draw, upload or choose a typed style")
+	normMethod, err := normalizeMarkMethod(method)
+	if err != nil {
+		return err
 	}
+	method = normMethod
 	applied := map[string]bool{}
 	first := false
 	for _, m := range p.Marks {

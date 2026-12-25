@@ -291,3 +291,30 @@ describe("checklist, error classification and initials", () => {
     }
   });
 });
+
+describe("legacy package classification and mark method normalisation", () => {
+  it("classifies legacy_package errors as plain older-version guidance", () => {
+    const res = classifyOpenError(
+      410,
+      "This signing link was made with an older version of Signing.co.za. Please ask the sender to send you a new link.",
+      "legacy_package",
+    );
+    expect(res.kind).toBe("legacy");
+    expect(res.detail.toLowerCase()).toContain("older version");
+  });
+
+  it("normalises drawn, upload, and typed marks cleanly on reload", () => {
+    const norm = normalizeSignPayload({
+      package: { id: "p1", name: "Test", status: "half_signed", shortCode: "ABC123456789" },
+      business: { name: "AM.CO.ZA" },
+      documents: [],
+      values: {},
+      marks: [
+        { fieldId: "s1", kind: "signature", method: "drawn" },
+        { fieldId: "s2", kind: "signature", method: "upload" },
+        { fieldId: "i1", kind: "initials", method: "typed" },
+      ],
+    });
+    expect(norm.marks.map((m) => m.method)).toEqual(["draw", "upload", "typed"]);
+  });
+});

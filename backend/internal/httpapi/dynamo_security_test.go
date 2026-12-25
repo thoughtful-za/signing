@@ -100,6 +100,44 @@ func (h *dynHarness) cookieVal(substr string) string {
 	return ""
 }
 
+func (h *dynHarness) doWithHeader(method, path string, body any, hdrKey, hdrVal string) (int, map[string]any, string) {
+	h.t.Helper()
+	var rdr *bytes.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rdr = bytes.NewReader(b)
+	} else {
+		rdr = bytes.NewReader(nil)
+	}
+	req, err := http.NewRequest(method, h.srv.URL+path, rdr)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if hdrKey != "" {
+		req.Header.Set(hdrKey, hdrVal)
+	}
+	if method != http.MethodGet {
+		req.Header.Set("X-CSRF-Token", h.csrf)
+	}
+	for _, c := range h.cookie {
+		req.AddCookie(c)
+	}
+	res, err := h.client.Do(req)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	h.capture(res)
+	var raw bytes.Buffer
+	_, _ = raw.ReadFrom(res.Body)
+	var parsed map[string]any
+	_ = json.Unmarshal(raw.Bytes(), &parsed)
+	return res.StatusCode, parsed, raw.String()
+}
+
 func (h *dynHarness) do(method, path string, body any) (int, map[string]any, string) {
 	h.t.Helper()
 	var rdr *bytes.Reader
@@ -460,13 +498,18 @@ func TestDynamoPINProtectionAndFailClosed(t *testing.T) {
 	if st != 400 {
 		t.Fatalf("PIN-protected link opened without PIN: %d", st)
 	}
-	// Wrong PIN -> rejected.
-	st, _, _ = h.do("GET", "/api/v1/sign/"+code+"?pin=0000", nil)
+	// URL query ?pin= must be rejected even with the right PIN.
+	st, _, _ = h.do("GET", "/api/v1/sign/"+code+"?pin=4829", nil)
+	if st != 400 {
+		t.Fatalf("URL ?pin= query must be rejected, got %d", st)
+	}
+	// Wrong PIN header -> rejected.
+	st, _, _ = h.doWithHeader("GET", "/api/v1/sign/"+code, nil, "X-Signing-Pin", "0000")
 	if st != 400 {
 		t.Fatalf("PIN-protected link opened with wrong PIN: %d", st)
 	}
-	// Correct PIN -> opens.
-	st, _, _ = h.do("GET", "/api/v1/sign/"+code+"?pin=4829", nil)
+	// Correct PIN header -> opens.
+	st, _, _ = h.doWithHeader("GET", "/api/v1/sign/"+code, nil, "X-Signing-Pin", "4829")
 	if st != 200 {
 		t.Fatalf("PIN-protected link failed with right PIN: %d", st)
 	}
@@ -481,7 +524,7 @@ func TestDynamoPINProtectionAndFailClosed(t *testing.T) {
 	if err := h.store.PutPackage(t.Context(), pkg); err != nil {
 		t.Fatal(err)
 	}
-	st, _, _ = h.do("GET", "/api/v1/sign/"+code+"?pin=4829", nil)
+	st, _, _ = h.doWithHeader("GET", "/api/v1/sign/"+code, nil, "X-Signing-Pin", "4829")
 	if st != 400 {
 		t.Fatalf("lost PINHash must fail closed, got %d", st)
 	}

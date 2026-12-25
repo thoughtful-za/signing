@@ -3,6 +3,7 @@ package templates
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/thoughtful-za/signing/internal/business"
@@ -32,6 +33,12 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 	}
 	if t.Kind == "" {
 		t.Kind = "html"
+	}
+	if strings.EqualFold(t.Kind, "pdf") || strings.TrimSpace(t.PDFKey) != "" {
+		return store.Template{}, fmt.Errorf("uploaded PDF templates cannot be sent yet; create an HTML template instead")
+	}
+	if err := pdf.ValidateTemplateHTML(t.Name, t.HeaderHTML, t.BodyHTML, t.FooterHTML); err != nil {
+		return store.Template{}, err
 	}
 	for i, title := range t.ViewableByTitles {
 		n, err := validate.Title(title)

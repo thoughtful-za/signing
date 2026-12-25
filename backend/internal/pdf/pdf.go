@@ -144,7 +144,7 @@ func RenderPackage(in PackageRenderInput) ([]byte, int, error) {
 	// Fail closed on unsupported document kinds before rendering.
 	for _, d := range in.Documents {
 		if strings.EqualFold(d.Kind, "pdf") || strings.TrimSpace(d.PDFKey) != "" {
-			return nil, 0, fmt.Errorf("uploaded PDF template %q cannot be rendered yet", d.Title)
+			return nil, 0, fmt.Errorf("uploaded PDF template %q cannot be sent yet; create an HTML template instead", d.Title)
 		}
 	}
 
@@ -669,13 +669,45 @@ func formatFooterText(raw string, pageNo int) string {
 	return s + "  |  " + pageLabel
 }
 
+var sastZone = time.FixedZone("SAST", 2*60*60)
+
+func formatSAST(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.In(sastZone).Format("2 January 2006, 15:04 SAST")
+}
+
+func formatSASTShort(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.In(sastZone).Format("2006-01-02 15:04 SAST")
+}
+
+func formatHumanDate(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	for _, layout := range []string{"2006-01-02", "2006/01/02", time.RFC3339} {
+		if parsed, err := time.Parse(layout, s); err == nil {
+			return parsed.Format("2 January 2006")
+		}
+	}
+	return s
+}
+
 func resolveFieldDisplayValue(f store.Field, values map[string]store.FieldValue, signingDate time.Time) string {
 	val := ""
 	if values != nil {
 		val = strings.TrimSpace(values[f.ID].Value)
 	}
-	if val == "" && f.Type == "date" && f.AutoFillSigningDate && !signingDate.IsZero() {
-		val = signingDate.UTC().Format("2006-01-02")
+	if f.Type == "date" {
+		if val == "" && f.AutoFillSigningDate && !signingDate.IsZero() {
+			return signingDate.In(sastZone).Format("2 January 2006")
+		}
+		return formatHumanDate(val)
 	}
 	if f.Type == "checkbox" {
 		switch strings.ToLower(val) {
@@ -803,7 +835,7 @@ func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedIm
 		doc.CellFormat(metaW, 4.0, "Initialled by: "+signer+" ("+formatMethod(m.Method)+")", "", 1, "L", false, 0, "")
 		if !m.AppliedAt.IsZero() {
 			doc.SetX(metaX)
-			doc.CellFormat(metaW, 4.0, "Applied (UTC): "+m.AppliedAt.UTC().Format("2006-01-02 15:04:05"), "", 1, "L", false, 0, "")
+			doc.CellFormat(metaW, 4.0, "Applied: "+formatSAST(m.AppliedAt), "", 1, "L", false, 0, "")
 		}
 	} else {
 		doc.SetXY(metaX, y+6.2)
@@ -812,7 +844,7 @@ func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedIm
 		doc.CellFormat(metaW, 4.2, "Method: "+formatMethod(m.Method), "", 1, "L", false, 0, "")
 		if !m.AppliedAt.IsZero() {
 			doc.SetX(metaX)
-			doc.CellFormat(metaW, 4.2, "Applied (UTC): "+m.AppliedAt.UTC().Format("2006-01-02 15:04:05"), "", 1, "L", false, 0, "")
+			doc.CellFormat(metaW, 4.2, "Applied: "+formatSAST(m.AppliedAt), "", 1, "L", false, 0, "")
 		}
 	}
 
@@ -884,7 +916,7 @@ func drawCompanyBoxInternal(doc *fpdf.Fpdf, heading, bizName string, comp Compan
 	doc.CellFormat(metaW, 4.0, fmt.Sprintf("Method: %s (Specimen v%d)", actionLabel, comp.SpecimenVersion), "", 1, "L", false, 0, "")
 	if !comp.SignedAt.IsZero() {
 		doc.SetX(metaX)
-		doc.CellFormat(metaW, 4.0, "Applied (UTC): "+comp.SignedAt.UTC().Format("2006-01-02 15:04:05"), "", 1, "L", false, 0, "")
+		doc.CellFormat(metaW, 4.0, "Applied: "+formatSAST(comp.SignedAt), "", 1, "L", false, 0, "")
 	}
 
 	doc.SetXY(pageMarginLeft, y+boxH+2.5)
@@ -982,15 +1014,81 @@ func placeImageFit(doc *fpdf.Fpdf, img decodedImage, x, y, maxW, maxH float64) {
 }
 
 func formatMethod(method string) string {
-	switch strings.ToLower(method) {
-	case "draw":
+	switch strings.ToLower(strings.TrimSpace(method)) {
+	case "draw", "drawn":
 		return "Drawn on screen"
-	case "upload":
+	case "upload", "uploaded":
 		return "Uploaded image"
 	case "typed":
-		return "Typed style"
+		return "Typed"
 	default:
 		return method
+	}
+}
+
+func formatAuditAction(action string) string {
+	switch strings.ToLower(strings.TrimSpace(action)) {
+	case "drafted":
+		return "Draft created"
+	case "sent":
+		return "Sent for signing"
+	case "viewed":
+		return "Opened signing link"
+	case "downloaded_sent_pdf":
+		return "Opened the PDF"
+	case "downloaded":
+		return "Downloaded PDF"
+	case "consented":
+		return "Agreed to sign electronically"
+	case "field_filled":
+		return "Filled in"
+	case "signed_box":
+		return "Signed"
+	case "signed_box_bulk":
+		return "Signed remaining boxes"
+	case "initialled_box":
+		return "Initialled"
+	case "initialled_box_bulk":
+		return "Initialled remaining boxes"
+	case "client_completed":
+		return "Client finished signing"
+	case "auto_signed":
+		return "Company auto-signed"
+	case "countersigned":
+		return "Company countersigned"
+	case "sealed":
+		return "Finished PDF created"
+	case "declined":
+		return "Declined"
+	case "deleted":
+		return "Moved to trash"
+	case "restored":
+		return "Restored from trash"
+	default:
+		s := strings.ReplaceAll(strings.TrimSpace(action), "_", " ")
+		if s == "" {
+			return ""
+		}
+		return strings.ToUpper(s[:1]) + s[1:]
+	}
+}
+
+func formatAuditState(state string) string {
+	switch strings.ToLower(strings.TrimSpace(state)) {
+	case "draft":
+		return "Draft"
+	case "sent":
+		return "Sent"
+	case "half_signed":
+		return "In progress"
+	case "pending_review":
+		return "Awaiting company"
+	case "signed":
+		return "Signed"
+	case "declined":
+		return "Declined"
+	default:
+		return state
 	}
 }
 
@@ -1017,7 +1115,7 @@ func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
 		{"Business", in.BusinessName},
 		{"Document", in.PackageName},
 		{"Package ID", in.PackageID},
-		{"Signed at (UTC)", in.SignedAt.UTC().Format(time.RFC3339)},
+		{"Signed at", formatSAST(in.SignedAt)},
 		{"Agreement pages", fmt.Sprintf("%d", in.PageCount)},
 		{"Audit events", fmt.Sprintf("%d", len(in.Events))},
 	}
@@ -1091,8 +1189,8 @@ func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
 	doc.CellFormat(contentWidthA4, 6, "Audit trail summary", "", 1, "L", false, 0, "")
 	doc.Ln(1)
 
-	cols := []float64{34, 30, 44, 24, 42}
-	headers := []string{"Timestamp (UTC)", "Action", "Actor", "State", "Detail"}
+	cols := []float64{36, 36, 40, 24, 38}
+	headers := []string{"Timestamp (SAST)", "Action", "Actor", "State", "Detail"}
 	headStyle := textStyle{bold: true, size: 8.2, r: 17, g: 32, b: 52}
 	cellStyle := textStyle{size: 8.0, r: 31, g: 42, b: 58}
 
@@ -1116,10 +1214,10 @@ func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
 			actor += " (" + e.Title + ")"
 		}
 		vals := []string{
-			e.CreatedAt.UTC().Format("2006-01-02 15:04:05"),
-			e.Action,
+			formatSASTShort(e.CreatedAt),
+			formatAuditAction(e.Action),
 			actor,
-			e.State,
+			formatAuditState(e.State),
 			e.Detail,
 		}
 		wrapped := make([][][]textRun, len(cols))

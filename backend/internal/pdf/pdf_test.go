@@ -565,3 +565,76 @@ func TestHeaderFooterTokensTableCellMarksAndSafeAlignment(t *testing.T) {
 		t.Fatal("fallback Signatures and initials section should not appear when all marks are in table cells")
 	}
 }
+
+func TestSASTTimesPlainAuditWordsMethodsAndHumanDates(t *testing.T) {
+	sigBytes := makePNGBytes(t, 120, 40, false)
+	// 2026-12-25 11:30 UTC == 2026-12-25 13:30 SAST
+	tUTC := time.Date(2026, 12, 25, 11, 30, 0, 0, time.UTC)
+
+	out, _, err := RenderPackage(PackageRenderInput{
+		Title:        "SAST & Audit Formatting",
+		BusinessName: "AM.CO.ZA (Pty) Ltd",
+		ClientName:   "Lerato Dlamini",
+		SigningDate:  tUTC,
+		Documents: []DocumentInput{
+			{
+				TemplateID: "t1",
+				Title:      "Agreement",
+				HeaderHTML: "<p>Date: {{signDate}}</p>",
+				BodyHTML:   "<p>Signed on {{signDate}} for start date {{startDate}}.</p><p>{{sigDraw}}</p><p>{{sigUpload}}</p><p>{{sigTyped}}</p>",
+				Fields: []store.Field{
+					{ID: "signDate", Type: "date", Label: "Signing Date", Party: "client", AutoFillSigningDate: true},
+					{ID: "startDate", Type: "date", Label: "Start Date", Party: "client"},
+					{ID: "sigDraw", Type: store.FieldSignature, Label: "Drawn Sig", Party: "client"},
+					{ID: "sigUpload", Type: store.FieldSignature, Label: "Uploaded Sig", Party: "client"},
+					{ID: "sigTyped", Type: store.FieldSignature, Label: "Typed Sig", Party: "client"},
+				},
+			},
+		},
+		Values: map[string]store.FieldValue{
+			"startDate": {Value: "2027-01-01"},
+		},
+		Marks: map[string]MarkAsset{
+			"sigDraw":   {FieldID: "sigDraw", Kind: "signature", Method: "drawn", ImageBytes: sigBytes, AppliedAt: tUTC, SignerName: "Lerato"},
+			"sigUpload": {FieldID: "sigUpload", Kind: "signature", Method: "upload", ImageBytes: sigBytes, AppliedAt: tUTC, SignerName: "Lerato"},
+			"sigTyped":  {FieldID: "sigTyped", Kind: "signature", Method: "typed", ImageBytes: sigBytes, AppliedAt: tUTC, SignerName: "Lerato"},
+		},
+		IncludeRecord: &LastPageInput{
+			BusinessName: "AM.CO.ZA (Pty) Ltd",
+			PackageName:  "SAST & Audit Formatting",
+			PackageID:    "pkg-sast",
+			PDFHash:      "abcdef0123456789",
+			SignedAt:     tUTC,
+			Events: []store.AuditEvent{
+				{Action: "sent", State: "sent", Name: "Eric Yin", CreatedAt: tUTC},
+				{Action: "downloaded_sent_pdf", State: "sent", Name: "Lerato", CreatedAt: tUTC},
+				{Action: "field_filled", State: "half_signed", Name: "Lerato", Detail: "startDate", CreatedAt: tUTC},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("RenderPackage: %v", err)
+	}
+	text := extractPDFText(t, out)
+	for _, want := range []string{
+		"25 December 2026",
+		"1 January 2027",
+		"13:30 SAST",
+		"Timestamp (SAST)",
+		"Drawn on screen",
+		"Uploaded image",
+		"Method: Typed",
+		"Sent for signing",
+		"Opened the PDF",
+		"Filled in",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("expected %q in PDF text; got:\n%s", want, text)
+		}
+	}
+	for _, forbid := range []string{"field_filled", "downloaded_sent_pdf", "(UTC)", "Typed style"} {
+		if strings.Contains(text, forbid) {
+			t.Errorf("did not expect raw string %q in PDF text", forbid)
+		}
+	}
+}
