@@ -1128,8 +1128,18 @@ func (s *Server) handlePatchMember(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.Title != "" {
-		self := u.ID == target.UserID
-		if err := s.Business.ChangeTitle(r.Context(), actor, target, in.Title, self); err != nil {
+		// Only an Admin may change a job title. For an API key this is the
+		// owner's own role in the business, not the role stored on the key.
+		ownerRole := actor.Role
+		if owner, err := s.Store.GetMember(r.Context(), r.PathValue("id"), u.ID); err == nil {
+			ownerRole = owner.Role
+		}
+		if ownerRole != store.RoleAdmin {
+			writeErr(w, 403, "only an Admin can change a job title")
+			return
+		}
+		// Permission was already checked above, so the service skips its own role check.
+		if err := s.Business.ChangeTitle(r.Context(), actor, target, in.Title, true); err != nil {
 			writeErr(w, 400, err.Error())
 			return
 		}

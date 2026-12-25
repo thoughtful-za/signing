@@ -233,16 +233,75 @@ func TestTitleEditPermissions(t *testing.T) {
 		t.Fatalf("login %d %v", status, body)
 	}
 	status, body, _ = h.do("PATCH", "/api/v1/businesses/"+biz+"/members/"+other, map[string]string{"title": "Office Lead"})
-	if status != 400 {
-		t.Fatalf("non-admin editing someone else should fail, got %d %v", status, body)
+	if status != 403 {
+		t.Fatalf("non-admin editing someone else should get 403, got %d %v", status, body)
 	}
 	m, _ = h.store.GetMember(context.Background(), biz, other)
 	if m.Title != "Sales Lead" {
 		t.Fatalf("other title changed to %q", m.Title)
 	}
-	// Report only: a non-admin can change their own title.
 	status, body, _ = h.do("PATCH", "/api/v1/businesses/"+biz+"/members/"+clerk, map[string]string{"title": "Managing Director"})
-	t.Logf("non-admin self title change: %d %v", status, body)
+	if status != 403 || body["error"] != "only an Admin can change a job title" {
+		t.Fatalf("non-admin changing own title should get a clear 403, got %d %v", status, body)
+	}
+	m, _ = h.store.GetMember(context.Background(), biz, clerk)
+	if m.Title != "HR Manager" {
+		t.Fatalf("clerk title changed to %q", m.Title)
+	}
+	// Other self changes stay as they are: nothing else is touched here.
+
+	h.cookie = adminCookies
+	for _, c := range csrfOnly(adminCookies) {
+		h.csrf = c.Value
+	}
+	// Joining route: check whether the invitee can pick a different title.
+	status, body, _ = h.do("POST", "/api/v1/businesses/"+biz+"/invites", map[string]string{"email": "nomsa@example.co.za", "name": "Nomsa Khumalo", "title": "Clerk Desk", "role": "Clerk"})
+	if status != 200 {
+		t.Fatalf("invite %d %v", status, body)
+	}
+	token := ""
+	for _, msg := range h.notify.Messages {
+		if msg.Subject == "Invitation to Signing.co.za" && msg.To == "nomsa@example.co.za" {
+			token = strings.TrimSpace(msg.Body[strings.LastIndex(msg.Body, "/invite/")+len("/invite/"):])
+		}
+	}
+	h.cookie = csrfOnly(h.cookie)
+	h.signup("Nomsa Khumalo", "nomsa@example.co.za", "082 555 0103")
+	h.verifyBoth("nomsa@example.co.za", "+27825550103")
+	status, body, _ = h.do("POST", "/api/v1/invites/"+token+"/accept", map[string]string{"title": "Managing Director"})
+	if status != 200 {
+		t.Fatalf("accept %d %v", status, body)
+	}
+	nomsa := h.memberID(biz, "nomsa@example.co.za")
+	m, _ = h.store.GetMember(context.Background(), biz, nomsa)
+	t.Logf("invitee joined with title %q (invited as Clerk Desk)", m.Title)
+	status, body, _ = h.do("PATCH", "/api/v1/businesses/"+biz+"/members/"+nomsa, map[string]string{"title": "Finance Director"})
+	if status != 403 {
+		t.Fatalf("joined clerk changing own title later should get 403, got %d %v", status, body)
+	}
+	h.cookie = adminCookies
+	for _, c := range csrfOnly(adminCookies) {
+		h.csrf = c.Value
+	}
+
+	me := h.memberID(biz, "thandi@example.co.za")
+	status, body, _ = h.do("PATCH", "/api/v1/businesses/"+biz+"/members/"+me, map[string]string{"title": "Managing Director"})
+	if status != 200 {
+		t.Fatalf("admin editing own title %d %v", status, body)
+	}
+	// An API key owned by the Admin can change titles even if the key's own role is Clerk.
+	status, body, _ = h.do("POST", "/api/v1/businesses/"+biz+"/apikeys", map[string]any{"name": "clerk key", "role": "Clerk"})
+	if status != 200 {
+		t.Fatalf("create key %d %v", status, body)
+	}
+	secret, _ := body["secret"].(string)
+	if secret == "" {
+		secret, _ = body["key"].(string)
+	}
+	st, kb := h.doKey("PATCH", "/api/v1/businesses/"+biz+"/members/"+clerk, secret, map[string]string{"title": "Office Lead"})
+	if st != 200 {
+		t.Fatalf("admin-owned key title change %d %v (secret omitted)", st, kb)
+	}
 	h.cookie = adminCookies
 	for _, c := range csrfOnly(adminCookies) {
 		h.csrf = c.Value
