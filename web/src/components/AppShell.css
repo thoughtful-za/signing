@@ -430,6 +430,32 @@ body {
   align-items: start;
 }
 
+/* Template settings: Hide settings sits at the top right of the panel heading.
+   When the panel is hidden, Show settings sits at the top right just above the document. */
+.sa-tpl-settings-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.sa-tpl-settings-head .sa-card-title {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.sa-tpl-settings-head .sa-btn {
+  flex: 0 0 auto;
+}
+
+.sa-tpl-show-settings {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 12px;
+}
+
 /* Buttons */
 .sa-btn {
   display: inline-flex;
