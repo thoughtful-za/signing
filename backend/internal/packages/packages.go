@@ -820,8 +820,17 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	if !actor.SpecimenEnabled || !u.TOTPEnabled {
 		return store.Package{}, fmt.Errorf("an enabled Specimen and 2FA are required to countersign")
 	}
+	if p.DeletedAt != nil {
+		return store.Package{}, fmt.Errorf("this package is in the Trash, so it cannot be signed for the company")
+	}
 	if p.Status != store.PkgPendingReview && p.Status != store.PkgHalfSigned {
 		return store.Package{}, fmt.Errorf("this package is not waiting for a company signature")
+	}
+	// half-signed is also set as soon as the client places a first mark, so it
+	// does not mean the client has finished. Only a recorded client completion
+	// allows the company signature.
+	if p.ClientCompletedAt == nil {
+		return store.Package{}, fmt.Errorf("the client has not finished signing yet")
 	}
 	snap, err := s.LoadSnapshot(ctx, p)
 	if err != nil {
@@ -867,6 +876,14 @@ func (s *Service) Decline(ctx context.Context, actor store.Member, pkgID, reason
 	p, err := s.Store.GetPackage(ctx, actor.BusinessID, pkgID)
 	if err != nil {
 		return err
+	}
+	if p.DeletedAt != nil {
+		return fmt.Errorf("this package is in the Trash")
+	}
+	switch p.Status {
+	case store.PkgSent, store.PkgHalfSigned, store.PkgPendingReview:
+	default:
+		return fmt.Errorf("only a package that has been sent and is not finished can be declined")
 	}
 	p.Status = store.PkgDeclined
 	p.DeclineReason = reason
@@ -1107,9 +1124,34 @@ func (s *Service) VisiblePackages(ctx context.Context, actor store.Member, inclu
 		if includeTrash {
 			check.DeletedAt = nil
 		}
-		if business.CanViewPackage(actor, check, tmpls) {
+		if business.CanViewPackage(actor, check, tmpls) || s.routedCompanySigner(ctx, actor, p) {
 			out = append(out, p)
 		}
 	}
 	return out, nil
+}
+
+// routedCompanySigner lets the company signer a package is routed to (by Title
+// or by member id, as frozen when it was sent) see it in their list, even when
+// their Specimen is switched off. Without this they could not find a package
+// that is waiting for them, or learn why they cannot sign it yet.
+func (s *Service) routedCompanySigner(ctx context.Context, actor store.Member, p store.Package) bool {
+	if p.SnapshotKey == "" || p.Status == store.PkgDraft {
+		return false
+	}
+	snap, err := s.LoadSnapshot(ctx, p)
+	if err != nil {
+		return false
+	}
+	for _, d := range snap.Documents {
+		for _, title := range d.SigningTitles {
+			if title == actor.Title {
+				return true
+			}
+		}
+		if d.CompanySignerID != "" && d.CompanySignerID == actor.UserID {
+			return true
+		}
+	}
+	return false
 }
