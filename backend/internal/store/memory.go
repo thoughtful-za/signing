@@ -31,6 +31,9 @@ type Memory struct {
 	versions  map[string][]SpecimenVersion
 
 	templates map[string]Template
+
+	tplPreviews   map[string]TemplatePreviewLink
+	tplPreviewTok map[string]TemplatePreviewLink
 	packages  map[string]Package
 	codeIndex map[string]string
 

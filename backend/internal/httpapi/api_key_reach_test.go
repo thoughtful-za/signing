@@ -195,6 +195,8 @@ func TestAPIKeyBlockedOnEveryOtherBusinessRoute(t *testing.T) {
 		{"GET", "/title-matcher"}, {"POST", "/title-matcher/resolve"}, {"GET", "/alerts"},
 		{"GET", "/templates"}, {"POST", "/templates"}, {"GET", "/templates/x"}, {"PUT", "/templates/x"},
 		{"POST", "/templates/x/archive"}, {"GET", "/templates/x/preview"},
+		{"GET", "/templates/x/preview-link"}, {"POST", "/templates/x/preview-link"},
+		{"POST", "/templates/x/preview-link/off"}, {"DELETE", "/templates/x/preview-link"},
 		{"GET", "/packages"}, {"POST", "/packages"}, {"GET", "/packages/x"}, {"POST", "/packages/x/send"},
 		{"POST", "/packages/x/countersign"}, {"POST", "/packages/x/decline"}, {"GET", "/packages/x/pdf"},
 		{"GET", "/packages/x/audit"}, {"POST", "/packages/x/delete"}, {"POST", "/packages/x/restore"},

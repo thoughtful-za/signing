@@ -138,6 +138,10 @@ func (s *Server) routes() {
 	m.HandleFunc("PUT /v1/businesses/{id}/templates/{tid}", s.handleSaveTemplate)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/archive", s.handleArchiveTemplate)
 	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/preview", s.handlePreviewTemplate)
+	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/preview-link", s.handleGetTemplatePreviewLink)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/preview-link", s.handleCreateTemplatePreviewLink)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/preview-link/off", s.handleTurnOffTemplatePreviewLink)
+	m.HandleFunc("DELETE /v1/businesses/{id}/templates/{tid}/preview-link", s.handleTurnOffTemplatePreviewLink)
 
 	m.HandleFunc("GET /v1/businesses/{id}/packages", s.handleListPackages)
 	m.HandleFunc("POST /v1/businesses/{id}/packages", s.handleDraftPackage)
@@ -159,6 +163,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/sign/{code}/marks/all", s.handlePublicMarkAll)
 	m.HandleFunc("POST /v1/sign/{code}/complete", s.handlePublicComplete)
 	m.HandleFunc("GET /v1/sign/{code}/preview", s.handleOGPreview)
+	m.HandleFunc("GET /v1/template-previews/{token}", s.handlePublicTemplatePreview)
 
 	m.HandleFunc("GET /v1/businesses/{id}/apikeys", s.handleListKeys)
 	m.HandleFunc("POST /v1/businesses/{id}/apikeys", s.handleCreateKey)

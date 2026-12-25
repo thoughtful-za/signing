@@ -373,3 +373,17 @@ type Blob struct {
 	ContentType string
 	Bytes       []byte
 }
+
+// TemplatePreviewLink is the share-for-preview link of one template.
+// Token is the secret in the public link. Only its SHA-256 is used as the
+// lookup key, so a database read by token cannot be done from the key alone.
+type TemplatePreviewLink struct {
+	BusinessID string    `json:"businessId"`
+	TemplateID string    `json:"templateId"`
+	Token      string    `json:"token"`
+	TokenHash  string    `json:"tokenHash"`
+	Active     bool      `json:"active"`
+	CreatedBy  string    `json:"createdBy"`
+	CreatedAt  time.Time `json:"createdAt"`
+	UpdatedAt  time.Time `json:"updatedAt"`
+}

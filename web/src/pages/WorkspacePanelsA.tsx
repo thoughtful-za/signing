@@ -4,6 +4,7 @@ import { asList, normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState, StatusBadge } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
 import { FIELD_TYPES, Pack, Template } from "../types";
+import { TemplateSharePreview } from "./TemplateSharePreview";
 
 function packBadgeTone(status: string): "signed" | "pending" | "expired" | "draft" {
   const s = (status || "").toLowerCase();
@@ -447,6 +448,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
             ))}
           </div>
         )}
+        <TemplateSharePreview businessId={businessId} templates={templates} current={current} />
       </section>
 
       <div className={panel ? "sa-grid-main-aside" : ""}>

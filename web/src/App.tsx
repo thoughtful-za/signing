@@ -12,6 +12,7 @@ import { InviteAcceptPage } from "./pages/InviteAcceptPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SecurityPage } from "./pages/SecurityPage";
 import { SignPage } from "./pages/SignPage";
+import { TemplatePreviewPage } from "./pages/TemplatePreviewPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 import { Business, User } from "./types";
@@ -146,6 +147,15 @@ export default function App() {
     return (
       <Routes>
         <Route path="/s/:code" element={<SignPage />} />
+      </Routes>
+    );
+  }
+
+  // Shared template preview: public, no sign-in, so it does not wait for the sign-in check.
+  if (location.pathname.startsWith("/p/")) {
+    return (
+      <Routes>
+        <Route path="/p/:token" element={<TemplatePreviewPage />} />
       </Routes>
     );
   }

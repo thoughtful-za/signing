@@ -14,7 +14,7 @@ import (
 // The account's CloudFront Functions quota is full (100/100), so no viewer-request
 // rewrite can be attached, and distribution-wide CustomErrorResponses would turn
 // /api/* 403/404 JSON (e.g. CSRF 403) into HTML. Instead, CloudFront routes only the
-// SPA path patterns (/login, /signup, /verify, /app, /app/*, /auth/*, /invite/*, /s/*)
+// SPA path patterns (/login, /signup, /verify, /app, /app/*, /auth/*, /invite/*, /s/*, /p/*)
 // to the signing-api origin, and this wrapper answers GET/HEAD requests for those
 // routes with the CURRENT index.html fetched from the site root (served by S3),
 // so the shell always matches the latest web deploy. Every other request is passed
@@ -38,7 +38,7 @@ func isSPAShellPath(p string) bool {
 	case "/login", "/signup", "/verify", "/app":
 		return true
 	}
-	for _, prefix := range []string{"/app/", "/auth/", "/invite/", "/s/"} {
+	for _, prefix := range []string{"/app/", "/auth/", "/invite/", "/s/", "/p/"} {
 		if strings.HasPrefix(p, prefix) && len(p) > len(prefix) {
 			return true
 		}
@@ -101,6 +101,11 @@ func withSPAFallback(next http.Handler) http.Handler {
 			h.Set("X-Content-Type-Options", "nosniff")
 			h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 			h.Set("X-Frame-Options", "SAMEORIGIN")
+			if isPreviewShellPath(r.URL.Path) {
+				// Shared template previews are private links: keep them out of search results.
+				h.Set("X-Robots-Tag", "noindex, nofollow")
+				h.Set("Cache-Control", "no-store")
+			}
 			w.WriteHeader(http.StatusOK)
 			if r.Method == http.MethodGet {
 				_, _ = w.Write(body)
@@ -109,4 +114,8 @@ func withSPAFallback(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func isPreviewShellPath(p string) bool {
+	return strings.HasPrefix(p, "/p/") && len(strings.TrimSuffix(p, "/")) > len("/p/")
 }
