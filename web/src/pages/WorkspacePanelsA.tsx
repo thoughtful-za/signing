@@ -13,6 +13,25 @@ function packBadgeTone(status: string): "signed" | "pending" | "expired" | "draf
   return "draft";
 }
 
+
+function inheritedExpiry(templates: Template[], picked: string[], businessExpiry: number): number {
+  let min = 0;
+  for (const t of templates) {
+    if (!picked.includes(t.id)) continue;
+    if (t.expiryDays > 0 && (min === 0 || t.expiryDays < min)) min = t.expiryDays;
+  }
+  if (min > 0) return min;
+  return businessExpiry || 30;
+}
+
+function packageExpiryHint(templates: Template[], picked: string[], businessExpiry: number): string {
+  const days = inheritedExpiry(templates, picked, businessExpiry);
+  const unit = days === 1 ? "day" : "days";
+  const chosen = templates.some((t) => picked.includes(t.id) && t.expiryDays > 0);
+  if (chosen) return `This package uses the template setting (${days} ${unit}).`;
+  return `This package uses the business setting (${days} ${unit}).`;
+}
+
 export function PackagesPanel({
   businessId,
   onGoTemplates,
@@ -32,6 +51,8 @@ export function PackagesPanel({
   const [lastLink, setLastLink] = useState("");
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const [businessExpiry, setBusinessExpiry] = useState(0);
+  const [packageExpiry, setPackageExpiry] = useState(0);
 
   async function reload() {
     setError("");
@@ -48,6 +69,9 @@ export function PackagesPanel({
     reload()
       .catch((e) => setError((e as Error).message || "Could not load packages."))
       .finally(() => setLoading(false));
+    api<{ business: { defaultExpiryDays: number } }>(`/api/v1/businesses/${businessId}`)
+      .then((r) => setBusinessExpiry(r.business.defaultExpiryDays || 30))
+      .catch(() => setBusinessExpiry(0));
   }, [businessId]);
 
   async function copyUrl(url: string) {
@@ -80,12 +104,18 @@ export function PackagesPanel({
         `/api/v1/businesses/${businessId}/packages`,
         {
           method: "POST",
-          body: JSON.stringify({ name: name.trim(), templateIds: picked, fields: {} }),
+          body: JSON.stringify({
+            name: name.trim(),
+            templateIds: picked,
+            fields: {},
+            ...(packageExpiry > 0 ? { expiryDays: packageExpiry } : {}),
+          }),
         },
       );
       setWarning(res.autoSign?.warning || "");
       setName("");
       setPicked([]);
+      setPackageExpiry(0);
       await reload();
     } catch (err) {
       setError((err as Error).message || "Could not draft this package.");
@@ -186,12 +216,53 @@ export function PackagesPanel({
                   <span className="sa-checkbox-text">
                     {t.name}
                     <span className="sa-checkbox-sub">
-                      Expires in {t.expiryDays} days · {t.fields?.length || 0} fields
+                      {t.expiryDays > 0
+                        ? `Signing links expire after ${t.expiryDays} ${t.expiryDays === 1 ? "day" : "days"}`
+                        : `Uses the business setting${businessExpiry ? ` (${businessExpiry} ${businessExpiry === 1 ? "day" : "days"})` : ""}`}
+                      {" · "}
+                      {t.fields?.length || 0} fields
                     </span>
                   </span>
                 </label>
               ))}
             </fieldset>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="pkg-exp">
+                Signing links expire after
+              </label>
+              <span className="sa-hint" id="pkg-exp-help">
+                {packageExpiry > 0
+                  ? "This package uses its own number for its new signing link. Choose 1 to 90 days."
+                  : packageExpiryHint(templates, picked, businessExpiry)}
+              </span>
+              <label className="sa-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={packageExpiry === 0}
+                  onChange={(e) => setPackageExpiry(e.target.checked ? 0 : inheritedExpiry(templates, picked, businessExpiry))}
+                />
+                <span className="sa-checkbox-text">Use the template or business setting</span>
+              </label>
+              {packageExpiry > 0 && (
+                <div className="sa-row" style={{ alignItems: "center", gap: 8 }}>
+                  <input
+                    id="pkg-exp"
+                    className="sa-input"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={90}
+                    step={1}
+                    aria-describedby="pkg-exp-help"
+                    value={packageExpiry}
+                    onChange={(e) => setPackageExpiry(e.target.value === "" ? 0 : Number(e.target.value))}
+                    style={{ width: 96 }}
+                  />
+                  <span>days</span>
+                </div>
+              )}
+            </div>
 
             <button
               className="sa-btn sa-btn-primary"
@@ -322,7 +393,7 @@ function defaultTemplate(): Template {
     viewableByTitles: ["Administrator"],
     signingTitles: ["Administrator"],
     autoSign: true,
-    expiryDays: 30,
+    expiryDays: 0,
     requireInitialsEveryPage: true,
     initialsCorner: "bottom-right",
     excludeFinalSignaturePage: true,
@@ -334,6 +405,7 @@ function defaultTemplate(): Template {
 }
 
 export function TemplatesPanel({ businessId }: { businessId: string }) {
+  const [businessExpiry, setBusinessExpiry] = useState(0);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [current, setCurrent] = useState<Template>(defaultTemplate);
   const [panel, setPanel] = useState(true);
@@ -348,6 +420,9 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
 
   useEffect(() => {
     loadTemplates().catch((e) => setError((e as Error).message || "Could not load templates."));
+    api<{ business: { defaultExpiryDays: number } }>(`/api/v1/businesses/${businessId}`)
+      .then((r) => setBusinessExpiry(r.business.defaultExpiryDays || 30))
+      .catch(() => setBusinessExpiry(0));
   }, [businessId]);
 
   async function save() {
@@ -609,18 +684,49 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
 
             <div className="sa-field">
               <label className="sa-label" htmlFor="exp">
-                Signing-link expiry (days)
+                Signing links expire after
               </label>
-              <span className="sa-hint">Between 1 and 90 days. Can only shorten the business default.</span>
-              <input
-                id="exp"
-                className="sa-input"
-                type="number"
-                min={1}
-                max={90}
-                value={current.expiryDays}
-                onChange={(e) => setCurrent({ ...current, expiryDays: Number(e.target.value) })}
-              />
+              <span className="sa-hint" id="exp-help">
+                {current.expiryDays > 0
+                  ? "This template uses its own number for new signing links. Choose 1 to 90 days."
+                  : `This template uses the business setting${businessExpiry ? ` (${businessExpiry} ${businessExpiry === 1 ? "day" : "days"})` : ""}.`}
+              </span>
+              <label className="sa-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={!current.expiryDays}
+                  onChange={(e) =>
+                    setCurrent({
+                      ...current,
+                      expiryDays: e.target.checked ? 0 : businessExpiry || 30,
+                    })
+                  }
+                />
+                <span className="sa-checkbox-text">
+                  Use the business setting
+                  {businessExpiry ? ` (${businessExpiry} ${businessExpiry === 1 ? "day" : "days"})` : ""}
+                </span>
+              </label>
+              {current.expiryDays > 0 && (
+                <div className="sa-row" style={{ alignItems: "center", gap: 8 }}>
+                  <input
+                    id="exp"
+                    className="sa-input"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={90}
+                    step={1}
+                    aria-describedby="exp-help"
+                    value={current.expiryDays}
+                    onChange={(e) =>
+                      setCurrent({ ...current, expiryDays: e.target.value === "" ? 0 : Number(e.target.value) })
+                    }
+                    style={{ width: 96 }}
+                  />
+                  <span>days</span>
+                </div>
+              )}
             </div>
 
             <h3 className="sa-card-title" style={{ fontSize: 15, marginTop: 18 }}>

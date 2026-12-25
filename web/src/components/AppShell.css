@@ -391,7 +391,7 @@ body {
 
 .sa-grid-2 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -1414,6 +1414,7 @@ dialog.sa-key-dialog::backdrop {
 }
 .sp-chip-inline {
   margin-left: 6px;
+  margin-right: 2px;
 }
 /* The slot is always present so both pads start at the same height. */
 .sp-current-slot {
@@ -1695,4 +1696,71 @@ dialog.sa-key-dialog::backdrop {
 
 .sa-team-table .sa-btn {
   white-space: nowrap;
+}
+
+/* Dashboard business card counts. Hints open on click, tap or keyboard. */
+.sa-count-hint {
+  display: inline;
+}
+.sa-count-hint-btn {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.sa-count-hint-btn:focus-visible {
+  outline: 2px solid var(--signing-seal-green, #017d47);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sa-count-hint-text {
+  display: inline-block;
+  margin-left: 6px;
+  margin-right: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--signing-border);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.sa-biz-counts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+.sa-biz-count {
+  white-space: nowrap;
+}
+.sa-biz-count-sep {
+  margin-left: 0;
+}
+p.sa-count-hint-text {
+  margin: 6px 0 0;
+}
+ul.sa-biz-counts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 2px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+ul.sa-biz-counts .sa-biz-count::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--signing-seal-green, #017d47);
+  vertical-align: middle;
 }

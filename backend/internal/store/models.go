@@ -265,6 +265,9 @@ type Package struct {
 	Status             string                `json:"status"`
 	ShortCode          string                `json:"shortCode"`
 	ExpiryDays         int                   `json:"expiryDays"`
+	// ExpiryOverride is the number chosen for this package alone. 0 means the
+	// package uses its template or the business setting when the link is made.
+	ExpiryOverride     int                   `json:"expiryOverride,omitempty"`
 	ExpiresAt          time.Time             `json:"expiresAt"`
 	AutoSign           bool                  `json:"autoSign"`
 	AutoSignWarning    string                `json:"autoSignWarning,omitempty"`

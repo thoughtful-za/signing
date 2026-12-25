@@ -24,6 +24,11 @@ type Store interface {
 	GetSessionByRefreshHash(ctx context.Context, hash string) (Session, error)
 	GetSessionByPrevRefreshHash(ctx context.Context, hash string) (Session, error)
 	ListSessionsByUser(ctx context.Context, userID string) ([]Session, error)
+	ListUserSessionsAll(ctx context.Context, userID string) ([]Session, error)
+	TouchUserSeen(ctx context.Context, userID string, at time.Time) error
+	GetUserSeen(ctx context.Context, userID string) (time.Time, error)
+	TouchAPIKeyUsed(ctx context.Context, businessID, keyID string, at time.Time) error
+	ListAPIKeyUses(ctx context.Context, businessID string) (map[string]time.Time, error)
 	RevokeSessionFamily(ctx context.Context, familyID string) error
 	// CompareAndSwapSession writes next only if the stored session record is
 	// still exactly prev. It returns false (and no error) when another write,

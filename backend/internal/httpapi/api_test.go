@@ -481,8 +481,11 @@ func TestAutoSignExpiryVisibilityAuditDeleteAPI(t *testing.T) {
 	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages", map[string]any{
 		"name": "Too long", "templateIds": []string{tmplID}, "expiryDays": 40,
 	})
-	if status != 400 {
-		t.Fatalf("package cannot lengthen expiry: %v", body)
+	if status != 200 {
+		t.Fatalf("package expiry override: %v", body)
+	}
+	if got := body["package"].(map[string]any)["expiryDays"].(float64); got != 40 {
+		t.Fatalf("package override should be used, got %v", got)
 	}
 
 	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages/"+pkgID+"/send", map[string]any{})

@@ -37,6 +37,8 @@ type Memory struct {
 	audit map[string][]AuditEvent
 
 	apiKeys     map[string]APIKey
+	userSeen    map[string]time.Time
+	keyUsed     map[string]time.Time
 	apiHash     map[string]string
 	webhooks    map[string]Webhook
 	alerts      map[string][]TitleAlert

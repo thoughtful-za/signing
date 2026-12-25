@@ -2,13 +2,83 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { EmptyState, GuideBanner, StatusBadge } from "../components/AppUI";
-import { Business, Pack, Template, User } from "../types";
+import { Business, User } from "../types";
 
 type BizSummary = {
-  templates: number;
-  sentPackages: number;
-  totalPackages: number;
+  activeMembers?: number;
+  templates?: number;
+  documentsSigned?: number;
+  sentPackages?: number;
+  activeApiKeys?: number;
 };
+
+function isCount(n: number | undefined): n is number {
+  return typeof n === "number" && Number.isFinite(n);
+}
+
+function SummaryLine({ stats, loaded, bizId }: { stats: BizSummary | undefined; loaded: boolean; bizId: string }) {
+  const [hint, setHint] = useState<"" | "members" | "keys">("");
+  if (!loaded) return <p className="sa-card-sub" style={{ marginBottom: 0 }}>Loading workspace summary…</p>;
+  if (!stats) return null;
+  const items: { key: string; text: string; hint?: string; which?: "members" | "keys" }[] = [];
+  if (isCount(stats.activeMembers)) {
+    items.push({
+      key: "members",
+      text: `${stats.activeMembers} ${stats.activeMembers === 1 ? "active team member" : "active team members"}`,
+      hint: "Signed in during the past 30 days",
+      which: "members",
+    });
+  }
+  if (isCount(stats.templates)) {
+    items.push({ key: "templates", text: `${stats.templates} ${stats.templates === 1 ? "template" : "templates"}` });
+  }
+  if (isCount(stats.documentsSigned)) {
+    items.push({
+      key: "signed",
+      text: `${stats.documentsSigned} ${stats.documentsSigned === 1 ? "document signed" : "documents signed"}`,
+    });
+  }
+  if (isCount(stats.activeApiKeys)) {
+    items.push({
+      key: "keys",
+      text: `${stats.activeApiKeys} ${stats.activeApiKeys === 1 ? "active API key" : "active API keys"}`,
+      hint: "Used in the past 7 days",
+      which: "keys",
+    });
+  }
+  const open = items.find((it) => it.which && it.which === hint);
+  return (
+    <>
+      <ul className="sa-card-sub sa-biz-counts" style={{ marginBottom: 0 }}>
+        {items.map((it) => (
+          <li className="sa-biz-count" key={it.key}>
+            {it.which ? (
+              <button
+                type="button"
+                className="sa-count-hint-btn"
+                aria-expanded={hint === it.which}
+                aria-controls={`${bizId}-${it.which}-hint`}
+                onClick={() => setHint(hint === it.which ? "" : it.which!)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setHint("");
+                }}
+              >
+                {it.text}
+              </button>
+            ) : (
+              <span>{it.text}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {open && (
+        <p id={`${bizId}-${open.which}-hint`} className="sa-count-hint-text" role="note">
+          {open.text}: {open.hint}
+        </p>
+      )}
+    </>
+  );
+}
 
 export function DashboardPage({
   user,
@@ -27,6 +97,12 @@ export function DashboardPage({
   const [statsLoaded, setStatsLoaded] = useState(false);
 
   useEffect(() => {
+    onReloadBusinesses();
+    // Reload once when the dashboard opens, so a setting saved in a workspace is shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     if (businessesLoading) return;
     if (businesses.length === 0) {
@@ -38,16 +114,10 @@ export function DashboardPage({
     Promise.all(
       businesses.map(async (b) => {
         try {
-          const [tRes, pRes] = await Promise.all([
-            api<{ templates: Template[] }>(`/api/v1/businesses/${b.id}/templates`),
-            api<{ packages: Pack[] }>(`/api/v1/businesses/${b.id}/packages`),
-          ]);
-          const templates = (tRes.templates || []).length;
-          const packs = pRes.packages || [];
-          const sentPackages = packs.filter((p) => p.status !== "draft").length;
-          return [b.id, { templates, sentPackages, totalPackages: packs.length }] as const;
+          const summary = await api<BizSummary>(`/api/v1/businesses/${b.id}/summary`);
+          return [b.id, summary] as const;
         } catch {
-          return [b.id, { templates: 0, sentPackages: 0, totalPackages: 0 }] as const;
+          return [b.id, {}] as const;
         }
       }),
     ).then((entries) => {
@@ -66,8 +136,8 @@ export function DashboardPage({
 
   const firstName = (user.fullName || "").trim().split(/\s+/)[0] || "there";
   const firstBiz = businesses[0] || null;
-  const totalTemplates = Object.values(summaries).reduce((acc, s) => acc + s.templates, 0);
-  const totalSent = Object.values(summaries).reduce((acc, s) => acc + s.sentPackages, 0);
+  const totalTemplates = Object.values(summaries).reduce((acc, s) => acc + (s.templates || 0), 0);
+  const totalSent = Object.values(summaries).reduce((acc, s) => acc + (s.sentPackages || 0), 0);
 
   const contactDone = Boolean(user.emailVerified && user.phoneVerified);
   const totpDone = Boolean(user.totpEnabled);
@@ -220,15 +290,9 @@ export function DashboardPage({
                         <h3 className="sa-card-title" style={{ marginBottom: 0 }}>
                           {b.name}
                         </h3>
-                        <StatusBadge tone={b.require2faAll ? "signed" : "info"}>
-                          {b.require2faAll ? "2FA for all" : `${b.defaultExpiryDays}d expiry`}
-                        </StatusBadge>
+                        {b.require2faAll && <StatusBadge tone="signed">2FA for all</StatusBadge>}
                       </div>
-                      <p className="sa-card-sub" style={{ marginBottom: 0 }}>
-                        {statsLoaded && stats
-                          ? `${stats.templates} template${stats.templates === 1 ? "" : "s"} · ${stats.totalPackages} package${stats.totalPackages === 1 ? "" : "s"}`
-                          : "Loading workspace summary…"}
-                      </p>
+                      <SummaryLine stats={stats} loaded={statsLoaded} bizId={b.id} />
                     </div>
                     <div className="sa-row">
                       <Link className="sa-btn sa-btn-primary sa-btn-sm" to={`/app/b/${b.id}`}>

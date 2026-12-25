@@ -46,6 +46,7 @@ func (s *Server) sessionUserWithSession(w http.ResponseWriter, r *http.Request) 
 		writeErrCode(w, 403, "2fa_pending", "enter your authenticator code")
 		return store.User{}, store.Session{}, false
 	}
+	markSeen(r, u.ID)
 	return u, sess, true
 }
 

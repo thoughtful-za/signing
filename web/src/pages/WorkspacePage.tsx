@@ -93,9 +93,7 @@ export function WorkspacePage() {
         badge={
           <div className="sa-row">
             <StatusBadge tone="info">{member.role}</StatusBadge>
-            <StatusBadge tone={business.require2faAll ? "signed" : "draft"}>
-              {business.require2faAll ? "2FA required for all" : `Default expiry: ${business.defaultExpiryDays} days`}
-            </StatusBadge>
+            {business.require2faAll && <StatusBadge tone="signed">2FA required for all</StatusBadge>}
           </div>
         }
       />
@@ -124,7 +122,7 @@ export function WorkspacePage() {
         {tab === "team" && <TeamPanel businessId={id} actorRole={member.role} />}
         {tab === "specimen" && <SpecimenPanel businessId={id} />}
         {tab === "matcher" && <MatcherPanel businessId={id} onGoTemplates={() => selectTab("templates")} />}
-        {tab === "settings" && <SettingsPanel business={business} />}
+        {tab === "settings" && <SettingsPanel business={business} onSaved={setBusiness} />}
         {tab === "keys" && <KeysPanel businessId={id} />}
         {tab === "trash" && <TrashPanel businessId={id} />}
         </PageErrorBoundary>
