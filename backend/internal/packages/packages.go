@@ -221,10 +221,11 @@ func snapshotFromTemplates(tmpls []store.Template, prefilled map[string]store.Fi
 		pf[k] = v
 	}
 	return store.PackageSnapshot{
-		Documents:       docs,
-		PrefilledFields: pf,
-		SentAt:          now,
-		RendererVersion: pdf.CellBlocksRendererVersion,
+		Documents:            docs,
+		PrefilledFields:      pf,
+		SentAt:               now,
+		RendererVersion:      pdf.CellBlocksRendererVersion,
+		SeparateDocumentPDFs: len(tmpls) >= 2,
 	}
 }
 
@@ -332,10 +333,40 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	if err := s.Store.PutBlob(ctx, store.Blob{Key: key, ContentType: "application/pdf", Bytes: pdfBytes}); err != nil {
 		return store.Package{}, err
 	}
+	var docPDFs []store.DocumentPDF
+	if snap.SeparateDocumentPDFs {
+		docPDFs = make([]store.DocumentPDF, len(snap.Documents))
+		for i, d := range snap.Documents {
+			docBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
+				Title:                d.Name,
+				BusinessName:         biz.Name,
+				ClientName:           p.ClientName,
+				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				Values:               snap.PrefilledFields,
+				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+			})
+			if err != nil {
+				return store.Package{}, err
+			}
+			docKey := fmt.Sprintf("packages/%s/%s/frozen-doc-%d-%s.pdf", p.BusinessID, p.ID, i+1, attempt)
+			if err := s.Store.PutBlob(ctx, store.Blob{Key: docKey, ContentType: "application/pdf", Bytes: docBytes}); err != nil {
+				return store.Package{}, err
+			}
+			docSum := signing.Digest(docBytes)
+			docPDFs[i] = store.DocumentPDF{
+				Index:      i,
+				TemplateID: d.TemplateID,
+				Name:       d.Name,
+				PDFKey:     docKey,
+				PDFHash:    fmt.Sprintf("%x", docSum[:]),
+			}
+		}
+	}
 	sum := signing.Digest(pdfBytes)
 	p.SnapshotKey = snapKey
 	p.PDFKey = key
 	p.PDFHash = fmt.Sprintf("%x", sum[:])
+	p.DocumentPDFs = docPDFs
 	p.ShortCode = code
 	p.Status = store.PkgSent
 	var sendDays []int
@@ -1311,7 +1342,99 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		return store.Package{}, fmt.Errorf("cannot seal package: %w", err)
 	}
 
+	// Each sealing attempt writes to its own unique blob keys so concurrent
+	// submissions or retries after a mid-way storage failure can never
+	// overwrite a winning attempt's files.
+	attempt, err := crypto.RandomHex(6)
+	if err != nil {
+		return store.Package{}, err
+	}
+
 	now := time.Now().UTC()
+	splitDocs := snap.SeparateDocumentPDFs && len(p.DocumentPDFs) == len(snap.Documents) && len(snap.Documents) >= 2
+	var updatedDocPDFs []store.DocumentPDF
+	type pendingBlob struct {
+		key   string
+		bytes []byte
+	}
+	var blobsToWrite []pendingBlob
+
+	if splitDocs {
+		updatedDocPDFs = make([]store.DocumentPDF, len(p.DocumentPDFs))
+		copy(updatedDocPDFs, p.DocumentPDFs)
+		// Verify every agreement's sent PDF before sealing any of them.
+		for i, dp := range updatedDocPDFs {
+			if dp.PDFKey == "" {
+				return store.Package{}, fmt.Errorf("cannot seal package: sent agreement %d PDF is missing", i+1)
+			}
+			dSrc, err := s.Store.GetBlob(ctx, dp.PDFKey)
+			if err != nil {
+				return store.Package{}, fmt.Errorf("cannot seal package: sent agreement %d PDF is missing: %w", i+1, err)
+			}
+			if dp.PDFHash != "" {
+				actual := fmt.Sprintf("%x", signing.Digest(dSrc.Bytes))
+				if actual != dp.PDFHash {
+					return store.Package{}, fmt.Errorf("cannot seal package: sent agreement %d PDF hash mismatch", i+1)
+				}
+			}
+		}
+		allFieldLabels := map[string]string{}
+		for _, sd := range snap.Documents {
+			for _, f := range sd.Fields {
+				if lbl := strings.TrimSpace(f.Label); lbl != "" {
+					allFieldLabels[f.ID] = lbl
+				}
+			}
+		}
+		for i, d := range snap.Documents {
+			var docComp *pdf.CompanySignAsset
+			if docHasCompanySign(d) {
+				docComp = compAsset
+			}
+			docSigners := buildSignerSummaries(p, docComp)
+			docSignedPDF, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
+				Title:                d.Name,
+				BusinessName:         biz.Name,
+				ClientName:           clientName(p),
+				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				Values:               p.Fields,
+				Marks:                markAssets,
+				PageInitials:         pageInitials,
+				CompanySign:          docComp,
+				SigningDate:          now,
+				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+				IncludeRecord: &pdf.LastPageInput{
+					BusinessName:   biz.Name,
+					AgreementName:  d.Name,
+					AgreementNum:   i + 1,
+					AgreementTotal: len(snap.Documents),
+					PackageName:    p.Name,
+					PackageID:      p.ID,
+					PDFHash:        updatedDocPDFs[i].PDFHash,
+					Signers:        docSigners,
+					Events:         events,
+					SignedAt:       now,
+					CompanySign:    docComp,
+					FieldLabels:    allFieldLabels,
+				},
+			})
+			if err != nil {
+				return store.Package{}, fmt.Errorf("cannot seal agreement %d: %w", i+1, err)
+			}
+			dDigest := signing.Digest(docSignedPDF)
+			dSig, err := s.Signer.SignHash(ctx, dDigest)
+			if err != nil {
+				return store.Package{}, err
+			}
+			dSealed := pdf.AttachSignatureMarker(docSignedPDF, dSig)
+			dSealedHash := signing.Digest(dSealed)
+			dKey := fmt.Sprintf("packages/%s/%s/signed-doc-%d-%s.pdf", p.BusinessID, p.ID, i+1, attempt)
+			blobsToWrite = append(blobsToWrite, pendingBlob{key: dKey, bytes: dSealed})
+			updatedDocPDFs[i].SignedPDFKey = dKey
+			updatedDocPDFs[i].SignedHash = fmt.Sprintf("%x", dSealedHash[:])
+		}
+	}
+
 	signedPDF, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
 		Title:        p.Name,
 		BusinessName: biz.Name,
@@ -1344,12 +1467,18 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		return store.Package{}, err
 	}
 	sealed := pdf.AttachSignatureMarker(signedPDF, sig)
-	key := fmt.Sprintf("packages/%s/%s/signed.pdf", p.BusinessID, p.ID)
-	if err := s.Store.PutBlob(ctx, store.Blob{Key: key, ContentType: "application/pdf", Bytes: sealed}); err != nil {
-		return store.Package{}, err
+	key := fmt.Sprintf("packages/%s/%s/signed-%s.pdf", p.BusinessID, p.ID, attempt)
+	blobsToWrite = append(blobsToWrite, pendingBlob{key: key, bytes: sealed})
+
+	// All-or-nothing: every PDF must be stored before the package is marked signed.
+	for _, b := range blobsToWrite {
+		if err := s.Store.PutBlob(ctx, store.Blob{Key: b.key, ContentType: "application/pdf", Bytes: b.bytes}); err != nil {
+			return store.Package{}, err
+		}
 	}
 	// Save the signed result only if the package was not declined (or signed)
-	// while the PDF was being built, so a decline is never overwritten.
+	// while the PDFs were being built, so a decline is never overwritten and
+	// concurrent seals cannot leave conflicting copies.
 	alreadySigned := false
 	p, err = s.updatePackage(ctx, p.BusinessID, p.ID, func(cur *store.Package) (bool, error) {
 		alreadySigned = false
@@ -1361,6 +1490,11 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 			return false, nil
 		}
 		cur.SignedPDFKey = key
+		if splitDocs {
+			cp := make([]store.DocumentPDF, len(updatedDocPDFs))
+			copy(cp, updatedDocPDFs)
+			cur.DocumentPDFs = cp
+		}
 		cur.Status = store.PkgSigned
 		cur.UpdatedAt = now
 		return true, nil
