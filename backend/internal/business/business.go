@@ -238,13 +238,10 @@ func (s *Service) AcceptInvite(ctx context.Context, u store.User, raw, title str
 	if !u.PhoneVerified {
 		return store.Member{}, fmt.Errorf("verify your WhatsApp number before joining")
 	}
-	if title == "" {
-		title = inv.Title
-	}
-	title, err = validate.Title(title)
-	if err != nil {
-		return store.Member{}, err
-	}
+	// Job titles are set by an Admin only. The title sent by the invitee is
+	// ignored, and the title the Admin put on the invitation is kept. When the
+	// invitation has no title, the person joins without one and an Admin sets it.
+	title = strings.TrimSpace(inv.Title)
 	b, err := s.Store.GetBusiness(ctx, inv.BusinessID)
 	if err != nil {
 		return store.Member{}, err

@@ -286,7 +286,7 @@ export function SignPage() {
       if (!win) {
         const a = document.createElement("a");
         a.href = url;
-        a.download = (payload?.package.name || "agreement").replace(/[^A-Za-z0-9._-]+/g, "-") + ".pdf";
+        a.download = (payload?.package.status === "signed" ? "signed-" : "") + (payload?.package.name || "agreement").replace(/[^A-Za-z0-9._-]+/g, "-") + ".pdf";
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -840,7 +840,7 @@ export function SignPage() {
               onClick={handleOpenPdf}
               disabled={pdfOpening}
             >
-              {pdfOpening ? "Opening PDF..." : "Open document PDF"}
+              {pdfOpening ? "Opening PDF..." : waitingCompany ? "Open document PDF" : "Open signed PDF"}
             </button>
             {payload.package.redirectUrl && (
               <a
