@@ -12,6 +12,7 @@ import (
 	"compress/zlib"
 	"errors"
 	"fmt"
+	"github.com/go-pdf/fpdf"
 	"io"
 	"regexp"
 	"sort"
@@ -41,6 +42,13 @@ type LayoutItem struct {
 	// from the template (a <br>, or the end of a paragraph, list item or
 	// cell). It is false when the line only ended because the column was full.
 	Brk bool `json:"brk,omitempty"`
+	// ParaAt lists rune offsets inside Text where a new paragraph, div or
+	// list item starts inside the same table cell. The PDF draws the blocks
+	// run together, so only the phone layout uses this, to show them apart.
+	ParaAt []int `json:"paraAt,omitempty"`
+	// ParaAfter is true when a new block inside the same table cell starts
+	// right after this piece, on the same PDF line.
+	ParaAfter bool `json:"paraAfter,omitempty"`
 }
 
 // LayoutPage is one A4 page of the preview.
@@ -68,6 +76,7 @@ func RenderTemplatePreviewLayout(in RenderInput) (*PreviewLayout, error) {
 		return nil, err
 	}
 	markLineBreaks(l, rec)
+	measureTextWidths(l)
 	return l, nil
 }
 
@@ -149,6 +158,9 @@ func markLineBreaks(l *PreviewLayout, rec *breakRecorder) {
 			matched[found+j] = true
 		}
 		hardEnd[found+len(d.texts)-1] = d.hard
+		markCellParagraphs(func(j int) *LayoutItem {
+			return &l.Pages[items[found+j].page].Items[items[found+j].idx]
+		}, d)
 		k = found + len(d.texts)
 	}
 	// Pieces that were not drawn as wrapped lines (title, header, footer,
@@ -161,6 +173,72 @@ func markLineBreaks(l *PreviewLayout, rec *breakRecorder) {
 	for k, hard := range hardEnd {
 		if hard {
 			l.Pages[items[k].page].Items[items[k].idx].Brk = true
+		}
+	}
+}
+
+// markCellParagraphs copies the block boundaries recorded for one drawn line
+// onto the matching text pieces read back from the PDF.
+func markCellParagraphs(item func(j int) *LayoutItem, d drawnLine) {
+	if len(d.paraAt) == 0 {
+		return
+	}
+	total := 0
+	for _, t := range d.texts {
+		total += len([]rune(t))
+	}
+	for _, off := range d.paraAt {
+		if off >= total {
+			item(len(d.texts) - 1).Brk = true
+			continue
+		}
+		start := 0
+		for j, t := range d.texts {
+			n := len([]rune(t))
+			if off == start+n {
+				item(j).ParaAfter = true
+				break
+			}
+			if off > start && off < start+n {
+				it := item(j)
+				it.ParaAt = append(it.ParaAt, off-start)
+				break
+			}
+			start += n
+		}
+	}
+}
+
+// measureTextWidths records the width, in PDF points, that the PDF gives each
+// text piece, using the same fonts. The preview uses it to draw each piece at
+// its PDF width, because browsers draw the same font slightly wider.
+func measureTextWidths(l *PreviewLayout) {
+	doc := fpdf.New("P", "pt", "A4", "")
+	registerFonts(doc)
+	doc.AddPage()
+	for pi := range l.Pages {
+		for ii := range l.Pages[pi].Items {
+			it := &l.Pages[pi].Items[ii]
+			if it.Kind != "text" || it.Text == "" {
+				continue
+			}
+			fam, st := fontFamilySans, ""
+			switch it.Font {
+			case "mono":
+				fam = fontFamilyMono
+			case "sans-bold":
+				st = "B"
+			case "sans-italic":
+				st = "I"
+			case "sans-bold-italic":
+				st = "BI"
+			}
+			size := it.Size
+			if size <= 0 {
+				size = 10.5
+			}
+			doc.SetFont(fam, st, size)
+			it.W = rnd(doc.GetStringWidth(it.Text))
 		}
 	}
 }

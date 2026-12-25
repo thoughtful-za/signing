@@ -26,6 +26,10 @@ export type LayoutItem = {
   lineWidth?: number;
   /** True when this piece ends a line at a real break from the template. */
   brk?: boolean;
+  /** Rune offsets inside text where a new paragraph starts in the same table cell. */
+  paraAt?: number[];
+  /** True when a new paragraph in the same table cell starts right after this piece. */
+  paraAfter?: boolean;
 };
 
 export type PreviewLayout = {
@@ -135,8 +139,51 @@ function A4Page({
 }) {
   const { marks, boxRects } = useMemo(() => markItems(items, fields), [items, fields]);
   const pct = (v: number, of: number) => (v / of) * 100 + "%";
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  // Browsers draw the embedded font slightly wider than the PDF does, so a
+  // styled piece can run over the space before the next piece. Draw each piece
+  // at the width the PDF measured for it, by narrowing or widening it a little.
+  // The text itself is not changed, so it stays selectable and reads normally.
+  useLayoutEffect(() => {
+    const page = pageRef.current;
+    if (!page) return;
+    const fit = () => {
+      const pageW = page.clientWidth;
+      if (!pageW) return;
+      const spans = page.querySelectorAll<HTMLElement>("span.tp-pg-text[data-pdf-w]");
+      spans.forEach((sp) => {
+        sp.style.transform = "";
+      });
+      const plans: { sp: HTMLElement; scale: number }[] = [];
+      spans.forEach((sp) => {
+        const target = Number(sp.dataset.pdfW) * (pageW / width);
+        const natural = sp.getBoundingClientRect().width;
+        if (!(target > 0) || !(natural > 0)) return;
+        const scale = target / natural;
+        if (scale > 0.8 && scale < 1.2 && Math.abs(scale - 1) > 0.0005) plans.push({ sp, scale });
+      });
+      for (const { sp, scale } of plans) {
+        sp.style.transformOrigin = "left top";
+        sp.style.transform = "scaleX(" + scale.toFixed(5) + ")";
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(page);
+    let alive = true;
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (alive) fit();
+      });
+    }
+    return () => {
+      alive = false;
+      ro.disconnect();
+    };
+  }, [items, width]);
   return (
     <div
+      ref={pageRef}
       className="tp-page tp-page-a4"
       role="group"
       aria-roledescription="page"
@@ -204,6 +251,7 @@ function A4Page({
           <span
             key={i}
             className={"tp-pg-text" + (mark ? " tp-pg-mark tp-pg-mark-" + mark.kind : "")}
+            data-pdf-w={it.w && it.w > 0 ? String(it.w) : undefined}
             role={mark ? "note" : undefined}
             aria-label={mark ? markLabel(mark) + ": " + (it.text || "").trim() : undefined}
             style={{
@@ -288,13 +336,42 @@ function cellContent(
 ): React.ReactNode[] {
   const out: React.ReactNode[] = [];
   const lines = splitLines(parts);
-  lines.forEach((line, li) => {
-    if (li > 0) {
+  // Pieces in reading order, with a flag for the ones that start a PDF line.
+  const flat: { p: Part; lineStart: boolean; li: number }[] = [];
+  lines.forEach((line, li) => line.forEach((p, pi) => flat.push({ p, lineStart: pi === 0, li })));
+  flat.forEach((f, fi) => {
+    const { p, li } = f;
+    if (fi > 0 && f.lineStart) {
       const prev = lines[li - 1];
+      const line = lines[li];
       if (endsAtRealBreak(prev)) out.push(<br key={"br" + li} />);
       else if (!endsWithSpace(prev) && !startsWithSpace(line)) out.push(<span key={"sp" + li} className="tp-np-text" style={fontCss(prev[prev.length - 1].t.font)}>{" "}</span>);
     }
-    line.forEach((p, pi) => out.push(span(p.t, p.i, "c" + li + "-" + pi)));
+    const prevPart = fi > 0 ? flat[fi - 1].p : undefined;
+    const afterPara = !!prevPart && !!prevPart.t.paraAfter && !f.lineStart;
+    if (afterPara) out.push(<br key={"pa" + fi} />);
+    const cuts = (p.t.paraAt || []).filter((c) => c > 0);
+    const text = p.t.text || "";
+    if (cuts.length === 0) {
+      const t = afterPara || (prevPart && prevPart.t.paraAfter) ? { ...p.t, text: text.replace(/^\s+/, "") } : p.t;
+      out.push(span(t, p.i, "c" + fi));
+    } else {
+      // Two paragraphs drawn run together on one PDF line: show them apart.
+      const runes = Array.from(text);
+      const points = [0, ...cuts.filter((c) => c < runes.length), runes.length];
+      for (let k = 0; k + 1 < points.length; k++) {
+        let piece = runes.slice(points[k], points[k + 1]).join("");
+        if (k > 0) {
+          piece = piece.replace(/^\s+/, "");
+          out.push(<br key={"pc" + fi + "-" + k} />);
+        } else if (afterPara || (prevPart && prevPart.t.paraAfter)) {
+          piece = piece.replace(/^\s+/, "");
+        }
+        if (k + 2 < points.length) piece = piece.replace(/\s+$/, "");
+        out.push(span({ ...p.t, text: piece }, p.i, "c" + fi + "-" + k));
+      }
+    }
+    // A paragraph that ends right before a line break is already handled by brk.
   });
   return out;
 }

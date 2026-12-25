@@ -33,6 +33,10 @@ type textStyle struct {
 type textRun struct {
 	text  string
 	style textStyle
+	// paraSep marks, for the shared template preview only, where one block
+	// (paragraph, div, list item) ends and the next begins inside a table
+	// cell. It has no text and is never drawn.
+	paraSep bool
 }
 
 // inlineItem is either a normal styled text run or a recognised field marker.
@@ -78,6 +82,10 @@ type drawnLine struct {
 	texts []string
 	hard  bool
 	known bool
+	// paraAt holds rune offsets, in the line's joined text, where a new
+	// block starts inside a table cell. An offset equal to the line length
+	// means the line ends where a block ends.
+	paraAt []int
 }
 
 func (r *htmlRenderer) noteDrawn(line []textRun, known bool) {
@@ -85,17 +93,38 @@ func (r *htmlRenderer) noteDrawn(line []textRun, known bool) {
 		return
 	}
 	d := drawnLine{page: r.doc.PageNo(), known: known, hard: true}
+	runes := 0
+	pendingSep := false
 	for _, run := range line {
-		if run.text != "" {
-			d.texts = append(d.texts, run.text)
+		if run.paraSep {
+			pendingSep = true
+			continue
 		}
+		if run.text != "" {
+			if pendingSep && runes > 0 {
+				d.paraAt = append(d.paraAt, runes)
+			}
+			pendingSep = false
+			d.texts = append(d.texts, run.text)
+			runes += len([]rune(run.text))
+		}
+	}
+	if pendingSep && runes > 0 {
+		// The block ended at the end of this line.
+		d.paraAt = append(d.paraAt, runes)
 	}
 	if len(d.texts) == 0 {
 		return
 	}
 	if known {
-		if h, ok := r.breaks.hard[&line[0]]; ok {
-			d.hard = h
+		first := 0
+		for first < len(line) && line[first].paraSep {
+			first++
+		}
+		if first < len(line) {
+			if h, ok := r.breaks.hard[&line[first]]; ok {
+				d.hard = h
+			}
 		}
 	}
 	r.breaks.drawn = append(r.breaks.drawn, d)
@@ -692,6 +721,9 @@ func (r *htmlRenderer) renderTable(n *html.Node, base textStyle, x, width float6
 						cStyle.r, cStyle.g, cStyle.b = 17, 32, 52
 					}
 					cellItems := r.collectItems(cell, cStyle, false)
+					if r.breaks != nil {
+						cellItems = r.collectCellItems(cell, cStyle)
+					}
 					var cellRuns []textRun
 					var cellMarks []string
 					for _, it := range cellItems {
@@ -939,6 +971,91 @@ func (r *htmlRenderer) renderTable(n *html.Node, base textStyle, x, width float6
 	return nil
 }
 
+// isCellBlockTag reports tags that start a new block inside a table cell.
+func isCellBlockTag(tag string) bool {
+	switch tag {
+	case "p", "div", "li", "ul", "ol", "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6", "table":
+		return true
+	}
+	return false
+}
+
+// collectCellItems collects the content of a table cell like collectItems, and
+// also notes where one block ends and the next begins, so the shared template
+// preview on phones can keep separate paragraphs apart. The notes carry no
+// text, so the PDF is drawn exactly as before.
+func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineItem {
+	var out []inlineItem
+	followedByContent := func(later *html.Node) bool {
+		for ; later != nil; later = later.NextSibling {
+			if later.Type == html.ElementNode || (later.Type == html.TextNode && strings.TrimSpace(later.Data) != "") {
+				return true
+			}
+		}
+		return false
+	}
+	var walk func(n *html.Node, style textStyle)
+	walk = func(n *html.Node, style textStyle) {
+		switch n.Type {
+		case html.TextNode:
+			t := collapseSpaces(n.Data)
+			if t == "" {
+				return
+			}
+			out = append(out, r.expandPlaceholdersToItems(t, style)...)
+		case html.ElementNode:
+			tag := strings.ToLower(n.Data)
+			if tag == "script" || tag == "style" {
+				return
+			}
+			if tag == "br" {
+				out = append(out, inlineItem{run: textRun{text: "\n", style: style}})
+				return
+			}
+			for _, a := range n.Attr {
+				k := strings.ToLower(a.Key)
+				if k == "data-field" || k == "data-field-id" {
+					fid := strings.TrimSpace(a.Val)
+					if _, ok := r.fieldsByID[fid]; ok {
+						out = append(out, inlineItem{fieldID: fid, run: textRun{style: style}})
+						return
+					}
+				}
+			}
+			childStyle := style
+			switch tag {
+			case "b", "strong":
+				childStyle.bold = true
+			case "i", "em":
+				childStyle.italic = true
+			case "u":
+				childStyle.underline = true
+			case "code":
+				childStyle.mono = true
+				childStyle.size = style.size * 0.92
+			case "small":
+				childStyle.size = style.size * 0.85
+			case "a":
+				childStyle.underline = true
+				childStyle.r, childStyle.g, childStyle.b = 1, 125, 71
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c, childStyle)
+				if c.Type == html.ElementNode && isCellBlockTag(strings.ToLower(c.Data)) && followedByContent(c.NextSibling) {
+					out = append(out, inlineItem{run: textRun{style: childStyle, paraSep: true}})
+				}
+			}
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		walk(c, style)
+		if c.Type == html.ElementNode && isCellBlockTag(strings.ToLower(c.Data)) && followedByContent(c.NextSibling) {
+			out = append(out, inlineItem{run: textRun{style: style, paraSep: true}})
+		}
+	}
+	return out
+}
+
 func (r *htmlRenderer) collectItems(n *html.Node, style textStyle, preserveWS bool) []inlineItem {
 	var out []inlineItem
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -1098,11 +1215,17 @@ func (r *htmlRenderer) runWidth(text string, s textStyle) float64 {
 // at a real break from the template, false when it ends because the column is full.
 func (r *htmlRenderer) flushLineAs(hard bool) {
 	curLine := *r.wrapCur
-	for len(curLine) > 0 && strings.TrimSpace(curLine[len(curLine)-1].text) == "" {
+	for len(curLine) > 0 && !curLine[len(curLine)-1].paraSep && strings.TrimSpace(curLine[len(curLine)-1].text) == "" {
 		curLine = curLine[:len(curLine)-1]
 	}
 	if r.breaks != nil && len(curLine) > 0 {
-		r.breaks.hard[&curLine[0]] = hard
+		first := 0
+		for first < len(curLine) && curLine[first].paraSep {
+			first++
+		}
+		if first < len(curLine) {
+			r.breaks.hard[&curLine[first]] = hard
+		}
 	}
 	*r.wrapLines = append(*r.wrapLines, curLine)
 	*r.wrapCur = nil
@@ -1118,9 +1241,14 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 		style   textStyle
 		newline bool
 		space   bool
+		paraSep bool
 	}
 	var tokens []token
 	for _, run := range runs {
+		if run.paraSep {
+			tokens = append(tokens, token{paraSep: true, style: run.style})
+			continue
+		}
 		parts := strings.Split(run.text, "\n")
 		for pi, part := range parts {
 			if pi > 0 {
@@ -1158,7 +1286,7 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 	_ = flushLine
 
 	appendToLine := func(txt string, st textStyle, w float64) {
-		if len(curLine) > 0 && curLine[len(curLine)-1].style == st {
+		if len(curLine) > 0 && !curLine[len(curLine)-1].paraSep && curLine[len(curLine)-1].style == st {
 			curLine[len(curLine)-1].text += txt
 		} else {
 			curLine = append(curLine, textRun{text: txt, style: st})
@@ -1167,6 +1295,27 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 	}
 
 	for _, tok := range tokens {
+		if tok.paraSep {
+			// Preview only: remember the block boundary without moving any text.
+			if r.breaks != nil {
+				hasText := false
+				for _, cr := range curLine {
+					if !cr.paraSep && strings.TrimSpace(cr.text) != "" {
+						hasText = true
+					}
+				}
+				if hasText {
+					curLine = append(curLine, textRun{style: tok.style, paraSep: true})
+				} else if len(lines) > 0 {
+					// The line before already ended; it ends at a block boundary.
+					prev := lines[len(lines)-1]
+					if len(prev) > 0 && !prev[len(prev)-1].paraSep {
+						lines[len(lines)-1] = append(prev, textRun{style: tok.style, paraSep: true})
+					}
+				}
+			}
+			continue
+		}
 		if tok.newline {
 			flushHard()
 			continue
