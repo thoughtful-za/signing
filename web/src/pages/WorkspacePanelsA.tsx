@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, Suspense, lazy, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { asList, normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState } from "../components/AppUI";
@@ -13,6 +13,9 @@ import {
   sortPackagesForList,
 } from "./PackageListBits";
 import { TemplateSharePreview } from "./TemplateSharePreview";
+
+// The document editor (with its HTML parser) loads only when the templates tab opens.
+const TemplateEditor = lazy(() => import("../editor/TemplateEditor"));
 
 
 function inheritedExpiry(templates: Template[], picked: string[], businessExpiry: number): number {
@@ -431,6 +434,13 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const [error, setError] = useState("");
+  // Bumped when a different template is opened or a new one started.
+  const [editorKey, setEditorKey] = useState("new-0");
+  const editorSeq = useRef(0);
+  function bumpEditorKey(id: string) {
+    editorSeq.current += 1;
+    setEditorKey((id || "new") + "-" + editorSeq.current);
+  }
 
   async function loadTemplates() {
     const r = await api<{ templates: Template[] }>(`/api/v1/businesses/${businessId}/templates`);
@@ -507,6 +517,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
               type="button"
               onClick={() => {
                 setCurrent(defaultTemplate());
+                bumpEditorKey("");
                 setSavedMsg("");
                 setError("");
               }}
@@ -525,6 +536,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
                 type="button"
                 onClick={() => {
                   setCurrent(normalizeTemplate(t));
+                  bumpEditorKey(t.id);
                   setSavedMsg("");
                   setError("");
                 }}
@@ -553,47 +565,20 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
       )}
 
       <div className={panel ? "sa-grid-main-aside" : ""}>
-        <article className="sa-paper" aria-label="A4 document template editor">
-          <div className="sa-field">
-            <label className="sa-label" htmlFor="tpl-header" style={{ color: "#112034" }}>
-              Header HTML (optional)
-            </label>
-            <textarea
-              id="tpl-header"
-              className="sa-textarea"
-              rows={2}
-              value={current.headerHtml}
-              onChange={(e) => setCurrent({ ...current, headerHtml: e.target.value })}
-            />
-          </div>
-          <div className="sa-field">
-            <label className="sa-label" htmlFor="tpl-body" style={{ color: "#112034" }}>
-              Document body HTML
-            </label>
-            <textarea
-              id="tpl-body"
-              className="sa-textarea"
-              rows={12}
-              value={current.bodyHtml}
-              onChange={(e) => setCurrent({ ...current, bodyHtml: e.target.value })}
-            />
-          </div>
-          <div className="sa-field">
-            <label className="sa-label" htmlFor="tpl-footer" style={{ color: "#112034" }}>
-              Footer HTML
-            </label>
-            <textarea
-              id="tpl-footer"
-              className="sa-textarea"
-              rows={2}
-              value={current.footerHtml}
-              onChange={(e) => setCurrent({ ...current, footerHtml: e.target.value })}
-            />
-          </div>
-          <p style={{ margin: 0, fontSize: 13, color: "#475569" }}>
-            This white A4 surface matches the paginated PDF your signer will read and sign. Use text, headings, lists, quotes, tables and {"{{field}}"} markers. Uploaded PDF files, embedded images, SVG graphics, iframes, forms and video cannot be sent yet.
-          </p>
-        </article>
+        <Suspense fallback={<div className="sa-paper" aria-busy="true">Loading the document editor…</div>}>
+          <TemplateEditor
+            value={{ headerHtml: current.headerHtml, bodyHtml: current.bodyHtml, footerHtml: current.footerHtml }}
+            fields={current.fields}
+            docKey={editorKey}
+            onChange={(v) =>
+              setCurrent((c) => ({ ...c, headerHtml: v.headerHtml, bodyHtml: v.bodyHtml, footerHtml: v.footerHtml }))
+            }
+            onSave={save}
+            saving={saving}
+            savedMsg={savedMsg}
+            error={error}
+          />
+        </Suspense>
 
         <aside className="sa-card" id="template-settings-panel" hidden={!panel}>
             <div className="sa-tpl-settings-head">
