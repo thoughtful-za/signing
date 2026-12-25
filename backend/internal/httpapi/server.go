@@ -1348,7 +1348,7 @@ func (s *Server) handlePublicComplete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"package": p, "message": "Signed — thank you"})
+	writeJSON(w, 200, map[string]any{"package": p, "message": "Signed. Thank you"})
 }
 
 func (s *Server) handleOGPreview(w http.ResponseWriter, r *http.Request) {
@@ -1359,7 +1359,7 @@ func (s *Server) handleOGPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	biz, _ := s.Store.GetBusiness(r.Context(), p.BusinessID)
 	writeJSON(w, 200, map[string]string{
-		"title":       biz.Name + " — Document ready to sign on signing.co.za",
+		"title":       biz.Name + ": Document ready to sign on signing.co.za",
 		"description": "A document is ready for you to read and sign.",
 	})
 }

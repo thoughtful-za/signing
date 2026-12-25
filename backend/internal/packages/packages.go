@@ -15,7 +15,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/templates"
 )
 
-const AutoSignWarning = "Client input on this field disables Company Auto-Sign — a [Title] Specimen will need to review and countersign after the client signs. Fill and lock it now to keep Auto-Sign."
+const AutoSignWarning = "Client input on this field disables Company Auto-Sign, so a [Title] Specimen will need to review and countersign after the client signs. Fill and lock it now to keep Auto-Sign."
 
 type Service struct {
 	Store    store.Store
