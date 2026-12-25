@@ -119,7 +119,7 @@ const STEPS: FlowStep[] = [
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
     headline: "Signing record and audit trail fingerprint",
     detail:
-      "Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The first page names the document and shows the SHA-256 fingerprint of the PDF that was sent for signing, and the second page is a signing record that lists the audit events. The signed pages of the agreement are not copied into this PDF. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail. A certificate seal that shows any later change is planned.",
+      "When everyone has signed, Signing.co.za builds the finished PDF on its server. It contains the full signed agreement, the client's filled-in details, their initials and signatures, any company countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. There is no certificate-based digital seal yet, so a PDF reader cannot show whether the file was changed later. A certificate seal is planned.",
     artifact: "SHA-256 9f86d081...e4b7c21a · recorded in the audit trail",
   },
   {

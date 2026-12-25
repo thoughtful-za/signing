@@ -1079,7 +1079,7 @@ func formatAuditState(state string) string {
 		return "Draft"
 	case "sent":
 		return "Sent"
-	case "half_signed":
+	case "half_signed", "half-signed":
 		return "In progress"
 	case "pending_review":
 		return "Awaiting company"
