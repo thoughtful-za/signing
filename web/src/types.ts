@@ -16,6 +16,10 @@ export type Member = {
   role: string;
   status: string;
   specimenEnabled: boolean;
+  /** True when a signature picture is saved for this business. */
+  specimenSignatureSaved?: boolean;
+  /** True when an initials picture is saved for this business. */
+  specimenInitialsSaved?: boolean;
 };
 
 export type Business = {

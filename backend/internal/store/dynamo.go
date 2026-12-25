@@ -612,6 +612,34 @@ func (d *Dynamo) ListMembers(ctx context.Context, businessID string) ([]Member, 
 	return out, nil
 }
 
+// ListMembersWithSpecimens reads the business partition once and picks out the
+// member rows and the current Specimen rows.
+func (d *Dynamo) ListMembersWithSpecimens(ctx context.Context, businessID string) ([]Member, map[string]Specimen, error) {
+	items, err := d.queryPK(ctx, "BIZ#"+businessID)
+	if err != nil {
+		return nil, nil, err
+	}
+	var out []Member
+	specs := map[string]Specimen{}
+	for _, it := range items {
+		switch it.Type {
+		case "member":
+			var m Member
+			if err := json.Unmarshal([]byte(it.Data), &m); err != nil {
+				return nil, nil, err
+			}
+			out = append(out, m)
+		case "specimen":
+			var sp Specimen
+			if err := json.Unmarshal([]byte(it.Data), &sp); err != nil {
+				return nil, nil, err
+			}
+			specs[sp.UserID] = sp
+		}
+	}
+	return out, specs, nil
+}
+
 func (d *Dynamo) ListMemberships(ctx context.Context, userID string) ([]Member, error) {
 	items, err := d.queryGSI(ctx, "GSI1", "GSI1PK", "USER#"+userID)
 	if err != nil {
