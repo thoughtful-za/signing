@@ -344,3 +344,16 @@ func TestFixLinkLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestDropRepeatedBrackets(t *testing.T) {
+	cases := map[string]string{
+		"Two-factor authentication (two-factor authentication) means": "Two-factor authentication means",
+		"2FA (two-factor authentication) means":                       "2FA (two-factor authentication) means",
+		"Initials (the first letters) stay":                           "Initials (the first letters) stay",
+	}
+	for in, want := range cases {
+		if got := DropRepeatedBrackets(in); got != want {
+			t.Errorf("DropRepeatedBrackets(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

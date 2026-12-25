@@ -190,6 +190,17 @@ type Request struct {
 type Result struct {
 	Status string `json:"status"`
 	Answer string `json:"answer,omitempty"`
+	// ID is the random id of the saved usage record, set by the HTTP handler
+	// only when the record was saved. The browser sends it back with a vote.
+	ID string `json:"id,omitempty"`
+
+	// Details for the private usage record. Never sent to the browser.
+	Question     string  `json:"-"` // cleaned question, after Redact
+	Page         string  `json:"-"` // cleaned public page
+	InputTokens  int     `json:"-"`
+	OutputTokens int     `json:"-"`
+	CostUSD      float64 `json:"-"`
+	Unknown      bool    `json:"-"` // the model said the knowledge does not cover it
 }
 
 type content struct {
@@ -216,23 +227,23 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 		return Result{}, ErrBadQuestion
 	}
 	if _, err := s.Rates.IncrRate(ctx, "ask-ip:"+ip, s.Cfg.IPWindow, s.Cfg.IPLimit); err != nil {
-		return Result{}, ErrRateLimited
+		return Result{Question: Redact(q), Page: CleanPage(in.Page)}, ErrRateLimited
 	}
 	worst := s.worstCaseUnits()
 	before, err := s.spentToday(ctx)
 	if err != nil {
-		return Result{}, ErrUpstream
+		return Result{Question: Redact(q), Page: CleanPage(in.Page)}, ErrUpstream
 	}
 	if s.budgetUnits() <= 0 || before+worst > s.budgetUnits() {
-		return Result{Status: StatusDailyLimit}, nil
+		return Result{Status: StatusDailyLimit, Question: Redact(q), Page: CleanPage(in.Page)}, nil
 	}
 	// Reserve the worst case first so concurrent requests cannot pass the ceiling.
 	reserved, err := s.spend(ctx, worst)
 	if err != nil {
-		return Result{}, ErrUpstream
+		return Result{Question: Redact(q), Page: CleanPage(in.Page)}, ErrUpstream
 	}
 	if reserved > s.budgetUnits() {
-		return Result{Status: StatusDailyLimit}, nil
+		return Result{Status: StatusDailyLimit, Question: Redact(q), Page: CleanPage(in.Page)}, nil
 	}
 
 	msgs := []content{}
@@ -257,14 +268,17 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 	}
 	msgs = append(msgs, textContent("user", user))
 
-	answer, usedUnits, err := s.call(ctx, msgs)
+	base := Result{Question: Redact(q), Page: page}
+	answer, usedUnits, meta, err := s.call(ctx, msgs)
+	base.InputTokens, base.OutputTokens, base.CostUSD, base.Unknown = meta.In, meta.Out, meta.USD, meta.Unknown
 	if err != nil {
-		return Result{}, err
+		return base, err
 	}
 	// Settle the reservation: the worst case is already counted, which keeps the
 	// ceiling hard. usedUnits is kept for future tuning only.
 	_ = usedUnits
-	return Result{Status: StatusOK, Answer: answer}, nil
+	base.Status, base.Answer = StatusOK, answer
+	return base, nil
 }
 
 func clip(s string, n int) string {
@@ -280,9 +294,17 @@ var modelName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,80}$`)
 // call asks Gemini for one answer with generateContent:
 // POST {base}/models/{model}:generateContent, key in the x-goog-api-key header.
 // Errors never include the key, the URL or any question text.
-func (s *Service) call(ctx context.Context, msgs []content) (string, int, error) {
+// callMeta holds token counts and cost of one model call.
+type callMeta struct {
+	In, Out int
+	USD     float64
+	Unknown bool
+}
+
+func (s *Service) call(ctx context.Context, msgs []content) (string, int, callMeta, error) {
+	var meta callMeta
 	if !modelName.MatchString(s.Cfg.Model) {
-		return "", 0, ErrUpstream
+		return "", 0, meta, ErrUpstream
 	}
 	body := map[string]any{
 		"systemInstruction": textContent("", Rules+"\n\n# Knowledge\n\n"+Knowledge),
@@ -291,29 +313,40 @@ func (s *Service) call(ctx context.Context, msgs []content) (string, int, error)
 			"maxOutputTokens": s.Cfg.MaxOutputTok,
 			// Flash-Lite thinks very little by default; keep it that way for speed and cost.
 			"thinkingConfig": map[string]any{"thinkingLevel": "minimal"},
+			// The model returns {"answer": ..., "known": ...} so the usage record
+			// can tell when the knowledge did not cover the question.
+			"responseMimeType": "application/json",
+			"responseSchema": map[string]any{
+				"type": "OBJECT",
+				"properties": map[string]any{
+					"answer": map[string]any{"type": "STRING"},
+					"known":  map[string]any{"type": "BOOLEAN"},
+				},
+				"required": []string{"answer", "known"},
+			},
 		},
 	}
 	buf, err := json.Marshal(body)
 	if err != nil {
-		return "", 0, ErrUpstream
+		return "", 0, meta, ErrUpstream
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.Cfg.Timeout)
 	defer cancel()
 	url := strings.TrimRight(s.Cfg.BaseURL, "/") + "/models/" + s.Cfg.Model + ":generateContent"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(buf))
 	if err != nil {
-		return "", 0, ErrUpstream
+		return "", 0, meta, ErrUpstream
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-goog-api-key", s.Cfg.APIKey)
 	resp, err := s.Client.Do(req)
 	if err != nil {
-		return "", 0, ErrUpstream
+		return "", 0, meta, ErrUpstream
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil || resp.StatusCode != http.StatusOK {
-		return "", 0, ErrUpstream
+		return "", 0, meta, ErrUpstream
 	}
 	var out struct {
 		Candidates []struct {
@@ -330,17 +363,17 @@ func (s *Service) call(ctx context.Context, msgs []content) (string, int, error)
 		} `json:"usageMetadata"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return "", 0, ErrUpstream
+		return "", 0, meta, ErrUpstream
 	}
 	if out.PromptFeedback.BlockReason != "" || len(out.Candidates) == 0 {
-		return "", 0, ErrUpstream
+		return "", 0, meta, ErrUpstream
 	}
 	c := out.Candidates[0]
 	switch c.FinishReason {
 	case "", "STOP", "MAX_TOKENS":
 	default:
 		// SAFETY, RECITATION, BLOCKLIST, PROHIBITED_CONTENT and others: no answer.
-		return "", 0, ErrUpstream
+		return "", 0, meta, ErrUpstream
 	}
 	var sb strings.Builder
 	for _, p := range c.Content.Parts {
@@ -348,18 +381,46 @@ func (s *Service) call(ctx context.Context, msgs []content) (string, int, error)
 			sb.WriteString(p.Text)
 		}
 	}
-	answer := FixLinkLabels(CleanAnswer(sb.String(), s.Cfg.MaxAnswer))
-	if answer == "" {
-		return "", 0, ErrUpstream
-	}
+	text, known := splitModelJSON(sb.String())
+	meta.Unknown = !known
+	answer := FixLinkLabels(DropRepeatedBrackets(CleanAnswer(text, s.Cfg.MaxAnswer)))
 	// Thinking tokens are billed as output tokens.
 	outTokens := out.Usage.CandidatesTokens + out.Usage.ThoughtsTokens
 	usd := float64(out.Usage.PromptTokens)*s.Cfg.InputUSDPerM/1e6 + float64(outTokens)*s.Cfg.OutputUSDPerM/1e6
+	meta.In, meta.Out, meta.USD = out.Usage.PromptTokens, outTokens, usd
 	if s.Usage != nil {
 		s.Usage(out.Usage.PromptTokens, outTokens, usd)
 	}
-	return answer, int(usd/spendUnitUSD) + 1, nil
+	if answer == "" {
+		return "", 0, meta, ErrUpstream
+	}
+	return answer, int(usd/spendUnitUSD) + 1, meta, nil
 }
+
+// splitModelJSON reads the JSON reply {"answer": ..., "known": ...}. If the
+// reply is not that JSON, the whole text is used as the answer and known is true.
+func splitModelJSON(s string) (string, bool) {
+	t := strings.TrimSpace(s)
+	fence := "```"
+	if strings.HasPrefix(t, fence) {
+		t = strings.TrimPrefix(t, fence+"json")
+		t = strings.TrimPrefix(t, fence)
+		t = strings.TrimSuffix(strings.TrimSpace(t), fence)
+		t = strings.TrimSpace(t)
+	}
+	if strings.HasPrefix(t, "{") {
+		var v struct {
+			Answer *string `json:"answer"`
+			Known  *bool   `json:"known"`
+		}
+		if err := json.Unmarshal([]byte(t), &v); err == nil && v.Answer != nil {
+			known := v.Known == nil || *v.Known
+			return *v.Answer, known
+		}
+	}
+	return s, true
+}
+
 
 // CleanAnswer removes control characters and em dashes and limits length.
 func CleanAnswer(s string, max int) string {
@@ -432,6 +493,21 @@ func FixLinkLabels(s string) string {
 				}
 			}
 			return "[" + p.label + "](" + host + path + ")"
+		}
+		return m
+	})
+}
+
+var repeatedBracket = regexp.MustCompile(`(?i)\b([\p{L}][\p{L} -]{1,60}?)\s*\(\s*([\p{L}][\p{L} -]{1,60}?)\s*\)`)
+
+// DropRepeatedBrackets removes a bracketed repeat of the words just before it,
+// for example "Two-factor authentication (two-factor authentication)" becomes
+// "Two-factor authentication".
+func DropRepeatedBrackets(s string) string {
+	return repeatedBracket.ReplaceAllStringFunc(s, func(m string) string {
+		g := repeatedBracket.FindStringSubmatch(m)
+		if strings.EqualFold(strings.TrimSpace(g[1]), strings.TrimSpace(g[2])) {
+			return g[1]
 		}
 		return m
 	})

@@ -252,7 +252,9 @@ Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
 
 ## The answers box
 - "Get the answers now" is an AI assistant called Guide. It only explains how to use Signing.co.za. It cannot see your documents, your account or anyone else's account, and it cannot change anything.
-- Your question is sent to Google's Gemini AI service to write the answer. Email addresses, phone numbers, ID numbers, card numbers, codes and keys are removed from the question first. Please do not type private details in the box.
+- Your question goes to an outside AI provider, Google's Gemini AI service, to write the answer. Email addresses, phone numbers, ID numbers, card numbers, codes, keys and signing links are removed from the question first.
+- Signing.co.za keeps a private copy of each question and answer, after those details are removed, to improve Signing.co.za and fix problems. The copy also records the page the question was asked on and whether the answer helped. It never includes your name, email, IP address or account. Under each answer you can choose Yes or No for "Did this help?".
+- Please leave out passwords, codes and private details.
 - The box is not shown on client signing pages or template preview pages.
 
 ## Legal questions

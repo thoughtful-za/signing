@@ -89,6 +89,10 @@
     "html body .sga.sga a:not(.sh-btn):hover{color:#6EE7B7}",
     ".sga-who{display:block;font-size:12px;font-weight:700;color:#94A3B8;margin-bottom:4px}",
     ".sga-state{margin:8px 0 0;color:#CBD5E1}",
+    ".sga-help{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 0;font-size:13px;color:#CBD5E1}",
+    ".sga-help button{min-height:36px;min-width:52px;padding:4px 14px;border-radius:999px;border:1px solid #3F8F6A;background:#0B2E22;color:#F8FAFC;font:600 13px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}",
+    ".sga-help button:hover{border-color:#10B981}",
+    ".sga-help button[aria-disabled=true]{opacity:.6;cursor:default}",
     ".sga-common{margin:8px 0 0;padding:0;list-style:none}",
     ".sga-common li{padding:10px 0;border-top:1px solid #233A59}",
     ".sga-common strong{display:block;margin-bottom:4px}",
@@ -229,7 +233,7 @@
     this.button = el("button", { "class": "sga-btn", type: "submit", text: "Get answer" });
     this.form.appendChild(this.label);
     this.form.appendChild(el("div", { "class": "sga-row" }, [this.input, this.button]));
-    this.note = el("p", { "class": "sga-note", id: this.id + "-note", text: "An AI answers. Your question is sent to an outside AI provider, so please do not paste passwords, codes or other private details." });
+    this.note = el("p", { "class": "sga-note", id: this.id + "-note", text: "An AI answers. Your question goes to an outside AI provider, and we keep a copy to improve Signing.co.za. Please leave out passwords, codes and private details." });
     this.input.setAttribute("aria-describedby", this.id + "-note");
     this.form.appendChild(this.note);
     this.starters = el("ul", { "class": "sga-starters", "aria-label": "Common questions" });
@@ -307,7 +311,7 @@
         self.showFallback("The assistant cannot answer right now. Here are the most common answers.");
         return;
       }
-      self.addTurn(q, res.body.answer);
+      self.addTurn(q, res.body.answer, res.body.id);
       self.history.push({ question: q, answer: res.body.answer });
       if (self.history.length > 3) self.history.shift();
       self.input.value = "";
@@ -321,10 +325,11 @@
     });
   };
 
-  Box.prototype.addTurn = function (q, a) {
+  Box.prototype.addTurn = function (q, a, id) {
     var qm = el("div", { "class": "sga-msg sga-q" }, [el("span", { "class": "sga-who", text: "Your question" }), el("p", { text: q })]);
     var am = el("div", { "class": "sga-msg sga-a" }, [el("span", { "class": "sga-who", text: "Answer" })]);
     renderAnswer(am, a);
+    if (id && /^[0-9]{8}T[0-9]{6}-[0-9a-f]{16}$/.test(id)) am.appendChild(helpRow(id));
     this.out.appendChild(qm);
     this.out.appendChild(am);
     if (this.starters) this.starters.hidden = this.out.children.length > 0;
@@ -336,6 +341,39 @@
       }
     } catch (e) {}
   };
+
+  // "Did this help?" with Yes and No. Only yes or no is sent, with the record id.
+  function helpRow(id) {
+    var row = el("div", { "class": "sga-help", role: "group", "aria-label": "Did this help?" });
+    var label = el("span", { text: "Did this help?" });
+    row.appendChild(label);
+    var sent = false;
+    ["yes", "no"].forEach(function (vote) {
+      var b = el("button", { type: "button", text: vote === "yes" ? "Yes" : "No" });
+      b.addEventListener("click", function () {
+        if (sent) return;
+        sent = true;
+        var buttons = row.querySelectorAll("button");
+        for (var i = 0; i < buttons.length; i++) buttons[i].setAttribute("aria-disabled", "true");
+        getCSRF().then(function (tok) {
+          return fetch(API + "/ask/feedback", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": tok },
+            body: JSON.stringify({ id: id, help: vote })
+          });
+        }).then(function (r) {
+          row.textContent = "";
+          row.appendChild(el("span", { role: "status", text: r.ok ? "Thank you for telling us." : "Thank you. Your answer could not be saved." }));
+        }).catch(function () {
+          row.textContent = "";
+          row.appendChild(el("span", { role: "status", text: "Thank you. Your answer could not be saved." }));
+        });
+      });
+      row.appendChild(b);
+    });
+    return row;
+  }
 
   Box.prototype.showFallback = function (message) {
     this.setDog("ready");

@@ -18,7 +18,7 @@ import (
 //	ASK_TIMEOUT_MS           Model call timeout. Default 15000.
 //	ASK_IP_LIMIT             Questions per IP per window. Default 10.
 //	ASK_IP_WINDOW_MINUTES    Window length. Default 10.
-//	ASK_DAILY_BUDGET_USD     Hard daily spending ceiling in US dollars. Default 1.00. 0 switches the box to the fallback.
+//	ASK_DAILY_BUDGET_USD     Hard daily spending ceiling in US dollars. Default 2.00. 0 switches the box to the fallback.
 //	ASK_INPUT_USD_PER_MTOK   Model input price per million tokens. Default 0.30.
 //	ASK_OUTPUT_USD_PER_MTOK  Model output price per million tokens. Default 2.50.
 func askConfigFromEnv() ask.Config {
@@ -29,7 +29,7 @@ func askConfigFromEnv() ask.Config {
 		Timeout:        time.Duration(envInt("ASK_TIMEOUT_MS", 15000)) * time.Millisecond,
 		IPLimit:        envInt("ASK_IP_LIMIT", 10),
 		IPWindow:       time.Duration(envInt("ASK_IP_WINDOW_MINUTES", 10)) * time.Minute,
-		DailyBudgetUSD: envFloat("ASK_DAILY_BUDGET_USD", 1.00),
+		DailyBudgetUSD: envFloat("ASK_DAILY_BUDGET_USD", 2.00),
 		InputUSDPerM:   envFloat("ASK_INPUT_USD_PER_MTOK", ask.DefaultInputUSDPerM),
 		OutputUSDPerM:  envFloat("ASK_OUTPUT_USD_PER_MTOK", ask.DefaultOutputUSDPerM),
 	}
@@ -82,22 +82,32 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid request")
 		return
 	}
+	started := time.Now()
 	res, err := svc.Ask(r.Context(), clientIP(r), in)
 	switch {
 	case errors.Is(err, ask.ErrBadQuestion):
 		writeErr(w, 400, err.Error())
 		return
 	case errors.Is(err, ask.ErrRateLimited):
+		s.saveAskRecord(r.Context(), res, ask.LogError, started)
 		w.Header().Set("Retry-After", "600")
 		writeErr(w, 429, err.Error())
 		return
-	case err != nil:
+	}
+	if err != nil {
+		s.saveAskRecord(r.Context(), res, ask.LogError, started)
 		writeErr(w, 502, ask.ErrUpstream.Error())
 		return
 	}
 	if res.Status == ask.StatusDailyLimit {
+		s.saveAskRecord(r.Context(), res, ask.LogDailyLimit, started)
 		writeJSON(w, 200, map[string]string{"status": ask.StatusDailyLimit, "contact": "sterling@thoughtful.co.za"})
 		return
 	}
+	status := ask.LogAnswered
+	if res.Unknown {
+		status = ask.LogUnknown
+	}
+	res.ID = s.saveAskRecord(r.Context(), res, status, started)
 	writeJSON(w, 200, res)
 }
