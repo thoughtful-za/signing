@@ -216,6 +216,7 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	resp["documents"] = docs
+	resp["packageBlockLookup"] = haveSnap && pdf.PackageHeaderFooterFor(snap.RendererVersion)
 
 	var blobErr error
 	marks := []reviewMark{}

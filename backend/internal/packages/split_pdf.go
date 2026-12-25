@@ -36,6 +36,21 @@ type DocumentPDFSummary struct {
 	SignedPDFAvailable bool   `json:"signedPdfAvailable"`
 }
 
+// packageHeaderFooterFields returns the blocks of every agreement in the
+// snapshot, for the header, footer and body lookup of one agreement rendered
+// on its own. It returns nil for packages sent before package-wide lookup, so
+// those keep rendering exactly as before.
+func packageHeaderFooterFields(snap store.PackageSnapshot) []store.Field {
+	if !pdf.PackageHeaderFooterFor(snap.RendererVersion) {
+		return nil
+	}
+	var out []store.Field
+	for _, d := range snap.Documents {
+		out = append(out, d.Fields...)
+	}
+	return out
+}
+
 func renderDocFromSnapshot(d store.DocumentSnapshot) pdf.DocumentInput {
 	return pdf.DocumentInput{
 		TemplateID:                d.TemplateID,
@@ -318,6 +333,7 @@ func (s *Service) WaitingCopyDocumentPDF(ctx context.Context, p store.Package, d
 		BusinessName:         bizName,
 		ClientName:           clientName(p),
 		Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:               p.Fields,
 		Marks:                markAssets,
 		PageInitials:         pageInitials,

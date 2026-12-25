@@ -126,6 +126,17 @@ type PackageRenderInput struct {
 	// for templates and for packages sent with renderer version
 	// CellListsRendererVersion or later.
 	CellListMarkers bool
+
+	// PackageHeaderFooterFields lists the blocks of the other agreements in
+	// the same package. When one agreement is rendered on its own, its header
+	// and footer codes look these up too, the same way the combined PDF looks
+	// up blocks across the whole package, so a code whose block is in another
+	// agreement shows that block's value (or nothing while it is empty)
+	// instead of the raw code. Body codes for text blocks are looked up the same
+	// way. It is set for
+	// packages sent with renderer version PackageHeaderFooterRendererVersion
+	// or later.
+	PackageHeaderFooterFields []store.Field
 }
 
 // CellBlocksRendererVersion is the renderer version, saved in a package's
@@ -147,9 +158,21 @@ func CellBlocksOnNewLinesFor(rendererVersion int) bool {
 // (0) keep the earliest layout.
 const CellListsRendererVersion = 2
 
+// PackageHeaderFooterRendererVersion is the renderer version, saved in a
+// package's snapshot when it is sent, from which an agreement rendered on its
+// own looks up header and footer codes across the whole package. Packages
+// sent before keep the earlier lookup.
+const PackageHeaderFooterRendererVersion = 3
+
 // CurrentRendererVersion is the renderer version saved in the snapshot of a
 // package sent now.
-const CurrentRendererVersion = CellListsRendererVersion
+const CurrentRendererVersion = PackageHeaderFooterRendererVersion
+
+// PackageHeaderFooterFor reports whether a package snapshot asks for the
+// package-wide header and footer lookup when an agreement is rendered alone.
+func PackageHeaderFooterFor(rendererVersion int) bool {
+	return rendererVersion >= PackageHeaderFooterRendererVersion
+}
 
 // CellListMarkersFor reports whether a package snapshot asks for bullets and
 // numbers on lists inside table cells.
@@ -299,6 +322,15 @@ func renderPackagePass(
 			if f.Type != store.FieldSignature && f.Type != store.FieldInitials {
 				pkgFieldVals[f.ID] = resolveFieldDisplayValue(f, in.Values, in.SigningDate)
 			}
+		}
+	}
+	for _, f := range in.PackageHeaderFooterFields {
+		if pkgKnownFields[f.ID] {
+			continue
+		}
+		pkgKnownFields[f.ID] = true
+		if f.Type != store.FieldSignature && f.Type != store.FieldInitials {
+			pkgFieldVals[f.ID] = resolveFieldDisplayValue(f, in.Values, in.SigningDate)
 		}
 	}
 	for k, v := range in.Values {
@@ -602,6 +634,25 @@ func renderPackagePass(
 			if f.Type != store.FieldSignature && f.Type != store.FieldInitials {
 				fieldVals[f.ID] = resolveFieldDisplayValue(f, in.Values, in.SigningDate)
 			}
+		}
+		// Body codes whose text block is in another agreement of the same
+		// package show that block's value, the same way the header and footer
+		// do, instead of the raw code. Signature and initials blocks from
+		// another agreement are not shared into the body.
+		for _, f := range in.PackageHeaderFooterFields {
+			if _, ok := fieldsByID[f.ID]; ok {
+				continue
+			}
+			if f.Type == store.FieldSignature || f.Type == store.FieldInitials {
+				continue
+			}
+			fieldsByID[f.ID] = f
+			lbl := f.Label
+			if lbl == "" {
+				lbl = f.Type
+			}
+			fieldLabels[f.ID] = lbl
+			fieldVals[f.ID] = resolveFieldDisplayValue(f, in.Values, in.SigningDate)
 		}
 
 		drawMarkForField := func(f store.Field) {

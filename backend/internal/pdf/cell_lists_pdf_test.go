@@ -44,7 +44,7 @@ func TestCellListsRendererVersions(t *testing.T) {
 	if CellListMarkersFor(0) || CellListMarkersFor(CellBlocksRendererVersion) {
 		t.Error("only version 2 and later draw list markers in table cells")
 	}
-	if !CellListMarkersFor(CellListsRendererVersion) || CurrentRendererVersion != CellListsRendererVersion {
+	if !CellListMarkersFor(CellListsRendererVersion) || CurrentRendererVersion < CellListsRendererVersion {
 		t.Error("current version must draw list markers in table cells")
 	}
 	if CellBlocksOnNewLinesFor(0) || !CellBlocksOnNewLinesFor(1) || !CellBlocksOnNewLinesFor(2) {
