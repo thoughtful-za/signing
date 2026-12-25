@@ -369,6 +369,12 @@ type Package struct {
 	// DuplicatePINNeeded is true when the original used a PIN and the duplicate
 	// has no new PIN yet.
 	DuplicatePINNeeded bool `json:"duplicatePinNeeded,omitempty"`
+	// DuplicatePINNeededFor lists the clients (1-based) of a duplicate that
+	// still need a new PIN, because the same client of the original used one.
+	DuplicatePINNeededFor []int `json:"duplicatePinNeededFor,omitempty"`
+	// DuplicateKeepSame lists the clients (1-based) kept as the same person as
+	// in the original package (keepSame). Their details may stay in copied values.
+	DuplicateKeepSame []int `json:"duplicateKeepSame,omitempty"`
 	CreatedAt          time.Time             `json:"createdAt"`
 	UpdatedAt          time.Time             `json:"updatedAt"`
 }

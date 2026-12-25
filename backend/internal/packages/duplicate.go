@@ -47,23 +47,74 @@ type DuplicateClient struct {
 	Email string `json:"email"`
 	Phone string `json:"phone"`
 	pin   bool
+	// PINNeeded is true when this client of a duplicate still needs a new PIN.
+	PINNeeded bool `json:"pinNeeded,omitempty"`
 }
 
 func packageClients(p store.Package) []DuplicateClient {
-	return []DuplicateClient{{
-		Index: 1, Name: p.ClientName, Email: p.ClientEmail, Phone: p.ClientPhone,
-		pin: p.PINProtected || p.PINHash != "",
-	}}
+	eff := p.EffectiveClients()
+	out := make([]DuplicateClient, 0, len(eff))
+	for i, c := range eff {
+		idx := c.Index
+		if idx <= 0 {
+			idx = i + 1
+		}
+		pin := c.PINProtected || c.PINHash != ""
+		if len(eff) == 1 && (p.PINProtected || p.PINHash != "") {
+			pin = true
+		}
+		out = append(out, DuplicateClient{
+			Index: idx, Role: c.Role, Name: c.Name, Email: c.Email, Phone: c.Phone,
+			pin: pin, PINNeeded: containsInt(p.DuplicatePINNeededFor, idx),
+		})
+	}
+	return out
 }
 
-// setPackageClients writes the new clients onto a new package.
-func setPackageClients(p *store.Package, clients []DuplicateClient, pins []string) {
-	c := clients[0]
-	p.ClientName, p.ClientEmail, p.ClientPhone = c.Name, c.Email, c.Phone
-	if len(pins) > 0 && pins[0] != "" {
-		p.PINProtected = true
-		p.PINHash = crypto.SHA256Hex(pins[0])
+func containsInt(xs []int, n int) bool {
+	for _, x := range xs {
+		if x == n {
+			return true
+		}
 	}
+	return false
+}
+
+// setPackageClients writes the new clients onto a package, the same way
+// packages.Draft stores them: every client in Clients, with Client 1 mirrored
+// onto the top-level fields by SyncLegacyClientFields. A PIN already stored
+// for a client is kept when pins has no new PIN for that client.
+func setPackageClients(p *store.Package, clients []DuplicateClient, pins []string) {
+	prev := map[int]store.PackageClient{}
+	for i, c := range p.Clients {
+		idx := c.Index
+		if idx <= 0 {
+			idx = i + 1
+		}
+		prev[idx] = c
+	}
+	prevTop := p.PINHash
+	out := make([]store.PackageClient, len(clients))
+	for i, c := range clients {
+		idx := c.Index
+		if idx <= 0 {
+			idx = i + 1
+		}
+		pc := store.PackageClient{Index: idx, Role: c.Role, Name: c.Name, Email: c.Email, Phone: c.Phone}
+		if old, ok := prev[idx]; ok && old.PINHash != "" {
+			pc.PINProtected, pc.PINHash = true, old.PINHash
+		} else if len(clients) == 1 && len(p.Clients) == 0 && prevTop != "" {
+			pc.PINProtected, pc.PINHash = true, prevTop
+		}
+		if i < len(pins) && pins[i] != "" {
+			pc.PINProtected = true
+			pc.PINHash = crypto.SHA256Hex(pins[i])
+		}
+		out[i] = pc
+	}
+	p.Clients = out
+	p.PINProtected, p.PINHash = false, ""
+	p.SyncLegacyClientFields()
 }
 
 // DuplicateClientInput is the new details for one client.
@@ -140,6 +191,16 @@ type DuplicatePreview struct {
 	CanDuplicate   bool        `json:"canDuplicate"`
 	BlockedReason  string      `json:"blockedReason,omitempty"`
 	InTrash        bool        `json:"inTrash,omitempty"`
+	// LatestClients lists the clients the duplicate has when the latest
+	// template is used. It differs from Clients when the template's client
+	// count changed since the original package was sent.
+	LatestClients []DuplicatePreviewClient `json:"latestClients,omitempty"`
+}
+
+type DuplicatePreviewClient struct {
+	Index       int    `json:"index"`
+	Role        string `json:"role,omitempty"`
+	PINRequired bool   `json:"pinRequired"`
 }
 
 type DuplicateResult struct {
@@ -172,6 +233,20 @@ func digits(s string) string {
 type oldDetail struct {
 	kind  string // name, email, phone
 	value string
+}
+
+// withoutKept drops the old clients that are kept as the same person.
+func withoutKept(clients []DuplicateClient, keep []int) []DuplicateClient {
+	if len(keep) == 0 {
+		return clients
+	}
+	var out []DuplicateClient
+	for _, c := range clients {
+		if !containsInt(keep, c.Index) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func oldDetails(clients []DuplicateClient) []oldDetail {
@@ -455,12 +530,35 @@ func (s *Service) DuplicatePreview(ctx context.Context, actor store.Member, p st
 	}
 	out.PackageID, out.PackageName = p.ID, p.Name
 	out.InTrash = p.DeletedAt != nil
-	for _, c := range packageClients(p) {
-		out.Clients = append(out.Clients, struct {
-			Index       int    `json:"index"`
-			Role        string `json:"role,omitempty"`
-			PINRequired bool   `json:"pinRequired"`
-		}{c.Index, c.Role, c.pin})
+	olds := packageClients(p)
+	pinOf := func(idx int) bool {
+		for _, c := range olds {
+			if c.Index == idx {
+				return c.pin
+			}
+		}
+		return false
+	}
+	origSlots := slotsFromDocs(wp.origDocs)
+	if len(olds) > len(origSlots) {
+		origSlots = nil
+		for _, c := range olds {
+			origSlots = append(origSlots, clientSlot{c.Index, c.Role})
+		}
+	}
+	for _, sl := range origSlots {
+		role := sl.Role
+		for _, c := range olds {
+			if c.Index == sl.Index && c.Role != "" {
+				role = c.Role
+			}
+		}
+		out.Clients = append(out.Clients, DuplicatePreviewClient{sl.Index, role, pinOf(sl.Index)})
+	}
+	if wp.info.LatestAllowed {
+		for _, sl := range slotsFromTemplates(wp.latest) {
+			out.LatestClients = append(out.LatestClients, DuplicatePreviewClient{sl.Index, sl.Role, pinOf(sl.Index)})
+		}
 	}
 	out.Wording = wp.info
 	out.CanDuplicate = wp.info.LatestAllowed || wp.info.OriginalAllowed
@@ -475,6 +573,36 @@ func (s *Service) DuplicatePreview(ctx context.Context, actor store.Member, p st
 	team, _ := teamValues(p, wp.origDocs)
 	out.TeamValueCount = len(team)
 	return out, nil
+}
+
+// clientSlot is one client the duplicate will have, for one choice of wording.
+type clientSlot struct {
+	Index int
+	Role  string
+}
+
+func slotsFromDocs(docs []store.DocumentSnapshot) []clientSlot {
+	n := 1
+	for _, d := range docs {
+		if k := d.EffectiveClientCount(); k > n {
+			n = k
+		}
+	}
+	out := make([]clientSlot, n)
+	for i := 0; i < n; i++ {
+		role := ""
+		for _, d := range docs {
+			if role == "" {
+				role = store.ClientRoleName(i+1, d.ClientRoles)
+			}
+		}
+		out[i] = clientSlot{Index: i + 1, Role: role}
+	}
+	return out
+}
+
+func slotsFromTemplates(ts []store.Template) []clientSlot {
+	return slotsFromDocs(templateDocs(ts))
 }
 
 // teamValues picks the values the team filled in before sending. Values the
@@ -546,13 +674,28 @@ func (s *Service) Duplicate(ctx context.Context, actor store.Member, biz store.B
 		return res, &DuplicateError{Msg: "The latest wording cannot be used because an agreement's template is no longer available. Use wording \"original\" instead.", Status: 409, Code: "latest_unavailable", Extra: map[string]any{"wording": info}}
 	}
 
-	// New clients.
+	// Documents of the duplicate.
+	var docs []store.DocumentSnapshot
+	if wording == "original" {
+		docs = wp.origDocs
+	} else {
+		docs = templateDocs(wp.latest)
+	}
+
+	// New clients. The duplicate has as many clients as the wording it uses,
+	// which can differ from the original when the latest template changed.
 	olds := packageClients(src)
+	oldByIdx := map[int]DuplicateClient{}
+	for _, o := range olds {
+		oldByIdx[o.Index] = o
+	}
+	slots := slotsFromDocs(docs)
 	if len(in.Clients) > 0 && (in.ClientName != nil || in.ClientEmail != nil || in.ClientPhone != nil) {
 		return res, dupErr(400, "ambiguous_clients", "send either clients or clientName, clientEmail and clientPhone, not both")
 	}
 	inputs := in.Clients
-	if len(inputs) == 0 {
+	legacy := len(inputs) == 0
+	if legacy {
 		ci := DuplicateClientInput{PIN: in.PIN}
 		if in.ClientName != nil {
 			ci.Name = *in.ClientName
@@ -565,25 +708,45 @@ func (s *Service) Duplicate(ctx context.Context, actor store.Member, biz store.B
 		}
 		inputs = []DuplicateClientInput{ci}
 	}
-	if len(inputs) != len(olds) {
-		return res, dupErr(400, "client_count", fmt.Sprintf("this package has %d client(s), so give details for %d client(s)", len(olds), len(olds)))
+	if len(inputs) != len(slots) {
+		msg := fmt.Sprintf("this package has %d client(s), so give details for %d client(s)", len(slots), len(slots))
+		if len(slots) != len(olds) {
+			msg = fmt.Sprintf("with this wording the duplicate has %d client(s), so give details for %d client(s) in clients", len(slots), len(slots))
+		}
+		if legacy && len(slots) > 1 {
+			msg = fmt.Sprintf("the duplicate has %d clients; send a clients list with %d entries", len(slots), len(slots))
+		}
+		return res, &DuplicateError{Msg: msg, Status: 400, Code: "client_count", Extra: map[string]any{"clientCount": len(slots)}}
 	}
 	var newClients []DuplicateClient
 	var pins []string
-	pinNeeded := false
+	var pinNeededFor []int
+	var keepSame []int
 	for i, ci := range inputs {
-		o := olds[i]
-		nc := DuplicateClient{Index: o.Index, Role: o.Role}
+		sl := slots[i]
+		o, hadOld := oldByIdx[sl.Index]
+		nc := DuplicateClient{Index: sl.Index, Role: sl.Role}
+		if nc.Role == "" && hadOld {
+			nc.Role = o.Role
+		}
 		pin := strings.TrimSpace(ci.PIN)
 		if ci.KeepSame {
+			if !hadOld {
+				return res, dupErr(400, "keep_same_unavailable", fmt.Sprintf("Client %d was not in the original package, so there is no same person to keep. Enter the new client's details.", sl.Index))
+			}
 			nc.Name, nc.Email, nc.Phone = o.Name, o.Email, o.Phone
+			keepSame = append(keepSame, sl.Index)
 		} else {
 			nc.Name, nc.Email, nc.Phone = strings.TrimSpace(ci.Name), strings.TrimSpace(ci.Email), strings.TrimSpace(ci.Phone)
 		}
-		if o.pin && pin == "" {
-			pinNeeded = true
+		oldPin := hadOld && o.pin
+		if oldPin && pin == "" {
+			pinNeededFor = append(pinNeededFor, sl.Index)
 		}
-		if !o.pin && pin != "" {
+		if !oldPin && pin != "" {
+			if len(slots) > 1 || len(olds) > 1 {
+				return res, dupErr(400, "pin_not_used", fmt.Sprintf("Client %d of the original package does not use a PIN, so the duplicate does not either", sl.Index))
+			}
 			return res, dupErr(400, "pin_not_used", "the original package does not use a PIN, so the duplicate does not either")
 		}
 		if pin != "" && (len(pin) < 4 || len(pin) > 32) {
@@ -593,17 +756,9 @@ func (s *Service) Duplicate(ctx context.Context, actor store.Member, biz store.B
 		pins = append(pins, pin)
 	}
 
-	// Documents of the duplicate.
-	var docs []store.DocumentSnapshot
-	if wording == "original" {
-		docs = wp.origDocs
-	} else {
-		docs = templateDocs(wp.latest)
-	}
-
 	team, srcIdx := teamValues(src, wp.origDocs)
 	newIdx := fieldIndex(docs)
-	oldDs := oldDetails(olds)
+	oldDs := oldDetails(withoutKept(olds, keepSame))
 	fields := map[string]store.FieldValue{}
 	carried := []DuplicateValue{}
 	dropped := []DuplicateDropped{}
@@ -640,7 +795,13 @@ func (s *Service) Duplicate(ctx context.Context, actor store.Member, biz store.B
 			// A box for the client's own name, email or phone that held the old
 			// client's detail now shows the new client's.
 			if kind := clientKindOfField(f); kind != "" && !strings.EqualFold(f.Party, "company") {
-				for i, o := range olds {
+				owner := store.PartyClientIndex(f.Party)
+				for _, o := range olds {
+					if len(olds) > 1 && o.Index != owner {
+						// In a package with several clients, a client's own box
+						// only follows the client it belongs to.
+						continue
+					}
 					match := false
 					switch kind {
 					case "name":
@@ -651,14 +812,24 @@ func (s *Service) Duplicate(ctx context.Context, actor store.Member, biz store.B
 						match = samePhone(v.Value, o.Phone)
 					}
 					if match {
+						j := -1
+						for k := range newClients {
+							if newClients[k].Index == o.Index {
+								j = k
+							}
+						}
+						if j < 0 {
+							// That client is not part of the new wording.
+							continue
+						}
 						nv := ""
 						switch kind {
 						case "name":
-							nv = newClients[i].Name
+							nv = newClients[j].Name
 						case "email":
-							nv = newClients[i].Email
+							nv = newClients[j].Email
 						case "phone":
-							nv = newClients[i].Phone
+							nv = newClients[j].Phone
 						}
 						v.Value = nv
 						dv.Value = nv
@@ -713,14 +884,18 @@ func (s *Service) Duplicate(ctx context.Context, actor store.Member, biz store.B
 		np.Name = strings.TrimSpace(*in.Name)
 	} else {
 		// Keep the package name, with the old client's name swapped for the new one.
-		for i, o := range olds {
-			if o.Name != "" && newClients[i].Name != "" && strings.Contains(strings.ToLower(np.Name), strings.ToLower(o.Name)) {
-				np.Name = replaceFold(np.Name, o.Name, newClients[i].Name)
+		for _, o := range olds {
+			for _, nc := range newClients {
+				if nc.Index == o.Index && o.Name != "" && nc.Name != "" && strings.Contains(strings.ToLower(np.Name), strings.ToLower(o.Name)) {
+					np.Name = replaceFold(np.Name, o.Name, nc.Name)
+				}
 			}
 		}
 	}
 	setPackageClients(&np, newClients, pins)
-	np.DuplicatePINNeeded = pinNeeded
+	np.DuplicatePINNeededFor = pinNeededFor
+	np.DuplicatePINNeeded = len(pinNeededFor) > 0
+	np.DuplicateKeepSame = keepSame
 
 	var tmplDays []int
 	for _, t := range wp.latest {
@@ -831,7 +1006,7 @@ func (s *Service) oldDetailsOfSource(ctx context.Context, np store.Package) ([]o
 	if err != nil {
 		return nil, false
 	}
-	return oldDetails(packageClients(src)), true
+	return oldDetails(withoutKept(packageClients(src), np.DuplicateKeepSame)), true
 }
 
 func (s *Service) duplicateDocs(ctx context.Context, np store.Package) ([]store.DocumentSnapshot, error) {
@@ -947,37 +1122,112 @@ func (s *Service) ConfirmDuplicateCheck(ctx context.Context, actor store.Member,
 		if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
 			cur.Name = strings.TrimSpace(*in.Name)
 		}
+		cs := packageClients(*cur)
+		pins := make([]string, len(cs))
+		changed := false
 		if in.ClientName != nil {
-			cur.ClientName = strings.TrimSpace(*in.ClientName)
+			cs[0].Name = strings.TrimSpace(*in.ClientName)
+			changed = true
 		}
 		if len(in.Clients) > 0 {
-			if len(in.Clients) != len(packageClients(*cur)) {
+			indexed := true
+			for _, ci := range in.Clients {
+				if ci.Index <= 0 {
+					indexed = false
+				}
+			}
+			if !indexed && len(in.Clients) != len(cs) {
 				return false, dupErr(400, "client_count", "give details for each client")
 			}
-			cur.ClientName = strings.TrimSpace(in.Clients[0].Name)
+			for k, ci := range in.Clients {
+				j := k
+				if ci.Index > 0 {
+					j = -1
+					for q := range cs {
+						if cs[q].Index == ci.Index {
+							j = q
+						}
+					}
+					if j < 0 {
+						return false, dupErr(400, "client_count", fmt.Sprintf("this duplicate has no Client %d", ci.Index))
+					}
+				}
+				cs[j].Name = strings.TrimSpace(ci.Name)
+				changed = true
+			}
 		}
+		legacyNeeded := len(cur.DuplicatePINNeededFor) == 0 && cur.DuplicatePINNeeded
+		if legacyNeeded {
+			cur.DuplicatePINNeededFor = []int{cs[0].Index}
+		}
+		setPin := func(j int, pin string) error {
+			pin = strings.TrimSpace(pin)
+			if pin == "" {
+				return nil
+			}
+			c := cs[j]
+			if !containsInt(cur.DuplicatePINNeededFor, c.Index) && !c.pin && !(len(cs) == 1 && cur.PINProtected) {
+				if len(cs) > 1 {
+					return dupErr(400, "pin_not_used", fmt.Sprintf("Client %d of the original package does not use a PIN, so the duplicate does not either", c.Index))
+				}
+				return dupErr(400, "pin_not_used", "the original package does not use a PIN, so the duplicate does not either")
+			}
+			if len(pin) < 4 || len(pin) > 32 {
+				return dupErr(400, "bad_pin", "a PIN must be 4 to 32 characters")
+			}
+			pins[j] = pin
+			var left []int
+			for _, n := range cur.DuplicatePINNeededFor {
+				if n != c.Index {
+					left = append(left, n)
+				}
+			}
+			cur.DuplicatePINNeededFor = left
+			changed = true
+			return nil
+		}
+		if err := setPin(0, in.PIN); err != nil {
+			return false, err
+		}
+		for k, ci := range in.Clients {
+			j := k
+			if ci.Index > 0 {
+				for q := range cs {
+					if cs[q].Index == ci.Index {
+						j = q
+					}
+				}
+			}
+			if err := setPin(j, ci.PIN); err != nil {
+				return false, err
+			}
+		}
+		if changed || len(cur.Clients) == 0 {
+			setPackageClients(cur, cs, pins)
+		}
+		cur.DuplicatePINNeeded = len(cur.DuplicatePINNeededFor) > 0
 		if in.Message != nil {
 			cur.Message = *in.Message
 		}
-		if pin := strings.TrimSpace(in.PIN); pin != "" {
-			if !cur.DuplicatePINNeeded && !cur.PINProtected {
-				return false, dupErr(400, "pin_not_used", "the original package does not use a PIN, so the duplicate does not either")
-			}
-			if len(pin) < 4 || len(pin) > 32 {
-				return false, dupErr(400, "bad_pin", "a PIN must be 4 to 32 characters")
-			}
-			cur.PINProtected = true
-			cur.PINHash = crypto.SHA256Hex(pin)
-			cur.DuplicatePINNeeded = false
-		}
 		if in.Confirm {
 			if left := s.flaggedLeft(ctx, *cur); len(left) > 0 {
-				return false, dupErr(400, "old_client_details", "These still contain the first client's name, email or phone: "+strings.Join(left, ", ")+". Change them before confirming.")
+				who := "the first client's"
+				if len(packageClients(*cur)) > 1 {
+					who = "an earlier client's"
+				}
+				return false, dupErr(400, "old_client_details", "These still contain "+who+" name, email or phone: "+strings.Join(left, ", ")+". Change them before confirming.")
 			}
 			if miss := missingClientNames(*cur); len(miss) > 0 {
-				return false, dupErr(400, "client_name_missing", "Missing "+strings.Join(miss, ", ")+". Enter it before confirming.")
+				verb := "Enter it"
+				if len(miss) > 1 {
+					verb = "Enter them"
+				}
+				return false, dupErr(400, "client_name_missing", "Missing "+strings.Join(miss, ", ")+". "+verb+" before confirming.")
 			}
 			if cur.DuplicatePINNeeded {
+				if len(packageClients(*cur)) > 1 {
+					return false, dupErr(400, "pin_needed", "The original package used a PIN. Choose a new PIN for "+strings.Join(pinNeededLabels(*cur), ", ")+" before confirming.")
+				}
 				return false, dupErr(400, "pin_needed", "The original package used a PIN. Choose a new PIN for this client before confirming.")
 			}
 			cur.DuplicateNeedsCheck = false
@@ -1022,6 +1272,28 @@ func (s *Service) flaggedLeft(ctx context.Context, np store.Package) []string {
 
 // missingClientNames names the clients of a duplicate that have no name.
 // Every client must have a name before the duplicate can be confirmed or sent.
+// pinNeededLabels names the clients of a duplicate that still need a new PIN.
+func pinNeededLabels(p store.Package) []string {
+	cs := packageClients(p)
+	var out []string
+	for _, c := range cs {
+		if containsInt(p.DuplicatePINNeededFor, c.Index) {
+			out = append(out, clientNameLabel(c, len(cs)))
+		}
+	}
+	return out
+}
+
+func clientNameLabel(c DuplicateClient, total int) string {
+	if total <= 1 {
+		return "the new client"
+	}
+	if c.Role != "" {
+		return fmt.Sprintf("%s (Client %d)", c.Role, c.Index)
+	}
+	return fmt.Sprintf("Client %d", c.Index)
+}
+
 func missingClientNames(p store.Package) []string {
 	cs := packageClients(p)
 	var out []string

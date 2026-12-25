@@ -191,6 +191,8 @@ Status: LIVE. Page: https://signing.co.za/app
 - No signing link is made until you confirm the check. After that, press Create signing link and share the link yourself.
 - If a template changed since the original was sent, choose the wording that was sent or the latest template. If a template was archived, the package cannot be duplicated, because an archived template cannot be used for a new package.
 - After one duplicate, press Duplicate for another client to do the next one.
+- A package with 2 to 10 clients can be duplicated too. Enter the details of each new client, one card per client, named by role if the template has roles, for example Client 2 (Co-tenant). Each client who had a PIN in the original needs a new PIN. A value that still contains any of the earlier clients' names, emails or phone numbers must be changed before you confirm, unless that client is kept as the same person. You cannot confirm or send while any client's name is blank, and the message says which client. After sending, each new client gets their own signing link, shown with its own Copy link button.
+- If you choose the latest template and its number of clients changed since the original was sent, the page tells you and shows one card for each client of the latest template.
 - Who can duplicate: the same people who can create a package. Admin, Manager and Filer can use any template. A Clerk can only use templates their job title can use. Someone who cannot see a package cannot duplicate it.
 - Developers: POST /v1/businesses/{id}/packages/{pid}/duplicate creates the draft, and POST /v1/businesses/{id}/packages/{pid}/duplicate-check with {"confirm": true} confirms the check. See https://signing.co.za/docs.
 

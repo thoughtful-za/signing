@@ -30,3 +30,9 @@
   .dup-summary dd { margin-bottom: 8px; }
   .dup-actions .sa-btn { width: 100%; justify-content: center; }
 }
+.dup-links { display: grid; gap: 10px; margin-top: 10px; }
+.dup-link { display: grid; gap: 4px; min-width: 0; }
+.dup-link .sa-secret-box { flex-wrap: wrap; }
+.dup-link .sa-secret-box code { overflow-wrap: anywhere; min-width: 0; }
+.dup-link-who { overflow-wrap: anywhere; }
+.dup-count-note { margin: 0 0 10px; }

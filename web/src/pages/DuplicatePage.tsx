@@ -24,6 +24,7 @@ type Preview = {
   canDuplicate: boolean;
   blockedReason?: string;
   inTrash?: boolean;
+  latestClients?: ClientSlot[];
 };
 type TeamValue = {
   fieldId: string;
@@ -40,6 +41,7 @@ type DupPackage = {
   name: string;
   status: string;
   shortCode?: string;
+  clients?: { index: number; role?: string; name: string; shortCode?: string }[];
   duplicateNeedsCheck?: boolean;
   duplicatePinNeeded?: boolean;
   duplicatedFrom?: string;
@@ -55,7 +57,7 @@ type Check = {
   message: string;
   nameMentionsOldClient?: boolean;
   messageMentionsOldClient?: boolean;
-  clients: { index: number; role?: string; name: string; email: string; phone: string }[];
+  clients: { index: number; role?: string; name: string; email: string; phone: string; pinNeeded?: boolean }[];
   expiryDays: number;
 };
 type DupResult = {
@@ -78,8 +80,13 @@ function newKey(): string {
 }
 
 function clientLabel(c: { index: number; role?: string }, total: number): string {
-  if (c.role) return c.role;
-  return total > 1 ? "Client " + c.index : "New client";
+  if (total > 1) return c.role ? "Client " + c.index + " (" + c.role + ")" : "Client " + c.index;
+  return c.role || "New client";
+}
+
+function missingNameLabel(c: { index: number; role?: string }, total: number): string {
+  if (total <= 1) return "the new client's name";
+  return (c.role || "Client " + c.index) + "'s name";
 }
 
 export function DuplicatePage() {
@@ -106,12 +113,15 @@ export function DuplicatePage() {
   const [editName, setEditName] = useState("");
   const [editMessage, setEditMessage] = useState("");
   const [newPin, setNewPin] = useState("");
+  const [clientPins, setClientPins] = useState<Record<number, string>>({});
   const [clientNames, setClientNames] = useState<Record<number, string>>({});
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [link, setLink] = useState("");
+  const [links, setLinks] = useState<{ index: number; role?: string; name: string; link: string }[]>([]);
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const checkHeadRef = useRef<HTMLHeadingElement>(null);
 
@@ -167,7 +177,12 @@ export function DuplicatePage() {
   }, [loading, preview, dup]);
 
   useEffect(() => {
-    if (dup && check) focusSoon(() => checkHeadRef.current);
+    if (!dup || !check) return;
+    const blank = !confirmed ? check.clients.find((c) => !(c.name || "").trim()) : undefined;
+    if (blank) focusSoon(() => document.getElementById("dup-client-name-" + blank.index) as HTMLInputElement | null);
+    else focusSoon(() => checkHeadRef.current);
+    // Only when a duplicate is opened or made.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dup?.id]);
 
   const backTo = "/app/b/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid);
@@ -184,7 +199,7 @@ export function DuplicatePage() {
     const slots = preview.clients || [];
     for (let i = 0; i < slots.length; i++) {
       const c = clients[i];
-      if (!c.keepSame && !c.name.trim()) {
+      if (slots.length <= 1 && !c.keepSame && !c.name.trim()) {
         showError(slots.length > 1 ? "Enter the name of " + clientLabel(slots[i], slots.length) + "." : "Enter the new client's name.");
         focusSoon(() => document.getElementById("dup-name-" + i) as HTMLInputElement | null);
         return;
@@ -250,9 +265,7 @@ export function DuplicatePage() {
     setError("");
     const missing = check.clients.filter((c) => !(clientNames[c.index] ?? c.name ?? "").trim());
     if (confirm && missing.length > 0) {
-      const which = missing
-        .map((c) => (check.clients.length > 1 ? clientLabel(c, check.clients.length) + "'s name" : "the new client's name"))
-        .join(", ");
+      const which = missing.map((c) => missingNameLabel(c, check.clients.length)).join(", ");
       showError("Missing " + which + ". Enter it before confirming.");
       focusSoon(() => document.getElementById("dup-client-name-" + missing[0].index) as HTMLInputElement | null);
       return;
@@ -262,7 +275,15 @@ export function DuplicatePage() {
       focusSoon(() => document.getElementById("dup-confirm") as HTMLInputElement | null);
       return;
     }
-    if (confirm && check.pinNeeded && newPin.trim().length < 4) {
+    const pinClients = check.clients.filter((c) => c.pinNeeded);
+    if (confirm && check.pinNeeded && check.clients.length > 1) {
+      const need = pinClients.find((c) => (clientPins[c.index] || "").trim().length < 4);
+      if (need) {
+        showError("Choose a new PIN of at least 4 characters for " + clientLabel(need, check.clients.length) + ".");
+        focusSoon(() => document.getElementById("dup-new-pin-" + need.index) as HTMLInputElement | null);
+        return;
+      }
+    } else if (confirm && check.pinNeeded && newPin.trim().length < 4) {
       showError("Choose a new PIN of at least 4 characters for this client.");
       focusSoon(() => document.getElementById("dup-new-pin") as HTMLInputElement | null);
       return;
@@ -276,9 +297,14 @@ export function DuplicatePage() {
       const body: Record<string, unknown> = { confirm, fields };
       if (editName.trim() && editName.trim() !== check.name) body.name = editName.trim();
       if (editMessage !== (check.message || "")) body.message = editMessage;
-      if (newPin.trim()) body.pin = newPin.trim();
-      const names = check.clients.map((c) => ({ index: c.index, name: (clientNames[c.index] ?? c.name ?? "").trim() }));
-      if (names.some((n, i) => n.name !== (check.clients[i].name || "").trim())) body.clients = names;
+      if (check.clients.length <= 1 && newPin.trim()) body.pin = newPin.trim();
+      const names = check.clients.map((c) => {
+        const out: Record<string, unknown> = { index: c.index, name: (clientNames[c.index] ?? c.name ?? "").trim() };
+        if (check.clients.length > 1 && (clientPins[c.index] || "").trim()) out.pin = clientPins[c.index].trim();
+        return out;
+      });
+      const pinTyped = check.clients.length > 1 && check.clients.some((c) => (clientPins[c.index] || "").trim());
+      if (pinTyped || names.some((n, i) => n.name !== (check.clients[i].name || "").trim())) body.clients = names;
       const res = await api<{ check: Check; package: DupPackage }>(base + encodeURIComponent(dup.id) + "/duplicate-check", {
         method: "POST",
         body: JSON.stringify(body),
@@ -286,6 +312,7 @@ export function DuplicatePage() {
       setCheck(res.check);
       setDup(res.package);
       setNewPin("");
+      setClientPins({});
       const ed: Record<string, string> = {};
       for (const v of res.check.teamValues || []) ed[v.fieldId] = v.value;
       setEdits(ed);
@@ -304,11 +331,12 @@ export function DuplicatePage() {
     setSending(true);
     setError("");
     try {
-      const res = await api<{ link: string; package: DupPackage }>(base + encodeURIComponent(dup.id) + "/send", {
-        method: "POST",
-        body: "{}",
-      });
+      const res = await api<{ link: string; links?: { index: number; role?: string; name: string; link: string }[]; package: DupPackage }>(
+        base + encodeURIComponent(dup.id) + "/send",
+        { method: "POST", body: "{}" },
+      );
       setLink(res.link);
+      setLinks(res.links && res.links.length > 0 ? res.links : [{ index: 1, name: "", link: res.link }]);
       setDup(res.package);
     } catch (err) {
       showError((err as Error).message || "Could not create the signing link.");
@@ -317,11 +345,17 @@ export function DuplicatePage() {
     }
   }
 
-  async function copyLink() {
+  async function copyLink(which?: string) {
+    const text = which || link;
     try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2500);
+      await navigator.clipboard.writeText(text);
+      if (which && links.length > 1) {
+        setCopiedLink(which);
+        window.setTimeout(() => setCopiedLink(""), 2500);
+      } else {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2500);
+      }
     } catch {
       setError("Could not copy automatically. Highlight the link and copy it manually.");
     }
@@ -333,6 +367,8 @@ export function DuplicatePage() {
     setCheck(null);
     setDropped([]);
     setLink("");
+    setLinks([]);
+    setClientPins({});
     setChecked(false);
     setConfirmed(false);
     setPkgName("");
@@ -369,8 +405,11 @@ export function DuplicatePage() {
     );
   }
 
-  const slots = preview.clients || [];
   const w = preview.wording;
+  const useLatest = wording === "latest" || (wording === "" && !w.choiceNeeded && w.latestAllowed);
+  const slots = (useLatest && preview.latestClients && preview.latestClients.length > 0 ? preview.latestClients : preview.clients) || [];
+  const origIndexes = new Set((preview.clients || []).map((c) => c.index));
+  const countChanged = !!preview.latestClients && preview.latestClients.length !== (preview.clients || []).length;
 
   return (
     <div className="cs-page dup-page">
@@ -407,7 +446,7 @@ export function DuplicatePage() {
                 return (
                   <fieldset className="dup-client" key={s.index}>
                     <legend>{slots.length > 1 ? label : "Who is the new client?"}</legend>
-                    {slots.length > 1 && (
+                    {slots.length > 1 && origIndexes.has(s.index) && (
                       <label className="sa-checkbox-row">
                         <input type="checkbox" checked={c.keepSame} onChange={(e) => set({ keepSame: e.target.checked })} />
                         <span className="sa-checkbox-text">Keep the same person as in the original</span>
@@ -527,6 +566,12 @@ export function DuplicatePage() {
                     </li>
                   ))}
                 </ul>
+                {countChanged && (
+                  <p className="sa-hint dup-count-note">
+                    The original package has {(preview.clients || []).length} clients. The latest template has {preview.latestClients!.length} clients.
+                    {w.choiceNeeded ? " Choose the wording below, then fill in each client shown." : " The duplicate uses the latest template, so fill in each client shown."}
+                  </p>
+                )}
                 {w.choiceNeeded && (
                   <div className="dup-choice" role="radiogroup" aria-label="Which wording should the duplicate use?">
                     <p className="sa-hint">Choose which wording the new client will see.</p>
@@ -606,17 +651,19 @@ export function DuplicatePage() {
             <dd>
               {check.clients.map((c) => (
                 <div key={c.index}>
-                  {!(c.name || "").trim() && !confirmed ? (
+                  {(!(c.name || "").trim() || check.clients.length > 1) && !confirmed ? (
                     <div className="sa-field" style={{ marginBottom: 6 }}>
                       <label className="sa-label" htmlFor={"dup-client-name-" + c.index}>
                         {check.clients.length > 1 ? clientLabel(c, check.clients.length) + "'s name" : "New client's name"}
                       </label>
-                      <span className="dup-flag">Missing {check.clients.length > 1 ? clientLabel(c, check.clients.length) + "'s name" : "the new client's name"}. Enter it before confirming.</span>
+                      {!(clientNames[c.index] ?? c.name ?? "").trim() && (
+                        <span className="dup-flag">Missing {missingNameLabel(c, check.clients.length)}. Enter it before confirming.</span>
+                      )}
                       <input
                         id={"dup-client-name-" + c.index}
                         className="sa-input"
                         autoComplete="off"
-                        value={clientNames[c.index] ?? ""}
+                        value={clientNames[c.index] ?? c.name ?? ""}
                         onChange={(e) => setClientNames({ ...clientNames, [c.index]: e.target.value })}
                       />
                     </div>
@@ -725,7 +772,26 @@ export function DuplicatePage() {
             </div>
           )}
 
-          {!confirmed && check.pinNeeded && (
+          {!confirmed && check.pinNeeded && check.clients.length > 1 &&
+            check.clients
+              .filter((c) => c.pinNeeded)
+              .map((c) => (
+                <div className="sa-field dup-pin" key={"pin" + c.index}>
+                  <label className="sa-label" htmlFor={"dup-new-pin-" + c.index}>
+                    New PIN for {clientLabel(c, check.clients.length)}
+                  </label>
+                  <span className="sa-hint">This client of the original used a PIN. Choose a new one of 4 or more characters.</span>
+                  <input
+                    id={"dup-new-pin-" + c.index}
+                    className="sa-input"
+                    autoComplete="new-password"
+                    value={clientPins[c.index] ?? ""}
+                    onChange={(e) => setClientPins({ ...clientPins, [c.index]: e.target.value })}
+                  />
+                </div>
+              ))}
+
+          {!confirmed && check.pinNeeded && check.clients.length <= 1 && (
             <div className="sa-field dup-pin">
               <label className="sa-label" htmlFor="dup-new-pin">
                 New PIN
@@ -766,14 +832,14 @@ export function DuplicatePage() {
               {!link && dup.status === "draft" && (
                 <div className="dup-actions">
                   <button className="sa-btn sa-btn-primary" type="button" disabled={sending} aria-busy={sending} onClick={() => void sendNow()}>
-                    {sending ? "Creating link…" : "Create signing link"}
+                    {sending ? (check.clients.length > 1 ? "Creating links…" : "Creating link…") : check.clients.length > 1 ? "Create signing links" : "Create signing link"}
                   </button>
                   <Link className="sa-btn sa-btn-secondary" to={"/app/b/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(dup.id)}>
                     Open the new package
                   </Link>
                 </div>
               )}
-              {link && (
+              {link && links.length <= 1 && (
                 <div className="sa-notice sa-notice-ok" role="status">
                   <div style={{ flex: 1 }}>
                     <strong>Signing link ready.</strong> Send this link to the new client over WhatsApp or email:
@@ -782,6 +848,29 @@ export function DuplicatePage() {
                       <button className="sa-btn sa-btn-secondary sa-btn-sm" type="button" onClick={() => void copyLink()}>
                         {copied ? "Copied" : "Copy link"}
                       </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {link && links.length > 1 && (
+                <div className="sa-notice sa-notice-ok" role="status">
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <strong>Signing links ready.</strong> Each client has their own link. Send each client their own link over WhatsApp or email:
+                    <div className="dup-links">
+                      {links.map((l) => (
+                        <div className="dup-link" key={l.index}>
+                          <div className="dup-link-who">
+                            <strong>{clientLabel(l, links.length)}</strong>
+                            {l.name ? <span className="sa-hint"> {l.name}</span> : null}
+                          </div>
+                          <div className="sa-secret-box">
+                            <code className="sa-mono">{l.link}</code>
+                            <button className="sa-btn sa-btn-secondary sa-btn-sm" type="button" onClick={() => void copyLink(l.link)}>
+                              {copiedLink === l.link ? "Copied link" : "Copy link"}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
