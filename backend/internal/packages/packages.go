@@ -474,7 +474,7 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 		}
 		var heldTmpls []store.Template
 		for _, d := range snap.Documents {
-			heldTmpls = append(heldTmpls, store.Template{Fields: d.Fields, AutoSign: d.AutoSign, SigningTitles: d.SigningTitles})
+			heldTmpls = append(heldTmpls, store.Template{Name: d.Name, Fields: d.Fields, AutoSign: d.AutoSign, SigningTitles: d.SigningTitles, CompanySignerID: d.CompanySignerID})
 		}
 		auto = EvaluateAutoSign(heldTmpls, p.Fields)
 	} else {
