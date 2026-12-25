@@ -286,6 +286,11 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	if p.DuplicatePINNeeded {
 		return store.Package{}, fmt.Errorf("the original package used a PIN; choose a new PIN for this duplicate before sending")
 	}
+	if p.DuplicatedFrom != "" {
+		if miss := missingClientNames(p); len(miss) > 0 {
+			return store.Package{}, fmt.Errorf("missing %s; enter it before creating the signing link", strings.Join(miss, ", "))
+		}
+	}
 	original := p.Clone()
 	var tmpls []store.Template
 	heldOriginal := p.DuplicateWordingKey != ""

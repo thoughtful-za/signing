@@ -187,6 +187,7 @@ Status: LIVE. Page: https://signing.co.za/app
 - Enter the new client's name, and email and phone if you want. The boxes start empty. The new package has the same agreements in the same order and the same settings. The original package is not changed.
 - Nothing the first client filled in or signed is copied, and the old PIN is never copied. If the original used a PIN, choose a new PIN for the new client.
 - Values your team filled in, such as a price or start date, are copied. The next step shows them so you can check them, because they may belong to the first client. A value that still contains the first client's name, email or phone is marked, and must be changed before you confirm.
+- Every client must have a name. A duplicate cannot be confirmed or sent while the new client's name is blank or only spaces, and the message says which name is missing.
 - No signing link is made until you confirm the check. After that, press Create signing link and share the link yourself.
 - If a template changed since the original was sent, choose the wording that was sent or the latest template. If a template was archived, the package cannot be duplicated, because an archived template cannot be used for a new package.
 - After one duplicate, press Duplicate for another client to do the next one.

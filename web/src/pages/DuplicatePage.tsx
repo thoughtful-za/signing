@@ -106,6 +106,7 @@ export function DuplicatePage() {
   const [editName, setEditName] = useState("");
   const [editMessage, setEditMessage] = useState("");
   const [newPin, setNewPin] = useState("");
+  const [clientNames, setClientNames] = useState<Record<number, string>>({});
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
@@ -247,6 +248,15 @@ export function DuplicatePage() {
   async function saveCheck(confirm: boolean) {
     if (!dup || !check || saving) return;
     setError("");
+    const missing = check.clients.filter((c) => !(clientNames[c.index] ?? c.name ?? "").trim());
+    if (confirm && missing.length > 0) {
+      const which = missing
+        .map((c) => (check.clients.length > 1 ? clientLabel(c, check.clients.length) + "'s name" : "the new client's name"))
+        .join(", ");
+      showError("Missing " + which + ". Enter it before confirming.");
+      focusSoon(() => document.getElementById("dup-client-name-" + missing[0].index) as HTMLInputElement | null);
+      return;
+    }
     if (confirm && !checked) {
       showError("Tick the box to confirm you checked the copied details.");
       focusSoon(() => document.getElementById("dup-confirm") as HTMLInputElement | null);
@@ -267,6 +277,8 @@ export function DuplicatePage() {
       if (editName.trim() && editName.trim() !== check.name) body.name = editName.trim();
       if (editMessage !== (check.message || "")) body.message = editMessage;
       if (newPin.trim()) body.pin = newPin.trim();
+      const names = check.clients.map((c) => ({ index: c.index, name: (clientNames[c.index] ?? c.name ?? "").trim() }));
+      if (names.some((n, i) => n.name !== (check.clients[i].name || "").trim())) body.clients = names;
       const res = await api<{ check: Check; package: DupPackage }>(base + encodeURIComponent(dup.id) + "/duplicate-check", {
         method: "POST",
         body: JSON.stringify(body),
@@ -594,8 +606,26 @@ export function DuplicatePage() {
             <dd>
               {check.clients.map((c) => (
                 <div key={c.index}>
-                  {check.clients.length > 1 ? clientLabel(c, check.clients.length) + ": " : ""}
-                  {c.name || "(no name)"}
+                  {!(c.name || "").trim() && !confirmed ? (
+                    <div className="sa-field" style={{ marginBottom: 6 }}>
+                      <label className="sa-label" htmlFor={"dup-client-name-" + c.index}>
+                        {check.clients.length > 1 ? clientLabel(c, check.clients.length) + "'s name" : "New client's name"}
+                      </label>
+                      <span className="dup-flag">Missing {check.clients.length > 1 ? clientLabel(c, check.clients.length) + "'s name" : "the new client's name"}. Enter it before confirming.</span>
+                      <input
+                        id={"dup-client-name-" + c.index}
+                        className="sa-input"
+                        autoComplete="off"
+                        value={clientNames[c.index] ?? ""}
+                        onChange={(e) => setClientNames({ ...clientNames, [c.index]: e.target.value })}
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      {check.clients.length > 1 ? clientLabel(c, check.clients.length) + ": " : ""}
+                      {c.name || "(no name)"}
+                    </>
+                  )}
                   {c.email ? " · " + c.email : ""}
                   {c.phone ? " · " + c.phone : ""}
                 </div>

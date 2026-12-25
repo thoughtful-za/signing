@@ -818,6 +818,9 @@ type DuplicateCheckInput struct {
 	Name    *string                     `json:"name,omitempty"`
 	Message *string                     `json:"message,omitempty"`
 	PIN     string                      `json:"pin,omitempty"`
+	// ClientName sets the new client's name, for a duplicate made without one.
+	ClientName *string `json:"clientName,omitempty"`
+	Clients    []DuplicateClientInput `json:"clients,omitempty"`
 }
 
 func (s *Service) oldDetailsOfSource(ctx context.Context, np store.Package) ([]oldDetail, bool) {
@@ -944,6 +947,15 @@ func (s *Service) ConfirmDuplicateCheck(ctx context.Context, actor store.Member,
 		if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
 			cur.Name = strings.TrimSpace(*in.Name)
 		}
+		if in.ClientName != nil {
+			cur.ClientName = strings.TrimSpace(*in.ClientName)
+		}
+		if len(in.Clients) > 0 {
+			if len(in.Clients) != len(packageClients(*cur)) {
+				return false, dupErr(400, "client_count", "give details for each client")
+			}
+			cur.ClientName = strings.TrimSpace(in.Clients[0].Name)
+		}
 		if in.Message != nil {
 			cur.Message = *in.Message
 		}
@@ -961,6 +973,9 @@ func (s *Service) ConfirmDuplicateCheck(ctx context.Context, actor store.Member,
 		if in.Confirm {
 			if left := s.flaggedLeft(ctx, *cur); len(left) > 0 {
 				return false, dupErr(400, "old_client_details", "These still contain the first client's name, email or phone: "+strings.Join(left, ", ")+". Change them before confirming.")
+			}
+			if miss := missingClientNames(*cur); len(miss) > 0 {
+				return false, dupErr(400, "client_name_missing", "Missing "+strings.Join(miss, ", ")+". Enter it before confirming.")
 			}
 			if cur.DuplicatePINNeeded {
 				return false, dupErr(400, "pin_needed", "The original package used a PIN. Choose a new PIN for this client before confirming.")
@@ -1003,4 +1018,25 @@ func (s *Service) flaggedLeft(ctx context.Context, np store.Package) []string {
 		left = append(left, "the message for the client")
 	}
 	return left
+}
+
+// missingClientNames names the clients of a duplicate that have no name.
+// Every client must have a name before the duplicate can be confirmed or sent.
+func missingClientNames(p store.Package) []string {
+	cs := packageClients(p)
+	var out []string
+	for _, c := range cs {
+		if strings.TrimSpace(c.Name) == "" {
+			if len(cs) > 1 {
+				label := c.Role
+				if label == "" {
+					label = fmt.Sprintf("Client %d", c.Index)
+				}
+				out = append(out, label+"'s name")
+			} else {
+				out = append(out, "the new client's name")
+			}
+		}
+	}
+	return out
 }
