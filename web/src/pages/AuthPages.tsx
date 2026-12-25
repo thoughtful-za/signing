@@ -882,6 +882,22 @@ export function LoginPage() {
     }
   }, [searchParams]);
 
+  // If this browser is already signed in but still waiting for the authenticator
+  // code (for example after reloading this page), show the code step straight away.
+  useEffect(() => {
+    let cancelled = false;
+    api<{ pending2fa: boolean; needsVerification: boolean }>("/api/v1/auth/me")
+      .then((me) => {
+        if (cancelled || !me.pending2fa) return;
+        setAfter2faDest(me.needsVerification ? "/verify" : "/app");
+        setNeed2fa(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Desktop: start in the email field.
   useEffect(() => {
     if (need2fa || !isDesktopPointer()) return;

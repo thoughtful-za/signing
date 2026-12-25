@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useRef } from "react";
 import { encode } from "uqr";
 
 // Flipped to true only after verifying https://signing.co.za/help/enable-2fa serves the live guide.
-export const SHOW_2FA_HELP_LINK = false;
+export const SHOW_2FA_HELP_LINK = true;
 
 export type DogImage =
   | "concierge"

@@ -8,12 +8,15 @@ import {
   StatusBadge,
   TwoFAHelpLink,
 } from "../components/AppUI";
+import { PasswordSection } from "../components/PasswordSection";
 import { cleanOTP, focusSoon } from "../formFocus";
 import { User } from "../types";
 
 function safeNextPath(raw: string | null): string | null {
   if (!raw) return null;
-  if (raw.startsWith("/app") && !raw.startsWith("//")) return raw;
+  if (raw.startsWith("//") || raw.includes("\\")) return null;
+  if (raw === "/app" || raw.startsWith("/app/") || raw.startsWith("/app?")) return raw;
+  if (raw.startsWith("/invite/")) return raw;
   return null;
 }
 
@@ -46,6 +49,9 @@ export function SecurityPage({
   const [confirmDisableOpen, setConfirmDisableOpen] = useState(false);
   const [disabling, setDisabling] = useState(false);
   const [disableMsg, setDisableMsg] = useState("");
+  const [disableUseRecovery, setDisableUseRecovery] = useState(false);
+  const [disableRecovery, setDisableRecovery] = useState("");
+  const disableRecoveryRef = useRef<HTMLInputElement>(null);
 
   const codeRef = useRef<HTMLInputElement>(null);
   const disableCodeRef = useRef<HTMLInputElement>(null);
@@ -146,13 +152,23 @@ export function SecurityPage({
     URL.revokeObjectURL(url);
   }
 
+  function cleanRecovery(raw: string) {
+    return raw.replace(/[^0-9a-zA-Z\s]/g, "");
+  }
+
   async function runDisable2FA() {
     if (disabling) return;
-    const cleaned = cleanOTP(disableCode);
-    if (cleaned.length < 6) {
+    const submitted = disableUseRecovery
+      ? disableRecovery.replace(/[^0-9a-zA-Z]/g, "").toLowerCase()
+      : cleanOTP(disableCode);
+    if (disableUseRecovery ? submitted.length === 0 : submitted.length < 6) {
       setConfirmDisableOpen(false);
-      setError("Enter the current 6-digit code from your authenticator app to turn off 2FA.");
-      focusSoon(() => disableCodeRef.current, true);
+      setError(
+        disableUseRecovery
+          ? "Enter one of your unused recovery codes to turn off 2FA."
+          : "Enter the current 6-digit code from your authenticator app to turn off 2FA.",
+      );
+      focusSoon(() => (disableUseRecovery ? disableRecoveryRef.current : disableCodeRef.current), true);
       return;
     }
     setDisabling(true);
@@ -160,17 +176,26 @@ export function SecurityPage({
     try {
       await api("/api/v1/auth/2fa/disable", {
         method: "POST",
-        body: JSON.stringify({ code: cleaned }),
+        body: JSON.stringify({ code: submitted }),
       });
       setConfirmDisableOpen(false);
       setShowDisable(false);
       setDisableCode("");
-      setDisableMsg("Two-factor authentication has been turned off.");
+      setDisableRecovery("");
+      setDisableUseRecovery(false);
+      setDisableMsg(
+        "2FA is now off. Your old recovery codes no longer work. Next, set up 2FA again on your new phone using the steps below.",
+      );
       await onUserUpdated();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setConfirmDisableOpen(false);
-      setError((err as Error).message || "Could not turn off 2FA. Check the 6-digit code.");
-      focusSoon(() => disableCodeRef.current, true);
+      setError(
+        disableUseRecovery
+          ? "That recovery code did not work. Each code works only once, so use a code you have not used before, and check the letters and numbers."
+          : (err as Error).message || "Could not turn off 2FA. Check the 6-digit code.",
+      );
+      focusSoon(() => (disableUseRecovery ? disableRecoveryRef.current : disableCodeRef.current), true);
     } finally {
       setDisabling(false);
     }
@@ -303,8 +328,10 @@ export function SecurityPage({
         <section className="sa-card">
           <h2 className="sa-card-title">Turn off 2FA</h2>
           <p className="sa-card-sub">
-            Only turn off 2FA if you are moving to a new phone. Turning it off removes your ability
-            to create new businesses until you set it up again.
+            Only turn off 2FA if you are moving to a new phone. If you lost your old phone, you can
+            use one of your saved recovery codes instead of the 6-digit app code. After 2FA is off,
+            you can set it up again on your new phone right here. Until then, you cannot create new
+            businesses.
           </p>
 
           {!showDisable ? (
@@ -322,31 +349,81 @@ export function SecurityPage({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                setError("");
                 setConfirmDisableOpen(true);
               }}
+              noValidate
             >
-              <div className="sa-field">
-                <label className="sa-label" htmlFor="disable-2fa-code">
-                  Current 6-digit code from your authenticator app
-                </label>
-                <span className="sa-hint">
-                  Open your authenticator app and enter the 6 numbers for Signing.co.za.
-                </span>
-                <input
-                  ref={disableCodeRef}
-                  id="disable-2fa-code"
-                  className="sa-input sa-input-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  placeholder="000000"
-                  value={disableCode}
-                  onChange={(e) => setDisableCode(cleanOTP(e.target.value))}
-                  required
-                />
-              </div>
+              {!disableUseRecovery ? (
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="disable-2fa-code">
+                    Current 6-digit code from your authenticator app
+                  </label>
+                  <span className="sa-hint">
+                    Open your authenticator app and enter the 6 numbers for Signing.co.za.
+                  </span>
+                  <input
+                    ref={disableCodeRef}
+                    id="disable-2fa-code"
+                    className="sa-input sa-input-code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    value={disableCode}
+                    onChange={(e) => setDisableCode(cleanOTP(e.target.value))}
+                    required
+                  />
+                </div>
+              ) : (
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="disable-2fa-recovery">
+                    Unused recovery code
+                  </label>
+                  <span className="sa-hint">
+                    Each recovery code works only once. If you used a recovery code to sign in,
+                    that one is already used, so enter a different code from your saved list.
+                    Spaces are ignored.
+                  </span>
+                  <input
+                    ref={disableRecoveryRef}
+                    id="disable-2fa-recovery"
+                    className="sa-input sa-input-code"
+                    type="text"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="a1b2c3d4"
+                    value={disableRecovery}
+                    onChange={(e) => setDisableRecovery(cleanRecovery(e.target.value))}
+                    required
+                  />
+                </div>
+              )}
+
+              {error && (
+                <p className="sa-notice sa-notice-error" role="alert">
+                  {error}
+                </p>
+              )}
+
               <div className="sa-row">
                 <button className="sa-btn sa-btn-danger" type="submit" disabled={disabling}>
                   Turn off 2FA
+                </button>
+                <button
+                  className="sa-btn sa-btn-secondary"
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setDisableUseRecovery((v) => !v);
+                    focusSoon(() =>
+                      disableUseRecovery ? disableCodeRef.current : disableRecoveryRef.current,
+                    );
+                  }}
+                >
+                  {disableUseRecovery
+                    ? "Use 6-digit app code instead"
+                    : "Lost your phone? Use a recovery code"}
                 </button>
                 <button
                   className="sa-btn sa-btn-ghost"
@@ -354,6 +431,8 @@ export function SecurityPage({
                   onClick={() => {
                     setShowDisable(false);
                     setDisableCode("");
+                    setDisableRecovery("");
+                    setDisableUseRecovery(false);
                     setError("");
                   }}
                 >
@@ -364,10 +443,12 @@ export function SecurityPage({
           )}
         </section>
 
+        <PasswordSection email={user.email} />
+
         <ConfirmDialog
           open={confirmDisableOpen}
           title="Turn off two-factor authentication?"
-          description="Your account will be less protected, and you will not be able to create businesses until 2FA is turned back on."
+          description="Your account will be less protected, and you will not be able to create businesses until 2FA is turned back on. Your current recovery codes will stop working, and you will get new ones when you set up 2FA again."
           confirmLabel="Yes, turn off 2FA"
           busy={disabling}
           onConfirm={runDisable2FA}
@@ -621,6 +702,7 @@ export function SecurityPage({
           </section>
         </div>
       )}
+      {!secret && <PasswordSection email={user.email} />}
     </>
   );
 }

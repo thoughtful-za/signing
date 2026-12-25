@@ -12,6 +12,19 @@ export class ApiError extends Error {
   }
 }
 
+export const TWO_FA_REQUIRED_EVENT = "signing:2fa-required";
+
+export type TwoFARequiredDetail = { message: string; path: string };
+
+/**
+ * True when a 2fa_required error is about another person (a member whose role is
+ * being changed, or whose Specimen is being enabled), not the signed-in user.
+ */
+export function isOtherPerson2FA(message: string): boolean {
+  const m = (message || "").toLowerCase();
+  return m.includes("this member must enable 2fa") || m.includes("the member must enable 2fa");
+}
+
 export function is2FARequiredError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const e = err as { code?: string; message?: string };
@@ -70,7 +83,23 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     const message = typeof data.error === "string" && data.error ? data.error : "Request failed";
     const code = typeof data.code === "string" ? data.code : undefined;
-    throw new ApiError(message, res.status, code);
+    const err = new ApiError(message, res.status, code);
+    if (typeof window !== "undefined") {
+      const lower = (code || "").toLowerCase();
+      if (res.status === 403 && lower === "2fa_pending") {
+        // The session is signed in but still waiting for the authenticator code.
+        if (!window.location.pathname.startsWith("/login")) {
+          window.location.assign("/login?step=2fa");
+        }
+      } else if (lower === "2fa_required") {
+        window.dispatchEvent(
+          new CustomEvent(TWO_FA_REQUIRED_EVENT, {
+            detail: { message, path: path },
+          }),
+        );
+      }
+    }
+    throw err;
   }
   if (typeof data.csrf === "string" && data.csrf) csrf = data.csrf;
   return data as T;
