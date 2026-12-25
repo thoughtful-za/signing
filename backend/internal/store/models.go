@@ -351,6 +351,21 @@ type TitleAlert struct {
 	Kind       string    `json:"kind"`
 	TemplateID string    `json:"templateId"`
 	CreatedAt  time.Time `json:"createdAt"`
+
+	// Added fields. Existing fields keep their meaning, so older API users are unaffected.
+	// Reason is "specimen_off" when an active member holds the signing Title but
+	// none of them has an enabled Specimen, or "no_holder" when no active member
+	// holds the Title.
+	Reason       string             `json:"reason,omitempty"`
+	TemplateName string             `json:"templateName,omitempty"`
+	Holders      []TitleAlertHolder `json:"holders,omitempty"`
+}
+
+// TitleAlertHolder is an active member who holds a Title named in an alert.
+type TitleAlertHolder struct {
+	UserID          string `json:"userId"`
+	Name            string `json:"name"`
+	SpecimenEnabled bool   `json:"specimenEnabled"`
 }
 
 type Blob struct {

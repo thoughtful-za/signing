@@ -93,6 +93,8 @@ type Store interface {
 	PutTitleAlert(ctx context.Context, a TitleAlert) error
 	ListTitleAlerts(ctx context.Context, businessID string) ([]TitleAlert, error)
 	ClearTitleAlerts(ctx context.Context, businessID string) error
+	GetTitleAlertState(ctx context.Context, businessID string) (TitleAlertState, bool, error)
+	CompareAndSwapTitleAlertState(ctx context.Context, next TitleAlertState, expectRev int64, exists bool) (bool, error)
 
 	PutBlob(ctx context.Context, b Blob) error
 	GetBlob(ctx context.Context, key string) (Blob, error)

@@ -36,11 +36,12 @@ type Memory struct {
 
 	audit map[string][]AuditEvent
 
-	apiKeys  map[string]APIKey
-	apiHash  map[string]string
-	webhooks map[string]Webhook
-	alerts   map[string][]TitleAlert
-	blobs    map[string]Blob
+	apiKeys     map[string]APIKey
+	apiHash     map[string]string
+	webhooks    map[string]Webhook
+	alerts      map[string][]TitleAlert
+	alertStates map[string]TitleAlertState
+	blobs       map[string]Blob
 }
 
 func NewMemory() *Memory {

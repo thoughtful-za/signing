@@ -671,63 +671,6 @@ func replaceTitle(list []string, title string) []string {
 	return list
 }
 
-func (s *Service) RefreshTitleAlerts(ctx context.Context, businessID string) error {
-	_ = s.Store.ClearTitleAlerts(ctx, businessID)
-	members, err := s.Store.ListMembers(ctx, businessID)
-	if err != nil {
-		return err
-	}
-	tmpls, err := s.Store.ListTemplates(ctx, businessID)
-	if err != nil {
-		return err
-	}
-	held := map[string]bool{}
-	specimenHeld := map[string]bool{}
-	for _, m := range members {
-		if m.Status != store.MemberActive {
-			continue
-		}
-		held[m.Title] = true
-		if m.SpecimenEnabled {
-			specimenHeld[m.Title] = true
-		}
-	}
-	b, _ := s.Store.GetBusiness(ctx, businessID)
-	for _, t := range tmpls {
-		if t.Archived {
-			continue
-		}
-		for _, title := range t.SigningTitles {
-			if !specimenHeld[title] {
-				alert := store.TitleAlert{BusinessID: businessID, Title: title, Kind: "signing", TemplateID: t.ID, CreatedAt: time.Now().UTC()}
-				_ = s.Store.PutTitleAlert(ctx, alert)
-				s.notifyAdmins(ctx, members, b.Name, title)
-			}
-		}
-		for _, title := range t.ViewableByTitles {
-			if !held[title] {
-				alert := store.TitleAlert{BusinessID: businessID, Title: title, Kind: "viewer", TemplateID: t.ID, CreatedAt: time.Now().UTC()}
-				_ = s.Store.PutTitleAlert(ctx, alert)
-			}
-		}
-	}
-	return nil
-}
-
-func (s *Service) notifyAdmins(ctx context.Context, members []store.Member, bizName, title string) {
-	for _, m := range members {
-		if m.Role != store.RoleAdmin || m.Status != store.MemberActive {
-			continue
-		}
-		u, err := s.Store.GetUser(ctx, m.UserID)
-		if err != nil {
-			continue
-		}
-		body := fmt.Sprintf("Title mismatch on %s: no active member with an enabled Specimen holds the Title %q.", bizName, title)
-		_ = s.Notify.SendEmail(ctx, u.Email, "Title mismatch on Signing.co.za", body)
-	}
-}
-
 func CanViewPackage(m store.Member, p store.Package, templates []store.Template) bool {
 	if p.DeletedAt != nil && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
 		return false
