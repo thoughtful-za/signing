@@ -7,6 +7,7 @@ import { cleanOTP, focusField, focusSoon, isDesktopPointer } from "../formFocus"
 import { BrandFooter } from "../components/BrandFooter";
 import { TwoFAHelpLink } from "../components/AppUI";
 import "./AuthPages.css";
+import { PageBackdrop } from "../components/PageBackdrop";
 import { AccountDisabledBanner, DisabledAccountNotice, ReenableRequestLink } from "../components/ReenableAccountPage";
 import { accountRequest } from "../components/accountApi";
 
@@ -658,6 +659,7 @@ export function SignupPage() {
 
   return (
     <div className="sh-surface">
+      <PageBackdrop />
       <BrandHeader />
       <main id="content" className="sh-auth-main" tabIndex={-1}>
         <section className="sh-auth-card">
@@ -1020,6 +1022,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } =
 
   return (
     <div className="sh-surface">
+      <PageBackdrop />
       <BrandHeader />
       <main id="content" className="sh-auth-main" tabIndex={-1}>
         <section className="sh-auth-card">
@@ -1222,6 +1225,7 @@ export function VerifyGatePage() {
 
   return (
     <div className="sh-surface">
+      <PageBackdrop />
       <BrandHeader />
       <main id="content" className="sh-auth-main" tabIndex={-1}>
         <section className="sh-auth-card">

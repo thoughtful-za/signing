@@ -1,0 +1,43 @@
+/* Signing.co.za shared page backdrop.
+   The signed-in pages, the client signing page and the template preview draw the
+   .sa-backdrop layers inside their shell. Those layers were much fainter than the
+   homepage pattern, so the workspace looked like a plain dark page. These rules
+   bring the wave pattern up to the homepage strength on every page that uses it.
+   Sign in, create account, verify and turn-account-back-on sit outside the shell,
+   on an opaque .sh-surface or .da-page, which hid any backdrop. They now render
+   <PageBackdrop /> and their own background is made see-through below. */
+
+.sa-backdrop-linen {
+  opacity: 0.5;
+}
+
+.sa-backdrop-guilloche {
+  opacity: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80' viewBox='0 0 160 80'%3E%3Cpath d='M0 40 Q40 8 80 40 T160 40' fill='none' stroke='%2394A3B8' stroke-opacity='0.2' stroke-width='1'/%3E%3Cpath d='M0 40 Q40 72 80 40 T160 40' fill='none' stroke='%2310B981' stroke-opacity='0.24' stroke-width='1'/%3E%3Cpath d='M0 20 Q40 52 80 20 T160 20' fill='none' stroke='%2394A3B8' stroke-opacity='0.09' stroke-width='0.8'/%3E%3C/svg%3E");
+}
+
+/* Security-certificate rosette, the same drawing as the homepage, on the right. */
+.sa-backdrop::after {
+  content: "";
+  position: absolute;
+  right: -6%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(62vw, 720px);
+  height: min(62vw, 720px);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%2334D399' stroke-width='0.9' stroke-opacity='0.2'%3E%3Ccircle cx='300' cy='300' r='245' stroke-dasharray='4 6'/%3E%3Ccircle cx='300' cy='300' r='210'/%3E%3Ccircle cx='300' cy='300' r='175' stroke-dasharray='2 5'/%3E%3Ccircle cx='300' cy='300' r='135'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(30 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(60 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(90 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(120 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(150 300 300)'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+
+/* The vignette darkened the edges where the pattern is easiest to see. */
+.sa-backdrop-vignette {
+  background: radial-gradient(circle at 55% 35%, transparent 55%, rgba(4, 10, 18, 0.38) 100%);
+}
+
+/* Pages outside the app shell: let the backdrop show through their own fill. */
+.sh-surface:has(> .sa-backdrop),
+.da-page:has(> .sa-backdrop) {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
