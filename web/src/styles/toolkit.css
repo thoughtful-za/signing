@@ -142,6 +142,33 @@
   text-rendering: optimizeLegibility;
 }
 
+/* Word spacing. Plus Jakarta Sans draws its space only 0.17em wide, so words
+   looked stuck together (for example "Open workspace" on a button). Add 0.18em
+   to every space on the site chrome. Browsers give buttons, inputs, selects and
+   textareas their own word-spacing: normal, so they inherit it back.
+   Monospaced text (codes, hashes, keys) and the contract document itself
+   (signing page paper, template preview paper, template editor) keep their
+   normal spacing. */
+.sh-surface,
+.sa-shell,
+.da-page {
+  word-spacing: 0.18em;
+}
+
+:is(.sh-surface, .sa-shell, .da-page) :is(button, input, select, textarea) {
+  word-spacing: inherit;
+}
+
+:is(.sh-surface, .sa-shell, .da-page) :is(code, pre, kbd, samp, tt, .sa-mono, .sh-mono, .sa-input-code, .sa-recovery-code, .da-code, .sh-otp-input, .s3-kicker, .s3-rail-num, .sh-auth-kicker, .sh-aside-name, .s3-doc-ref, .s3-seal-status, .s3-back-stamp, .s3-initials-chip, .s3-sig-foot, .s3-link-pill, .s3-hash, .fg-step-num, .fg-detail-step-num, .fg-detail-artifact),
+:is(.sh-surface, .sa-shell, .da-page) :is(code, pre, kbd, samp, tt, .sa-mono, .sh-mono, .sa-input-code, .sa-recovery-code, .da-code, .sh-otp-input, .s3-kicker, .s3-rail-num, .sh-auth-kicker, .sh-aside-name, .s3-doc-ref, .s3-seal-status, .s3-back-stamp, .s3-initials-chip, .s3-sig-foot, .s3-link-pill, .s3-hash, .fg-step-num, .fg-detail-step-num, .fg-detail-artifact) * {
+  word-spacing: normal;
+}
+
+:is(.sh-surface, .sa-shell, .da-page) :is(.sp-paper, .sa-paper),
+:is(.sh-surface, .sa-shell, .da-page) :is(.sp-paper, .sa-paper) * {
+  word-spacing: normal;
+}
+
 .sh-surface a:not(.sh-btn) {
   color: inherit;
 }
@@ -329,5 +356,31 @@
 @media (max-width: 640px) {
   :root {
     --signing-gutter: 16px;
+  }
+}
+
+/* Small phones: keep the logo and the Sign in / Get started buttons on one line
+   with room between them. At 360px the buttons used to run past the right edge,
+   and at 390px the header looked cramped. */
+@media (max-width: 430px) {
+  .sh-header-inner {
+    gap: 8px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .sh-brand {
+    gap: 7px;
+    font-size: 17px;
+  }
+  .sh-brand-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .sh-header-actions {
+    gap: 6px;
+  }
+  .sh-header-actions .sh-btn {
+    padding: 0 10px;
+    font-size: 13px;
   }
 }
