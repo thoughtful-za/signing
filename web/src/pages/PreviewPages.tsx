@@ -68,8 +68,10 @@ function fieldFor(label: string, fields: PreviewFieldInfo[]): PreviewFieldInfo |
   return fields.find((f) => (f.label || "").trim().toLowerCase() === l) || fields.find((f) => f.id.toLowerCase() === l);
 }
 
-function partyWord(p: string | undefined) {
-  return (p || "").toLowerCase() === "company" ? "Company" : "Client";
+import { partyBadgeText } from "../clientParty";
+
+function partyWord(p: string | undefined, roles?: string[], count = 1) {
+  return partyBadgeText(p, roles, count);
 }
 
 /** True for the "Awaiting ..." line of a signature or initials box outside a table. */

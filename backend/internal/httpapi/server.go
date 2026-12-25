@@ -153,6 +153,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/businesses/{id}/packages", s.handleListPackages)
 	m.HandleFunc("POST /v1/businesses/{id}/packages", s.handleDraftPackage)
 	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}", s.handleGetPackage)
+	m.HandleFunc("PATCH /v1/businesses/{id}/packages/{pid}", s.handleUpdateDraftPackage)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/send", s.handleSendPackage)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/countersign", s.handleCountersign)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/decline", s.handleDecline)
@@ -1882,6 +1883,30 @@ func (s *Server) loadVisiblePackage(w http.ResponseWriter, r *http.Request) (sto
 		return store.Member{}, store.Package{}, false
 	}
 	return m, p, true
+}
+
+func (s *Server) handleUpdateDraftPackage(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in struct {
+		Clients     []packages.ClientInput `json:"clients"`
+		ClientName  string                 `json:"clientName"`
+		ClientEmail string                 `json:"clientEmail"`
+		ClientPhone string                 `json:"clientPhone"`
+		PIN         string                 `json:"pin"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	p, err := s.Packages.UpdateDraftClients(r.Context(), m, r.PathValue("pid"), in.Clients, in.ClientName, in.ClientEmail, in.ClientPhone, in.PIN)
+	if err != nil {
+		writeOpErr(w, 400, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"package": p})
 }
 
 func (s *Server) handleGetPackage(w http.ResponseWriter, r *http.Request) {

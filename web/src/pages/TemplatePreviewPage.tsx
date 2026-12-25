@@ -33,6 +33,8 @@ type PreviewDoc = {
   bodyHtml: string;
   footerHtml: string;
   fields: PreviewField[];
+  clientCount?: number;
+  clientRoles?: string[];
   requireInitialsEveryPage: boolean;
   initialsCorner: string;
   excludeFinalSignaturePage: boolean;

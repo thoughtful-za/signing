@@ -253,6 +253,113 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	return p, auto, nil
 }
 
+
+// UpdateDraftClients updates the client list on a draft package (for example
+// filling in missing names or adding clients if a template's client count grew
+// after the draft was created). Only allowed while the package is still a draft.
+func (s *Service) UpdateDraftClients(ctx context.Context, actor store.Member, pkgID string, clients []ClientInput, legacyName, legacyEmail, legacyPhone, legacyPIN string) (store.Package, error) {
+	p, err := s.Store.GetPackage(ctx, actor.BusinessID, pkgID)
+	if err != nil {
+		return store.Package{}, err
+	}
+	if !canManagePackage(actor, p) {
+		return store.Package{}, fmt.Errorf("you cannot edit this package")
+	}
+	if p.DeletedAt != nil {
+		return store.Package{}, fmt.Errorf("this package is in the Trash; restore it before editing")
+	}
+	if p.Status != store.PkgDraft {
+		return store.Package{}, fmt.Errorf("client details can only be changed while a package is a draft")
+	}
+	var tmpls []store.Template
+	reqClients := 1
+	for _, tid := range p.TemplateIDs {
+		t, err := s.Store.GetTemplate(ctx, actor.BusinessID, tid)
+		if err != nil {
+			return store.Package{}, err
+		}
+		tmpls = append(tmpls, t)
+		if n := t.EffectiveClientCount(); n > reqClients {
+			reqClients = n
+		}
+	}
+	tmplRoles := make([]string, reqClients)
+	for _, t := range tmpls {
+		for i := 0; i < reqClients; i++ {
+			if tmplRoles[i] == "" {
+				tmplRoles[i] = store.ClientRoleName(i+1, t.ClientRoles)
+			}
+		}
+	}
+	hasLegacy := strings.TrimSpace(legacyName) != "" || strings.TrimSpace(legacyEmail) != "" || strings.TrimSpace(legacyPhone) != "" || strings.TrimSpace(legacyPIN) != ""
+	hasClients := len(clients) > 0
+	if hasLegacy && hasClients {
+		return store.Package{}, fmt.Errorf("send either clients or clientName/clientEmail/clientPhone, not both")
+	}
+	if reqClients > 1 && !hasClients {
+		return store.Package{}, fmt.Errorf("these templates require %d clients; send a clients list with %d entries", reqClients, reqClients)
+	}
+	existing := p.EffectiveClients()
+	var nextClients []store.PackageClient
+	if hasClients {
+		if len(clients) != reqClients {
+			return store.Package{}, fmt.Errorf("these templates require %d clients, but got %d", reqClients, len(clients))
+		}
+		nextClients = make([]store.PackageClient, reqClients)
+		for i, c := range clients {
+			role := strings.TrimSpace(c.Role)
+			if role == "" {
+				role = tmplRoles[i]
+			}
+			pc := store.PackageClient{
+				Index: i + 1,
+				Role:  role,
+				Name:  strings.TrimSpace(c.Name),
+				Email: strings.TrimSpace(c.Email),
+				Phone: strings.TrimSpace(c.Phone),
+			}
+			if c.PIN != "" {
+				pc.PINProtected = true
+				pc.PINHash = crypto.SHA256Hex(c.PIN)
+			} else if i < len(existing) {
+				pc.PINProtected = existing[i].PINProtected
+				pc.PINHash = existing[i].PINHash
+			}
+			nextClients[i] = pc
+		}
+	} else {
+		pc := store.PackageClient{
+			Index: 1,
+			Role:  tmplRoles[0],
+			Name:  strings.TrimSpace(legacyName),
+			Email: strings.TrimSpace(legacyEmail),
+			Phone: strings.TrimSpace(legacyPhone),
+		}
+		if legacyPIN != "" {
+			pc.PINProtected = true
+			pc.PINHash = crypto.SHA256Hex(legacyPIN)
+		} else if len(existing) > 0 {
+			pc.PINProtected = existing[0].PINProtected
+			pc.PINHash = existing[0].PINHash
+		}
+		nextClients = []store.PackageClient{pc}
+	}
+	now := time.Now().UTC()
+	updated, err := s.updatePackage(ctx, actor.BusinessID, pkgID, func(cur *store.Package) (bool, error) {
+		if cur.Status != store.PkgDraft {
+			return false, fmt.Errorf("client details can only be changed while a package is a draft")
+		}
+		cur.Clients = nextClients
+		cur.SyncLegacyClientFields()
+		cur.UpdatedAt = now
+		return true, nil
+	})
+	if err != nil {
+		return store.Package{}, err
+	}
+	return updated, nil
+}
+
 func snapshotFromTemplates(tmpls []store.Template, prefilled map[string]store.FieldValue, now time.Time) store.PackageSnapshot {
 	docs := make([]store.DocumentSnapshot, 0, len(tmpls))
 	for _, t := range tmpls {
@@ -413,8 +520,29 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 	if err != nil {
 		return store.Package{}, err
 	}
+	reqClients := snap.EffectiveClientCount()
 	if len(p.Clients) == 0 {
 		p.Clients = p.EffectiveClients()
+	}
+	for i := 0; i < reqClients; i++ {
+		role := snap.RoleForClient(i + 1)
+		if i >= len(p.Clients) || strings.TrimSpace(p.Clients[i].Name) == "" {
+			if i < len(p.Clients) && strings.TrimSpace(p.Clients[i].Role) != "" {
+				role = strings.TrimSpace(p.Clients[i].Role)
+			}
+			label := fmt.Sprintf("Client %d", i+1)
+			if role != "" {
+				if reqClients == 1 {
+					label = role
+				} else {
+					label = fmt.Sprintf("%s (Client %d)", role, i+1)
+				}
+			}
+			return store.Package{}, fmt.Errorf("add a name for %s before sending", label)
+		}
+	}
+	if len(p.Clients) > reqClients {
+		p.Clients = p.Clients[:reqClients]
 	}
 	var sendDays []int
 	for _, t := range tmpls {

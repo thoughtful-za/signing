@@ -1,4 +1,5 @@
 import { isClientEditableField, isClientMarkField, validateSignField } from "./fieldValidation";
+import { partyClientIndex } from "../clientParty";
 import { ChecklistItem } from "./fieldValidation";
 import { SignAppliedMark, SignDocument, SignField, SignFieldValue } from "./types";
 
@@ -24,12 +25,16 @@ export function fieldDomId(fieldId: string, docIndex: number, scopePerAgreement:
 export function clientFieldsToCount(
   fields: SignField[],
   values: Record<string, SignFieldValue>,
+  clientIndex?: number,
 ): SignField[] {
   const out: SignField[] = [];
   const seen = new Set<string>();
   for (const f of fields) {
     if (seen.has(f.id)) continue;
     seen.add(f.id);
+    if (typeof clientIndex === "number" && clientIndex >= 1 && partyClientIndex(f.party) !== clientIndex) {
+      continue;
+    }
     if (isClientEditableField(f, values[f.id])) {
       const val = values[f.id]?.value || "";
       const required = f.required !== false;
@@ -48,9 +53,10 @@ export function checklistForFields(
   marks: SignAppliedMark[],
   docIndex: number,
   scopePerAgreement: boolean,
+  clientIndex?: number,
 ): AgreementItem[] {
   const applied = new Set(marks.map((m) => m.fieldId));
-  return clientFieldsToCount(fields, values).map((f) => {
+  return clientFieldsToCount(fields, values, clientIndex).map((f) => {
     const domId = fieldDomId(f.id, docIndex, scopePerAgreement);
     if (isClientMarkField(f)) {
       return {
@@ -152,10 +158,11 @@ export function packageChecklist(
   marks: SignAppliedMark[],
   consented: boolean,
   scopePerAgreement: boolean,
+  clientIndex?: number,
 ): AgreementItem[] {
   const items: AgreementItem[] = [];
   documents.forEach((doc, i) => {
-    items.push(...checklistForFields(doc.fields, values, marks, i, scopePerAgreement));
+    items.push(...checklistForFields(doc.fields, values, marks, i, scopePerAgreement, clientIndex));
   });
   items.push(consentItem(consented));
   return items;

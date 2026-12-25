@@ -22,8 +22,10 @@ export function previewFieldLabel(f: { label?: string; type: string }): string {
   return label || PREVIEW_TYPE_WORDS[f.type] || "Field";
 }
 
-export function previewPartyWords(party?: string): "Company" | "Client" {
-  return (party || "").trim().toLowerCase() === "company" ? "Company" : "Client";
+import { partyBadgeText } from "../clientParty";
+
+export function previewPartyWords(party?: string, clientRoles?: string[], clientCount = 1): string {
+  return partyBadgeText(party, clientRoles, clientCount);
 }
 
 export function previewCornerWords(corner?: string): string {
@@ -48,6 +50,8 @@ export function templateHasUnsavedEdits(
     "bodyHtml",
     "footerHtml",
     "fields",
+    "clientCount",
+    "clientRoles",
     "requireInitialsEveryPage",
     "initialsCorner",
     "excludeFinalSignaturePage",

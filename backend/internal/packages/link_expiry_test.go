@@ -54,7 +54,7 @@ func TestBusinessChangeFrom30To7AppliesToNewLink(t *testing.T) {
 	if err := st.PutTemplate(ctx, tmpl); err != nil {
 		t.Fatal(err)
 	}
-	before, _, err := svc.Draft(ctx, actor, biz, DraftInput{Name: "Before", TemplateIDs: []string{tmpl.ID}})
+	before, _, err := svc.Draft(ctx, actor, biz, DraftInput{Name: "Before", TemplateIDs: []string{tmpl.ID}, ClientName: "Test Client"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestBusinessChangeFrom30To7AppliesToNewLink(t *testing.T) {
 	if err := st.PutBusiness(ctx, biz); err != nil {
 		t.Fatal(err)
 	}
-	after, _, err := svc.Draft(ctx, actor, biz, DraftInput{Name: "After", TemplateIDs: []string{tmpl.ID}})
+	after, _, err := svc.Draft(ctx, actor, biz, DraftInput{Name: "After", TemplateIDs: []string{tmpl.ID}, ClientName: "Test Client"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestTemplateStoredThirtyStillWinsUntilCleared(t *testing.T) {
 	_ = st.PutTemplate(ctx, tmpl)
 	biz.DefaultExpiryDays = 7
 	_ = st.PutBusiness(ctx, biz)
-	pkg, _, err := svc.Draft(ctx, actor, biz, DraftInput{Name: "Old template", TemplateIDs: []string{tmpl.ID}})
+	pkg, _, err := svc.Draft(ctx, actor, biz, DraftInput{Name: "Old template", TemplateIDs: []string{tmpl.ID}, ClientName: "Test Client"})
 	if err != nil {
 		t.Fatal(err)
 	}

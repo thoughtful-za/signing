@@ -51,6 +51,8 @@ export type Template = {
   headerHtml: string;
   bodyHtml: string;
   footerHtml: string;
+  clientCount?: number;
+  clientRoles?: string[];
   viewableByTitles: string[];
   signingTitles: string[];
   autoSign: boolean;
@@ -59,6 +61,22 @@ export type Template = {
   initialsCorner: string;
   excludeFinalSignaturePage: boolean;
   fields: Field[];
+};
+
+export type PackageClient = {
+  index: number;
+  role?: string;
+  name: string;
+  email: string;
+  phone: string;
+  shortCode?: string;
+  pinProtected?: boolean;
+  expiresAt?: string;
+  consented?: boolean;
+  openedAt?: string;
+  completedAt?: string;
+  declinedAt?: string;
+  declineReason?: string;
 };
 
 export type Pack = {
@@ -70,6 +88,12 @@ export type Pack = {
   autoSign: boolean;
   autoSignWarning?: string;
   templateIds: string[];
+  clientName?: string;
+  clientEmail?: string;
+  clientPhone?: string;
+  clients?: PackageClient[];
+  declinedBy?: string;
+  declineReason?: string;
   fields: Record<string, { value: string; locked: boolean }>;
 };
 

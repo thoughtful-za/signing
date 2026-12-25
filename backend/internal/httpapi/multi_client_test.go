@@ -597,3 +597,118 @@ func TestMultiClientMaximum10ClientsAndManualCountersign(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(outDir, "10-client-signed.pdf"), blob.Bytes, 0o644)
 	}
 }
+
+func TestMultiClientNamesRequiredBeforeSendAndLegacyNoNameStillWorks(t *testing.T) {
+	h := newHarness(t)
+	biz, _ := h.readyAdmin()
+	pngURL := mcSamplePNG(t)
+
+	// 1. One-client template: draft with blank/spaces-only name succeeds, send is refused naming Client 1.
+	st, bodyT1, _ := h.do("POST", "/api/v1/businesses/"+biz+"/templates", map[string]any{
+		"name": "Solo Agreement", "kind": "html", "clientCount": 1,
+		"bodyHtml": "<p>Solo {{sig1}}</p>",
+		"fields":   []map[string]any{{"id": "sig1", "type": "signature", "label": "Signature", "party": "client"}},
+	})
+	if st != 200 {
+		t.Fatalf("save T1: %d %v", st, bodyT1)
+	}
+	tid1 := bodyT1["template"].(map[string]any)["id"].(string)
+
+	st, dr1, _ := h.do("POST", "/api/v1/businesses/"+biz+"/packages", map[string]any{
+		"name": "Blank Solo Draft", "templateIds": []string{tid1}, "clientName": "   ",
+	})
+	if st != 200 {
+		t.Fatalf("draft with blank name should succeed, got %d %v", st, dr1)
+	}
+	pid1 := dr1["package"].(map[string]any)["id"].(string)
+
+	st, sendErr1, _ := h.do("POST", "/api/v1/businesses/"+biz+"/packages/"+pid1+"/send", map[string]any{})
+	if st != 400 || !strings.Contains(fmt.Sprint(sendErr1["error"]), "Client 1") {
+		t.Fatalf("send with spaces-only name must fail naming Client 1, got %d %v", st, sendErr1)
+	}
+
+	// Fill in Client 1's name via PATCH -> send now succeeds!
+	st, _, _ = h.do("PATCH", "/api/v1/businesses/"+biz+"/packages/"+pid1, map[string]any{
+		"clientName": "Thabo Mbeki",
+	})
+	if st != 200 {
+		t.Fatalf("PATCH draft clientName failed: %d", st)
+	}
+	st, sendOk1, _ := h.do("POST", "/api/v1/businesses/"+biz+"/packages/"+pid1+"/send", map[string]any{})
+	if st != 200 {
+		t.Fatalf("send after adding name failed: %d %v", st, sendOk1)
+	}
+
+	// 2. Template grows from 1 client to 2 clients AFTER draft was created -> send refused naming role/Client 2!
+	st, drGrow, _ := h.do("POST", "/api/v1/businesses/"+biz+"/packages", map[string]any{
+		"name": "Growing Template Draft", "templateIds": []string{tid1}, "clientName": "Lerato Dlamini",
+	})
+	if st != 200 {
+		t.Fatalf("draft before growth: %d %v", st, drGrow)
+	}
+	pidGrow := drGrow["package"].(map[string]any)["id"].(string)
+
+	// Grow template T1 to 2 clients with roles ["Tenant", "Guarantor"].
+	st, _, _ = h.do("PUT", "/api/v1/businesses/"+biz+"/templates/"+tid1, map[string]any{
+		"id": tid1, "name": "Solo Agreement", "kind": "html",
+		"clientCount": 2, "clientRoles": []string{"Tenant", "Guarantor"},
+		"bodyHtml": "<p>Two {{sig1}} {{sig2}}</p>",
+		"fields": []map[string]any{
+			{"id": "sig1", "type": "signature", "label": "Tenant Sig", "party": "client"},
+			{"id": "sig2", "type": "signature", "label": "Guarantor Sig", "party": "client:2"},
+		},
+	})
+	if st != 200 {
+		t.Fatalf("grow template to 2 clients: %d", st)
+	}
+
+	// Send must be refused naming Guarantor (Client 2)!
+	st, sendGrowErr, _ := h.do("POST", "/api/v1/businesses/"+biz+"/packages/"+pidGrow+"/send", map[string]any{})
+	if st != 400 || !strings.Contains(fmt.Sprint(sendGrowErr["error"]), "Guarantor (Client 2)") {
+		t.Fatalf("expected 400 naming Guarantor (Client 2), got %d %v", st, sendGrowErr)
+	}
+
+	// Add both client names via PATCH -> send succeeds!
+	st, _, _ = h.do("PATCH", "/api/v1/businesses/"+biz+"/packages/"+pidGrow, map[string]any{
+		"clients": []map[string]any{
+			{"name": "Lerato Dlamini"},
+			{"name": "Sipho Nkosi"},
+		},
+	})
+	if st != 200 {
+		t.Fatalf("PATCH 2 clients failed: %d", st)
+	}
+	st, sendGrowOk, _ := h.do("POST", "/api/v1/businesses/"+biz+"/packages/"+pidGrow+"/send", map[string]any{})
+	if st != 200 {
+		t.Fatalf("send after adding 2nd client name failed: %d %v", st, sendGrowOk)
+	}
+
+	// 3. Legacy ALREADY-SENT package without a client name keeps working (open, resend, sign)!
+	sentPkg, _ := h.store.GetPackage(t.Context(), biz, pid1)
+	sentPkg.ClientName = ""
+	sentPkg.Clients = nil
+	sentPkg.ExpiresAt = time.Now().UTC().Add(-1 * time.Hour)
+	_ = h.store.PutPackage(t.Context(), sentPkg)
+
+	// Resend still works on already-sent nameless package!
+	st, _, _ = h.do("POST", "/api/v1/businesses/"+biz+"/packages/"+pid1+"/send", map[string]any{})
+	if st != 200 {
+		t.Fatalf("resend of already-sent nameless package must still work, got %d", st)
+	}
+	code := sentPkg.ShortCode
+	if c, _, raw := mcDo(t, h, "GET", "/api/v1/sign/"+code, nil, nil); c != 200 {
+		t.Fatalf("open already-sent nameless package failed: %d %s", c, raw)
+	}
+	for _, call := range []struct {
+		path string
+		body map[string]any
+	}{
+		{"/consent", map[string]any{}},
+		{"/marks", map[string]any{"fieldId": "sig1", "kind": "signature", "method": "draw", "imagePng": pngURL}},
+		{"/complete", map[string]any{}},
+	} {
+		if c, _, raw := mcDo(t, h, "POST", "/api/v1/sign/"+code+call.path, call.body, nil); c != 200 {
+			t.Fatalf("sign already-sent nameless package %s failed: %d %s", call.path, c, raw)
+		}
+	}
+}

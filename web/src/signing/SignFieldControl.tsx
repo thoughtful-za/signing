@@ -133,6 +133,8 @@ export function SignFieldControl({
   forceShowError,
   businessName,
   disabled,
+  otherSignerLabel,
+  maskedForPrivacy,
   onChangeValue,
   onCommitValue,
   onOpenMark,
@@ -147,6 +149,8 @@ export function SignFieldControl({
   forceShowError: boolean;
   businessName: string;
   disabled: boolean;
+  otherSignerLabel?: string;
+  maskedForPrivacy?: boolean;
   onChangeValue: (fieldId: string, value: string) => void;
   onCommitValue: (field: SignField, value: string) => void;
   onOpenMark: (field: SignField, kind: MarkKind) => void;
@@ -176,6 +180,36 @@ export function SignFieldControl({
       return (
         <span className="sp-inline-company" id={domId} title={field.label + " (" + businessName + ")"}>
           {displayVal || "[" + businessName + "]"}
+        </span>
+      );
+    }
+
+    // Another client's field inside a sentence or table cell: read-only
+    if (otherSignerLabel) {
+      if (isMarkType(field.type)) {
+        return (
+          <span className="sp-inline-company" id={domId} title={field.label + " (" + otherSignerLabel + ")"}>
+            {appliedMark?.imagePng ? (
+              <img
+                src={appliedMark.imagePng}
+                alt={field.label + " signed by " + otherSignerLabel}
+                className={"sp-inline-mark-img" + (field.type === "initials" ? " is-initials" : "")}
+              />
+            ) : appliedMark ? (
+              (field.type === "initials" ? "Initialled by " : "Signed by ") + otherSignerLabel
+            ) : (
+              "Waiting for " + otherSignerLabel
+            )}
+          </span>
+        );
+      }
+      const displayVal = rawVal.trim();
+      const privacyTitle = maskedForPrivacy
+        ? field.label + " (" + otherSignerLabel + ", hidden for privacy until everyone has signed)"
+        : field.label + " (" + otherSignerLabel + ")";
+      return (
+        <span className="sp-inline-company" id={domId} title={privacyTitle}>
+          {displayVal || "Waiting for " + otherSignerLabel}
         </span>
       );
     }
@@ -543,6 +577,47 @@ export function SignFieldControl({
   // =========================================================================
   // BLOCK MODE (standalone / adjacent tokens or unplaced fields section)
   // =========================================================================
+
+  // Another client's field (read-only)
+  if (!isCompany && otherSignerLabel) {
+    const displayVal = rawVal.trim();
+    return (
+      <div className="sp-field sp-field-readonly" id={domId}>
+        <div className="sp-field-top">
+          <span className="sp-field-label">{field.label}</span>
+          <span className="sp-chip-readonly">{otherSignerLabel} (read-only)</span>
+        </div>
+        <div className="sp-readonly-box">
+          {isMarkType(field.type) ? (
+            appliedMark?.imagePng ? (
+              <img
+                src={appliedMark.imagePng}
+                alt={field.label + " signed by " + otherSignerLabel}
+                style={{ maxHeight: 48, maxWidth: "100%" }}
+              />
+            ) : (
+              <span className="sp-readonly-muted">
+                {appliedMark
+                  ? (field.type === "initials" ? "Initialled by " : "Signed by ") + otherSignerLabel
+                  : "Waiting for " + otherSignerLabel}
+              </span>
+            )
+          ) : displayVal ? (
+            <span>
+              {displayVal}
+              {maskedForPrivacy && (
+                <span className="sp-readonly-muted" style={{ marginLeft: 8, fontSize: 12 }}>
+                  (Hidden for privacy until everyone has signed)
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="sp-readonly-muted">Waiting for {otherSignerLabel}</span>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   // Company / locked read-only field
   if (isCompany) {

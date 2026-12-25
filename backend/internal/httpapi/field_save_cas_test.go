@@ -334,7 +334,7 @@ func TestCASDeclineDuringClientEdit(t *testing.T) {
 				t.Fatalf("tmpl %d %v", s, b)
 			}
 			tmplID := b["template"].(map[string]any)["id"].(string)
-			s, b, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages", map[string]any{"name": "P", "templateIds": []string{tmplID}})
+			s, b, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages", map[string]any{"name": "P", "templateIds": []string{tmplID}, "clientName": "Test Client"})
 			pkgID := b["package"].(map[string]any)["id"].(string)
 			s, b, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages/"+pkgID+"/send", map[string]any{})
 			code := b["package"].(map[string]any)["shortCode"].(string)

@@ -4,6 +4,8 @@ import { ApiError, api, resolveApiUrl } from "../api";
 import { StatusBadge } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
 import { SignFieldValue } from "../signing/types";
+import { PackageClient } from "../types";
+import { clientRoleLabel } from "../clientParty";
 import { ReviewDocumentData, ReviewMark, ReviewPaper } from "./ReviewPaper";
 import { agreementPosition, checklistForFields, countProgress } from "../signing/agreementProgress";
 import {
@@ -26,6 +28,7 @@ type ReviewPackage = {
   clientName?: string;
   clientEmail?: string;
   clientPhone?: string;
+  clients?: PackageClient[];
   message?: string;
   expiresAt?: string;
   createdAt?: string;
@@ -33,6 +36,7 @@ type ReviewPackage = {
   clientCompletedAt?: string | null;
   companySignedBy?: string;
   declineReason?: string;
+  declinedBy?: string;
   deletedAt?: string | null;
   fields?: Record<string, SignFieldValue>;
   autoSign?: boolean;
@@ -106,6 +110,84 @@ export function PackageDetailPage() {
   const [declineReason, setDeclineReason] = useState("");
   const [declineError, setDeclineError] = useState("");
   const [declining, setDeclining] = useState(false);
+  const [copiedClientLink, setCopiedClientLink] = useState<string | null>(null);
+  const [resendingClient, setResendingClient] = useState<number | null>(null);
+  const [clientActionMsg, setClientActionMsg] = useState("");
+  const [clientActionErr, setClientActionErr] = useState("");
+  const [draftClients, setDraftClients] = useState<Array<{ name: string; email: string; phone: string; role?: string }>>([]);
+  const [sendingDraft, setSendingDraft] = useState(false);
+  const draftNameRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  useEffect(() => {
+    if (!data || data.package.status !== "draft") return;
+    const list = data.package.clients && data.package.clients.length > 0
+      ? data.package.clients
+      : [{ index: 1, name: data.package.clientName || "", email: data.package.clientEmail || "", phone: data.package.clientPhone || "" }];
+    setDraftClients(list.map((c) => ({ name: c.name || "", email: c.email || "", phone: c.phone || "", role: c.role })));
+  }, [data?.package.id, data?.package.status]);
+
+  async function copyClientUrl(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedClientLink(url);
+      window.setTimeout(() => setCopiedClientLink(null), 2500);
+    } catch {
+      setClientActionErr("Could not copy automatically. Highlight the link and copy it manually.");
+    }
+  }
+
+  async function resendClientLink(clientIndex: number) {
+    if (resendingClient !== null) return;
+    setResendingClient(clientIndex);
+    setClientActionErr("");
+    setClientActionMsg("");
+    try {
+      await api(`/api/v1/businesses/${id}/packages/${pid}/send`, {
+        method: "POST",
+        body: JSON.stringify({ clientIndex }),
+      });
+      setClientActionMsg("Link expiry refreshed. The same link now works again.");
+      await load();
+    } catch (err) {
+      setClientActionErr((err as Error).message || "Could not resend this link.");
+    } finally {
+      setResendingClient(null);
+    }
+  }
+
+  async function saveAndSendDraft() {
+    if (sendingDraft || !data) return;
+    setClientActionErr("");
+    setClientActionMsg("");
+    for (let i = 0; i < draftClients.length; i++) {
+      if (!draftClients[i].name.trim()) {
+        const who = clientRoleLabel(i + 1, draftClients.map((c) => c.role || ""), draftClients.length);
+        setClientActionErr(`Add a name for ${who} before sending.`);
+        focusSoon(() => draftNameRefs.current[i]);
+        return;
+      }
+    }
+    setSendingDraft(true);
+    try {
+      const body = draftClients.length > 1
+        ? { clients: draftClients.map((c) => ({ name: c.name.trim(), email: c.email.trim(), phone: c.phone.trim(), ...(c.role ? { role: c.role } : {}) })) }
+        : { clientName: draftClients[0]?.name.trim() || "", clientEmail: draftClients[0]?.email.trim() || "", clientPhone: draftClients[0]?.phone.trim() || "" };
+      await api(`/api/v1/businesses/${id}/packages/${pid}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
+      await api(`/api/v1/businesses/${id}/packages/${pid}/send`, {
+        method: "POST",
+        body: "{}",
+      });
+      setClientActionMsg(draftClients.length > 1 ? "Signing links created." : "Signing link created.");
+      await load();
+    } catch (err) {
+      setClientActionErr((err as Error).message || "Could not create signing links.");
+    } finally {
+      setSendingDraft(false);
+    }
+  }
   const busyRef = useRef(false);
   const confirmBoxRef = useRef<HTMLInputElement>(null);
   const signPanelRef = useRef<HTMLDivElement>(null);
@@ -375,7 +457,11 @@ export function PackageDetailPage() {
             <h1 className="sa-card-title cs-title">{p.name}</h1>
             <p className="sa-card-sub cs-sub">
               {data.businessName}
-              {p.clientName ? " · Client: " + p.clientName : ""}
+              {p.clients && p.clients.length > 1
+                ? " · Clients: " + p.clients.map((c) => c.name || `Client ${c.index}`).join(", ")
+                : p.clientName
+                  ? " · Client: " + p.clientName
+                  : ""}
               {p.createdByName ? " · Sent by " + p.createdByName : ""}
             </p>
           </div>
@@ -439,7 +525,9 @@ export function PackageDetailPage() {
         {p.status === "declined" && (
           <div className="sa-notice sa-notice-warn" role="status">
             <div>
-              <strong>This package was declined.</strong>
+              <strong>
+                This package was declined{p.declinedBy ? " by " + p.declinedBy : ""}.
+              </strong>
               {p.declineReason ? " Reason: " + p.declineReason : ""}
             </div>
           </div>
@@ -597,6 +685,137 @@ export function PackageDetailPage() {
         </div>
 
         <aside className="cs-side">
+          <section className="sa-card" aria-labelledby="cs-clients-heading">
+            <h2 id="cs-clients-heading" className="sa-card-title">
+              {p.clients && p.clients.length > 1 ? `Clients (${p.clients.length})` : "Client"}
+            </h2>
+            {p.status === "draft" ? (
+              <div>
+                <p className="sa-card-sub">
+                  Add every client&apos;s name before creating their signing link.
+                </p>
+                {draftClients.map((c, idx) => {
+                  const who = clientRoleLabel(idx + 1, draftClients.map((x) => x.role || ""), draftClients.length);
+                  return (
+                    <div key={idx} className="sa-field" style={{ marginBottom: 10 }}>
+                      <label className="sa-label" htmlFor={`cs-draft-client-${idx}`} style={{ fontSize: 12.5 }}>
+                        {who} name
+                      </label>
+                      <input
+                        ref={(el) => { draftNameRefs.current[idx] = el; }}
+                        id={`cs-draft-client-${idx}`}
+                        className="sa-input"
+                        placeholder={`Full name for ${who}`}
+                        value={c.name}
+                        onChange={(e) => {
+                          const next = [...draftClients];
+                          next[idx] = { ...c, name: e.target.value };
+                          setDraftClients(next);
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+                {clientActionErr && (
+                  <p className="cs-inline-error" role="alert" style={{ marginBottom: 8 }}>
+                    {clientActionErr}
+                  </p>
+                )}
+                {clientActionMsg && (
+                  <p className="sa-hint" role="status" style={{ marginBottom: 8 }}>
+                    {clientActionMsg}
+                  </p>
+                )}
+                <button
+                  className="sa-btn sa-btn-primary cs-full"
+                  type="button"
+                  disabled={sendingDraft}
+                  aria-busy={sendingDraft}
+                  onClick={() => void saveAndSendDraft()}
+                >
+                  {sendingDraft
+                    ? "Creating links…"
+                    : draftClients.length > 1
+                      ? "Create signing links"
+                      : "Create signing link"}
+                </button>
+              </div>
+            ) : (
+              <div>
+                {(p.clients && p.clients.length > 0
+                  ? p.clients
+                  : [{ index: 1, name: p.clientName || "", email: p.clientEmail || "", phone: p.clientPhone || "", shortCode: p.shortCode, expiresAt: p.expiresAt, completedAt: p.clientCompletedAt || undefined }]
+                ).map((c) => {
+                  const total = p.clients?.length || 1;
+                  const roleTag = clientRoleLabel(c.index, c.role ? Array.from({ length: c.index }, (_, k) => (k === c.index - 1 ? c.role! : "")) : undefined, total);
+                  const expired = !c.completedAt && !c.declinedAt && !!c.expiresAt && new Date(c.expiresAt).getTime() < Date.now();
+                  const link = c.shortCode ? `https://signing.co.za/s/${c.shortCode}` : "";
+                  const statusText = c.declinedAt
+                    ? "Declined"
+                    : c.completedAt
+                      ? "Signed"
+                      : expired
+                        ? "Link expired"
+                        : c.openedAt
+                          ? "Opened"
+                          : "Waiting";
+                  const tone = c.declinedAt ? "expired" : c.completedAt ? "signed" : expired ? "expired" : "pending";
+                  return (
+                    <div key={c.index} className="cs-client-row">
+                      <div className="sa-between" style={{ gap: 8, alignItems: "flex-start" }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                            {c.name || roleTag}
+                          </div>
+                          {c.name && (total > 1 || c.role) && (
+                            <div className="sa-hint" style={{ fontSize: 12 }}>{roleTag}</div>
+                          )}
+                          {(c.email || c.phone) && (
+                            <div className="sa-hint" style={{ fontSize: 12 }}>
+                              {[c.email, c.phone].filter(Boolean).join(" · ")}
+                            </div>
+                          )}
+                        </div>
+                        <StatusBadge tone={tone}>{statusText}</StatusBadge>
+                      </div>
+                      {link && p.status !== "declined" && !p.deletedAt && (
+                        <div className="sa-row" style={{ marginTop: 8, gap: 6, flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="sa-btn sa-btn-secondary sa-btn-sm"
+                            onClick={() => void copyClientUrl(link)}
+                          >
+                            {copiedClientLink === link ? "Copied link" : "Copy link"}
+                          </button>
+                          {expired && !c.completedAt && (
+                            <button
+                              type="button"
+                              className="sa-btn sa-btn-primary sa-btn-sm"
+                              disabled={resendingClient === c.index}
+                              onClick={() => void resendClientLink(c.index)}
+                            >
+                              {resendingClient === c.index ? "Resending…" : "Resend link"}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {clientActionErr && (
+                  <p className="cs-inline-error" role="alert" style={{ marginTop: 8 }}>
+                    {clientActionErr}
+                  </p>
+                )}
+                {clientActionMsg && (
+                  <p className="sa-hint" role="status" style={{ marginTop: 8 }}>
+                    {clientActionMsg}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+
           <section className="sa-card" aria-labelledby="cs-who-heading">
             <h2 id="cs-who-heading" className="sa-card-title">
               Who still has to sign

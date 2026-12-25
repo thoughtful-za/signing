@@ -20,12 +20,14 @@ import {
   MarkKind,
   MarkMethod,
   SignAppliedMark,
+  SignClientSummary,
   SignDocument,
   SignField,
   SignFieldValue,
   SignPayload,
   normalizeSignPayload,
 } from "../signing/types";
+import { clientRoleLabel, isCompanyParty as isCoParty, partyClientIndex } from "../clientParty";
 import {
   AgreementItem,
   AgreementStatus,
@@ -184,6 +186,10 @@ export function SignPage() {
   // Dates the signer changed on this page (auto-filled dates they never touched are not included).
   const editedDatesRef = useRef<Set<string>>(new Set());
   const [justCompleted, setJustCompleted] = useState(false);
+  const [declineOpen, setDeclineOpen] = useState(false);
+  const [declineReason, setDeclineReason] = useState("");
+  const [declining, setDeclining] = useState(false);
+  const [declineErr, setDeclineErr] = useState("");
 
   // Agreement list (packages with 2 or more agreements): null shows the list,
   // a number shows that one agreement.
@@ -626,7 +632,7 @@ export function SignPage() {
           const additions: SignAppliedMark[] = [];
           for (const doc of payload?.documents || []) {
             for (const f of doc.fields) {
-              if (isClientMarkField(f) && f.type === kind && !existingIds.has(f.id)) {
+              if (isClientMarkField(f) && partyClientIndex(f.party) === (payload?.currentClient?.index || 1) && f.type === kind && !existingIds.has(f.id)) {
                 saveCachedPreview(code, f.id, imagePng);
                 additions.push({
                   fieldId: f.id,
@@ -697,7 +703,7 @@ export function SignPage() {
         const additions: SignAppliedMark[] = [];
         for (const doc of payload.documents) {
           for (const f of doc.fields) {
-            if (isClientMarkField(f) && f.type === kind && !existingIds.has(f.id)) {
+            if (isClientMarkField(f) && partyClientIndex(f.party) === (payload?.currentClient?.index || 1) && f.type === kind && !existingIds.has(f.id)) {
               saveCachedPreview(code, f.id, saved.imagePng);
               additions.push({
                 fieldId: f.id,
@@ -725,15 +731,19 @@ export function SignPage() {
 
   const multi = (payload?.documents.length || 0) > 1;
 
+  const currentClientIndex = payload?.currentClient?.index || 1;
+  const currentClientName = (payload?.currentClient?.name || payload?.package.clientName || "").trim();
+  const maskedFieldSet = useMemo(() => new Set(payload?.maskedFields || []), [payload?.maskedFields]);
+
   const checklist = useMemo<AgreementItem[]>(() => {
     if (!payload) return [];
-    return packageChecklist(payload.documents, values, marks, consented, payload.documents.length > 1);
-  }, [payload, values, marks, consented]);
+    return packageChecklist(payload.documents, values, marks, consented, payload.documents.length > 1, currentClientIndex);
+  }, [payload, values, marks, consented, currentClientIndex]);
 
   const agreementItems = useMemo<AgreementItem[][]>(() => {
     if (!payload) return [];
     const scope = payload.documents.length > 1;
-    return payload.documents.map((doc, i) => checklistForFields(doc.fields, values, marks, i, scope));
+    return payload.documents.map((doc, i) => checklistForFields(doc.fields, values, marks, i, scope, currentClientIndex));
   }, [payload, values, marks]);
 
   const statuses = useMemo<AgreementStatus[]>(() => {
@@ -756,7 +766,7 @@ export function SignPage() {
     const seen = new Set<string>();
     for (const doc of payload?.documents || []) {
       for (const f of doc.fields) {
-        if (seen.has(f.id) || !isClientMarkField(f)) continue;
+        if (seen.has(f.id) || !isClientMarkField(f) || partyClientIndex(f.party) !== currentClientIndex) continue;
         seen.add(f.id);
         const done = appliedIds.has(f.id);
         if (f.type === "signature") {
@@ -784,6 +794,40 @@ export function SignPage() {
     );
     if (focusable) {
       window.setTimeout(() => focusable.focus({ preventScroll: true }), 260);
+    }
+  }
+
+  async function handleClientDecline() {
+    if (declining || !payload) return;
+    setDeclining(true);
+    setDeclineErr("");
+    try {
+      const res = await api<{ package: { status?: string; declineReason?: string; declinedBy?: string } }>(
+        "/api/v1/sign/" + encodeURIComponent(code) + "/decline",
+        {
+          method: "POST",
+          headers: pinHeaders(),
+          body: JSON.stringify({ reason: declineReason.trim() }),
+        },
+      );
+      setPayload((prev) =>
+        prev
+          ? {
+              ...prev,
+              package: {
+                ...prev.package,
+                status: res.package?.status || "declined",
+                declineReason: res.package?.declineReason || declineReason.trim(),
+                declinedBy: res.package?.declinedBy || currentClientName,
+              },
+            }
+          : prev,
+      );
+      setDeclineOpen(false);
+    } catch (e) {
+      setDeclineErr(e instanceof Error ? e.message : "Could not decline this agreement. Please try again.");
+    } finally {
+      setDeclining(false);
     }
   }
 
@@ -1260,7 +1304,9 @@ export function SignPage() {
           </StatusBadge>
           <h1 className="sp-state-title" style={{ marginTop: 12 }}>
             {blockedStatus === "declined"
-              ? "This agreement was declined"
+              ? payload.package.declinedBy
+                ? "This agreement was declined by " + payload.package.declinedBy
+                : "This agreement was declined"
               : "This document is no longer available"}
           </h1>
           <p className="sp-state-desc">
@@ -1286,8 +1332,13 @@ export function SignPage() {
     );
   }
 
-  // Completed / already signed view (only shown when server confirms signed or pending_review)
-  if (isCompletedStatus(payload.package.status)) {
+  // Completed / already signed view (shown when package is signed/pending_review OR this client finished while waiting for others)
+  const thisClientDone = Boolean(payload.currentClient?.completedAt) || justCompleted;
+  const waitingOtherClients = (payload.clients || []).filter(
+    (c) => c.index !== currentClientIndex && c.status !== "signed" && !c.completedAt,
+  );
+  if (isCompletedStatus(payload.package.status) || thisClientDone) {
+    const waitingOthers = !isCompletedStatus(payload.package.status) && waitingOtherClients.length > 0;
     const waitingCompany = payload.package.status.toLowerCase() === "pending_review";
     return renderShell(
       <div className="sp-state-wrap">
@@ -1296,7 +1347,7 @@ export function SignPage() {
             <RoleIllustration role="concierge-celebrating" size={120} />
           </div>
           <StatusBadge tone="signed">
-            {waitingCompany ? "Signed by you" : "Signed"}
+            {waitingOthers || waitingCompany ? "Signed by you" : "Signed"}
           </StatusBadge>
           <h1 className="sp-state-title" style={{ marginTop: 12 }}>
             {justCompleted
@@ -1311,11 +1362,15 @@ export function SignPage() {
           </h1>
           <p className="sp-state-desc">
             <strong>{payload.package.name}</strong> from <strong>{payload.business.name}</strong>.{" "}
-            {waitingCompany
-              ? "Your part is complete. " + (payload.documents.length > 1 ? "The agreements are" : "The document is") + " now waiting for " +
-                payload.business.name +
-                " to review and counter-sign."
-              : "All required signing steps are complete and recorded on Signing.co.za."}
+            {waitingOthers
+              ? "Your part is complete. Waiting for " +
+                waitingOtherClients.map((c) => c.name || clientRoleLabel(c.index, c.role ? Array.from({ length: c.index }, (_, k) => (k === c.index - 1 ? c.role! : "")) : undefined, payload.clients?.length || 1)).join(", ") +
+                " to sign. You can return to this same link once everyone has signed to download the finished PDF."
+              : waitingCompany
+                ? "Your part is complete. " + (payload.documents.length > 1 ? "The agreements are" : "The document is") + " now waiting for " +
+                  payload.business.name +
+                  " to review and counter-sign."
+                : "All required signing steps are complete and recorded on Signing.co.za."}
           </p>
           <AgreementNameList
             documents={payload.documents}
@@ -1374,7 +1429,7 @@ export function SignPage() {
           </h1>
           <p className="sp-intro-from">
             Sent by <strong>{payload.business.name}</strong>
-            {payload.package.clientName ? " for " + payload.package.clientName : ""}
+            {currentClientName ? " for " + currentClientName : ""}
           </p>
           {payload.package.message && (
             <p className="sp-sender-note">{payload.package.message}</p>
@@ -1489,6 +1544,9 @@ export function SignPage() {
             docNumber={docIndex + 1}
             totalDocs={payload.documents.length}
             businessName={payload.business.name}
+          currentClientIndex={currentClientIndex}
+          clients={payload.clients}
+          maskedFields={maskedFieldSet}
             values={values}
             marks={marks}
             marksByField={marksByField}
@@ -1572,6 +1630,55 @@ export function SignPage() {
             {submitting ? "Submitting agreement..." : "Submit signed agreement"}
           </button>
         </div>
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid rgba(148, 163, 184, 0.2)" }}>
+          {!declineOpen ? (
+            <button
+              type="button"
+              className="sa-btn sa-btn-ghost sa-btn-sm"
+              onClick={() => { setDeclineOpen(true); setDeclineErr(""); }}
+            >
+              Decline to sign
+            </button>
+          ) : (
+            <div>
+              <p className="sa-hint" style={{ marginBottom: 8 }}>
+                Declining stops this agreement for everyone. You can add a short reason for {payload.business.name}.
+              </p>
+              <textarea
+                className="sa-input"
+                rows={2}
+                aria-label="Reason for declining (optional)"
+                placeholder="Reason for declining (optional)"
+                value={declineReason}
+                onChange={(e) => setDeclineReason(e.target.value)}
+                style={{ width: "100%", marginBottom: 8 }}
+              />
+              {declineErr && (
+                <div className="sp-inline-error" role="alert" style={{ marginBottom: 8 }}>
+                  {declineErr}
+                </div>
+              )}
+              <div className="sa-row" style={{ gap: 8 }}>
+                <button
+                  type="button"
+                  className="sa-btn sa-btn-secondary sa-btn-sm"
+                  disabled={declining}
+                  onClick={() => void handleClientDecline()}
+                >
+                  {declining ? "Declining..." : "Confirm decline"}
+                </button>
+                <button
+                  type="button"
+                  className="sa-btn sa-btn-ghost sa-btn-sm"
+                  disabled={declining}
+                  onClick={() => setDeclineOpen(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Separate Signature / Initials Capture Dialog */}
@@ -1582,7 +1689,7 @@ export function SignPage() {
           captureTarget?.field?.label ||
           (captureTarget?.kind === "initials" ? "All remaining initials" : "All remaining signatures")
         }
-        defaultName={payload.package.clientName || values["fullName"]?.value || ""}
+        defaultName={currentClientName || values["fullName"]?.value || ""}
         saving={markSaving}
         error={markDialogError}
         onClose={() => {
@@ -1729,7 +1836,7 @@ export function SignPage() {
         captureTarget?.field?.label ||
         (captureTarget?.kind === "initials" ? "All remaining initials" : "All remaining signatures")
       }
-      defaultName={payload.package.clientName || values["fullName"]?.value || ""}
+      defaultName={currentClientName || values["fullName"]?.value || ""}
       saving={markSaving}
       error={markDialogError}
       onClose={() => {
@@ -1761,7 +1868,7 @@ export function SignPage() {
             </h1>
             <p className="sp-intro-from">
               Sent by <strong>{payload.business.name}</strong>
-              {payload.package.clientName ? " for " + payload.package.clientName : ""}
+              {currentClientName ? " for " + currentClientName : ""}
             </p>
             {payload.package.message && <p className="sp-sender-note">{payload.package.message}</p>}
             <div className="sp-steps-hint">
@@ -1944,7 +2051,7 @@ export function SignPage() {
         </h1>
         <p className="sp-intro-from">
           Sent by <strong>{payload.business.name}</strong>
-          {payload.package.clientName ? " for " + payload.package.clientName : ""}
+          {currentClientName ? " for " + currentClientName : ""}
         </p>
         <div className="sp-steps-hint">
           {curItems.length === 0
@@ -1965,6 +2072,9 @@ export function SignPage() {
           totalDocs={n}
           scopePerAgreement
           businessName={payload.business.name}
+          currentClientIndex={currentClientIndex}
+          clients={payload.clients}
+          maskedFields={maskedFieldSet}
           values={values}
           marks={marks}
           marksByField={marksByField}
@@ -2029,6 +2139,9 @@ function DocumentPaper({
   docNumber,
   totalDocs,
   businessName,
+  currentClientIndex = 1,
+  clients,
+  maskedFields,
   values,
   marks,
   marksByField,
@@ -2046,6 +2159,9 @@ function DocumentPaper({
   totalDocs: number;
   scopePerAgreement?: boolean;
   businessName: string;
+  currentClientIndex?: number;
+  clients?: SignClientSummary[];
+  maskedFields?: Set<string>;
   values: Record<string, SignFieldValue>;
   marks: SignAppliedMark[];
   marksByField: Map<string, SignAppliedMark>;
@@ -2147,6 +2263,12 @@ function DocumentPaper({
         const field = fieldsById.get(slot.fieldId);
         if (!field) return null;
         const domId = fieldDomId(field.id, docNumber - 1, scopePerAgreement, slot.occurrence);
+        const fIdx = partyClientIndex(field.party);
+        const isOtherClient = !isCoParty(field.party) && fIdx !== currentClientIndex;
+        const otherClient = isOtherClient ? (clients || []).find((c) => c.index === fIdx) : undefined;
+        const otherLabel = isOtherClient
+          ? (otherClient?.name || clientRoleLabel(fIdx, doc.clientRoles, Math.max(doc.clientCount || 1, (clients || []).length)))
+          : undefined;
         return createPortal(
           <SignFieldControl
             key={slot.slotId}
@@ -2159,6 +2281,8 @@ function DocumentPaper({
             saveError={fieldSaveError[field.id]}
             forceShowError={forceShowErrors}
             businessName={businessName}
+            otherSignerLabel={otherLabel}
+            maskedForPrivacy={Boolean(maskedFields?.has(field.id))}
             disabled={disabled}
             onChangeValue={onChangeValue}
             onCommitValue={onCommitValue}
@@ -2172,24 +2296,34 @@ function DocumentPaper({
         <section className="sp-paper-fields-block" aria-label={"Fields for " + doc.name}>
           <h3 className="sp-paper-fields-heading">Details and signing section</h3>
           <div className="sp-paper-fields-grid">
-            {unplacedFields.map((field) => (
-              <SignFieldControl
-                key={field.id}
-                field={field}
-                domId={scopePerAgreement ? fieldDomId(field.id, docNumber - 1, true) : undefined}
-                display="block"
-                fieldValue={values[field.id]}
-                appliedMark={marksByField.get(field.id)}
-                saveState={fieldSaveState[field.id] || "idle"}
-                saveError={fieldSaveError[field.id]}
-                forceShowError={forceShowErrors}
-                businessName={businessName}
-                disabled={disabled}
-                onChangeValue={onChangeValue}
-                onCommitValue={onCommitValue}
-                onOpenMark={onOpenMark}
-              />
-            ))}
+            {unplacedFields.map((field) => {
+              const fIdx = partyClientIndex(field.party);
+              const isOtherClient = !isCoParty(field.party) && fIdx !== currentClientIndex;
+              const otherClient = isOtherClient ? (clients || []).find((c) => c.index === fIdx) : undefined;
+              const otherLabel = isOtherClient
+                ? (otherClient?.name || clientRoleLabel(fIdx, doc.clientRoles, Math.max(doc.clientCount || 1, (clients || []).length)))
+                : undefined;
+              return (
+                <SignFieldControl
+                  key={field.id}
+                  field={field}
+                  domId={scopePerAgreement ? fieldDomId(field.id, docNumber - 1, true) : undefined}
+                  display="block"
+                  fieldValue={values[field.id]}
+                  appliedMark={marksByField.get(field.id)}
+                  saveState={fieldSaveState[field.id] || "idle"}
+                  saveError={fieldSaveError[field.id]}
+                  forceShowError={forceShowErrors}
+                  businessName={businessName}
+                  otherSignerLabel={otherLabel}
+                  maskedForPrivacy={Boolean(maskedFields?.has(field.id))}
+                  disabled={disabled}
+                  onChangeValue={onChangeValue}
+                  onCommitValue={onCommitValue}
+                  onOpenMark={onOpenMark}
+                />
+              );
+            })}
           </div>
         </section>
       )}

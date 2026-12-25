@@ -83,7 +83,7 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
   }, [docKey, value, renderPart, view]);
 
   // Update chip labels when the field list changes, without touching the HTML.
-  const fieldsSig = JSON.stringify(fields.map((f) => [f.id, f.label, f.party, f.type]));
+  const fieldsSig = JSON.stringify(fields.map((f) => [f.id, f.label, f.party, f.partyLabel, f.type]));
   useEffect(() => {
     for (const p of PARTS) {
       const el = partRefs.current[p.key];
@@ -93,6 +93,12 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
         const f = fields.find((x) => x.id === id);
         const label = chip.querySelector(".sg-chip-label");
         if (label) label.textContent = f ? f.label || f.type || id : id;
+        const partyEl = chip.querySelector(".sg-chip-party");
+        if (partyEl && f) {
+          const pLow = (f.party || "").trim().toLowerCase();
+          chip.setAttribute("data-sg-party", pLow === "company" ? "company" : pLow.startsWith("client:") ? "c" + pLow.slice(7) : "c1");
+          partyEl.textContent = f.partyLabel || (pLow === "company" ? "Company" : "Client");
+        }
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -429,12 +435,19 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
           {insertOpen && (
             <span className="sg-pop sg-pop-fields" role="group" aria-label="Insert an input, signature or initials block">
               {fields.length === 0 && <span className="sg-pop-empty">Add input blocks in Template settings first.</span>}
-              {fields.map((f) => (
-                <button key={f.id} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
-                  <span className="sg-chip sg-chip-sample">{f.label || f.type}</span>
-                  <span className="sg-pop-id">{f.id}</span>
-                </button>
-              ))}
+              {fields.map((f) => {
+                const pLow = (f.party || "").trim().toLowerCase();
+                const tone = pLow === "company" ? "company" : pLow.startsWith("client:") ? "c" + pLow.slice(7) : "c1";
+                return (
+                  <button key={f.id} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
+                    <span className="sg-chip sg-chip-sample" data-sg-party={tone}>
+                      <span className="sg-chip-label">{f.label || f.type}</span>
+                      <span className="sg-chip-party">{f.partyLabel || (pLow === "company" ? "Company" : "Client")}</span>
+                    </span>
+                    <span className="sg-pop-id">{f.id}</span>
+                  </button>
+                );
+              })}
             </span>
           )}
         </span>
