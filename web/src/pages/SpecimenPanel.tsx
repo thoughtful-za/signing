@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { processUploadedImageToTransparentPng } from "../signing/markRender";
+import { EnlargeButton, EnlargeProvider } from "./SpecimenEnlarge";
 
 type Part = "signature" | "initials";
 
@@ -24,6 +25,9 @@ type VersionRow = {
   signaturePng?: string;
   initialsPng?: string;
   initialsCopiedFromSignature?: boolean;
+  signatureKey?: string;
+  initialsKey?: string;
+  restoredVersion?: number;
 };
 
 type Point = { x: number; y: number };
@@ -54,6 +58,10 @@ function actionLabel(action: string): string {
       return "Saved initials";
     case "swap":
       return "Swapped back";
+    case "copy_signature":
+      return "Copied signature from another of your businesses";
+    case "copy_initials":
+      return "Copied initials from another of your businesses";
     default:
       return action;
   }
@@ -91,6 +99,7 @@ function SpecimenBlock({
   savedNote,
   needsAttention,
   specimenEnabled,
+  currentVersion,
   onSaved,
 }: {
   businessId: string;
@@ -99,6 +108,7 @@ function SpecimenBlock({
   savedNote?: string;
   needsAttention: boolean;
   specimenEnabled: boolean;
+  currentVersion: number;
   onSaved: () => Promise<void>;
 }) {
   const label = part;
@@ -321,7 +331,7 @@ function SpecimenBlock({
 
   return (
     <section
-      className={"sp-block" + (needsAttention ? " sp-block-attention" : "")}
+      className={"sp-block sp-block-" + part + (needsAttention ? " sp-block-attention" : "")}
       aria-labelledby={"specimen-title-" + part}
     >
       <div className="sp-block-head">
@@ -335,7 +345,7 @@ function SpecimenBlock({
       <p className="sp-block-sub">
         {part === "signature"
           ? "Your full handwritten signature. It goes where the company signs."
-          : "Your short initials, usually the first letters of your names. They go in initials boxes and on every page when a document asks for initials."}
+          : "The first letters of your names"}
       </p>
 
       <div className="sp-current-slot">
@@ -352,7 +362,11 @@ function SpecimenBlock({
               <span className="sr-only">Current {label}, saved and locked. It cannot be edited here.</span>
             </span>
             <span className="sp-current-pic">
-              <img className="sp-current-img" src={savedPng} alt={"Current " + label} draggable={false} />
+              <EnlargeButton
+                src={savedPng}
+                label={title + (currentVersion ? ", v" + currentVersion : "")}
+                imgClassName="sp-current-img"
+              />
             </span>
           </div>
         )}
@@ -364,9 +378,11 @@ function SpecimenBlock({
       </div>
 
       <p id={helpId} className="sp-help">
-        {savedPng ? (
+        {part === "initials" ? (
+          "Draw or upload your initials"
+        ) : savedPng ? (
           <>
-            <strong className="sp-help-lead">Draw a new {label} to replace the current one.</strong> Use the white pad
+            <strong className="sp-help-lead">Draw a new signature to replace the current one.</strong> Use the white pad
             below with a finger, pen or mouse, or upload an image. Then press Save {label}.
           </>
         ) : (
@@ -411,7 +427,16 @@ function SpecimenBlock({
           aria-busy={saving}
           onClick={save}
         >
-          {saving ? "Saving " + label + "…" : "Save " + label}
+          {part === "initials" ? (
+            <>
+              <span aria-hidden="true">{saving ? "Saving…" : "Save"}</span>
+              <span className="sr-only">{saving ? "Saving initials…" : "Save initials"}</span>
+            </>
+          ) : saving ? (
+            "Saving signature…"
+          ) : (
+            "Save signature"
+          )}
         </button>
         <button
           className="sa-btn sa-btn-secondary"
@@ -419,7 +444,14 @@ function SpecimenBlock({
           onClick={() => fileRef.current?.click()}
           disabled={saving}
         >
-          Upload {label} image
+          {part === "initials" ? (
+            <>
+              <span aria-hidden="true">Upload image</span>
+              <span className="sr-only">Upload initials image</span>
+            </>
+          ) : (
+            "Upload signature image"
+          )}
         </button>
         <input
           ref={fileRef}
@@ -436,7 +468,14 @@ function SpecimenBlock({
           </button>
         )}
         <button className="sa-btn sa-btn-ghost" type="button" onClick={clearPad} disabled={saving || !hasDraft}>
-          Clear pad
+          {part === "initials" ? (
+            <>
+              <span aria-hidden="true">Clear</span>
+              <span className="sr-only">Clear pad</span>
+            </>
+          ) : (
+            "Clear pad"
+          )}
         </button>
       </div>
 
@@ -592,7 +631,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [reload]);
 
-  async function swap(version: number) {
+  async function swap(version: number, createdAt: string) {
     if (swapping !== null) return;
     setSwapping(version);
     setSwapError("");
@@ -600,7 +639,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
     try {
       await api(`/api/v1/businesses/${businessId}/specimen/swap`, {
         method: "POST",
-        body: JSON.stringify({ version }),
+        body: JSON.stringify({ version, createdAt }),
       });
       setSwapNotice(`Version v${version} is now in use. Both its signature and its initials are used from now on.`);
       await reload();
@@ -611,12 +650,29 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
     }
   }
 
+  // The row in use is the newest row whose images are the ones in use now.
+  // Matching by number alone is wrong for older history, where a swap back
+  // kept the old number and a later save could reuse a number.
+  const inUseIndex = (() => {
+    if (!now || history.length === 0) return -1;
+    const curSig = now.signaturePng || "";
+    const curIni = now.initialsPng || "";
+    let best = -1;
+    history.forEach((v, i) => {
+      if ((v.signaturePng || "") !== curSig || (v.initialsPng || "") !== curIni) return;
+      if (best === -1 || new Date(v.createdAt).getTime() > new Date(history[best].createdAt).getTime()) best = i;
+    });
+    if (best !== -1) return best;
+    return history.findIndex((v) => v.version === now.activeVersion);
+  })();
+
   const copied = Boolean(now?.initialsCopiedFromSignature);
   const sigSaved = Boolean(now?.signaturePng);
   const iniSaved = Boolean(now?.initialsPng) && !copied;
 
   return (
-    <section className="sa-card">
+    <EnlargeProvider>
+      <section className="sa-card">
       <h2 className="sa-card-title">Company Specimen</h2>
       <p className="sa-card-sub">
         A Specimen is your own handwritten signature and initials, saved for this business. When the company signs a
@@ -667,6 +723,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
               savedPng={now?.signaturePng || ""}
               needsAttention={false}
               specimenEnabled={Boolean(now?.specimenEnabled)}
+              currentVersion={now?.activeVersion || 0}
               onSaved={reload}
             />
             <SpecimenBlock
@@ -675,6 +732,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
               savedPng={now?.initialsPng || ""}
               needsAttention={copied}
               specimenEnabled={Boolean(now?.specimenEnabled)}
+              currentVersion={now?.activeVersion || 0}
               savedNote={
                 copied
                   ? "The initials saved here are a copy of your signature, from when this page saved one drawing as both. Please draw or upload your real initials and press Save initials. Your signature stays as it is."
@@ -703,6 +761,13 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
           <span>{swapError}</span>
         </div>
       )}
+      {history.some((v, i) => history.findIndex((x) => x.version === v.version) !== i) && (
+        <p className="sa-card-sub sp-clash-note" role="note">
+          Some older rows share a version number. This happened before a fix: swapping back used to keep the old
+          number, and the next save could then use a number that was already taken. Nothing was lost. Each row shows
+          when it was saved, and only the row that is really in use is marked In use.
+        </p>
+      )}
       {history.length === 0 ? (
         <p className="sa-card-sub">No Specimen versions saved yet.</p>
       ) : (
@@ -721,17 +786,22 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
             </thead>
             <tbody>
               {history.map((v, i) => {
-                const inUse =
-                  now?.activeVersion === v.version && i === history.findIndex((x) => x.version === v.version);
+                const inUse = i === inUseIndex;
+                const shared = history.some((x, j) => j !== i && x.version === v.version);
                 return (
                   <tr key={i}>
                     <td>
                       v{v.version}
                       {inUse && <span className="sp-chip sp-chip-ok sp-chip-inline">In use</span>}
+                      {shared && <span className="sp-copied">Same number as another row</span>}
                     </td>
                     <td>
                       {v.signaturePng ? (
-                        <img className="sp-hist-img" src={v.signaturePng} alt={`Signature in version ${v.version}`} />
+                        <EnlargeButton
+                          src={v.signaturePng}
+                          label={`Signature, v${v.version}`}
+                          imgClassName="sp-hist-img"
+                        />
                       ) : (
                         <span className="sp-saved-empty">None</span>
                       )}
@@ -739,14 +809,22 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
                     <td>
                       {v.initialsPng ? (
                         <>
-                          <img className="sp-hist-img" src={v.initialsPng} alt={`Initials in version ${v.version}`} />
+                          <EnlargeButton
+                            src={v.initialsPng}
+                            label={`Initials, v${v.version}`}
+                            imgClassName="sp-hist-img"
+                          />
                           {v.initialsCopiedFromSignature && <span className="sp-copied">Copy of signature</span>}
                         </>
                       ) : (
                         <span className="sp-saved-empty">None</span>
                       )}
                     </td>
-                    <td>{actionLabel(v.action)}</td>
+                    <td>
+                      {v.action === "swap" && v.restoredVersion
+                        ? `Swapped back to v${v.restoredVersion}`
+                        : actionLabel(v.action)}
+                    </td>
                     <td>{v.actorName}</td>
                     <td>{formatWhen(v.createdAt)}</td>
                     <td style={{ textAlign: "right" }}>
@@ -756,7 +834,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
                           type="button"
                           disabled={swapping !== null}
                           aria-busy={swapping === v.version}
-                          onClick={() => swap(v.version)}
+                          onClick={() => swap(v.version, v.createdAt)}
                         >
                           {swapping === v.version ? "Swapping…" : "Swap back"}
                         </button>
@@ -770,5 +848,6 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
         </div>
       )}
     </section>
+    </EnlargeProvider>
   );
 }

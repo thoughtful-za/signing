@@ -440,11 +440,7 @@ func (s *Service) CaptureSpecimen(ctx context.Context, u store.User, m store.Mem
 		} else {
 			cur = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: m.SpecimenEnabled}
 		}
-		next := cur.ActiveVersion + 1
-		if cur.ActiveVersion == 0 {
-			vers, _ := s.Store.ListSpecimenVersions(ctx, m.BusinessID, m.UserID)
-			next = len(vers) + 1
-		}
+		next := s.nextSpecimenVersion(ctx, m.BusinessID, m.UserID, cur.ActiveVersion)
 		now := time.Now().UTC()
 		spec := cur
 		spec.Enabled = m.SpecimenEnabled
@@ -476,6 +472,26 @@ func (s *Service) CaptureSpecimen(ctx context.Context, u store.User, m store.Mem
 		return spec, nil
 	}
 	return store.Specimen{}, ErrSpecimenConflict
+}
+
+// nextSpecimenVersion returns the next version number: one more than the
+// highest number ever used, or than the active number, whichever is larger.
+// Using ActiveVersion+1 was wrong after a swap back, because the active number
+// was then an older one and the next save reused a number that already
+// belonged to a different image. Numbers are never reused, so a document that
+// records a version can be matched to it.
+func (s *Service) nextSpecimenVersion(ctx context.Context, businessID, userID string, active int) int {
+	highest := active
+	vers, _ := s.Store.ListSpecimenVersions(ctx, businessID, userID)
+	for _, v := range vers {
+		if v.Version > highest {
+			highest = v.Version
+		}
+	}
+	if highest == 0 {
+		return len(vers) + 1
+	}
+	return highest + 1
 }
 
 // SpecimenPart names which image a partial Specimen save replaces.
@@ -516,11 +532,7 @@ func (s *Service) CaptureSpecimenPart(ctx context.Context, u store.User, m store
 		} else {
 			cur = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: m.SpecimenEnabled}
 		}
-		next := cur.ActiveVersion + 1
-		if cur.ActiveVersion == 0 {
-			vers, _ := s.Store.ListSpecimenVersions(ctx, m.BusinessID, m.UserID)
-			next = len(vers) + 1
-		}
+		next := s.nextSpecimenVersion(ctx, m.BusinessID, m.UserID, cur.ActiveVersion)
 		now := time.Now().UTC()
 		out := cur
 		out.Enabled = m.SpecimenEnabled
@@ -560,41 +572,86 @@ func (s *Service) CaptureSpecimenPart(ctx context.Context, u store.User, m store
 	return store.Specimen{}, ErrSpecimenConflict
 }
 
-func (s *Service) SwapSpecimen(ctx context.Context, u store.User, m store.Member, version int) (store.Specimen, error) {
-	vers, err := s.Store.ListSpecimenVersions(ctx, m.BusinessID, m.UserID)
-	if err != nil {
-		return store.Specimen{}, err
-	}
-	var found *store.SpecimenVersion
-	for i := range vers {
-		if vers[i].Version == version && strings.HasPrefix(vers[i].Action, "capture") {
-			found = &vers[i]
+// SwapSpecimen makes an earlier version the one in use again. The swap is
+// recorded as its own new version number (the highest ever used plus one),
+// with RestoredVersion naming the version whose images it brought back, so
+// version numbers never repeat. The Specimen is written with compare-and-swap,
+// so a save made at the same moment is never overwritten.
+//
+// createdAt is optional. Older history can hold two different rows with the
+// same number (from swaps made before this change). When the number alone is
+// ambiguous, createdAt picks the exact row; without it the swap is refused
+// rather than guessing which image was meant.
+func (s *Service) SwapSpecimen(ctx context.Context, u store.User, m store.Member, version int, createdAt string) (store.Specimen, error) {
+	for attempt := 0; attempt < 8; attempt++ {
+		vers, err := s.Store.ListSpecimenVersions(ctx, m.BusinessID, m.UserID)
+		if err != nil {
+			return store.Specimen{}, err
 		}
+		var want time.Time
+		if createdAt != "" {
+			w, err := time.Parse(time.RFC3339Nano, createdAt)
+			if err != nil {
+				return store.Specimen{}, fmt.Errorf("createdAt must be a date and time")
+			}
+			want = w
+		}
+		var matches []store.SpecimenVersion
+		for _, v := range vers {
+			if v.Version == version && strings.HasPrefix(v.Action, "capture") {
+				if createdAt != "" && !v.CreatedAt.Equal(want) {
+					continue
+				}
+				matches = append(matches, v)
+			}
+		}
+		if len(matches) == 0 {
+			return store.Specimen{}, fmt.Errorf("that Specimen version was not found")
+		}
+		found := matches[0]
+		for _, v := range matches[1:] {
+			if v.SignatureKey != found.SignatureKey || v.InitialsKey != found.InitialsKey {
+				return store.Specimen{}, fmt.Errorf("more than one version is numbered v%d; please reload the page and choose the row again", version)
+			}
+		}
+		cur, err := s.Store.GetSpecimen(ctx, m.BusinessID, m.UserID)
+		if err != nil {
+			return store.Specimen{}, fmt.Errorf("that Specimen version was not found")
+		}
+		c := cur
+		prev := &c
+		next := s.nextSpecimenVersion(ctx, m.BusinessID, m.UserID, cur.ActiveVersion)
+		now := time.Now().UTC()
+		out := cur
+		out.ActiveVersion = next
+		out.SignatureKey = found.SignatureKey
+		out.InitialsKey = found.InitialsKey
+		out.UpdatedAt = now
+		ok, err := s.Store.CompareAndSwapSpecimen(ctx, out, prev)
+		if err != nil {
+			return store.Specimen{}, err
+		}
+		if !ok {
+			continue
+		}
+		swap := store.SpecimenVersion{
+			BusinessID:      m.BusinessID,
+			UserID:          m.UserID,
+			Version:         next,
+			SignatureKey:    found.SignatureKey,
+			InitialsKey:     found.InitialsKey,
+			ActorID:         u.ID,
+			ActorName:       u.FullName,
+			Action:          "swap",
+			RestoredVersion: found.Version,
+			CreatedAt:       now,
+		}
+		if err := s.Store.PutSpecimenVersion(ctx, swap); err != nil {
+			return store.Specimen{}, err
+		}
+		return out, nil
 	}
-	if found == nil {
-		return store.Specimen{}, fmt.Errorf("that Specimen version was not found")
-	}
-	now := time.Now().UTC()
-	swap := store.SpecimenVersion{
-		BusinessID:   m.BusinessID,
-		UserID:       m.UserID,
-		Version:      version,
-		SignatureKey: found.SignatureKey,
-		InitialsKey:  found.InitialsKey,
-		ActorID:      u.ID,
-		ActorName:    u.FullName,
-		Action:       "swap",
-		CreatedAt:    now,
-	}
-	if err := s.Store.PutSpecimenVersion(ctx, swap); err != nil {
-		return store.Specimen{}, err
-	}
-	spec, _ := s.Store.GetSpecimen(ctx, m.BusinessID, m.UserID)
-	spec.ActiveVersion = version
-	spec.SignatureKey = found.SignatureKey
-	spec.InitialsKey = found.InitialsKey
-	spec.UpdatedAt = now
-	return spec, s.Store.PutSpecimen(ctx, spec)
+	return store.Specimen{}, ErrSpecimenConflict
 }
 
 type MatcherView struct {

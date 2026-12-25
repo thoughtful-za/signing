@@ -169,8 +169,11 @@ type SpecimenVersion struct {
 	InitialsKey  string    `json:"initialsKey"`
 	ActorID      string    `json:"actorId"`
 	ActorName    string    `json:"actorName"`
-	Action       string    `json:"action"`
-	CreatedAt    time.Time `json:"createdAt"`
+	Action string `json:"action"`
+	// RestoredVersion is set on a swap: the earlier version whose images this
+	// swap brought back. The swap itself has its own new Version number.
+	RestoredVersion int       `json:"restoredVersion,omitempty"`
+	CreatedAt       time.Time `json:"createdAt"`
 }
 
 type Field struct {
@@ -286,6 +289,11 @@ type Package struct {
 	ClientCompletedAt  *time.Time            `json:"clientCompletedAt,omitempty"`
 	CompanySignedBy    string                `json:"companySignedBy,omitempty"`
 	CompanySpecimenVer int                   `json:"companySpecimenVer,omitempty"`
+	// CompanySpecimenSigKey and CompanySpecimenIniKey are the exact Specimen
+	// images that were active when the company signed. Older packages do not
+	// have them; they are resolved from the version history by time instead.
+	CompanySpecimenSigKey string `json:"companySpecimenSigKey,omitempty"`
+	CompanySpecimenIniKey string `json:"companySpecimenIniKey,omitempty"`
 	DeclineReason      string                `json:"declineReason,omitempty"`
 	DeletedAt          *time.Time            `json:"deletedAt,omitempty"`
 	DeletedBy          string                `json:"deletedBy,omitempty"`

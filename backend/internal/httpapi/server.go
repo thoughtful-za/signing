@@ -1385,6 +1385,7 @@ func (s *Server) handleSpecimenHistory(w http.ResponseWriter, r *http.Request) {
 			"actorId":                     v.ActorID,
 			"actorName":                   v.ActorName,
 			"action":                      v.Action,
+			"restoredVersion":             v.RestoredVersion,
 			"createdAt":                   v.CreatedAt,
 			"signaturePng":                sig,
 			"initialsPng":                 ini,
@@ -1400,10 +1401,11 @@ func (s *Server) handleSwapSpecimen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Version int `json:"version"`
+		Version   int    `json:"version"`
+		CreatedAt string `json:"createdAt"`
 	}
 	_ = readJSON(r, &in)
-	spec, err := s.Business.SwapSpecimen(r.Context(), u, m, in.Version)
+	spec, err := s.Business.SwapSpecimen(r.Context(), u, m, in.Version, in.CreatedAt)
 	if err != nil {
 		writeBizErr(w, 400, err)
 		return

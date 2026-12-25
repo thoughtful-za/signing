@@ -795,6 +795,7 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 		return p, nil
 	}
 	alreadyRecorded := p.CompanySignedBy == signer.UserID && p.CompanySpecimenVer == spec.ActiveVersion
+	recordSpecimenImages(&p, signer.UserID, spec)
 	p.CompanySignedBy = signer.UserID
 	p.CompanySpecimenVer = spec.ActiveVersion
 	p.UpdatedAt = time.Now().UTC()
@@ -846,6 +847,7 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 		return store.Package{}, fmt.Errorf("register your Specimen signature first")
 	}
 	alreadyRecorded := p.CompanySignedBy == actor.UserID && p.CompanySpecimenVer == spec.ActiveVersion
+	recordSpecimenImages(&p, actor.UserID, spec)
 	p.CompanySignedBy = actor.UserID
 	p.CompanySpecimenVer = spec.ActiveVersion
 	p.UpdatedAt = time.Now().UTC()
@@ -881,6 +883,74 @@ func (s *Service) Decline(ctx context.Context, actor store.Member, pkgID, reason
 	return nil
 }
 
+// recordSpecimenImages stores the exact Specimen images active when the company
+// signs, so the sealed document uses them even if older version numbers clash.
+// A retry of a sealing that failed keeps the images recorded the first time,
+// unless a different person is now signing. A package signed before these keys
+// existed keeps none, and is resolved from the history by time instead.
+func recordSpecimenImages(p *store.Package, signerID string, spec store.Specimen) {
+	if p.CompanySignedBy == "" {
+		p.CompanySpecimenSigKey = spec.SignatureKey
+		p.CompanySpecimenIniKey = spec.InitialsKey
+		return
+	}
+	if p.CompanySignedBy != signerID {
+		p.CompanySpecimenSigKey = spec.SignatureKey
+		p.CompanySpecimenIniKey = spec.InitialsKey
+	}
+}
+
+// legacySpecimenKeys finds the Specimen images for a package signed before the
+// image keys were recorded. Older history can hold two different rows with the
+// same version number, because a swap back used to reuse the old number and the
+// next save then reused the number after it. Taking the first row with the
+// number could pick the wrong image. Instead, use the row that was active at
+// the signing time: the latest row created at or before the company signing
+// audit event. If that cannot be decided, fall back to the first row with the
+// recorded number, as before. Nothing stored is changed.
+func (s *Service) legacySpecimenKeys(ctx context.Context, p store.Package, events []store.AuditEvent) (string, string) {
+	vers, _ := s.Store.ListSpecimenVersions(ctx, p.BusinessID, p.CompanySignedBy)
+	var matching []store.SpecimenVersion
+	for _, v := range vers {
+		if v.Version == p.CompanySpecimenVer {
+			matching = append(matching, v)
+		}
+	}
+	clash := false
+	for _, v := range matching {
+		if v.SignatureKey != matching[0].SignatureKey || v.InitialsKey != matching[0].InitialsKey {
+			clash = true
+		}
+	}
+	if clash {
+		var signedAt time.Time
+		for _, e := range events {
+			if e.Action == "auto_signed" || e.Action == "countersigned" {
+				signedAt = e.CreatedAt
+			}
+		}
+		if !signedAt.IsZero() {
+			var active *store.SpecimenVersion
+			for i := range vers {
+				v := vers[i]
+				if v.CreatedAt.After(signedAt) {
+					continue
+				}
+				if active == nil || v.CreatedAt.After(active.CreatedAt) {
+					active = &vers[i]
+				}
+			}
+			if active != nil && active.SignatureKey != "" {
+				return active.SignatureKey, active.InitialsKey
+			}
+		}
+	}
+	if len(matching) > 0 {
+		return matching[0].SignatureKey, matching[0].InitialsKey
+	}
+	return "", ""
+}
+
 func (s *Service) resolveCompanySpecimen(ctx context.Context, p store.Package, events []store.AuditEvent) (*pdf.CompanySignAsset, error) {
 	if p.CompanySignedBy == "" {
 		return nil, nil
@@ -890,13 +960,11 @@ func (s *Service) resolveCompanySpecimen(ctx context.Context, p store.Package, e
 		return nil, fmt.Errorf("could not load company signer: %w", err)
 	}
 	var sigKey, iniKey string
-	vers, _ := s.Store.ListSpecimenVersions(ctx, p.BusinessID, p.CompanySignedBy)
-	for _, v := range vers {
-		if v.Version == p.CompanySpecimenVer {
-			sigKey = v.SignatureKey
-			iniKey = v.InitialsKey
-			break
-		}
+	if p.CompanySpecimenSigKey != "" {
+		// Recorded when the company signed: the exact images active then.
+		sigKey, iniKey = p.CompanySpecimenSigKey, p.CompanySpecimenIniKey
+	} else {
+		sigKey, iniKey = s.legacySpecimenKeys(ctx, p, events)
 	}
 	if sigKey == "" {
 		spec, err := s.Store.GetSpecimen(ctx, p.BusinessID, p.CompanySignedBy)
