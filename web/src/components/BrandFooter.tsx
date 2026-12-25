@@ -33,28 +33,32 @@ export function BrandFooter() {
               </a>
             </p>
           </div>
-          <nav className="sf-footer-col" aria-label="Platform">
-            <h2>Platform</h2>
+          <nav className="sf-footer-col" aria-label="For Business">
+            <h2>For Business</h2>
             <ul>
               <li><a href="/">Home</a></li>
               <li><a href="/login">Sign in</a></li>
               <li><a href="/signup">Create account</a></li>
-              <li><a href="/docs">API Docs</a></li>
-              <li><a href="/toolkit/ui">UI Toolkit</a></li>
             </ul>
           </nav>
-          <nav className="sf-footer-col" aria-label="Resources">
-            <h2>Resources</h2>
+          <nav className="sf-footer-col" aria-label="For Developer">
+            <h2>For Developer</h2>
             <ul>
-              <li><a href="/whitepaper">Whitepaper</a></li>
-              <li><a href="/docs.md">Markdown Docs</a></li>
-              <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
+              <li><a href="/docs">API Docs</a></li>
               <li><a href="/openapi.json">OpenAPI Spec</a></li>
+              <li><a href="/toolkit/ui">UI Toolkit</a></li>
               <li>
                 <a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">
                   Open Source on GitHub
                 </a>
               </li>
+            </ul>
+          </nav>
+          <nav className="sf-footer-col" aria-label="For AI">
+            <h2>For AI</h2>
+            <ul>
+              <li><a href="/docs.md">Markdown Docs</a></li>
+              <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
             </ul>
           </nav>
           <div className="sf-footer-mark">

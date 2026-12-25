@@ -19,8 +19,8 @@
 
 .sf-footer-grid {
   display: grid;
-  grid-template-columns: minmax(260px, 1.8fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: 40px 48px;
+  grid-template-columns: minmax(240px, 1.6fr) minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  gap: 40px 36px;
 }
 
 .sf-footer-logo {
@@ -164,9 +164,27 @@
   border-radius: 3px;
 }
 
+/* Three link columns: below 1100px the brand block moves above them. */
+@media (max-width: 1100px) {
+  .sf-footer-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 36px 28px;
+  }
+  .sf-footer-brand {
+    grid-column: 1 / -1;
+  }
+  .sf-footer-mark {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .sf-footer-mark img {
+    width: 96px;
+  }
+}
+
 @media (max-width: 860px) {
   .sf-footer-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 32px 28px;
   }
   .sf-footer-brand {
@@ -178,6 +196,14 @@
   }
   .sf-footer-mark img {
     width: 96px;
+  }
+}
+
+/* Stack the three link columns before "Open Source on GitHub" starts to wrap. */
+@media (max-width: 620px) {
+  .sf-footer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
   }
 }
 

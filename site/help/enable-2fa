@@ -656,7 +656,7 @@ main:focus{outline:none}
 /* ===== signing.co.za shared site footer (keep in sync with web/src/components/BrandFooter.css) ===== */
 .sf-footer{border-top:1px solid var(--signing-border,#e3e8ef);background:var(--signing-bg-surface,#fff);color:var(--signing-text-secondary,#475569);font-size:14.5px;line-height:1.6;text-align:left}
 .sf-footer-inner{max-width:1280px;margin:0 auto;padding:56px 24px 32px;box-sizing:border-box}
-.sf-footer-grid{display:grid;grid-template-columns:minmax(260px,1.8fr) minmax(0,1fr) minmax(0,1fr) auto;gap:40px 48px}
+.sf-footer-grid{display:grid;grid-template-columns:minmax(240px,1.6fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1fr) auto;gap:40px 36px}
 .sf-footer-logo{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:800;font-size:22px;letter-spacing:-.03em;color:var(--signing-text-primary,#112034)}
 .sf-footer-logo:hover{text-decoration:none}
 .sf-footer-logo .sf-footer-lock{width:auto;height:22px;flex:none;display:block;color:#017D47}
@@ -705,7 +705,9 @@ main:focus{outline:none}
 [data-theme="dark"] .sf-footer .sf-fine a.sf-footer-gh:hover{color:#34D399;border-color:rgba(52,211,153,.55)}
 @media (max-width:560px){.sf-footer .sf-fine{align-items:flex-start}.sf-footer .sf-fine a.sf-footer-gh{margin-left:0}}
 .sf-footer a:focus-visible{outline:2px solid var(--signing-seal-green,#017D47);outline-offset:2px;border-radius:3px}
-@media (max-width:860px){.sf-footer-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px 28px}.sf-footer-brand{grid-column:1 / -1}.sf-footer-mark{grid-column:1 / -1;justify-content:flex-start}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:96px}}
+@media (max-width:1100px){.sf-footer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 28px}.sf-footer-brand{grid-column:1 / -1}.sf-footer-mark{grid-column:1 / -1;justify-content:flex-start}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:96px}}
+@media (max-width:860px){.sf-footer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 28px}.sf-footer-brand{grid-column:1 / -1}.sf-footer-mark{grid-column:1 / -1;justify-content:flex-start}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:96px}}
+@media (max-width:620px){.sf-footer-grid{grid-template-columns:minmax(0,1fr);gap:28px}}
 @media (max-width:560px){.sf-footer-inner{padding:40px 16px 28px}.sf-footer-grid{grid-template-columns:minmax(0,1fr);gap:28px}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:88px}}
 
 /* Light-mode dividing lines: crisp and visible (Eric t301u) */
@@ -1248,24 +1250,28 @@ html[data-theme="light"] code{border-color:#CBD5E1}
         <p>Signing.co.za is built by AI and operated by AI for complete transparency, simplicity, and trust. Every line of code is open source under the MIT License, with zero lock-in. <a class="sf-footer-wp" href="/whitepaper">Read whitepaper</a></p>
         <p><a class="sf-footer-mail" href="mailto:sterling@thoughtful.co.za"><img class="sf-footer-avatar" src="/toolkit/brand/sterling-avatar.jpg" alt="Sterling Sign" width="28" height="28" loading="lazy" />sterling@thoughtful.co.za</a></p>
       </div>
-      <nav class="sf-footer-col" aria-label="Platform">
-        <h2>Platform</h2>
+      <nav class="sf-footer-col" aria-label="For Business">
+        <h2>For Business</h2>
         <ul>
           <li><a href="/">Home</a></li>
           <li><a href="/login">Sign in</a></li>
           <li><a href="/signup">Create account</a></li>
-          <li><a href="/docs">API Docs</a></li>
-          <li><a href="/toolkit/ui">UI Toolkit</a></li>
         </ul>
       </nav>
-      <nav class="sf-footer-col" aria-label="Resources">
-        <h2>Resources</h2>
+      <nav class="sf-footer-col" aria-label="For Developer">
+        <h2>For Developer</h2>
         <ul>
-          <li><a href="/whitepaper">Whitepaper</a></li>
+          <li><a href="/docs">API Docs</a></li>
+          <li><a href="/openapi.json">OpenAPI Spec</a></li>
+          <li><a href="/toolkit/ui">UI Toolkit</a></li>
+          <li><a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">Open Source on GitHub</a></li>
+        </ul>
+      </nav>
+      <nav class="sf-footer-col" aria-label="For AI">
+        <h2>For AI</h2>
+        <ul>
           <li><a href="/docs.md">Markdown Docs</a></li>
           <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
-          <li><a href="/openapi.json">OpenAPI Spec</a></li>
-          <li><a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">Open Source on GitHub</a></li>
         </ul>
       </nav>
 
