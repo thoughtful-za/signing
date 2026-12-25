@@ -1,6 +1,7 @@
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { EmptyState, StatusBadge } from "../components/AppUI";
+import { asList } from "../lists";
 
 type ApiKeyRow = {
   id: string;
@@ -66,7 +67,7 @@ export function KeysPanel({ businessId }: { businessId: string }) {
     try {
       const r = await api<{ keys: ApiKeyRow[] | null }>(`/api/v1/businesses/${businessId}/apikeys`);
       // The backend sends null when there are no keys yet.
-      const list = Array.isArray(r.keys) ? r.keys : [];
+      const list = asList(r.keys);
       setKeys(list);
     } catch (err) {
       setLoadError((err as Error).message || "Could not load your API keys.");
