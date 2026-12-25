@@ -165,6 +165,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/apikeys/{kid}/revoke", s.handleRevokeKey)
 	m.HandleFunc("POST /v1/businesses/{id}/apikeys/{kid}/reactivate", s.handleReactivateKey)
 	m.HandleFunc("DELETE /v1/businesses/{id}/apikeys/{kid}", s.handleDeleteKey)
+	m.HandleFunc("PATCH /v1/businesses/{id}/apikeys/{kid}", s.handleRenameKey)
 	m.HandleFunc("GET /v1/businesses/{id}/webhooks", s.handleListWebhooks)
 	m.HandleFunc("POST /v1/businesses/{id}/webhooks", s.handleCreateWebhook)
 
