@@ -169,7 +169,7 @@ export function TeamPanel({
                 Full name
               </label>
               <input
-                id="inv-name"
+                id="inv-name" data-sg-control="team.inv_name"
                 className="sa-input"
                 placeholder="e.g. Naledi Sithole"
                 value={name}
@@ -182,7 +182,7 @@ export function TeamPanel({
               </label>
               <input
                 ref={emailRef}
-                id="inv-email"
+                id="inv-email" data-sg-control="team.inv_email"
                 className="sa-input"
                 type="email"
                 placeholder="naledi@company.co.za"
@@ -196,7 +196,7 @@ export function TeamPanel({
                 Job title
               </label>
               <input
-                id="inv-title"
+                id="inv-title" data-sg-control="team.inv_title"
                 className="sa-input"
                 placeholder="e.g. HR Manager"
                 value={title}
@@ -208,7 +208,7 @@ export function TeamPanel({
                 Role
               </label>
               <select
-                id="inv-role"
+                id="inv-role" data-sg-control="team.inv_role"
                 className="sa-select"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
@@ -225,7 +225,7 @@ export function TeamPanel({
 
           <button
             className="sa-btn sa-btn-primary"
-            type="submit"
+            type="submit" data-sg-control="team.inv_submit" data-sg-serious="true"
             disabled={inviting}
             aria-busy={inviting}
           >
@@ -245,7 +245,7 @@ export function TeamPanel({
         )}
       </section>
 
-      <section className="sa-card">
+      <section className="sa-card" data-sg-control="team.list">
         <h2 className="sa-card-title">Current team</h2>
         {(notice.startsWith("Job title saved") || notice.startsWith("Role saved")) && (
           <div className="sa-notice sa-notice-ok" role="status" style={{ marginBottom: 14 }}>
@@ -489,7 +489,7 @@ export function MatcherPanel({
 
   return (
     <>
-      <section className="sa-card">
+      <section className="sa-card" data-sg-control="matcher.overview">
         <h2 className="sa-card-title">Title Matcher</h2>
         <p className="sa-card-sub" style={{ marginBottom: 0 }}>
           Title Matcher compares the job titles of your team with the titles listed on each
@@ -630,7 +630,7 @@ export function SettingsPanel({
         <form onSubmit={save}>
           <label className="sa-checkbox-row">
             <input
-              type="checkbox"
+              type="checkbox" data-sg-control="settings.require_2fa" data-sg-serious="true"
               checked={require2fa}
               onChange={(e) => setRequire2fa(e.target.checked)}
             />
@@ -651,7 +651,7 @@ export function SettingsPanel({
             </span>
             <div className="sa-row" style={{ alignItems: "center", gap: 8 }}>
               <input
-                id="biz-exp"
+                id="biz-exp" data-sg-control="settings.expiry"
                 className="sa-input"
                 type="number"
                 inputMode="numeric"
@@ -675,7 +675,7 @@ export function SettingsPanel({
               How many months soft-deleted packages stay recoverable in Trash (default 12).
             </span>
             <input
-              id="ret"
+              id="ret" data-sg-control="settings.retention"
               className="sa-input"
               type="number"
               min={1}
@@ -697,7 +697,7 @@ export function SettingsPanel({
 
           <button
             className="sa-btn sa-btn-primary"
-            type="submit"
+            type="submit" data-sg-control="settings.save" data-sg-serious="true"
             disabled={saving}
             aria-busy={saving}
           >
@@ -747,7 +747,7 @@ export function TrashPanel({ businessId }: { businessId: string }) {
   }
 
   return (
-    <section className="sa-card">
+    <section className="sa-card" data-sg-control="trash.list">
       <h2 className="sa-card-title">Trash</h2>
       <p className="sa-card-sub">
         Soft-deleted packages stay here for your business retention window and can be restored at
@@ -784,6 +784,7 @@ export function TrashPanel({ businessId }: { businessId: string }) {
                     <strong>{p.name}</strong>
                   </td>
                   <td style={{ textAlign: "right" }}>
+                    <div className="sa-row dup-trash-actions" style={{ justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
                     <button
                       className="sa-btn sa-btn-secondary sa-btn-sm"
                       type="button"
@@ -793,6 +794,14 @@ export function TrashPanel({ businessId }: { businessId: string }) {
                     >
                       {restoringId === p.id ? "Restoring…" : "Restore"}
                     </button>
+                    <Link
+                      className="sa-btn sa-btn-ghost sa-btn-sm dup-list-btn"
+                                            to={"/app/b/" + encodeURIComponent(businessId) + "/packages/" + encodeURIComponent(p.id) + "/duplicate"}
+                      aria-label={"Duplicate " + p.name + " for a different client"}
+                    >
+                      Duplicate
+                    </Link>
+                    </div>
                   </td>
                 </tr>
               ))}

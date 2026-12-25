@@ -87,7 +87,7 @@ export function AppShell({
   }
 
   return (
-    <div className="sa-shell">
+    <div className="sa-shell" data-sg-auth={user ? "signed_in" : "signed_out"}>
       <div className="sa-backdrop" aria-hidden="true">
         <div className="sa-backdrop-studio" />
         <div className="sa-backdrop-linen" />
@@ -97,7 +97,7 @@ export function AppShell({
 
       <header className="sh-header">
         <div className="sh-header-inner">
-          <Link className="sh-brand" to={user ? "/app" : "/"}>
+          <Link className="sh-brand" data-sg-control="nav.dashboard" to={user ? "/app" : "/"}>
             <img
               className="sh-brand-icon sh-logo-light"
               src="/toolkit/brand/signing-icon-navy.svg"
@@ -163,7 +163,7 @@ export function AppShell({
                         </div>
                       )}
                       <div className="sa-dropdown-sep" />
-                      <Link role="menuitem" className="sa-dropdown-item" to="/app/businesses/new">
+                      <Link role="menuitem" className="sa-dropdown-item" data-sg-control="nav.new_business" to="/app/businesses/new">
                         <span>+ Create a business</span>
                       </Link>
                     </div>
@@ -208,14 +208,14 @@ export function AppShell({
                         <p className="sa-dropdown-name">{user.fullName || "Account"}</p>
                         <p className="sa-dropdown-email">{user.email}</p>
                       </div>
-                      <Link role="menuitem" className="sa-dropdown-item" to="/app/profile">
+                      <Link role="menuitem" className="sa-dropdown-item" data-sg-control="nav.profile" to="/app/profile">
                         <span>Profile</span>
                       </Link>
-                      <Link role="menuitem" className="sa-dropdown-item" to="/app/security">
+                      <Link role="menuitem" className="sa-dropdown-item" data-sg-control="nav.security" to="/app/security">
                         <span>Security &amp; 2FA</span>
                         <span>{user.totpEnabled ? "On" : "Off"}</span>
                       </Link>
-                      <Link role="menuitem" className="sa-dropdown-item" to="/app/sessions">
+                      <Link role="menuitem" className="sa-dropdown-item" data-sg-control="nav.sessions" to="/app/sessions">
                         <span>Active sessions</span>
                       </Link>
                       <div className="sa-dropdown-sep" />
@@ -245,10 +245,10 @@ export function AppShell({
             </>
           ) : (
             <div className="sh-header-actions">
-              <Link className="sh-btn sh-btn-outline" to="/login">
+              <Link className="sh-btn sh-btn-outline" data-sg-control="nav.login" to="/login">
                 Sign in
               </Link>
-              <Link className="sh-btn sh-btn-primary" to="/signup">
+              <Link className="sh-btn sh-btn-primary" data-sg-control="nav.signup" to="/signup">
                 Get started
               </Link>
             </div>

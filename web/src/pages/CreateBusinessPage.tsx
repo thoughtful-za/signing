@@ -191,7 +191,7 @@ export function CreateBusinessPage({
               </span>
               <input
                 ref={nameRef}
-                id="biz-name"
+                id="biz-name" data-sg-control="biz.name"
                 className="sa-input"
                 autoComplete="organization"
                 enterKeyHint="next"
@@ -214,7 +214,7 @@ export function CreateBusinessPage({
               </span>
               <input
                 ref={titleRef}
-                id="biz-title"
+                id="biz-title" data-sg-control="biz.title"
                 className="sa-input"
                 autoComplete="organization-title"
                 enterKeyHint="done"
@@ -236,7 +236,7 @@ export function CreateBusinessPage({
             <div className="sa-row">
               <button
                 className="sa-btn sa-btn-primary"
-                type="submit"
+                type="submit" data-sg-control="biz.submit"
                 disabled={submitting}
                 aria-busy={submitting}
               >

@@ -339,7 +339,7 @@ export function SecurityPage({
             <button
               className="sa-btn sa-btn-ghost sa-btn-sm"
               type="button"
-              onClick={() => {
+              data-sg-control="sec.2fa_disable_open" data-sg-serious="true" onClick={() => {
                 setShowDisable(true);
                 focusSoon(() => disableCodeRef.current);
               }}
@@ -365,7 +365,7 @@ export function SecurityPage({
                   </span>
                   <input
                     ref={disableCodeRef}
-                    id="disable-2fa-code"
+                    id="disable-2fa-code" data-sg-control="sec.2fa_disable_code" data-sg-sensitive="true"
                     className="sa-input sa-input-code"
                     inputMode="numeric"
                     autoComplete="one-time-code"
@@ -408,7 +408,7 @@ export function SecurityPage({
               )}
 
               <div className="sa-row">
-                <button className="sa-btn sa-btn-danger" type="submit" disabled={disabling}>
+                <button className="sa-btn sa-btn-danger" type="submit" data-sg-control="sec.2fa_disable_submit" data-sg-serious="true" disabled={disabling}>
                   Turn off 2FA
                 </button>
                 <button
@@ -477,7 +477,7 @@ export function SecurityPage({
                 type="button"
                 disabled={starting}
                 aria-busy={starting}
-                onClick={startSetup}
+                data-sg-control="sec.2fa_start" data-sg-serious="true" onClick={startSetup}
               >
                 {starting ? "Preparing your QR code…" : "Start 2FA setup"}
               </button>
@@ -677,7 +677,7 @@ export function SecurityPage({
                 </span>
                 <input
                   ref={codeRef}
-                  id="confirm-2fa"
+                  id="confirm-2fa" data-sg-control="sec.2fa_code" data-sg-sensitive="true"
                   className="sa-input sa-input-code"
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -701,7 +701,7 @@ export function SecurityPage({
               <div className="sa-row">
                 <button
                   className="sa-btn sa-btn-primary"
-                  type="submit"
+                  type="submit" data-sg-control="sec.2fa_confirm" data-sg-serious="true"
                   disabled={confirming}
                   aria-busy={confirming}
                 >

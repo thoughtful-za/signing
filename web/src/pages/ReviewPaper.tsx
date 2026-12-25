@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { prepareDocumentHtml, renderStaticDocumentHtml, renderScreenFooterHtml } from "../signing/sanitizeHtml";
 import { SignAppliedMark, SignField, SignFieldValue } from "../signing/types";
+import { fillSharedBodyCodes, sharedBlocksFor } from "../signing/sharedBlocks";
 import "./PackageDetail.css";
 
 export type ReviewDocumentData = {
@@ -122,19 +123,31 @@ export function ReviewPaper({
   doc,
   docNumber,
   totalDocs,
+  hideDocTag = false,
   values,
   marks,
   company,
+  packageDocs,
+  packageBlockLookup = false,
 }: {
   doc: ReviewDocumentData;
   docNumber: number;
   totalDocs: number;
+  hideDocTag?: boolean;
   values: Record<string, SignFieldValue>;
   marks: ReviewMark[];
   company: { signed: boolean; signaturePng?: string; initialsPng?: string; signerName?: string };
+  packageDocs?: { fields: SignField[] }[];
+  packageBlockLookup?: boolean;
 }) {
   const fields = doc.fields || [];
   const known = useMemo(() => new Set(fields.map((f) => f.id)), [fields]);
+  const shared = useMemo(
+    () => (packageBlockLookup && packageDocs ? sharedBlocksFor(fields, packageDocs) : null),
+    [packageBlockLookup, packageDocs, fields],
+  );
+  const headerFooterIds = shared ? shared.headerFooterIds : known;
+  const bodyHtml = shared ? fillSharedBodyCodes(doc.bodyHtml, shared.bodyText, values) : doc.bodyHtml;
   const byId = useMemo(() => {
     const m = new Map<string, SignField>();
     for (const f of fields) m.set(f.id, f);
@@ -147,14 +160,16 @@ export function ReviewPaper({
   }, [marks]);
 
   const header = useMemo(
-    () => renderStaticDocumentHtml(doc.headerHtml, known, values, marks),
-    [doc.headerHtml, known, values, marks],
+    () => renderStaticDocumentHtml(doc.headerHtml, headerFooterIds, values, marks),
+    [doc.headerHtml, headerFooterIds, values, marks],
   );
   const footer = useMemo(
-    () => renderScreenFooterHtml(doc.footerHtml, known, values, marks),
-    [doc.footerHtml, known, values, marks],
+    () => renderScreenFooterHtml(doc.footerHtml, headerFooterIds, values, marks),
+    [doc.footerHtml, headerFooterIds, values, marks],
   );
-  const prepared = useMemo(() => prepareDocumentHtml(doc.bodyHtml, known), [doc.bodyHtml, known]);
+  const prepared = useMemo(() => prepareDocumentHtml(bodyHtml, known),
+    [bodyHtml, known],
+  );
   const body = useMemo(
     () => fillSlots(prepared.html, byId, values, marksByField, company),
     [prepared, byId, values, marksByField, company],
@@ -164,7 +179,7 @@ export function ReviewPaper({
 
   return (
     <article className="sp-paper cs-paper" aria-label={doc.name}>
-      {totalDocs > 1 && (
+      {totalDocs > 1 && !hideDocTag && (
         <div className="sp-paper-doc-tag">
           Document {docNumber} of {totalDocs}: {doc.name}
         </div>

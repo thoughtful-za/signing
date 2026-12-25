@@ -198,7 +198,7 @@ export function PasswordSection({ email }: { email: string }) {
               </label>
               <input
                 ref={currentRef}
-                id="pw-current"
+                id="pw-current" data-sg-control="pw.current" data-sg-sensitive="true"
                 name="current-password"
                 className="sa-input"
                 type={show ? "text" : "password"}
@@ -225,7 +225,7 @@ export function PasswordSection({ email }: { email: string }) {
               </label>
               <input
                 ref={codeRef}
-                id="pw-code"
+                id="pw-code" data-sg-control="pw.code" data-sg-sensitive="true"
                 name="code"
                 className="sa-input sa-input-code"
                 autoComplete="one-time-code"
@@ -268,7 +268,7 @@ export function PasswordSection({ email }: { email: string }) {
             </label>
             <input
               ref={pwRef}
-              id="pw-new"
+              id="pw-new" data-sg-control="pw.new" data-sg-sensitive="true"
               name="new-password"
               className="sa-input"
               type={show ? "text" : "password"}
@@ -290,7 +290,7 @@ export function PasswordSection({ email }: { email: string }) {
             </label>
             <input
               ref={confirmRef}
-              id="pw-confirm"
+              id="pw-confirm" data-sg-control="pw.confirm" data-sg-sensitive="true"
               name="confirm-password"
               className="sa-input"
               type={show ? "text" : "password"}
@@ -323,7 +323,7 @@ export function PasswordSection({ email }: { email: string }) {
             </p>
           )}
 
-          <button className="sa-btn sa-btn-primary" type="submit" disabled={busy} aria-busy={busy}>
+          <button className="sa-btn sa-btn-primary" type="submit" data-sg-control="pw.submit" data-sg-serious="true" disabled={busy} aria-busy={busy}>
             {busy ? "Saving password…" : "Save password"}
           </button>
         </form>

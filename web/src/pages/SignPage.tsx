@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, us
 import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
 import { ApiError, api, resolveApiUrl } from "../api";
+import { AgreementDownloads } from "../components/AgreementDownloads";
 import { RoleIllustration, StatusBadge } from "../components/AppUI";
 import { BrandFooter } from "../components/BrandFooter";
 import { BrandHeader } from "../components/BrandHeader";
@@ -10,12 +11,12 @@ import { MarkCaptureDialog } from "../signing/MarkCaptureDialog";
 import { FieldSaveState, SignFieldControl } from "../signing/SignFieldControl";
 import {
   classifyOpenError,
-  computeSigningChecklist,
   isClientMarkField,
   isCompanyParty,
   validateSignField,
 } from "../signing/fieldValidation";
 import { PreparedSlot, prepareDocumentHtml, renderStaticDocumentHtml, renderScreenFooterHtml } from "../signing/sanitizeHtml";
+import { fillSharedBodyCodes, sharedBlocksFor } from "../signing/sharedBlocks";
 import {
   LinkFailureKind,
   MarkKind,
@@ -27,6 +28,19 @@ import {
   SignPayload,
   normalizeSignPayload,
 } from "../signing/types";
+import {
+  AgreementItem,
+  AgreementStatus,
+  agreementPosition,
+  agreementStatus,
+  checklistForFields,
+  fieldDomId,
+  firstFinishBlock,
+  packageChecklist,
+  readOpenedAgreements,
+  suggestNextAgreement,
+  writeOpenedAgreements,
+} from "../signing/agreementProgress";
 import {
   DATE_SAVE_DELAY_MS,
   clearPendingDate,
@@ -153,6 +167,7 @@ export function SignPage() {
 
   // PDF open state
   const [pdfOpening, setPdfOpening] = useState(false);
+  const [downloadingDocIdx, setDownloadingDocIdx] = useState<number | null>(null);
   const [pdfError, setPdfError] = useState("");
 
   // Submit & guidance state
@@ -172,6 +187,18 @@ export function SignPage() {
   // Dates the signer changed on this page (auto-filled dates they never touched are not included).
   const editedDatesRef = useRef<Set<string>>(new Set());
   const [justCompleted, setJustCompleted] = useState(false);
+
+  // Agreement list (packages with 2 or more agreements): null shows the list,
+  // a number shows that one agreement.
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const openIndexRef = useRef<number | null>(null);
+  const [openedSet, setOpenedSet] = useState<Set<number>>(new Set());
+  const openedInitRef = useRef("");
+  const listHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const agreeHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const pendingJumpRef = useRef<string | null>(null);
+  const viewChangedRef = useRef(false);
+  const [liveNote, setLiveNote] = useState("");
 
   const pinHeaders = useCallback((): Record<string, string> => {
     const headers: Record<string, string> = {};
@@ -375,6 +402,37 @@ export function SignPage() {
       setPdfError(err instanceof Error ? err.message : "Could not open the PDF.");
     } finally {
       setPdfOpening(false);
+    }
+  }
+
+  async function handleDownloadAgreementPdf(docIndex: number, docName: string) {
+    if (!code || downloadingDocIdx !== null) return;
+    setDownloadingDocIdx(docIndex);
+    setPdfError("");
+    try {
+      const res = await fetch(
+        resolveApiUrl("/api/v1/sign/" + encodeURIComponent(code) + "/documents/" + (docIndex + 1) + "/pdf?download=1"),
+        { method: "GET", headers: pinHeaders(), credentials: "include" },
+      );
+      if (!res.ok) {
+        throw new Error("We could not download this PDF right now. Please try again.");
+      }
+      const blob = await res.blob();
+      const cd = res.headers.get("Content-Disposition") || "";
+      const m = cd.match(/filename="([^"]+)"/i);
+      const fallback = (docName || "agreement-" + (docIndex + 1)).replace(/[^A-Za-z0-9._-]+/g, "-") + ".pdf";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = m && m[1] ? m[1] : fallback;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : "Could not download the PDF.");
+    } finally {
+      setDownloadingDocIdx(null);
     }
   }
 
@@ -699,10 +757,23 @@ export function SignPage() {
     }
   }
 
-  const checklist = useMemo(() => {
+  const multi = (payload?.documents.length || 0) > 1;
+
+  const checklist = useMemo<AgreementItem[]>(() => {
     if (!payload) return [];
-    return computeSigningChecklist(payload.documents, values, marks, consented);
+    return packageChecklist(payload.documents, values, marks, consented, payload.documents.length > 1);
   }, [payload, values, marks, consented]);
+
+  const agreementItems = useMemo<AgreementItem[][]>(() => {
+    if (!payload) return [];
+    const scope = payload.documents.length > 1;
+    return payload.documents.map((doc, i) => checklistForFields(doc.fields, values, marks, i, scope));
+  }, [payload, values, marks]);
+
+  const statuses = useMemo<AgreementStatus[]>(() => {
+    if (!payload) return [];
+    return payload.documents.map((doc, i) => agreementStatus(i, doc.name, agreementItems[i] || [], openedSet.has(i)));
+  }, [payload, agreementItems, openedSet]);
 
   const doneCount = checklist.filter((item) => item.done).length;
   const totalCount = checklist.length;
@@ -735,7 +806,11 @@ export function SignPage() {
   }, [payload, marks]);
 
   function jumpToItem(domId: string) {
-    const container = document.getElementById(domId);
+    const container =
+      document.getElementById(domId) ||
+      // A field placed more than once is anchored at its first copy.
+      document.querySelector<HTMLElement>("[id^='" + domId.replace(/'/g, "") + "-occ-']");
+    if (!container) return;
     if (!container) return;
     container.scrollIntoView({ behavior: "smooth", block: "center" });
     const focusable = container.querySelector<HTMLElement>(
@@ -752,20 +827,54 @@ export function SignPage() {
     setForceShowErrors(true);
     setSubmitBanner("");
 
+    const docs = payload.documents;
+    const again = docs.length > 1 ? "Finish" : "Submit signed agreement";
+    // From an open agreement, finishing happens on the list, where every
+    // agreement is named. If everything is ready, go there first.
+    if (docs.length > 1 && openIndexRef.current !== null && !firstFinishBlock(statuses, checklist)) {
+      backToList();
+      pendingJumpRef.current = "sign-consent-box";
+      return;
+    }
+
+    const isMulti = docs.length > 1;
+    const where = (m: AgreementItem) =>
+      isMulti && m.docIndex >= 0 ? m.label + " in " + agreementPosition(m.docIndex, docs.length) + ", " + docs[m.docIndex].name : m.label;
+    const goTo = (m: AgreementItem) => {
+      if (isMulti && m.docIndex >= 0) goToAgreementItem(m.docIndex, m.domId);
+      else if (isMulti && openIndexRef.current !== null) {
+        // The consent box is on the list, under the finish step.
+        pendingJumpRef.current = m.domId;
+        backToList();
+      } else jumpToItem(m.domId);
+    };
+
+    if (isMulti) {
+      const block = firstFinishBlock(statuses, checklist);
+      if (block && block.kind === "unopened") {
+        const i = block.docIndex;
+        setSubmitBanner(
+          "Open " + agreementPosition(i, docs.length) + ", " + docs[i].name + ", and read it before you finish. Every agreement must be opened.",
+        );
+        goToAgreementItem(i, null);
+        return;
+      }
+    }
+
     // Check if any fields are missing or invalid
     const missing = checklist.filter((item) => !item.done);
     if (missing.length > 0) {
       const previewList = missing
         .slice(0, 3)
-        .map((m) => m.label)
-        .join(", ");
+        .map((m) => where(m))
+        .join("; ");
       const more = missing.length > 3 ? " and " + (missing.length - 3) + " more" : "";
       setSubmitBanner(
         missing.length === 1
-          ? "Complete this item first, then click Submit signed agreement again: " + previewList + "."
-          : "Complete these " + missing.length + " items first, then click Submit signed agreement again: " + previewList + more + ".",
+          ? "Complete this item first, then click " + again + " again: " + previewList + "."
+          : "Complete these " + missing.length + " items first, then click " + again + " again: " + previewList + more + ".",
       );
-      jumpToItem(missing[0].domId);
+      goTo(missing[0]);
       return;
     }
 
@@ -783,11 +892,13 @@ export function SignPage() {
           seenFieldIds.add(f.id);
           const curVal = latestValuesRef.current[f.id] ?? values[f.id]?.value ?? "";
           const prevSaved = savedValuesRef.current[f.id];
+          const docOfField = payload.documents.findIndex((d) => d.fields.some((x) => x.id === f.id));
           if (f.type === "date" && curVal.trim() !== "" && !dateReadyToSave(f, curVal)) {
             setSubmitBanner(
-              "Finish choosing " + f.label + ", then click Submit signed agreement again.",
+              "Finish choosing " + f.label + (isMulti && docOfField >= 0 ? " in " + agreementPosition(docOfField, docs.length) + ", " + docs[docOfField].name : "") + ", then click " + again + " again.",
             );
-            jumpToItem("sign-field-" + f.id);
+            if (isMulti && docOfField >= 0) goToAgreementItem(docOfField, fieldDomId(f.id, docOfField, true));
+            else jumpToItem("sign-field-" + f.id);
             return;
           }
           const needsSave =
@@ -799,8 +910,10 @@ export function SignPage() {
               setSubmitBanner(
                 "Could not save " +
                   f.label +
-                  ". Check your connection or the field above, then click Submit signed agreement again.",
+                  (isMulti && docOfField >= 0 ? " in " + agreementPosition(docOfField, docs.length) + ", " + docs[docOfField].name : "") +
+                  ". Check your connection or the field above, then click " + again + " again.",
               );
+              if (isMulti && docOfField >= 0) goToAgreementItem(docOfField, fieldDomId(f.id, docOfField, true));
               window.setTimeout(() => {
                 submitErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
               }, 40);
@@ -846,11 +959,11 @@ export function SignPage() {
         setSubmitBanner(
           /try again|refresh|reload/i.test(clean)
             ? clean
-            : clean.replace(/\.?$/, ".") + " Please check your details and click Submit signed agreement again.",
+            : clean.replace(/\.?$/, ".") + " Please check your details and click " + again + " again.",
         );
       } else {
         setSubmitBanner(
-          "We could not submit your signed agreement right now. Please check your connection and click Submit signed agreement again.",
+          "We could not submit your signed agreement right now. Please check your connection and click " + again + " again.",
         );
       }
       window.setTimeout(() => {
@@ -860,6 +973,149 @@ export function SignPage() {
       submitLockRef.current = false;
       setSubmitting(false);
     }
+  }
+
+  // Save every client field whose latest value the server has not confirmed,
+  // used when the client leaves an agreement. Leaving the agreement also
+  // leaves the box, so a date chosen with the calendar is saved here too.
+  async function flushUnsavedFields() {
+    const pl = payloadRef.current;
+    if (!pl || signedDoneRef.current) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && typeof active.blur === "function" && active !== document.body) active.blur();
+    for (const fid of Object.keys(dateTimersRef.current)) cancelDateTimer(fid);
+    const seen = new Set<string>();
+    const jobs: Promise<unknown>[] = [];
+    for (const doc of pl.documents) {
+      for (const f of doc.fields) {
+        if (seen.has(f.id) || isCompanyParty(f.party) || f.type === "signature" || f.type === "initials") continue;
+        seen.add(f.id);
+        const cur = latestValuesRef.current[f.id] ?? "";
+        if (f.type === "date" && cur.trim() !== "" && !dateReadyToSave(f, cur)) continue;
+        if (cur === (savedValuesRef.current[f.id] ?? "")) continue;
+        if (validateSignField(f, cur)) continue;
+        jobs.push(handleCommitValue(f, cur));
+      }
+    }
+    if (jobs.length > 0) await Promise.all(jobs);
+  }
+
+  function markOpened(i: number) {
+    setOpenedSet((prev) => {
+      if (prev.has(i)) return prev;
+      const next = new Set(prev);
+      next.add(i);
+      if (code) writeOpenedAgreements(code, next);
+      return next;
+    });
+  }
+
+  function showAgreement(i: number, push: boolean) {
+    if (push) {
+      window.history.pushState({ signingAgreementView: "agreement", index: i }, "");
+    } else if (window.history.state && window.history.state.signingAgreementView === "agreement") {
+      window.history.replaceState({ signingAgreementView: "agreement", index: i }, "");
+    }
+    openIndexRef.current = i;
+    viewChangedRef.current = true;
+    setOpenIndex(i);
+    markOpened(i);
+  }
+
+  function openAgreement(i: number) {
+    const fromList = openIndexRef.current === null;
+    void flushUnsavedFields();
+    showAgreement(i, fromList);
+  }
+
+  function backToList() {
+    void flushUnsavedFields();
+    if (window.history.state && window.history.state.signingAgreementView === "agreement") {
+      window.history.back();
+      return;
+    }
+    openIndexRef.current = null;
+    viewChangedRef.current = true;
+    setOpenIndex(null);
+  }
+
+  // Browser Back (and Forward) move between an open agreement and the list.
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const pl = payloadRef.current;
+      if (!pl || pl.documents.length < 2) return;
+      const st = e.state as { signingAgreementView?: string; index?: number } | null;
+      void flushUnsavedFields();
+      if (st && st.signingAgreementView === "agreement" && typeof st.index === "number" && st.index >= 0 && st.index < pl.documents.length) {
+        openIndexRef.current = st.index;
+        setOpenIndex(st.index);
+        markOpened(st.index);
+      } else {
+        openIndexRef.current = null;
+        setOpenIndex(null);
+      }
+      viewChangedRef.current = true;
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code]);
+
+  // Remember which agreements were opened, so a reload keeps that.
+  useEffect(() => {
+    if (!payload || !code || openedInitRef.current === code) return;
+    openedInitRef.current = code;
+    const n = payload.documents.length;
+    if (n < 2) return;
+    const saved = readOpenedAgreements(code, n);
+    const st = window.history.state as { signingAgreementView?: string; index?: number } | null;
+    if (st && st.signingAgreementView === "agreement" && typeof st.index === "number" && st.index >= 0 && st.index < n) {
+      saved.add(st.index);
+      openIndexRef.current = st.index;
+      setOpenIndex(st.index);
+    } else if (st && st.signingAgreementView === "agreement") {
+      window.history.replaceState(null, "");
+    }
+    setOpenedSet(saved);
+  }, [payload, code]);
+
+  // Move focus and scroll to the top whenever the list or an agreement opens.
+  useEffect(() => {
+    if (!viewChangedRef.current) return;
+    viewChangedRef.current = false;
+    window.scrollTo(0, 0);
+    const target = openIndex === null ? listHeadingRef.current : agreeHeadingRef.current;
+    if (target) target.focus({ preventScroll: true });
+    const jump = pendingJumpRef.current;
+    if (jump) {
+      pendingJumpRef.current = null;
+      window.setTimeout(() => jumpToItem(jump), 60);
+    }
+    if (payload && payload.documents.length > 1) {
+      setLiveNote(
+        openIndex === null
+          ? "List of " + payload.documents.length + " agreements"
+          : agreementPosition(openIndex, payload.documents.length) + ": " + payload.documents[openIndex].name,
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openIndex]);
+
+  function goToAgreementItem(docIndex: number, domId: string | null) {
+    if (!multi) {
+      if (domId) jumpToItem(domId);
+      return;
+    }
+    if (openIndexRef.current === docIndex) {
+      if (domId) jumpToItem(domId);
+      else {
+        window.scrollTo(0, 0);
+        agreeHeadingRef.current?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    pendingJumpRef.current = domId;
+    openAgreement(docIndex);
   }
 
   const marksByField = useMemo(() => {
@@ -1051,6 +1307,14 @@ export function SignPage() {
               : payload.business.name +
                 " cancelled or removed this signing link. Contact them if you still need to sign."}
           </p>
+          <AgreementNameList
+            documents={payload.documents}
+            heading={
+              blockedStatus === "declined"
+                ? "These " + payload.documents.length + " agreements were declined:"
+                : "These " + payload.documents.length + " agreements are no longer available:"
+            }
+          />
         </section>
       </div>,
     );
@@ -1070,38 +1334,78 @@ export function SignPage() {
           </StatusBadge>
           <h1 className="sp-state-title" style={{ marginTop: 12 }}>
             {justCompleted
-              ? "Thank you. Your signature is recorded."
+              ? payload.documents.length > 1
+                ? "Thank you. Your signatures are recorded."
+                : "Thank you. Your signature is recorded."
               : waitingCompany
                 ? "You have already signed."
-                : "This agreement is already signed."}
+                : payload.documents.length > 1
+                  ? "These agreements are already signed."
+                  : "This agreement is already signed."}
           </h1>
           <p className="sp-state-desc">
             <strong>{payload.package.name}</strong> from <strong>{payload.business.name}</strong>.{" "}
             {waitingCompany
-              ? "Your part is complete. The document is now waiting for " +
+              ? "Your part is complete. " + (payload.documents.length > 1 ? "The agreements are" : "The document is") + " now waiting for " +
                 payload.business.name +
                 " to review and counter-sign."
               : "All required signing steps are complete and recorded on Signing.co.za."}
           </p>
-          <div className="sp-state-actions">
-            <button
-              type="button"
-              className="sa-btn sa-btn-ghost"
-              onClick={handleOpenPdf}
-              disabled={pdfOpening}
-            >
-              {pdfOpening ? "Opening PDF..." : waitingCompany ? "Open copy with your details" : "Open signed PDF"}
-            </button>
-            {payload.package.redirectUrl && (
-              <a
-                className="sa-btn sa-btn-primary"
-                href={payload.package.redirectUrl}
-                rel="noopener noreferrer"
-              >
-                Continue to {payload.business.name}
-              </a>
-            )}
-          </div>
+{payload.package.separateDocumentPdfs && payload.documents.length > 1 ? (
+            <>
+              <AgreementDownloads
+                agreements={payload.documents.map((d, i) => ({
+                  index: d.index || i + 1,
+                  name: d.name,
+                  filename: d.filename,
+                }))}
+                packageName={payload.package.name}
+                mode={waitingCompany ? "waiting" : "signed"}
+                documentPdfPath={(n) =>
+                  "/api/v1/sign/" + encodeURIComponent(code) + "/documents/" + n + "/pdf?download=1"
+                }
+                zipPath={() => "/api/v1/sign/" + encodeURIComponent(code) + "/documents.zip"}
+                headers={pinHeaders()}
+              />
+              {payload.package.redirectUrl && (
+                <div className="sp-state-actions" style={{ marginTop: 14 }}>
+                  <a
+                    className="sa-btn sa-btn-primary"
+                    href={payload.package.redirectUrl}
+                    rel="noopener noreferrer"
+                  >
+                    Continue to {payload.business.name}
+                  </a>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <AgreementNameList
+                documents={payload.documents}
+                heading={"You signed these " + payload.documents.length + " agreements:"}
+              />
+              <div className="sp-state-actions">
+                <button
+                  type="button"
+                  className="sa-btn sa-btn-ghost"
+                  onClick={handleOpenPdf}
+                  disabled={pdfOpening}
+                >
+                  {pdfOpening ? "Opening PDF..." : waitingCompany ? "Open copy with your details" : "Open signed PDF"}
+                </button>
+                {payload.package.redirectUrl && (
+                  <a
+                    className="sa-btn sa-btn-primary"
+                    href={payload.package.redirectUrl}
+                    rel="noopener noreferrer"
+                  >
+                    Continue to {payload.business.name}
+                  </a>
+                )}
+              </div>
+            </>
+          )}
           {waitingCompany && (
             <p className="sp-state-desc sp-pdf-note" style={{ marginTop: 12 }}>
               The PDF shows what you filled in and signed. {payload.business.name} has not signed yet, so it is
@@ -1118,11 +1422,11 @@ export function SignPage() {
     );
   }
 
-  // Active signing experience
+  // Active signing experience: one agreement opens directly, as before.
   const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
   const expiryText = formatDateSAST(payload.package.expiresAt);
 
-  return renderShell(
+  if (!multi) return renderShell(
     <div className="sp-container">
       {/* Intro & sender card */}
       <section className="sa-card sp-intro-card" aria-labelledby="sp-doc-title">
@@ -1251,6 +1555,8 @@ export function SignPage() {
             docNumber={docIndex + 1}
             totalDocs={payload.documents.length}
             businessName={payload.business.name}
+            packageDocs={payload.documents}
+            packageBlockLookup={payload.packageBlockLookup}
             values={values}
             marks={marks}
             marksByField={marksByField}
@@ -1354,6 +1660,448 @@ export function SignPage() {
       />
     </div>,
   );
+
+
+  // Several agreements on one link: a list, and one agreement open at a time.
+  const docs = payload.documents;
+  const n = docs.length;
+  const suggested = suggestNextAgreement(statuses);
+  const openedCount = statuses.filter((st) => st.opened).length;
+  const doneAgreements = statuses.filter((st) => st.state === "done").length;
+  const unopenedCount = n - openedCount;
+  const missingFields = checklist.filter((it) => !it.done && it.kind !== "consent").length;
+  const showList = openIndex === null || openIndex >= n;
+  const cur = showList ? -1 : (openIndex as number);
+  const nextLabel = nextPendingItem
+    ? "Next: " +
+      nextPendingItem.label +
+      ((nextPendingItem as AgreementItem).docIndex >= 0 && (showList || (nextPendingItem as AgreementItem).docIndex !== cur)
+        ? " (" + agreementPosition((nextPendingItem as AgreementItem).docIndex, n) + ")"
+        : "")
+    : unopenedCount > 0
+      ? "Open " + (unopenedCount === 1 ? "the last agreement" : "the " + unopenedCount + " agreements") + " you have not opened yet."
+      : "Everything is filled in. Ready to finish.";
+  const agreementsLeft = statuses.filter((st) => st.state !== "done").length;
+
+  const guideBar = (
+    <div
+      className={"sp-guide-bar" + (isEmbed ? " is-embed" : "")}
+      role="region"
+      aria-label="Signing progress"
+    >
+      <div className="sp-guide-progress">
+        <div className="sp-guide-counts">
+          <strong>
+            {doneCount} of {totalCount} items done
+          </strong>
+          <span className="sp-guide-next-label">{nextLabel}</span>
+        </div>
+        <div
+          className="sp-progress-track"
+          role="progressbar"
+          aria-valuenow={doneCount}
+          aria-valuemin={0}
+          aria-valuemax={totalCount}
+        >
+          <div className="sp-progress-fill" style={{ width: progressPct + "%" }} />
+        </div>
+      </div>
+      <div className="sp-guide-actions">
+        {nextPendingItem && (
+          <button
+            type="button"
+            className="sa-btn sa-btn-ghost"
+            onClick={() => {
+              const it = nextPendingItem as AgreementItem;
+              if (it.docIndex >= 0) goToAgreementItem(it.docIndex, it.domId);
+              else if (!showList) {
+                pendingJumpRef.current = it.domId;
+                backToList();
+              } else jumpToItem(it.domId);
+            }}
+          >
+            Next item
+          </button>
+        )}
+        {!nextPendingItem && unopenedCount > 0 && suggested >= 0 && (
+          <button type="button" className="sa-btn sa-btn-ghost" onClick={() => openAgreement(suggested)}>
+            Open next agreement
+          </button>
+        )}
+        {showList ? (
+          <button
+            type="button"
+            className="sa-btn sa-btn-primary"
+            onClick={handleSubmitAgreement}
+            disabled={submitting}
+          >
+            {submitting ? "Submitting..." : "Finish"}
+          </button>
+        ) : (
+          <button type="button" className="sa-btn sa-btn-primary" onClick={backToList}>
+            All agreements
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  const bulkBar =
+    (markStats.initApplied > 0 && markStats.initRemaining > 0) ||
+    (markStats.sigApplied > 0 && markStats.sigRemaining > 0) ? (
+      <div className="sp-bulk-bar" role="region" aria-label="Apply mark to remaining boxes">
+        {markStats.initApplied > 0 && markStats.initRemaining > 0 && (
+          <button
+            type="button"
+            className="sa-btn sa-btn-ghost"
+            disabled={bulkSavingKind !== null}
+            onClick={() => handleApplyAllRemaining("initials")}
+          >
+            {bulkSavingKind === "initials"
+              ? "Applying initials..."
+              : "Apply initials to all remaining (" + markStats.initRemaining + ")"}
+          </button>
+        )}
+        {markStats.sigApplied > 0 && markStats.sigRemaining > 0 && (
+          <button
+            type="button"
+            className="sa-btn sa-btn-ghost"
+            disabled={bulkSavingKind !== null}
+            onClick={() => handleApplyAllRemaining("signature")}
+          >
+            {bulkSavingKind === "signature"
+              ? "Applying signature..."
+              : "Apply signature to all remaining (" + markStats.sigRemaining + ")"}
+          </button>
+        )}
+      </div>
+    ) : null;
+
+  const banner = submitBanner && (
+    <div
+      ref={submitErrorRef}
+      id="sp-submit-err"
+      className="sp-alert-banner"
+      role="alert"
+      aria-live="assertive"
+    >
+      {submitBanner}
+    </div>
+  );
+
+  const dialog = (
+    <MarkCaptureDialog
+      open={Boolean(captureTarget)}
+      kind={captureTarget?.kind || "signature"}
+      fieldLabel={
+        captureTarget?.field?.label ||
+        (captureTarget?.kind === "initials" ? "All remaining initials" : "All remaining signatures")
+      }
+      defaultName={payload.package.clientName || values["fullName"]?.value || ""}
+      saving={markSaving}
+      error={markDialogError}
+      onClose={() => {
+        if (!markSaving) setCaptureTarget(null);
+      }}
+      onApply={handleApplyMark}
+    />
+  );
+
+  const live = (
+    <div className="sp-visually-hidden" aria-live="polite">
+      {liveNote}
+    </div>
+  );
+
+  if (showList) {
+    return renderShell(
+      <div className="sp-container">
+        {live}
+        <section className="sa-card sp-intro-card" aria-labelledby="sp-doc-title">
+          <div className="sp-intro-main">
+            <div className="sp-intro-badges">
+              <StatusBadge tone="pending">Ready to sign</StatusBadge>
+              <span className="sp-meta-chip">{n} agreements</span>
+              {expiryText && <span className="sp-meta-chip">Expires {expiryText}</span>}
+            </div>
+            <h1 id="sp-doc-title" className="sp-doc-title" ref={listHeadingRef} tabIndex={-1}>
+              {payload.package.name}
+            </h1>
+            <p className="sp-intro-from">
+              Sent by <strong>{payload.business.name}</strong>
+              {payload.package.clientName ? " for " + payload.package.clientName : ""}
+            </p>
+            {payload.package.message && <p className="sp-sender-note">{payload.package.message}</p>}
+            <div className="sp-steps-hint">
+              {payload.business.name} sent you {n} separate agreements to sign. Open each one from the list
+              below, read it, and complete your highlighted boxes. Your answers are saved as you go. When every
+              agreement is done, finish once at the bottom.
+            </div>
+          </div>
+          <div className="sp-intro-side">
+            <button
+              type="button"
+              className="sa-btn sa-btn-ghost sp-pdf-btn"
+              onClick={handleOpenPdf}
+              disabled={pdfOpening}
+            >
+              {pdfOpening ? "Opening PDF..." : "Open PDF of all agreements"}
+            </button>
+            {pdfError && (
+              <div className="sp-inline-error" role="alert">
+                {pdfError}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {guideBar}
+        {banner}
+
+        <section className="sa-card sp-agree-list-card" aria-labelledby="sp-agree-list-heading">
+          <div className="sp-agree-list-head">
+            <h2 id="sp-agree-list-heading" className="sa-card-title">
+              Your {n} agreements
+            </h2>
+            <p className="sa-card-sub">
+              {doneAgreements} of {n} done.{" "}
+              {suggested >= 0
+                ? "Start with " + agreementPosition(suggested, n) + ", " + docs[suggested].name + "."
+                : "Every agreement is done. Finish at the bottom of this page."}
+            </p>
+          </div>
+          <ol className="sp-agree-list">
+            {statuses.map((st) => {
+              const isNext = st.index === suggested;
+              const action =
+                st.state === "not_opened" ? "Open" : st.state === "done" ? "Open again" : "Continue";
+              return (
+                <li
+                  key={st.index}
+                  className={"sp-agree-row is-" + st.state + (isNext ? " is-next" : "")}
+                  data-agreement-index={st.index}
+                >
+                  <span className="sp-agree-num" aria-hidden="true">
+                    {st.state === "done" ? "\u2713" : st.index + 1}
+                  </span>
+                  <div className="sp-agree-main">
+                    <span className="sp-agree-pos">
+                      {agreementPosition(st.index, n)}
+                      {isNext && <span className="sp-agree-next-tag">Do this next</span>}
+                    </span>
+                    <span className="sp-agree-name" id={"sp-agree-name-" + st.index}>
+                      {st.name}
+                    </span>
+                    <span className={"sp-agree-status is-" + st.state}>
+                      {st.state === "done" && <span aria-hidden="true">\u2713 </span>}
+                      {st.label}
+                      {st.state === "not_opened" && st.total === 0 ? ", nothing to fill in, just read it" : ""}
+                    </span>
+                  </div>
+                  <div className="sp-agree-download" data-agreement-download={st.index}>
+                    {payload.package.separateDocumentPdfs && (
+                      <button
+                        type="button"
+                        className="sa-btn sa-btn-ghost sa-btn-sm"
+                        disabled={downloadingDocIdx !== null}
+                        aria-busy={downloadingDocIdx === st.index}
+                        aria-describedby={"sp-agree-name-" + st.index}
+                        onClick={() => void handleDownloadAgreementPdf(st.index, st.name)}
+                      >
+                        {downloadingDocIdx === st.index ? "Preparing..." : "Download PDF"}
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className={"sa-btn " + (isNext ? "sa-btn-primary" : "sa-btn-ghost") + " sp-agree-open"}
+                    aria-describedby={"sp-agree-name-" + st.index}
+                    onClick={() => openAgreement(st.index)}
+                  >
+                    {action}
+                    <span className="sp-visually-hidden"> {agreementPosition(st.index, n)}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        <section className="sa-card sp-consent-card" id="sign-consent-box" aria-labelledby="sp-consent-heading">
+          <h2 id="sp-consent-heading" className="sa-card-title">
+            Finish and sign all {n} agreements
+          </h2>
+          <p className="sa-card-sub">
+            When you click Finish, you sign all {n} of these agreements together:
+          </p>
+          <ol className="sp-finish-list">
+            {statuses.map((st) => (
+              <li key={st.index}>
+                <span className="sp-finish-name">{st.name}</span>
+                <span className={"sp-agree-status is-" + st.state}>{st.label}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="sa-card-sub">
+            {agreementsLeft === 0
+              ? "Every agreement is done. Tick the box below to confirm electronic signing, then click Finish."
+              : "Before you finish: " +
+                (unopenedCount > 0
+                  ? unopenedCount + (unopenedCount === 1 ? " agreement is" : " agreements are") + " not opened yet"
+                  : "") +
+                (unopenedCount > 0 && missingFields > 0 ? ", and " : "") +
+                (missingFields > 0
+                  ? missingFields + (missingFields === 1 ? " item is" : " items are") + " still to complete"
+                  : "") +
+                ". Open each agreement from the list above to finish it."}
+          </p>
+
+          <label
+            className={
+              "sp-consent-row" +
+              (consented ? " is-checked" : "") +
+              (forceShowErrors && !consented ? " is-error" : "")
+            }
+          >
+            <input
+              type="checkbox"
+              checked={consented}
+              disabled={consentSaving || submitting}
+              aria-invalid={forceShowErrors && !consented ? "true" : undefined}
+              aria-describedby={consentError || (forceShowErrors && !consented) ? "sp-consent-err" : undefined}
+              onChange={(e) => handleToggleConsent(e.target.checked)}
+            />
+            <span>
+              I have read all {n} agreements listed above and I agree to sign them electronically under the
+              South African Electronic Communications and Transactions Act (Act 25 of 2002).
+            </span>
+          </label>
+
+          {(consentError || (forceShowErrors && !consented)) && (
+            <div id="sp-consent-err" className="sp-inline-error" role="alert">
+              {consentError || "Please tick the box above to confirm that you agree to sign electronically."}
+            </div>
+          )}
+
+          <div className="sp-submit-row">
+            <div className="sp-submit-summary">
+              {doneAgreements} of {n} agreements done.
+            </div>
+            <button
+              type="button"
+              className="sa-btn sa-btn-primary sp-submit-btn"
+              aria-describedby={submitBanner ? "sp-submit-err" : undefined}
+              onClick={handleSubmitAgreement}
+              disabled={submitting}
+            >
+              {submitting ? "Submitting agreements..." : "Finish and sign all " + n + " agreements"}
+            </button>
+          </div>
+        </section>
+        {dialog}
+      </div>,
+    );
+  }
+
+  const curStatus = statuses[cur];
+  const curItems = agreementItems[cur] || [];
+  const curLeft = curItems.filter((it) => !it.done).length;
+  return renderShell(
+    <div className="sp-container">
+      {live}
+      <section className="sa-card sp-agree-head" aria-labelledby="sp-agree-title">
+        <button type="button" className="sp-agree-back" onClick={backToList}>
+          <span aria-hidden="true">&larr;</span> All {n} agreements
+        </button>
+        <p className="sp-agree-pos sp-agree-head-pos">
+          {agreementPosition(cur, n)}
+          <span className={"sp-agree-status is-" + (curStatus ? curStatus.state : "") }>
+            {curStatus && curStatus.state === "done" ? "Done" : curItems.length === 0 ? "Nothing to fill in" : curLeft + (curLeft === 1 ? " item" : " items") + " left"}
+          </span>
+        </p>
+        <h1 id="sp-agree-title" className="sp-doc-title" ref={agreeHeadingRef} tabIndex={-1}>
+          {docs[cur].name}
+        </h1>
+        <p className="sp-intro-from">
+          Sent by <strong>{payload.business.name}</strong>
+          {payload.package.clientName ? " for " + payload.package.clientName : ""}
+        </p>
+        <div className="sp-steps-hint">
+          {curItems.length === 0
+            ? "Read this agreement. There is nothing to fill in here. Then go on to the next agreement, or back to the list."
+            : "Read this agreement and complete your highlighted boxes. Your answers are saved as you go. Then go on to the next agreement, or back to the list."}
+        </div>
+      </section>
+
+      {guideBar}
+      {banner}
+      {bulkBar}
+
+      <div className="sp-docs-stack">
+        <DocumentPaper
+          key={cur}
+          doc={docs[cur]}
+          docNumber={cur + 1}
+          totalDocs={n}
+          scopePerAgreement
+          businessName={payload.business.name}
+          packageDocs={payload.documents}
+          packageBlockLookup={payload.packageBlockLookup}
+          values={values}
+          marks={marks}
+          marksByField={marksByField}
+          fieldSaveState={fieldSaveState}
+          fieldSaveError={fieldSaveError}
+          forceShowErrors={forceShowErrors}
+          disabled={submitting}
+          onChangeValue={handleChangeValue}
+          onCommitValue={handleCommitValue}
+          onOpenMark={(field, kind) => {
+            setMarkDialogError("");
+            setCaptureTarget({ field, kind });
+          }}
+        />
+      </div>
+
+      <nav className="sa-card sp-agree-nav" aria-label="Move between agreements">
+        <button
+          type="button"
+          className="sa-btn sa-btn-ghost"
+          onClick={() => openAgreement(cur - 1)}
+          disabled={cur === 0}
+        >
+          <span aria-hidden="true">&larr;</span> Previous
+        </button>
+        <button type="button" className="sa-btn sa-btn-ghost" onClick={backToList}>
+          All agreements
+        </button>
+        {cur < n - 1 ? (
+          <button type="button" className="sa-btn sa-btn-primary" onClick={() => openAgreement(cur + 1)}>
+            Next <span aria-hidden="true">&rarr;</span>
+          </button>
+        ) : (
+          <button type="button" className="sa-btn sa-btn-primary" onClick={backToList}>
+            Back to the list to finish
+          </button>
+        )}
+      </nav>
+      {dialog}
+    </div>,
+  );
+}
+
+function AgreementNameList({ documents, heading }: { documents: { name: string }[]; heading: string }) {
+  if (documents.length < 2) return null;
+  return (
+    <div className="sp-state-agreements">
+      <p className="sp-state-agreements-heading">{heading}</p>
+      <ol className="sp-state-agreements-list">
+        {documents.map((d, i) => (
+          <li key={i}>{d.name}</li>
+        ))}
+      </ol>
+    </div>
+  );
 }
 
 type MountedPortalSlot = PreparedSlot & { el: HTMLElement };
@@ -1373,10 +2121,16 @@ function DocumentPaper({
   onChangeValue,
   onCommitValue,
   onOpenMark,
+  scopePerAgreement = false,
+  packageDocs,
+  packageBlockLookup = false,
 }: {
   doc: SignDocument;
+  packageDocs?: SignDocument[];
+  packageBlockLookup?: boolean;
   docNumber: number;
   totalDocs: number;
+  scopePerAgreement?: boolean;
   businessName: string;
   values: Record<string, SignFieldValue>;
   marks: SignAppliedMark[];
@@ -1400,26 +2154,42 @@ function DocumentPaper({
     [doc.fields],
   );
 
-  const knownFieldIds = useMemo(
+  const ownFieldIds = useMemo(
     () => new Set(doc.fields.map((f) => f.id)),
     [knownFieldIdsKey],
+  );
+  const shared = useMemo(
+    () => (packageBlockLookup && packageDocs ? sharedBlocksFor(doc.fields, packageDocs) : null),
+    [packageBlockLookup, packageDocs, doc.fields],
+  );
+  const knownFieldIds = ownFieldIds;
+  const headerFooterIds = shared ? shared.headerFooterIds : ownFieldIds;
+  // Only the values of blocks shared from other agreements matter for the body,
+  // so typing in this agreement's own boxes never rebuilds the body.
+  const sharedValuesKey = shared
+    ? Array.from(shared.bodyText.keys()).map((id) => id + "=" + (values[id]?.value || "")).join("\u0000")
+    : "";
+  const bodyHtml = useMemo(
+    () => (shared ? fillSharedBodyCodes(doc.bodyHtml, shared.bodyText, values) : doc.bodyHtml),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [doc.bodyHtml, shared, sharedValuesKey],
   );
 
   // Header and footer: substitute known field tokens (company/filled values), never show raw tokens
   const cleanHeader = useMemo(
-    () => renderStaticDocumentHtml(doc.headerHtml, knownFieldIds, values, marks),
-    [doc.headerHtml, knownFieldIds, values, marks],
+    () => renderStaticDocumentHtml(doc.headerHtml, headerFooterIds, values, marks),
+    [doc.headerHtml, headerFooterIds, values, marks],
   );
   const cleanFooter = useMemo(
-    () => renderScreenFooterHtml(doc.footerHtml, knownFieldIds, values, marks),
-    [doc.footerHtml, knownFieldIds, values, marks],
+    () => renderScreenFooterHtml(doc.footerHtml, headerFooterIds, values, marks),
+    [doc.footerHtml, headerFooterIds, values, marks],
   );
 
   // Body HTML: sanitised and tokenized ONCE per document/fields definition.
   // Does NOT depend on values/marks so typing never resets the DOM or drops focus.
   const preparedBody = useMemo(
-    () => prepareDocumentHtml(doc.bodyHtml, knownFieldIds),
-    [doc.bodyHtml, knownFieldIds],
+    () => prepareDocumentHtml(bodyHtml, knownFieldIds),
+    [bodyHtml, knownFieldIds],
   );
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -1452,7 +2222,7 @@ function DocumentPaper({
 
   return (
     <article className="sp-paper" aria-label={doc.name}>
-      {totalDocs > 1 && (
+      {totalDocs > 1 && !scopePerAgreement && (
         <div className="sp-paper-doc-tag">
           Document {docNumber} of {totalDocs}: {doc.name}
         </div>
@@ -1478,10 +2248,7 @@ function DocumentPaper({
       {portalSlots.map((slot) => {
         const field = fieldsById.get(slot.fieldId);
         if (!field) return null;
-        const domId =
-          slot.occurrence === 0
-            ? "sign-field-" + field.id
-            : "sign-field-" + field.id + "-occ-" + slot.occurrence;
+        const domId = fieldDomId(field.id, docNumber - 1, scopePerAgreement, slot.occurrence);
         return createPortal(
           <SignFieldControl
             key={slot.slotId}
@@ -1511,6 +2278,7 @@ function DocumentPaper({
               <SignFieldControl
                 key={field.id}
                 field={field}
+                domId={scopePerAgreement ? fieldDomId(field.id, docNumber - 1, true) : undefined}
                 display="block"
                 fieldValue={values[field.id]}
                 appliedMark={marksByField.get(field.id)}

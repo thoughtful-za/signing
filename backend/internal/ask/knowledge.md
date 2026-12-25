@@ -181,6 +181,19 @@ Status: LIVE. Page: https://signing.co.za/app
 - A sender can add a PIN to a signing link. The client then needs the PIN to open it.
 - Who can send: an Admin or a Manager can send any package. A Filer or a Clerk can send only packages they made.
 
+## Duplicating a package for a different client
+Status: LIVE. Page: https://signing.co.za/app
+- Press Duplicate on a package, in the package list, on the package page, or in the Trash. It works for a package in any state: draft, sent, signed, declined, expired or cancelled.
+- Enter the new client's name, and email and phone if you want. The boxes start empty. The new package has the same agreements in the same order and the same settings. The original package is not changed.
+- Nothing the first client filled in or signed is copied, and the old PIN is never copied. If the original used a PIN, choose a new PIN for the new client.
+- Values your team filled in, such as a price or start date, are copied. The next step shows them so you can check them, because they may belong to the first client. A value that still contains the first client's name, email or phone is marked, and must be changed before you confirm.
+- Every client must have a name. A duplicate cannot be confirmed or sent while the new client's name is blank or only spaces, and the message says which name is missing.
+- No signing link is made until you confirm the check. After that, press Create signing link and share the link yourself.
+- If a template changed since the original was sent, choose the wording that was sent or the latest template. If a template was archived, the package cannot be duplicated, because an archived template cannot be used for a new package.
+- After one duplicate, press Duplicate for another client to do the next one.
+- Who can duplicate: the same people who can create a package. Admin, Manager and Filer can use any template. A Clerk can only use templates their job title can use. Someone who cannot see a package cannot duplicate it.
+- Developers: POST /v1/businesses/{id}/packages/{pid}/duplicate creates the draft, and POST /v1/businesses/{id}/packages/{pid}/duplicate-check with {"confirm": true} confirms the check. See https://signing.co.za/docs.
+
 ## How long a signing link lasts
 Status: LIVE.
 - The number of days is chosen in this order: the number set on the package, otherwise the number set on the template, otherwise the business setting "Signing links expire after", otherwise 30 days. The longest is 90 days.
@@ -222,6 +235,10 @@ Status: LIVE. Page: the template editor, tick box "Company Auto-Sign"
 - It uses the saved Specimen of an active member whose Specimen is enabled and whose job title matches the template's company signing title (or the chosen company signer).
 - If a client field that is not marked "Safe for Auto-Sign" is left open for the client to fill in, Auto-Sign is switched off for that package, and a person signs for the company after review instead.
 - If no matching enabled Specimen is found, the package waits for review.
+- In a package with several agreements, every agreement that needs the company (a company signature or initials) must have Company Auto-Sign on. If one of them does not, the package is not signed automatically, and a person reviews and signs for the company after the client signs. An agreement that needs nothing from the company does not stop Auto-Sign.
+- One person must be allowed to sign for the company on every agreement that needs the company: an active member with an enabled, saved Specimen who is the chosen company signer, or whose job title is one of that agreement's company signing titles. If no single person can sign all of them, or the agreements choose different company signers, the package waits for review.
+- If a required company box is empty, Auto-Sign is off for that package. Optional company boxes may stay empty, and a company date that fills in the signing date counts as filled.
+- A package that was already sent is checked again against the agreements as they were when it was sent, so a mixed package sent earlier also waits for review.
 
 ## Declining a package
 Status: LIVE. Page: the package in your business
@@ -263,7 +280,7 @@ Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
 - Webhook addresses can be saved, but delivery is not active yet.
 
 ## The answers box
-- "Get the answers now" is an AI assistant called Guide. It only explains how to use Signing.co.za. It cannot see your documents, your account or anyone else's account, and it cannot change anything.
+- "Get the answers now" is an AI assistant called Guide. It explains how to use Signing.co.za and can guide you step by step on the page (either showing you each step, or filling safe steps for you while always stopping so you press serious buttons like Send, Sign, Invite, Create API key, or Delete yourself). It cannot see your documents, your account or anyone else's account, and it cannot change anything.
 - Your question goes to an outside AI provider, Google's Gemini AI service, to write the answer. Email addresses, phone numbers, ID numbers, card numbers, codes, keys and signing links are removed from the question first.
 - Signing.co.za keeps a private copy of each question and answer, after those details are removed, to improve Signing.co.za and fix problems. The copy also records the page the question was asked on and whether the answer helped. It never includes your name, email, IP address or account. Under each answer you can choose Yes or No for "Did this help?".
 - Please leave out passwords, codes and private details.

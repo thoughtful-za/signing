@@ -1,0 +1,32 @@
+.dup-page .dup-title { margin-top: 10px; }
+.dup-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 8px; padding: 0; margin: 14px 0 16px; }
+.dup-steps li { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--signing-border); font-size: 13px; color: var(--signing-text-muted); }
+.dup-steps li[aria-current="step"] { border-color: #017d47; color: var(--signing-text-primary); font-weight: 700; }
+.dup-client, .dup-wording { border: 1px solid var(--signing-border); border-radius: 12px; padding: 14px; margin: 0 0 16px; min-width: 0; }
+.dup-client legend, .dup-wording legend { padding: 0 8px; font-weight: 700; font-size: 13.5px; color: var(--signing-text-primary); }
+.dup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.dup-pin .sa-input { max-width: 220px; }
+.dup-agreements { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.dup-agreements > li { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); overflow-wrap: anywhere; }
+.dup-tag { display: inline-block; margin-left: 8px; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--signing-border); color: var(--signing-text-muted); }
+.dup-tag-warn { border-color: #b7791f; color: #f6c76b; }
+.dup-changes { margin: 6px 0 0 18px; padding: 0; font-size: 13.5px; }
+.dup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }
+.dup-another { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--signing-border); }
+.dup-after { margin-top: 10px; }
+.dup-summary { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 6px 0 16px; }
+.dup-summary dt { color: var(--signing-text-muted); font-size: 13.5px; }
+.dup-summary dd { margin: 0; overflow-wrap: anywhere; }
+.dup-h2 { font-size: 16px; margin: 8px 0; }
+.dup-values { display: grid; gap: 12px; margin-bottom: 14px; }
+.dup-value { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--signing-border); }
+.dup-value-flag { border-color: #b7791f; }
+.dup-flag { display: block; font-size: 13px; color: #f6c76b; }
+.dup-confirm { margin-top: 12px; }
+.dup-list-btn { white-space: nowrap; }
+@media (max-width: 600px) {
+  .dup-grid { grid-template-columns: 1fr; }
+  .dup-summary { grid-template-columns: 1fr; gap: 2px; }
+  .dup-summary dd { margin-bottom: 8px; }
+  .dup-actions .sa-btn { width: 100%; justify-content: center; }
+}
