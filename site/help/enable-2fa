@@ -1169,8 +1169,16 @@ html[data-theme="light"] code{border-color:#CBD5E1}
             <li>Type one of your recovery codes into the <strong>Recovery code</strong> box, then choose <strong>Use recovery code</strong>. You are signed in.</li>
             <li>Cross that recovery code off your list. Each recovery code works only once.</li>
           </ol>
-          <p>Signing in with a recovery code gets you back into your account, but 2FA stays on, and it is still linked to the authenticator app on the phone you lost. To set up 2FA again on a new phone, the Security page first asks you to turn it off, and <strong>Turn off 2FA…</strong> needs the current 6-digit code from your authenticator app. So while the old phone is gone, you cannot set up 2FA on the new phone by yourself.</p>
-          <p>Until then, keep your remaining recovery codes safe. Each time you sign in, the <strong>Two-factor verification</strong> page will ask for a code, and you can use another recovery code there.</p>
+          <p>After you sign in, you can move 2FA to your new phone yourself, using a second recovery code:</p>
+          <ol class="g-numbered">
+            <li>Open your <a href="/app/security">Security page</a> and choose <strong>Turn off 2FA…</strong>.</li>
+            <li>Choose <strong>Lost your phone? Use a recovery code</strong>.</li>
+            <li>Type a <strong>different</strong> recovery code into the <strong>Unused recovery code</strong> box. Each recovery code works only once, so the code you used to sign in will not work here. Spaces and capital letters do not matter.</li>
+            <li>Choose <strong>Turn off 2FA</strong>, then <strong>Yes, turn off 2FA</strong>. 2FA is now off, and your old recovery codes stop working.</li>
+            <li>The page now shows the setup steps again. Install the authenticator app on your new phone, choose <strong>Start 2FA setup</strong>, scan the new QR code, and type the 6 numbers the app shows.</li>
+            <li>Save the new recovery codes somewhere safe, away from your phone. They replace the old ones.</li>
+          </ol>
+          <p>If you do not want to move 2FA to a new phone yet, keep your remaining recovery codes safe. Each time you sign in, the <strong>Two-factor verification</strong> page will ask for a code, and you can use another recovery code there.</p>
           <p><strong>If you do not have your recovery codes:</strong> email <a href="mailto:sterling@thoughtful.co.za">sterling&#64;thoughtful.co.za</a> from the email address on your account and explain that you lost your phone. Never send your password, a 6-digit code or a recovery code by email.</p>
         </article>
 
