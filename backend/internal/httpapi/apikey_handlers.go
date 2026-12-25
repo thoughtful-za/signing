@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/thoughtful-za/signing/internal/audit"
 	"github.com/thoughtful-za/signing/internal/business"
@@ -297,4 +299,83 @@ func (s *Server) handleDeleteKey(w http.ResponseWriter, r *http.Request) {
 	}
 	s.auditKey(r, u, m, key, k, "api_key_deleted")
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// maxAPIKeyNameLen is the longest name a key may be given when it is renamed.
+const maxAPIKeyNameLen = 80
+
+// cleanAPIKeyName trims a new key name and checks it: it must not be empty,
+// must be at most 80 characters, and must not contain control characters.
+func cleanAPIKeyName(raw string) (string, string) {
+	name := strings.TrimSpace(raw)
+	if name == "" {
+		return "", "Enter a name for this key."
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) {
+			return "", "The key name cannot contain line breaks or other hidden characters."
+		}
+	}
+	if utf8.RuneCountInString(name) > maxAPIKeyNameLen {
+		return "", "Use 80 characters or fewer for the key name."
+	}
+	return name, ""
+}
+
+// handleRenameKey changes only the name of one key of this business. It follows
+// the same rules as deactivating a key: a signed-in Admin in the browser, never
+// an API key. Active and deactivated keys can both be renamed. The change is a
+// conditional update on the stored key, so a deactivate or delete made at the
+// same moment is never undone, and the secret, role, owner and status stay as
+// they are.
+func (s *Server) handleRenameKey(w http.ResponseWriter, r *http.Request) {
+	if _, _, _, ok := s.adminForKeys(w, r); !ok {
+		return
+	}
+	var in struct {
+		Name *string `json:"name"`
+	}
+	if err := readJSON(r, &in); err != nil || in.Name == nil {
+		writeErrCode(w, 400, "key_name_required", "Enter a name for this key.")
+		return
+	}
+	name, problem := cleanAPIKeyName(*in.Name)
+	if problem != "" {
+		writeErrCode(w, 400, "key_name_invalid", problem)
+		return
+	}
+	oldName := ""
+	changed := false
+	u, m, key, k, ok := s.changeKey(w, r, func(cur store.APIKey) (store.APIKey, bool, error) {
+		if cur.Name == name {
+			return cur, false, nil
+		}
+		oldName = cur.Name
+		cur.Name = name
+		changed = true
+		return cur, true, nil
+	})
+	if !ok {
+		return
+	}
+	if changed {
+		s.auditKeyRename(r, u, m, key, k, oldName)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, map[string]any{"ok": true, "key": s.viewKey(r, k)})
+}
+
+func (s *Server) auditKeyRename(r *http.Request, u store.User, m store.Member, key *store.APIKey, k store.APIKey, oldName string) {
+	if s.Audit == nil {
+		return
+	}
+	if oldName == "" {
+		oldName = "Unnamed key"
+	}
+	_, _ = s.Audit.Append(r.Context(), audit.Entry{
+		PackageID: "bizkeys:" + k.BusinessID, BusinessID: k.BusinessID, Action: "api_key_renamed", State: "recorded",
+		ActorType: "member", UserID: u.ID, Name: m.Name, Title: m.Title, Role: m.Role,
+		IP: clientIP(r), UserAgent: r.UserAgent(),
+		Detail: "API key " + oldName + " renamed to " + k.Name + " (sk_" + k.Prefix + "…), id " + k.ID,
+	})
 }

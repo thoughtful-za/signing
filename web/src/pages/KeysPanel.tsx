@@ -2,6 +2,7 @@ import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } fr
 import { api } from "../api";
 import { EmptyState, StatusBadge } from "../components/AppUI";
 import { asList } from "../lists";
+import { cleanKeyName, KEY_NAME_MAX, validateKeyName } from "../keyName";
 
 type ApiKeyRow = {
   id: string;
@@ -36,6 +37,150 @@ function isActive(k: ApiKeyRow): boolean {
   return k.status ? k.status === "active" : !k.revoked;
 }
 
+/**
+ * Pop-up to rename one saved API key, built like the Edit job title pop-up.
+ * Only the name changes. The key itself, its role and its status stay the same.
+ */
+function EditKeyNameDialog({
+  businessId,
+  target,
+  onCancel,
+  onSaved,
+}: {
+  businessId: string;
+  target: ApiKeyRow | null;
+  onCancel: () => void;
+  onSaved: (saved: ApiKeyRow, changed: boolean) => void;
+}) {
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const savingRef = useRef(false);
+  const open = Boolean(target);
+
+  useEffect(() => {
+    if (!target) return;
+    setValue(target.name || "");
+    setError("");
+    setSaving(false);
+    savingRef.current = false;
+    const t = window.setTimeout(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }, 30);
+    return () => window.clearTimeout(t);
+  }, [target]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape" && !savingRef.current) onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onCancel]);
+
+  if (!target) return null;
+  const key = target;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (savingRef.current) return;
+    const problem = validateKeyName(value);
+    if (problem) {
+      setError(problem);
+      inputRef.current?.focus();
+      return;
+    }
+    const next = cleanKeyName(value);
+    if (next === (key.name || "").trim()) {
+      onSaved(key, false);
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const r = await api<{ key?: ApiKeyRow }>(
+        `/api/v1/businesses/${businessId}/apikeys/${key.id}`,
+        { method: "PATCH", body: JSON.stringify({ name: next }) },
+      );
+      onSaved(r.key ? { ...key, ...r.key } : { ...key, name: next }, true);
+    } catch (err) {
+      // Keep what was typed so it can be fixed or tried again.
+      setError((err as Error).message || "Could not save the name. Please try again.");
+      savingRef.current = false;
+      setSaving(false);
+      window.setTimeout(() => inputRef.current?.focus(), 0);
+    }
+  }
+
+  return (
+    <div
+      className="sa-dialog-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sa-edit-key-name-heading"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !savingRef.current) onCancel();
+      }}
+    >
+      <form className="sa-dialog" onSubmit={save} noValidate>
+        <h2 id="sa-edit-key-name-heading">Edit key name</h2>
+        <p>
+          Change the name of <strong>{keyLabel(key)}</strong> (starts with{" "}
+          <code className="sa-mono">sk_{key.prefix}…</code>). The key itself stays the same, so
+          anything using it keeps working.
+        </p>
+        <div className="sa-field" style={{ marginBottom: 14 }}>
+          <label className="sa-label" htmlFor="sa-edit-key-name-input">
+            Key name
+          </label>
+          <input
+            ref={inputRef}
+            id="sa-edit-key-name-input"
+            className="sa-input"
+            value={value}
+            maxLength={KEY_NAME_MAX}
+            autoComplete="off"
+            enterKeyHint="done"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "sa-edit-key-name-error sa-edit-key-name-help" : "sa-edit-key-name-help"}
+            readOnly={saving}
+            onChange={(e) => {
+              setValue(e.target.value);
+              if (error) setError("");
+            }}
+            onKeyDown={(e) => {
+              // An Enter that confirms an input method's text must not save yet.
+              if (e.key === "Enter" && (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)) {
+                e.preventDefault();
+              }
+            }}
+          />
+          <span id="sa-edit-key-name-help" className="sa-hint sa-hint-below" style={{ display: "block" }}>
+            Use up to 80 characters. Press Enter to save, or Esc to cancel.
+          </span>
+        </div>
+        {error && (
+          <div id="sa-edit-key-name-error" className="sa-notice sa-notice-error" role="alert" style={{ marginBottom: 14 }}>
+            <span>{error}</span>
+          </div>
+        )}
+        <div className="sa-dialog-actions">
+          <button className="sa-btn sa-btn-secondary" type="button" disabled={saving} onClick={onCancel}>
+            Cancel
+          </button>
+          <button className="sa-btn sa-btn-primary" type="submit" disabled={saving} aria-busy={saving}>
+            {saving ? "Saving…" : "Save name"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export function KeysPanel({ businessId }: { businessId: string }) {
   const [name, setName] = useState("Integration");
   const [role, setRole] = useState("Clerk");
@@ -53,6 +198,9 @@ export function KeysPanel({ businessId }: { businessId: string }) {
   const [deleteTarget, setDeleteTarget] = useState<ApiKeyRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [renameTarget, setRenameTarget] = useState<ApiKeyRow | null>(null);
+  const renameButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+  const renameOpener = useRef<string | null>(null);
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -161,6 +309,18 @@ export function KeysPanel({ businessId }: { businessId: string }) {
     } catch {
       setError("Could not copy automatically. Select the key and copy it manually.");
     }
+  }
+
+  function returnFocusToRename() {
+    const id = renameOpener.current;
+    window.setTimeout(() => {
+      if (id) renameButtons.current[id]?.focus();
+    }, 0);
+  }
+
+  function closeRename() {
+    setRenameTarget(null);
+    returnFocusToRename();
   }
 
   function replaceKey(next: ApiKeyRow) {
@@ -339,6 +499,23 @@ export function KeysPanel({ businessId }: { businessId: string }) {
                   <div className="sa-key-main">
                     <div className="sa-key-name">
                       <strong>{keyLabel(k)}</strong>
+                      <button
+                        ref={(el) => {
+                          renameButtons.current[k.id] = el;
+                        }}
+                        className="sa-btn sa-btn-ghost sa-btn-sm"
+                        type="button"
+                        aria-label={`Edit name: ${keyLabel(k)}`}
+                        disabled={Boolean(busyId)}
+                        onClick={() => {
+                          setNotice("");
+                          setRowError("");
+                          renameOpener.current = k.id;
+                          setRenameTarget(k);
+                        }}
+                      >
+                        Edit
+                      </button>
                       <StatusBadge tone={active ? "active" : "paused"}>
                         {active ? "Active" : "Deactivated"}
                       </StatusBadge>
@@ -413,6 +590,18 @@ export function KeysPanel({ businessId }: { businessId: string }) {
           </ul>
         )}
       </div>
+
+      <EditKeyNameDialog
+        businessId={businessId}
+        target={renameTarget}
+        onCancel={closeRename}
+        onSaved={(saved, changed) => {
+          replaceKey(saved);
+          setRenameTarget(null);
+          if (changed) setNotice("Name saved");
+          returnFocusToRename();
+        }}
+      />
 
       <dialog
         ref={dialogRef}
