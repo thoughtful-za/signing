@@ -1223,6 +1223,7 @@ html[data-theme="light"] code{border-color:#CBD5E1}
           <p>You need 2FA to create a business and to hold Admin, Manager, Filer or specimen access, so keep it on while you use those.</p>
         </details>
       </div>
+      <p class="g-tip">Related help: <a href="/help/roles">Which role should I give? Admin, Manager, Filer and Clerk explained</a></p>
     </div>
   </section>
 

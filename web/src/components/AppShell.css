@@ -1997,6 +1997,8 @@ p.sa-count-hint-text {
 .sa-biz-count-label {
   /* Space plus word-spacing is about 0.32em; this keeps the gap after the number slightly wider. */
   margin-inline-start: 0.12em;
+}
+
 /* Team tab: Specimen column. The tick uses the same green as the active badge. */
 .sa-specimen-tick {
   display: inline-flex;
@@ -2017,4 +2019,16 @@ p.sa-count-hint-text {
     min-width: 0;
     overflow-wrap: anywhere;
   }
+}
+
+/* Role picker help line and link to /help/roles */
+.sa-role-help {
+  line-height: 1.5;
+}
+.sa-role-help a {
+  color: var(--signing-seal-text, #34d399);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
 }

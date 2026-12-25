@@ -5,7 +5,8 @@ import { focusSoon } from "../formFocus";
 import { StructureGuideCard } from "./CreateBusinessPage";
 import { Link } from "react-router-dom";
 import { asList, normalizeMatcherView } from "../lists";
-import { Business, Member, Pack, ROLE_DESCRIPTIONS, Template } from "../types";
+import { Business, Member, Pack, Template } from "../types";
+import { RoleHelp } from "../components/RoleHelp";
 import { collapseSpace, validateTitle } from "../validate";
 import { normalizeTemplates } from "../lists";
 import { alertCase, alertHolders, joinNames, templateTitles, TitleAlertInfo } from "../titleAlerts";
@@ -188,13 +189,14 @@ export function TeamPanel({ businessId, actorRole }: { businessId: string; actor
                 className="sa-select"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
+                aria-describedby="inv-role-help"
               >
                 <option value="Admin">Admin</option>
                 <option value="Manager">Manager</option>
                 <option value="Filer">Filer</option>
                 <option value="Clerk">Clerk</option>
               </select>
-              <span className="sa-hint sa-hint-below">{ROLE_DESCRIPTIONS[role]}</span>
+              <RoleHelp role={role} id="inv-role-help" />
             </div>
           </div>
 
