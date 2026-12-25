@@ -937,8 +937,8 @@ html[data-theme="light"] code{border-color:#CBD5E1}
           <div class="g-step-copy">
             <p class="g-step-num">Step 2 of 5</p>
             <h3>Open the Security page on Signing.co.za</h3>
-            <p><a href="/login">Sign in</a> to Signing.co.za. Then choose <strong>Security</strong> in the menu at the top. You can also go straight there: <a href="/app/security">signing.co.za/app/security</a>.</p>
-            <p>Choose <strong>Set up authenticator</strong>. Signing.co.za then shows a QR code and a setup key. A QR code is the square pattern of small blocks that a phone camera can read.</p>
+            <p><a href="/login">Sign in</a> to Signing.co.za. Then choose <strong>Security</strong> in the menu. You can also go straight there: <a href="/app/security">signing.co.za/app/security</a>.</p>
+            <p>Choose <strong>Start 2FA setup</strong>, or <strong>I have an app, show my QR code</strong>. Signing.co.za then shows a QR code. The setup key is under <strong>Can't scan the QR code? Enter the key manually</strong>. A QR code is the square pattern of small blocks that a phone camera can read.</p>
           </div>
           <figure class="g-step-art" aria-hidden="true">
             <svg viewBox="0 0 300 220" width="300" height="220" role="presentation">
@@ -949,7 +949,7 @@ html[data-theme="light"] code{border-color:#CBD5E1}
               <text x="150" y="27" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" fill="#CBD5E1">signing.co.za/app/security</text>
               <text x="26" y="66" font-family="Plus Jakarta Sans, sans-serif" font-size="16" font-weight="800" fill="#F8FAFC">Security</text>
               <rect x="26" y="80" width="120" height="26" rx="8" fill="#017D47"/>
-              <text x="86" y="97" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Set up authenticator</text>
+              <text x="86" y="97" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9" font-weight="700" fill="#FFFFFF">Start 2FA setup</text>
               <rect x="176" y="58" width="96" height="96" rx="8" fill="#FFFFFF"/>
               <g fill="#112034">
                 <rect x="184" y="66" width="22" height="22"/><rect x="246" y="66" width="22" height="22"/><rect x="184" y="124" width="22" height="22"/>
@@ -1016,7 +1016,7 @@ html[data-theme="light"] code{border-color:#CBD5E1}
           <div class="g-step-copy">
             <p class="g-step-num">Step 4 of 5</p>
             <h3>Type the 6 numbers into Signing.co.za</h3>
-            <p>Look at the 6-digit code next to <strong>Signing.co.za</strong> in the authenticator app. Type those 6 numbers into the code box on the Security page, then choose <strong>Enable 2FA</strong>.</p>
+            <p>Look at the 6-digit code next to <strong>Signing.co.za</strong> in the authenticator app. Type those 6 numbers into the code box on the Security page, then choose <strong>Verify and enable 2FA</strong>.</p>
             <p>Type the code while it is still showing. If it changes while you type, just use the new one.</p>
             <p>If Signing.co.za says the code is not correct, see <a href="#rejected">The code is rejected</a> below.</p>
           </div>
@@ -1031,7 +1031,7 @@ html[data-theme="light"] code{border-color:#CBD5E1}
               <path d="M112 110h22" stroke="#34D399" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round"/>
               <path d="M130 103l8 7-8 7" fill="none" stroke="#34D399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
               <rect x="142" y="40" width="150" height="140" rx="12" fill="#112034" stroke="#33507A" stroke-width="3"/>
-              <text x="158" y="70" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" fill="#CBD5E1">Confirm code</text>
+              <text x="158" y="70" font-family="Plus Jakarta Sans, sans-serif" font-size="9" font-weight="700" fill="#CBD5E1">6-digit authenticator code</text>
               <g>
                 <rect x="158" y="80" width="18" height="28" rx="5" fill="#0B1523" stroke="#33507A"/><rect x="179" y="80" width="18" height="28" rx="5" fill="#0B1523" stroke="#33507A"/><rect x="200" y="80" width="18" height="28" rx="5" fill="#0B1523" stroke="#33507A"/>
                 <rect x="224" y="80" width="18" height="28" rx="5" fill="#0B1523" stroke="#33507A"/><rect x="245" y="80" width="18" height="28" rx="5" fill="#0B1523" stroke="#33507A"/><rect x="266" y="80" width="18" height="28" rx="5" fill="#0B1523" stroke="#33507A"/>
@@ -1040,7 +1040,7 @@ html[data-theme="light"] code{border-color:#CBD5E1}
                 <text x="167" y="99">1</text><text x="188" y="99">2</text><text x="209" y="99">3</text><text x="233" y="99">4</text><text x="254" y="99">5</text><text x="275" y="99">6</text>
               </g>
               <rect x="158" y="126" width="126" height="32" rx="9" fill="#017D47"/>
-              <text x="221" y="147" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Enable 2FA</text>
+              <text x="221" y="147" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Verify and enable 2FA</text>
             </svg>
             <figcaption>Copy the 6 numbers from the app into Signing.co.za. The code is an example.</figcaption>
           </figure>
@@ -1052,7 +1052,7 @@ html[data-theme="light"] code{border-color:#CBD5E1}
             <p class="g-step-num">Step 5 of 5</p>
             <h3>Save your recovery codes</h3>
             <p>When the code is accepted, Signing.co.za shows your <strong>recovery codes</strong>. These are spare codes for when you cannot use your phone, for example if it is lost. Each one can be used once.</p>
-            <p>They are <strong>shown only once</strong>, so save them now, before you leave the page:</p>
+            <p>They are <strong>shown only once</strong>, so save them now, before you leave the page. You can use <strong>Copy all codes</strong> or <strong>Download as .txt</strong>, or write them down:</p>
             <ul class="g-list">
               <li>Write them on paper and keep the paper somewhere safe at home or in the office.</li>
               <li>Or save them in a password manager.</li>
@@ -1139,7 +1139,7 @@ html[data-theme="light"] code{border-color:#CBD5E1}
             <li><strong>Use the newest code.</strong> The code changes about every 30 seconds. If it is about to change, wait for the next one and type that.</li>
             <li><strong>Check you are reading the Signing.co.za entry</strong> in the app, not another website's entry.</li>
             <li><strong>Type digits only.</strong> Leave out any space the app shows between the numbers.</li>
-            <li><strong>Setting up and pressed Set up authenticator more than once?</strong> Each press makes a new setup key, and only the latest one works. Remove the old Signing.co.za entry from the app, start setup again, and scan the new QR code.</li>
+            <li><strong>Setting up and asked for a new QR code more than once?</strong> Each press makes a new setup key, and only the latest one works. Remove the old Signing.co.za entry from the app, start setup again, and scan the new QR code.</li>
           </ul>
         </article>
 
@@ -1216,7 +1216,7 @@ html[data-theme="light"] code{border-color:#CBD5E1}
         <img src="/toolkit/brand/dogs/dog-concierge-celebrating-512.png" alt="Helper celebrating" width="512" height="512" loading="lazy">
         <div class="g-cta-copy">
           <h2 id="cta-title">Ready to turn on 2FA?</h2>
-          <p>Open the Security page, choose Set up authenticator, and follow the five steps above.</p>
+          <p>Open the Security page, choose Start 2FA setup, and follow the five steps above.</p>
         </div>
         <div class="g-cta-actions">
           <a class="sh-btn sh-btn-seal" href="/app/security">Open the Security page</a>
