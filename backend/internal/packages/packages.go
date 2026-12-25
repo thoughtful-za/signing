@@ -280,24 +280,65 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	if p.Status != store.PkgDraft {
 		return s.resendExisting(ctx, actor, p)
 	}
+	if p.DuplicateNeedsCheck {
+		return store.Package{}, fmt.Errorf("check the copied details of this duplicate before creating its signing link")
+	}
+	if p.DuplicatePINNeeded {
+		return store.Package{}, fmt.Errorf("the original package used a PIN; choose a new PIN for this duplicate before sending")
+	}
 	original := p.Clone()
 	var tmpls []store.Template
-	for _, id := range p.TemplateIDs {
-		t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
-		if err != nil {
-			return store.Package{}, err
+	heldOriginal := p.DuplicateWordingKey != ""
+	if !heldOriginal {
+		for _, id := range p.TemplateIDs {
+			t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
+			if err != nil {
+				return store.Package{}, err
+			}
+			if err := validateTemplateForSending(t); err != nil {
+				return store.Package{}, err
+			}
+			tmpls = append(tmpls, t)
 		}
-		if err := validateTemplateForSending(t); err != nil {
-			return store.Package{}, err
-		}
-		tmpls = append(tmpls, t)
 	}
 	auto := EvaluateAutoSign(tmpls, p.Fields)
-	p.AutoSign = auto.Enabled
-	p.AutoSignWarning = auto.Warning
 
 	now := time.Now().UTC()
-	snap := snapshotFromTemplates(tmpls, p.Fields, now)
+	var snap store.PackageSnapshot
+	if heldOriginal {
+		// The duplicate keeps the wording saved when the original was sent,
+		// but it is a new package, so it uses the current PDF layout.
+		blob, err := s.Store.GetBlob(ctx, p.DuplicateWordingKey)
+		if err != nil {
+			return store.Package{}, fmt.Errorf("could not load the saved wording of this duplicate")
+		}
+		if err := json.Unmarshal(blob.Bytes, &snap); err != nil {
+			return store.Package{}, fmt.Errorf("the saved wording of this duplicate is corrupt")
+		}
+		snap.PrefilledFields = map[string]store.FieldValue{}
+		for k, v := range p.Fields {
+			snap.PrefilledFields[k] = v
+		}
+		snap.SentAt = now
+		snap.RendererVersion = pdf.CellBlocksRendererVersion
+		for _, d := range snap.Documents {
+			if strings.EqualFold(d.Kind, "pdf") || strings.TrimSpace(d.PDFKey) != "" {
+				return store.Package{}, fmt.Errorf("uploaded PDF template %q cannot be sent yet; create an HTML template instead", d.Name)
+			}
+			if err := pdf.ValidateTemplateHTML(d.Name, d.HeaderHTML, d.BodyHTML, d.FooterHTML); err != nil {
+				return store.Package{}, err
+			}
+		}
+		var heldTmpls []store.Template
+		for _, d := range snap.Documents {
+			heldTmpls = append(heldTmpls, store.Template{Fields: d.Fields, AutoSign: d.AutoSign, SigningTitles: d.SigningTitles})
+		}
+		auto = EvaluateAutoSign(heldTmpls, p.Fields)
+	} else {
+		snap = snapshotFromTemplates(tmpls, p.Fields, now)
+	}
+	p.AutoSign = auto.Enabled
+	p.AutoSignWarning = auto.Warning
 	pdfBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
 		Title:        p.Name,
 		BusinessName: biz.Name,
@@ -339,8 +380,16 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	p.ShortCode = code
 	p.Status = store.PkgSent
 	var sendDays []int
-	for _, t := range tmpls {
-		sendDays = append(sendDays, t.ExpiryDays)
+	if heldOriginal {
+		for _, id := range p.TemplateIDs {
+			if t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id); err == nil {
+				sendDays = append(sendDays, t.ExpiryDays)
+			}
+		}
+	} else {
+		for _, t := range tmpls {
+			sendDays = append(sendDays, t.ExpiryDays)
+		}
 	}
 	linkDays, linkErr := templates.EffectiveExpiry(biz.DefaultExpiryDays, templates.TemplateExpiryDays(sendDays), p.ExpiryOverride)
 	if linkErr != nil {

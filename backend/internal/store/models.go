@@ -306,6 +306,19 @@ type Package struct {
 	DeletedAt          *time.Time            `json:"deletedAt,omitempty"`
 	DeletedBy          string                `json:"deletedBy,omitempty"`
 	DeletedByName      string                `json:"deletedByName,omitempty"`
+	// Duplicate fields. Set only on a package made by duplicating another one.
+	// DuplicatedFrom is the id of the package it was copied from.
+	DuplicatedFrom string `json:"duplicatedFrom,omitempty"`
+	// DuplicateNeedsCheck is true until the team confirms they checked the
+	// values carried over from the original. It cannot be sent before that.
+	DuplicateNeedsCheck bool `json:"duplicateNeedsCheck,omitempty"`
+	// DuplicateWording is "original" or "latest".
+	DuplicateWording string `json:"duplicateWording,omitempty"`
+	// DuplicateWordingKey holds the original wording when that was chosen.
+	DuplicateWordingKey string `json:"duplicateWordingKey,omitempty"`
+	// DuplicatePINNeeded is true when the original used a PIN and the duplicate
+	// has no new PIN yet.
+	DuplicatePINNeeded bool `json:"duplicatePinNeeded,omitempty"`
 	CreatedAt          time.Time             `json:"createdAt"`
 	UpdatedAt          time.Time             `json:"updatedAt"`
 }

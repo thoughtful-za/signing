@@ -33,6 +33,8 @@ type ReviewPackage = {
   companySignedBy?: string;
   declineReason?: string;
   deletedAt?: string | null;
+  duplicatedFrom?: string;
+  duplicateNeedsCheck?: boolean;
   fields?: Record<string, SignFieldValue>;
   autoSign?: boolean;
 };
@@ -326,6 +328,12 @@ export function PackageDetailPage() {
             </p>
           </div>
           <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+          <Link
+            className="sa-btn sa-btn-secondary sa-btn-sm dup-list-btn"
+            to={"/app/b/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/duplicate"}
+          >
+            Duplicate
+          </Link>
         </div>
 
         {steps.length > 0 && (
@@ -387,6 +395,24 @@ export function PackageDetailPage() {
             <div>
               <strong>This package was declined.</strong>
               {p.declineReason ? " Reason: " + p.declineReason : ""}
+            </div>
+          </div>
+        )}
+        {p.duplicatedFrom && p.duplicateNeedsCheck && (
+          <div className="sa-notice sa-notice-warn" role="status">
+            <div>
+              <strong>This duplicate is not ready to send yet.</strong> Check the details copied from the original package first.
+              <div style={{ marginTop: 10 }}>
+                <Link
+                  className="sa-btn sa-btn-primary sa-btn-sm"
+                  to={
+                    "/app/b/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(p.duplicatedFrom) +
+                    "/duplicate?resume=" + encodeURIComponent(pid)
+                  }
+                >
+                  Check copied details
+                </Link>
+              </div>
             </div>
           </div>
         )}

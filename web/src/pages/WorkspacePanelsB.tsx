@@ -793,6 +793,14 @@ export function TrashPanel({ businessId }: { businessId: string }) {
                     >
                       {restoringId === p.id ? "Restoring…" : "Restore"}
                     </button>
+                    <Link
+                      className="sa-btn sa-btn-ghost sa-btn-sm dup-list-btn"
+                      style={{ marginLeft: 8 }}
+                      to={"/app/b/" + encodeURIComponent(businessId) + "/packages/" + encodeURIComponent(p.id) + "/duplicate"}
+                      aria-label={"Duplicate " + p.name + " for a different client"}
+                    >
+                      Duplicate
+                    </Link>
                   </td>
                 </tr>
               ))}
