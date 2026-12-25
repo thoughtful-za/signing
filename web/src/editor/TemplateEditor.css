@@ -478,3 +478,21 @@
 body.sg-editor-expanded .sa-shell {
   isolation: auto;
 }
+
+.sg-code-warning {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 14px;
+}
+
+.sg-code-warning p {
+  margin: 0;
+}
+
+.sg-code-warning p + p {
+  margin-top: 4px;
+}

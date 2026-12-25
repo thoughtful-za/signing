@@ -48,6 +48,7 @@ type ReviewResponse = {
   documents: ReviewDocumentData[];
   marks: ReviewMark[];
   legacy: boolean;
+  packageBlockLookup?: boolean;
   company: {
     needsCompany: boolean;
     signingTitles: string[];
@@ -594,6 +595,8 @@ export function PackageDetailPage() {
                     values={values}
                     marks={data.marks || []}
                     company={companyView}
+                    packageDocs={data.documents}
+                    packageBlockLookup={data.packageBlockLookup}
                   />
                   ),
                 )

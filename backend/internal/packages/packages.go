@@ -297,6 +297,14 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	p.AutoSign = auto.Enabled
 	p.AutoSignWarning = auto.Warning
 
+	codeDocs := make([]pdf.PackageCodeDocument, 0, len(tmpls))
+	for _, t := range tmpls {
+		codeDocs = append(codeDocs, pdf.PackageCodeDocument{Name: t.Name, HeaderHTML: t.HeaderHTML, BodyHTML: t.BodyHTML, FooterHTML: t.FooterHTML, Fields: t.Fields})
+	}
+	if err := pdf.CheckPackageBlockCodes(codeDocs, p.Fields); err != nil {
+		return store.Package{}, err
+	}
+
 	now := time.Now().UTC()
 	snap := snapshotFromTemplates(tmpls, p.Fields, now)
 	pdfBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
@@ -304,6 +312,7 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 		BusinessName: biz.Name,
 		ClientName:   p.ClientName,
 		Documents:    renderDocsFromSnapshot(snap),
+		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:       snap.PrefilledFields,
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
@@ -343,6 +352,7 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 				BusinessName:         biz.Name,
 				ClientName:           p.ClientName,
 				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 				Values:               snap.PrefilledFields,
 				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 				CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
@@ -1399,6 +1409,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 				BusinessName:         biz.Name,
 				ClientName:           clientName(p),
 				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 				Values:               p.Fields,
 				Marks:                markAssets,
 				PageInitials:         pageInitials,
@@ -1443,6 +1454,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		BusinessName: biz.Name,
 		ClientName:   clientName(p),
 		Documents:    renderDocsFromSnapshot(snap),
+		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:       p.Fields,
 		Marks:        markAssets,
 		PageInitials: pageInitials,

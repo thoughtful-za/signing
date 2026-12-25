@@ -69,6 +69,8 @@ export type SignPayload = {
   documents: SignDocument[];
   values: Record<string, SignFieldValue>;
   marks: SignAppliedMark[];
+  /** True when codes may use a block from another agreement, as the PDF does. */
+  packageBlockLookup?: boolean;
 };
 
 export type LinkFailureKind =
@@ -208,5 +210,6 @@ export function normalizeSignPayload(raw: unknown): SignPayload {
     documents: rawDocs.map(normalizeDocument),
     values: normalizeValues(valuesSource),
     marks: normalizeMarks(marksSource),
+    packageBlockLookup: root.packageBlockLookup === true,
   };
 }
