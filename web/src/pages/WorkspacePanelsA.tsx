@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { asList, normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState, StatusBadge } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
 import { FIELD_TYPES, Pack, Template } from "../types";
@@ -38,8 +39,8 @@ export function PackagesPanel({
       api<{ packages: Pack[] }>(`/api/v1/businesses/${businessId}/packages`),
       api<{ templates: Template[] }>(`/api/v1/businesses/${businessId}/templates`),
     ]);
-    setPackages(p.packages || []);
-    setTemplates(t.templates || []);
+    setPackages(asList(p.packages));
+    setTemplates(normalizeTemplates(t.templates));
   }
 
   useEffect(() => {
@@ -342,7 +343,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
 
   async function loadTemplates() {
     const r = await api<{ templates: Template[] }>(`/api/v1/businesses/${businessId}/templates`);
-    setTemplates(r.templates || []);
+    setTemplates(normalizeTemplates(r.templates));
   }
 
   useEffect(() => {
@@ -366,7 +367,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
         method: current.id ? "PUT" : "POST",
         body: JSON.stringify(current),
       });
-      setCurrent(res.template);
+      setCurrent(normalizeTemplate(res.template));
       setSavedMsg("Template saved.");
       await loadTemplates();
     } catch (err) {
@@ -436,7 +437,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
                 className={`sa-btn sa-btn-sm ${current.id === t.id ? "sa-btn-primary" : "sa-btn-secondary"}`}
                 type="button"
                 onClick={() => {
-                  setCurrent(t);
+                  setCurrent(normalizeTemplate(t));
                   setSavedMsg("");
                   setError("");
                 }}

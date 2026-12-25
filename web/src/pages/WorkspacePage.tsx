@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { GuideBanner, StatusBadge } from "../components/AppUI";
+import { PageErrorBoundary } from "../components/PageErrorBoundary";
 import { Business, Member } from "../types";
 import { PackagesPanel, TemplatesPanel } from "./WorkspacePanelsA";
 import {
@@ -115,16 +116,18 @@ export function WorkspacePage() {
       </div>
 
       <div role="tabpanel">
+        <PageErrorBoundary resetKey={`${id}:${tab}`}>
         {tab === "docs" && (
           <PackagesPanel businessId={id} onGoTemplates={() => selectTab("templates")} />
         )}
         {tab === "templates" && <TemplatesPanel businessId={id} />}
         {tab === "team" && <TeamPanel businessId={id} />}
         {tab === "specimen" && <SpecimenPanel businessId={id} />}
-        {tab === "matcher" && <MatcherPanel businessId={id} />}
+        {tab === "matcher" && <MatcherPanel businessId={id} onGoTemplates={() => selectTab("templates")} />}
         {tab === "settings" && <SettingsPanel business={business} />}
         {tab === "keys" && <KeysPanel businessId={id} />}
         {tab === "trash" && <TrashPanel businessId={id} />}
+        </PageErrorBoundary>
       </div>
     </>
   );

@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BrandFooter } from "./BrandFooter";
 import { TwoFARequiredBanner } from "./TwoFARequiredBanner";
+import { PageErrorBoundary } from "./PageErrorBoundary";
 import { api, resetCSRF } from "../api";
 import { Business, User } from "../types";
 import "./AppShell.css";
@@ -300,7 +301,7 @@ export function AppShell({
 
       <main id="content" className={`sa-main ${narrow ? "sa-main-narrow" : ""}`} tabIndex={-1}>
         {user && <TwoFARequiredBanner />}
-        {children}
+        <PageErrorBoundary resetKey={location.pathname + location.search}>{children}</PageErrorBoundary>
       </main>
 
       <BrandFooter />

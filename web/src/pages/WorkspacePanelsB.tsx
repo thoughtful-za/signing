@@ -3,6 +3,8 @@ import { api } from "../api";
 import { ConfirmDialog, EmptyState, StatusBadge } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
 import { StructureGuideCard } from "./CreateBusinessPage";
+import { Link } from "react-router-dom";
+import { asList, normalizeMatcherView } from "../lists";
 import { Business, Member, Pack, ROLE_DESCRIPTIONS, SpecimenVersion, Template } from "../types";
 
 export function TeamPanel({ businessId }: { businessId: string }) {
@@ -21,7 +23,7 @@ export function TeamPanel({ businessId }: { businessId: string }) {
 
   async function reload() {
     const r = await api<{ members: Member[] }>(`/api/v1/businesses/${businessId}/members`);
-    setMembers(r.members || []);
+    setMembers(asList(r.members));
   }
 
   useEffect(() => {
@@ -273,7 +275,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
     const r = await api<{ versions: SpecimenVersion[] }>(
       `/api/v1/businesses/${businessId}/specimen/history`,
     );
-    setHistory(r.versions || []);
+    setHistory(asList(r.versions));
   }
 
   useEffect(() => {
@@ -457,18 +459,36 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
   );
 }
 
-export function MatcherPanel({ businessId }: { businessId: string }) {
-  const [view, setView] = useState<{
-    people: Member[];
-    templates: Template[];
-    alerts: { title: string; kind: string }[];
-  } | null>(null);
+type MatcherView = {
+  people: Member[];
+  templates: Template[];
+  alerts: { title: string; kind: string }[];
+};
+
+export function MatcherPanel({
+  businessId,
+  onGoTemplates,
+}: {
+  businessId: string;
+  onGoTemplates?: () => void;
+}) {
+  const [view, setView] = useState<MatcherView | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<typeof view>(`/api/v1/businesses/${businessId}/title-matcher`)
-      .then(setView)
-      .catch((e) => setError((e as Error).message || "Could not load Title Matcher."));
+    let cancelled = false;
+    setView(null);
+    setError("");
+    api<Partial<MatcherView> | null>(`/api/v1/businesses/${businessId}/title-matcher`)
+      .then((r) => {
+        if (!cancelled) setView(normalizeMatcherView<Member, { title: string; kind: string }>(r));
+      })
+      .catch((e) => {
+        if (!cancelled) setError((e as Error).message || "Could not load Title Matcher.");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [businessId]);
 
   if (error) {
@@ -479,20 +499,27 @@ export function MatcherPanel({ businessId }: { businessId: string }) {
     );
   }
   if (!view) {
-    return <p className="sa-card-sub">Checking titles across your team and templates…</p>;
+    return (
+      <p className="sa-card-sub" aria-live="polite">
+        Checking titles across your team and templates…
+      </p>
+    );
   }
+
+  const templatesLink = `/app/b/${businessId}?tab=templates`;
 
   return (
     <>
       <section className="sa-card">
         <h2 className="sa-card-title">Title Matcher</h2>
         <p className="sa-card-sub" style={{ marginBottom: 0 }}>
-          Compares your team&apos;s job titles against the titles listed on each template, so no
-          document gets stuck waiting for a title nobody holds.
+          Title Matcher compares the job titles of your team with the titles listed on each
+          template. If a template needs a title that nobody on your team holds, it tells you here,
+          so no document gets stuck waiting for a signature.
         </p>
       </section>
 
-      {view.alerts?.length > 0 && (
+      {view.alerts.length > 0 && (
         <div className="sa-notice sa-notice-warn" role="alert">
           <span>
             <strong>Title mismatches need attention.</strong> One or more templates require a job
@@ -502,23 +529,58 @@ export function MatcherPanel({ businessId }: { businessId: string }) {
         </div>
       )}
 
-      <div className="sa-grid-2">
+      {view.templates.length === 0 ? (
         <section className="sa-card">
-          <h3 className="sa-card-title">People and titles</h3>
-          <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8, color: "var(--signing-text-secondary)" }}>
-            {view.people.map((p) => (
-              <li key={p.userId}>
-                <strong style={{ color: "var(--signing-text-primary)" }}>{p.name}</strong>: {p.title}
-              </li>
-            ))}
-          </ul>
+          <EmptyState
+            role="watchdog-inspecting"
+            title="No templates to check yet"
+            description="Once you create a template, Title Matcher lists the job titles it uses and checks that someone on your team holds each one. Start by creating your first template."
+            action={
+              onGoTemplates ? (
+                <button className="sa-btn sa-btn-primary" type="button" onClick={onGoTemplates}>
+                  Create a template
+                </button>
+              ) : (
+                <Link className="sa-btn sa-btn-primary" to={templatesLink}>
+                  Create a template
+                </Link>
+              )
+            }
+          />
+          {view.people.length > 0 && (
+            <>
+              <h3 className="sa-card-title" style={{ fontSize: 16, marginTop: 8 }}>
+                People and titles
+              </h3>
+              <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8, color: "var(--signing-text-secondary)" }}>
+                {view.people.map((p) => (
+                  <li key={p.userId}>
+                    <strong style={{ color: "var(--signing-text-primary)" }}>{p.name}</strong>: {p.title}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
+      ) : (
+        <div className="sa-grid-2">
+          <section className="sa-card">
+            <h3 className="sa-card-title">People and titles</h3>
+            {view.people.length === 0 ? (
+              <p className="sa-card-sub">No team members to show yet.</p>
+            ) : (
+              <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8, color: "var(--signing-text-secondary)" }}>
+                {view.people.map((p) => (
+                  <li key={p.userId}>
+                    <strong style={{ color: "var(--signing-text-primary)" }}>{p.name}</strong>: {p.title}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-        <section className="sa-card">
-          <h3 className="sa-card-title">Templates and required titles</h3>
-          {view.templates.length === 0 ? (
-            <p className="sa-card-sub">No templates to check yet.</p>
-          ) : (
+          <section className="sa-card">
+            <h3 className="sa-card-title">Templates and required titles</h3>
             <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8, color: "var(--signing-text-secondary)" }}>
               {view.templates.map((t) => (
                 <li key={t.id}>
@@ -528,9 +590,9 @@ export function MatcherPanel({ businessId }: { businessId: string }) {
                 </li>
               ))}
             </ul>
-          )}
-        </section>
-      </div>
+          </section>
+        </div>
+      )}
     </>
   );
 }
@@ -768,7 +830,7 @@ export function TrashPanel({ businessId }: { businessId: string }) {
 
   async function reload() {
     const r = await api<{ packages: Pack[] }>(`/api/v1/businesses/${businessId}/trash`);
-    setPackages(r.packages || []);
+    setPackages(asList(r.packages));
   }
 
   useEffect(() => {
