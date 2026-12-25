@@ -1106,7 +1106,7 @@ code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow
         <div>
           <p class="g-kicker">Part 5</p>
           <h2 id="change-title">Changing someone's role</h2>
-          <p class="g-sec-desc">Only an Admin can choose or change a role. Here is how it works today.</p>
+          <p class="g-sec-desc">Only an Admin can choose or change a role, and both happen on the Team tab.</p>
         </div>
       </header>
       <div class="g-split">
@@ -1120,7 +1120,12 @@ code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow
           </ol>
           <h3 class="r-sub">After someone has joined</h3>
           <div class="g-prose">
-            <p>The Team tab shows each person's role, but it does not yet have a button to change it. An Admin can change a role through the Signing.co.za API, with <code>PATCH /v1/businesses/{id}/members/{uid}</code> and the new <code>role</code>. The <a href="/docs">API docs</a> show how.</p>
+            <ol class="g-numbered r-steps">
+              <li>In the <strong>Current team</strong> table, find the person and select <strong>Edit role</strong> next to their role.</li>
+              <li>Choose the new <strong>Role</strong>. The line under the list explains what it can do.</li>
+              <li>Select <strong>Save role</strong>. The new role applies straight away.</li>
+            </ol>
+            <p>If you change your own role from Admin to a lower role, Signing.co.za warns you first and asks you to confirm.</p>
           </div>
         </div>
         <div class="card r-rules">

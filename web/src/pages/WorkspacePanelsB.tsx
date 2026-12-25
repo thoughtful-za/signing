@@ -16,7 +16,22 @@ export { SpecimenPanel } from "./SpecimenPanel";
 
 export { KeysPanel } from "./KeysPanel";
 
-export function TeamPanel({ businessId, actorRole }: { businessId: string; actorRole?: string }) {
+export function TeamPanel({
+  businessId,
+  actorRole,
+  actorUserId,
+  require2faAll = false,
+  onSelfRoleChanged,
+}: {
+  businessId: string;
+  actorRole?: string;
+  /** The signed-in person, so changing your own role can warn you first. */
+  actorUserId?: string;
+  /** True when the business requires 2FA for every member, including Clerks. */
+  require2faAll?: boolean;
+  /** Called after the signed-in Admin changes their own role, so the page can reload their permissions. */
+  onSelfRoleChanged?: () => void;
+}) {
   const isAdmin = actorRole === "Admin";
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,6 +48,8 @@ export function TeamPanel({ businessId, actorRole }: { businessId: string; actor
   const [editTarget, setEditTarget] = useState<Member | null>(null);
   const [knownTitles, setKnownTitles] = useState<string[]>([]);
   const editButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [roleTarget, setRoleTarget] = useState<Member | null>(null);
+  const roleButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   async function reload() {
     const r = await api<{ members: Member[] }>(`/api/v1/businesses/${businessId}/members`);
@@ -46,6 +63,12 @@ export function TeamPanel({ businessId, actorRole }: { businessId: string; actor
     } catch {
       setKnownTitles([]);
     }
+  }
+
+  function closeRoleEdit() {
+    const id = roleTarget?.userId;
+    setRoleTarget(null);
+    if (id) focusSoon(() => roleButtonRefs.current[id]);
   }
 
   function closeEdit() {
@@ -210,7 +233,7 @@ export function TeamPanel({ businessId, actorRole }: { businessId: string; actor
           </button>
         </form>
 
-        {notice && !notice.startsWith("Job title saved") && (
+        {notice && !notice.startsWith("Job title saved") && !notice.startsWith("Role saved") && (
           <div className="sa-notice sa-notice-ok" role="status" style={{ marginTop: 14 }}>
             <span>{notice}</span>
           </div>
@@ -224,7 +247,7 @@ export function TeamPanel({ businessId, actorRole }: { businessId: string; actor
 
       <section className="sa-card">
         <h2 className="sa-card-title">Current team</h2>
-        {notice.startsWith("Job title saved") && (
+        {(notice.startsWith("Job title saved") || notice.startsWith("Role saved")) && (
           <div className="sa-notice sa-notice-ok" role="status" style={{ marginBottom: 14 }}>
             <span>{notice}</span>
           </div>
@@ -278,7 +301,28 @@ export function TeamPanel({ businessId, actorRole }: { businessId: string; actor
                         )}
                       </div>
                     </td>
-                    <td data-label="Role">{m.role}</td>
+                    <td data-label="Role">
+                      <div className="sa-row" style={{ gap: 8 }}>
+                        <span>{m.role}</span>
+                        {isAdmin && m.status !== "removed" && (
+                          <button
+                            ref={(el) => {
+                              roleButtonRefs.current[m.userId] = el;
+                            }}
+                            className="sa-btn sa-btn-ghost sa-btn-sm"
+                            type="button"
+                            aria-label={`Edit role for ${m.name}`}
+                            onClick={() => {
+                              setNotice("");
+                              setError("");
+                              setRoleTarget(m);
+                            }}
+                          >
+                            Edit role
+                          </button>
+                        )}
+                      </div>
+                    </td>
                     <td data-label="Status">
                       <StatusBadge tone={m.status === "active" ? "active" : "paused"}>
                         {m.status}
@@ -331,6 +375,31 @@ export function TeamPanel({ businessId, actorRole }: { businessId: string; actor
             setError((e as Error).message || "Job title saved, but the team list could not be refreshed.");
           }
           focusSoon(() => editButtonRefs.current[id]);
+        }}
+      />
+
+      <EditRoleDialog
+        businessId={businessId}
+        member={roleTarget}
+        members={members}
+        actorUserId={actorUserId}
+        require2faAll={require2faAll}
+        onCancel={closeRoleEdit}
+        onSaved={async (saved) => {
+          const id = saved.userId;
+          setRoleTarget(null);
+          setError("");
+          if (saved.self) {
+            onSelfRoleChanged?.();
+            return;
+          }
+          try {
+            await reload();
+            setNotice(`Role saved. ${saved.name} is now ${saved.role}.`);
+          } catch (e) {
+            setError((e as Error).message || "Role saved, but the team list could not be refreshed.");
+          }
+          focusSoon(() => roleButtonRefs.current[id]);
         }}
       />
 
@@ -871,6 +940,231 @@ export function EditTitleDialog({
           </button>
           <button className="sa-btn sa-btn-primary" type="submit" disabled={saving} aria-busy={saving}>
             {saving ? "Saving…" : "Save job title"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+const TEAM_ROLES = ["Admin", "Manager", "Filer", "Clerk"];
+
+/** True when this role needs the person to have 2FA in this business. */
+export function roleNeeds2FA(role: string, specimenEnabled: boolean, require2faAll: boolean): boolean {
+  if (require2faAll || specimenEnabled) return true;
+  return role === "Admin" || role === "Manager" || role === "Filer";
+}
+
+/** Turns the API's role-change errors into plain sentences for the pop-up. */
+export function roleChangeError(message: string, name: string, role: string): string {
+  const m = (message || "").toLowerCase();
+  if (m.includes("this member must enable 2fa")) {
+    return `${name} has not turned on 2FA yet. ${role} needs 2FA, so the role was not changed. Ask ${name} to turn on 2FA, then try again.`;
+  }
+  if (m.includes("at least one active admin")) {
+    return `${name} is the only active Admin. Make someone else an Admin first, then change this role.`;
+  }
+  if (m.includes("only an admin can change roles")) {
+    return "Only an Admin can change roles.";
+  }
+  return message || "Could not save the role. Try again.";
+}
+
+export function EditRoleDialog({
+  businessId,
+  member,
+  members,
+  actorUserId,
+  require2faAll,
+  onCancel,
+  onSaved,
+}: {
+  businessId: string;
+  member: Member | null;
+  members: Member[];
+  actorUserId?: string;
+  require2faAll: boolean;
+  onCancel: () => void;
+  onSaved: (saved: { userId: string; name: string; role: string; self: boolean }) => void;
+}) {
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmSelf, setConfirmSelf] = useState(false);
+  const selectRef = useRef<HTMLSelectElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const open = Boolean(member);
+
+  useEffect(() => {
+    if (!member) return;
+    setValue(member.role);
+    setError("");
+    setSaving(false);
+    setConfirmSelf(false);
+    const t = window.setTimeout(() => { selectRef.current?.focus(); }, 30);
+    return () => window.clearTimeout(t);
+  }, [member]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !saving) onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, saving, onCancel]);
+
+  useEffect(() => {
+    if (confirmSelf) confirmRef.current?.focus();
+  }, [confirmSelf]);
+
+  if (!member) return null;
+
+  const isSelf = Boolean(actorUserId) && member.userId === actorUserId;
+  const changed = value !== member.role;
+  const selfLowering = isSelf && member.role === "Admin" && changed;
+  const otherActiveAdmins = members.filter(
+    (m) => m.role === "Admin" && m.status === "active" && m.userId !== member.userId,
+  ).length;
+  const lastAdmin =
+    member.role === "Admin" && member.status === "active" && otherActiveAdmins === 0 && changed;
+  const needs2FA =
+    changed && member.twoFactorEnabled === false && roleNeeds2FA(value, member.specimenEnabled, require2faAll);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!member || saving) return;
+    if (!changed) {
+      onCancel();
+      return;
+    }
+    if (selfLowering && !confirmSelf) {
+      setConfirmSelf(true);
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await api(`/api/v1/businesses/${businessId}/members/${member.userId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ role: value }),
+      });
+      onSaved({ userId: member.userId, name: member.name, role: value, self: isSelf });
+    } catch (err) {
+      setError(roleChangeError((err as Error).message, member.name, value));
+      setSaving(false);
+      setConfirmSelf(false);
+      focusSoon(() => selectRef.current);
+    }
+  }
+
+  return (
+    <div
+      className="sa-dialog-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sa-edit-role-heading"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) onCancel();
+      }}
+    >
+      <form
+        className="sa-dialog sa-edit-role-dialog"
+        onSubmit={save}
+        noValidate
+        onKeyDown={(e) => {
+          // Enter on the closed role list saves, like Enter in the Edit job title field.
+          if (e.key === "Enter" && (e.target as HTMLElement).id === "sa-edit-role-select") {
+            e.preventDefault();
+            if (!saving) e.currentTarget.requestSubmit();
+          }
+        }}
+      >
+        <h2 id="sa-edit-role-heading">Edit role</h2>
+        <p>
+          Change the role of <strong>{member.name}</strong> in this business.
+          {isSelf ? " This is your own role." : ""}
+        </p>
+        <div className="sa-field" style={{ marginBottom: 14 }}>
+          <label className="sa-label" htmlFor="sa-edit-role-select">
+            Role
+          </label>
+          <select
+            ref={selectRef}
+            id="sa-edit-role-select"
+            className="sa-select"
+            value={value}
+            disabled={saving}
+            aria-describedby="sa-edit-role-help"
+            aria-invalid={error ? true : undefined}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setError("");
+              setConfirmSelf(false);
+            }}
+          >
+            {TEAM_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r}
+                {r === member.role ? " (current)" : ""}
+              </option>
+            ))}
+          </select>
+          <RoleHelp role={value} id="sa-edit-role-help" />
+        </div>
+
+        {needs2FA && !error && (
+          <div className="sa-notice sa-notice-warn" role="status" style={{ marginBottom: 14 }}>
+            <span>
+              {member.name} has not turned on 2FA yet, and {value} needs 2FA, so this change will be
+              refused. Ask {member.name} to turn on 2FA first.{" "}
+              <a href="/help/enable-2fa" target="_blank" rel="noopener noreferrer">
+                How to turn on 2FA
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </span>
+          </div>
+        )}
+
+        {lastAdmin && !error && (
+          <div className="sa-notice sa-notice-warn" role="status" style={{ marginBottom: 14 }}>
+            <span>
+              {isSelf ? "You are" : `${member.name} is`} the only active Admin. A business must always
+              have at least one active Admin, so make someone else an Admin first.
+            </span>
+          </div>
+        )}
+
+        {selfLowering && !lastAdmin && !error && (
+          <div
+            className={`sa-notice ${confirmSelf ? "sa-notice-warn" : "sa-notice-info"}`}
+            role={confirmSelf ? "alert" : "status"}
+            style={{ marginBottom: 14 }}
+          >
+            <span>
+              You are changing your own role from Admin to {value}. You will no longer be able to
+              manage the team, roles, job titles, settings or API keys in this business.
+            </span>
+          </div>
+        )}
+
+        {error && (
+          <div id="sa-edit-role-error" className="sa-notice sa-notice-error" role="alert" style={{ marginBottom: 14 }}>
+            <span>{error}</span>
+          </div>
+        )}
+        <div className="sa-dialog-actions">
+          <button className="sa-btn sa-btn-secondary" type="button" disabled={saving} onClick={onCancel}>
+            Cancel
+          </button>
+          <button
+            ref={confirmRef}
+            className="sa-btn sa-btn-primary"
+            type="submit"
+            disabled={saving}
+            aria-busy={saving}
+          >
+            {saving ? "Saving…" : confirmSelf ? "Yes, change my role" : "Save role"}
           </button>
         </div>
       </form>
