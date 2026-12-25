@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "./api";
 import { AppShell } from "./components/AppShell";
+import { readSignedInHint, writeSignedInHint } from "./signedInHint";
 import { ReenableAccountPage } from "./components/ReenableAccountPage";
 import { accountRequest } from "./components/accountApi";
 import { LoginPage, SignupPage, VerifyGatePage } from "./pages/AuthPages";
@@ -70,6 +71,9 @@ export default function App() {
   // True when the sign-in check could not reach the server. That is not a sign-out.
   const [checkFailed, setCheckFailed] = useState(false);
   const userRef = useRef<User | null>(null);
+  // Last known sign-in state, read before the first paint so the home page top bar
+  // does not flash "Sign in" for a signed-in person while /auth/me is loading.
+  const [signedInHint, setSignedInHint] = useState<boolean>(() => readSignedInHint());
 
   const refreshUser = useCallback(async () => {
     try {
@@ -80,6 +84,8 @@ export default function App() {
       setUser(r.user);
       setPending2fa(Boolean(r.pending2fa));
       setCheckFailed(false);
+      writeSignedInHint(!r.pending2fa);
+      setSignedInHint(!r.pending2fa);
     } catch (err) {
       const signedOut = err instanceof ApiError && (err.status === 401 || err.status === 403);
       if (signedOut) {
@@ -87,6 +93,10 @@ export default function App() {
         setUser(null);
         setPending2fa(false);
         setCheckFailed(false);
+        // Only a clear "not signed in" answer removes the hint. A 503 or a
+        // network error leaves it, and never signs anyone out.
+        writeSignedInHint(false);
+        setSignedInHint(false);
       } else if (userRef.current) {
         // A bad connection or a server error. Keep showing the signed-in page.
         setCheckFailed(false);
@@ -126,7 +136,7 @@ export default function App() {
   }, [user?.id, refreshBusinesses]);
 
   if (location.pathname === "/") {
-    return <HomePage user={user} />;
+    return <HomePage user={user && !pending2fa ? user : null} signedInHint={signedInHint} />;
   }
   if (location.pathname === "/signup") {
     return <SignupPage />;
@@ -202,6 +212,8 @@ export default function App() {
       onLoggedOut={() => {
         setUser(null);
         setBusinesses([]);
+        writeSignedInHint(false);
+        setSignedInHint(false);
       }}
     >
       <Routes>
@@ -271,6 +283,8 @@ export default function App() {
                 onLoggedOut={() => {
                   setUser(null);
                   setBusinesses([]);
+                  writeSignedInHint(false);
+                  setSignedInHint(false);
                 }}
               />
             ) : (

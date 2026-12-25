@@ -102,7 +102,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-export function HomePage({ user }: { user: { id: string; fullName?: string } | null }) {
+export function HomePage({ user, signedInHint = false }: { user: { id: string; fullName?: string } | null; signedInHint?: boolean }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -231,7 +231,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
 
   return (
     <div className="sh-surface s3-page">
-      <BrandHeader user={user} isHome />
+      <BrandHeader user={user} signedInHint={signedInHint} isHome />
 
       <main>
         <section

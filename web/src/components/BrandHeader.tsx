@@ -2,11 +2,15 @@ import { Link } from "react-router-dom";
 
 export function BrandHeader({
   user,
+  signedInHint = false,
   isHome = false,
 }: {
   user?: { id: string; fullName?: string } | null;
+  /** True when this browser was signed in at the last check, so "Dashboard" shows before the check answers. */
+  signedInHint?: boolean;
   isHome?: boolean;
 }) {
+  const signedIn = Boolean(user) || signedInHint;
   return (
     <header className="sh-header">
       <div className="sh-header-inner">
@@ -42,9 +46,9 @@ export function BrandHeader({
         </nav>
 
         <div className="sh-header-actions">
-          {user ? (
+          {signedIn ? (
             <Link className="sh-btn sh-btn-seal" to="/app">
-              Open Workspace
+              Dashboard
             </Link>
           ) : (
             <>

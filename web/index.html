@@ -23,6 +23,10 @@
       /* Signing.co.za is dark-only (Eric 2026-12-22): ignore any saved light theme. */
       (function(){document.documentElement.setAttribute('data-theme','dark');try{localStorage.removeItem('signing-toolkit-theme');}catch(e){}})();
     </script>
+    <script>
+      /* Signed-in hint (no secret, only "1"): lets the home page top bar show Dashboard from the first paint. */
+      (function(){try{if(localStorage.getItem('signing-signed-in')==='1'){document.documentElement.classList.add('signing-signed-in');}}catch(e){}})();
+    </script>
   </head>
   <body>
     <a class="skip-link" href="#content">Skip to content</a>
