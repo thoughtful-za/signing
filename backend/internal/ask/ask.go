@@ -302,6 +302,73 @@ type callMeta struct {
 }
 
 func (s *Service) call(ctx context.Context, msgs []content) (string, int, callMeta, error) {
+	answer, units, meta, err := s.callOnce(ctx, msgs)
+	if err != nil {
+		return answer, units, meta, err
+	}
+	why := badLanguage(questionLanguage(msgs), answer)
+	if why == "" {
+		return answer, units, meta, nil
+	}
+	// One more try when the answer is in the wrong language or has letters
+	// from another script. The retry is only used if it fixes the problem.
+	retry := append([]content{}, msgs...)
+	last := retry[len(retry)-1]
+	parts := append([]part{}, last.Parts...)
+	if len(parts) > 0 {
+		parts[len(parts)-1].Text += "\n\n(Write the whole answer in the language of the question above, using only the Latin alphabet.)"
+	}
+	retry[len(retry)-1] = content{Role: last.Role, Parts: parts}
+	a2, u2, m2, err2 := s.callOnce(ctx, retry)
+	meta.In += m2.In
+	meta.Out += m2.Out
+	meta.USD += m2.USD
+	if err2 == nil && a2 != "" && badLanguage(questionLanguage(msgs), a2) == "" {
+		meta.Unknown = m2.Unknown
+		return a2, units + u2, meta, nil
+	}
+	return answer, units + u2, meta, nil
+}
+
+// questionLanguage guesses the language of the latest question in the messages.
+func questionLanguage(msgs []content) string {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role != "user" {
+			continue
+		}
+		var b strings.Builder
+		for _, p := range msgs[i].Parts {
+			b.WriteString(p.Text)
+		}
+		t := b.String()
+		if k := strings.LastIndex(t, "Question: "); k >= 0 {
+			t = t[k+len("Question: "):]
+		}
+		return GuessLanguage(t)
+	}
+	return ""
+}
+
+// badLanguage reports why an answer does not match the question's language:
+// "script" when it has letters outside the Latin alphabet, "language" when
+// the question is in another language but the answer reads as English.
+func badLanguage(qLang, answer string) string {
+	plain := mdLink.ReplaceAllString(answer, "$1")
+	for _, r := range plain {
+		if unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r) {
+			return "script"
+		}
+	}
+	switch qLang {
+	case "af", "zu", "xh", "fr":
+		if GuessLanguage(plain) == "en" {
+			return "language"
+		}
+	}
+	return ""
+}
+
+func (s *Service) callOnce(ctx context.Context, msgs []content) (string, int, callMeta, error) {
 	var meta callMeta
 	if !modelName.MatchString(s.Cfg.Model) {
 		return "", 0, meta, ErrUpstream
@@ -319,10 +386,14 @@ func (s *Service) call(ctx context.Context, msgs []content) (string, int, callMe
 			"responseSchema": map[string]any{
 				"type": "OBJECT",
 				"properties": map[string]any{
-					"answer": map[string]any{"type": "STRING"},
-					"known":  map[string]any{"type": "BOOLEAN"},
+					// The model names the question's language first, so the answer that
+					// follows is written in that language.
+					"language": map[string]any{"type": "STRING", "description": "The language the question is written in, as its English name, for example English, Afrikaans, Zulu, Xhosa or French."},
+					"answer":   map[string]any{"type": "STRING", "description": "The full answer, written in the language named in language."},
+					"known":    map[string]any{"type": "BOOLEAN"},
 				},
-				"required": []string{"answer", "known"},
+				"required":         []string{"language", "answer", "known"},
+				"propertyOrdering": []string{"language", "answer", "known"},
 			},
 		},
 	}
