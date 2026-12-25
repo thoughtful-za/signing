@@ -111,3 +111,17 @@
   .cs-pkg-table .sa-table tr.cs-row-waiting { box-shadow: inset 3px 0 0 #f0b429; }
   .cs-pkg-table .sa-table tr.cs-row-waiting td:first-child { box-shadow: none; }
 }
+
+/* Agreement list on the team package page */
+.cs-agree-list-title { margin: 0 0 4px; font-size: 16px; scroll-margin-top: 90px; }
+.cs-agree-list-title:focus, .cs-agree-open-title:focus { outline: none; }
+.cs-agree-list-hint { margin: 0 0 12px; }
+.cs-agree-open-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 14px; }
+.cs-agree-back { appearance: none; background: none; border: 0; padding: 8px 4px; margin-left: -4px; min-height: 44px; font: inherit; font-weight: 600; color: var(--signing-text-primary); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.cs-agree-back:focus-visible { outline: 3px solid #4ade80; outline-offset: 2px; }
+.cs-agree-open-title { margin: 0; font-size: 17px; overflow-wrap: anywhere; scroll-margin-top: 90px; }
+.cs-agree-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 16px; }
+.cs-agree-nav .sa-btn { min-height: 44px; }
+@media (max-width: 640px) {
+  .cs-agree-nav .sa-btn { flex: 1 1 auto; }
+}
