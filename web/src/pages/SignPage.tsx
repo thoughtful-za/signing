@@ -1,4 +1,5 @@
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
 import { ApiError, api, resolveApiUrl } from "../api";
 import { RoleIllustration, StatusBadge } from "../components/AppUI";
@@ -14,7 +15,7 @@ import {
   isCompanyParty,
   validateSignField,
 } from "../signing/fieldValidation";
-import { parseDocumentSegments, sanitizeDocumentHtml } from "../signing/sanitizeHtml";
+import { PreparedSlot, prepareDocumentHtml, renderStaticDocumentHtml } from "../signing/sanitizeHtml";
 import {
   LinkFailureKind,
   MarkKind,
@@ -999,6 +1000,7 @@ export function SignPage() {
             totalDocs={payload.documents.length}
             businessName={payload.business.name}
             values={values}
+            marks={marks}
             marksByField={marksByField}
             fieldSaveState={fieldSaveState}
             fieldSaveError={fieldSaveError}
@@ -1088,12 +1090,15 @@ export function SignPage() {
   );
 }
 
+type MountedPortalSlot = PreparedSlot & { el: HTMLElement };
+
 function DocumentPaper({
   doc,
   docNumber,
   totalDocs,
   businessName,
   values,
+  marks,
   marksByField,
   fieldSaveState,
   fieldSaveError,
@@ -1108,6 +1113,7 @@ function DocumentPaper({
   totalDocs: number;
   businessName: string;
   values: Record<string, SignFieldValue>;
+  marks: SignAppliedMark[];
   marksByField: Map<string, SignAppliedMark>;
   fieldSaveState: Record<string, FieldSaveState>;
   fieldSaveError: Record<string, string>;
@@ -1123,18 +1129,59 @@ function DocumentPaper({
     return m;
   }, [doc.fields]);
 
-  const cleanHeader = useMemo(() => sanitizeDocumentHtml(doc.headerHtml), [doc.headerHtml]);
-  const cleanBody = useMemo(() => sanitizeDocumentHtml(doc.bodyHtml), [doc.bodyHtml]);
-  const cleanFooter = useMemo(() => sanitizeDocumentHtml(doc.footerHtml), [doc.footerHtml]);
+  const knownFieldIdsKey = useMemo(
+    () => doc.fields.map((f) => f.id).join("\u0000"),
+    [doc.fields],
+  );
 
-  const { segments, placedFieldIds } = useMemo(() => {
-    const ids = new Set(doc.fields.map((f) => f.id));
-    return parseDocumentSegments(cleanBody, ids);
-  }, [cleanBody, doc.fields]);
+  const knownFieldIds = useMemo(
+    () => new Set(doc.fields.map((f) => f.id)),
+    [knownFieldIdsKey],
+  );
+
+  // Header and footer: substitute known field tokens (company/filled values), never show raw tokens
+  const cleanHeader = useMemo(
+    () => renderStaticDocumentHtml(doc.headerHtml, knownFieldIds, values, marks),
+    [doc.headerHtml, knownFieldIds, values, marks],
+  );
+  const cleanFooter = useMemo(
+    () => renderStaticDocumentHtml(doc.footerHtml, knownFieldIds, values, marks),
+    [doc.footerHtml, knownFieldIds, values, marks],
+  );
+
+  // Body HTML: sanitised and tokenized ONCE per document/fields definition.
+  // Does NOT depend on values/marks so typing never resets the DOM or drops focus.
+  const preparedBody = useMemo(
+    () => prepareDocumentHtml(doc.bodyHtml, knownFieldIds),
+    [doc.bodyHtml, knownFieldIds],
+  );
+
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const [portalSlots, setPortalSlots] = useState<MountedPortalSlot[]>([]);
+
+  useLayoutEffect(() => {
+    const container = bodyRef.current;
+    if (!container) return;
+    container.innerHTML = preparedBody.html;
+
+    const slotById = new Map<string, PreparedSlot>();
+    for (const s of preparedBody.slots) slotById.set(s.slotId, s);
+
+    const mounted: MountedPortalSlot[] = [];
+    const nodes = container.querySelectorAll<HTMLElement>("[data-sp-slot]");
+    for (const el of Array.from(nodes)) {
+      const sid = el.getAttribute("data-sp-slot") || "";
+      const meta = slotById.get(sid);
+      if (meta) {
+        mounted.push({ ...meta, el });
+      }
+    }
+    setPortalSlots(mounted);
+  }, [preparedBody]);
 
   const unplacedFields = useMemo(
-    () => doc.fields.filter((f) => !placedFieldIds.has(f.id)),
-    [doc.fields, placedFieldIds],
+    () => doc.fields.filter((f) => !preparedBody.placedFieldIds.has(f.id)),
+    [doc.fields, preparedBody.placedFieldIds],
   );
 
   return (
@@ -1152,38 +1199,43 @@ function DocumentPaper({
         />
       )}
 
-      <div className="sp-paper-body sp-prose">
-        {segments.length > 0 ? (
-          segments.map((seg, idx) => {
-            if (seg.kind === "html") {
-              return <div key={idx} dangerouslySetInnerHTML={{ __html: seg.html }} />;
-            }
-            const field = fieldsById.get(seg.fieldId);
-            if (!field) return null;
-            return (
-              <div key={seg.fieldId + "-" + idx} className="sp-inline-field-slot">
-                <SignFieldControl
-                  field={field}
-                  fieldValue={values[field.id]}
-                  appliedMark={marksByField.get(field.id)}
-                  saveState={fieldSaveState[field.id] || "idle"}
-                  saveError={fieldSaveError[field.id]}
-                  forceShowError={forceShowErrors}
-                  businessName={businessName}
-                  disabled={disabled}
-                  onChangeValue={onChangeValue}
-                  onCommitValue={onCommitValue}
-                  onOpenMark={onOpenMark}
-                />
-              </div>
-            );
-          })
-        ) : (
+      {preparedBody.html ? (
+        <div ref={bodyRef} className="sp-paper-body sp-prose" />
+      ) : (
+        <div className="sp-paper-body sp-prose">
           <p className="sp-readonly-muted">
             No inline document text was provided. Use the Open PDF button above to view the file.
           </p>
-        )}
-      </div>
+        </div>
+      )}
+
+      {portalSlots.map((slot) => {
+        const field = fieldsById.get(slot.fieldId);
+        if (!field) return null;
+        const domId =
+          slot.occurrence === 0
+            ? "sign-field-" + field.id
+            : "sign-field-" + field.id + "-occ-" + slot.occurrence;
+        return createPortal(
+          <SignFieldControl
+            key={slot.slotId}
+            field={field}
+            domId={domId}
+            display={slot.display}
+            fieldValue={values[field.id]}
+            appliedMark={marksByField.get(field.id)}
+            saveState={fieldSaveState[field.id] || "idle"}
+            saveError={fieldSaveError[field.id]}
+            forceShowError={forceShowErrors}
+            businessName={businessName}
+            disabled={disabled}
+            onChangeValue={onChangeValue}
+            onCommitValue={onCommitValue}
+            onOpenMark={onOpenMark}
+          />,
+          slot.el,
+        );
+      })}
 
       {unplacedFields.length > 0 && (
         <section className="sp-paper-fields-block" aria-label={"Fields for " + doc.name}>
@@ -1193,6 +1245,7 @@ function DocumentPaper({
               <SignFieldControl
                 key={field.id}
                 field={field}
+                display="block"
                 fieldValue={values[field.id]}
                 appliedMark={marksByField.get(field.id)}
                 saveState={fieldSaveState[field.id] || "idle"}

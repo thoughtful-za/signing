@@ -8,7 +8,7 @@ import {
   validateSignField,
 } from "./fieldValidation";
 import { deriveInitials } from "./markRender";
-import { parseDocumentSegments, sanitizeDocumentHtml } from "./sanitizeHtml";
+import { prepareDocumentHtml, renderStaticDocumentHtml, sanitizeDocumentHtml } from "./sanitizeHtml";
 import { SignDocument, SignField, normalizeSignPayload } from "./types";
 
 describe("normalizeSignPayload", () => {
@@ -75,10 +75,11 @@ describe("normalizeSignPayload", () => {
   });
 });
 
-describe("sanitizeDocumentHtml and parseDocumentSegments", () => {
-  it("strips scripts, iframes, inline handlers, styles and javascript hrefs", () => {
+describe("sanitizeDocumentHtml, prepareDocumentHtml and renderStaticDocumentHtml", () => {
+  it("strips scripts, iframes, remote images, inline handlers, styles and javascript hrefs while keeping safe alignment", () => {
     const dirty =
-      '<h1 onclick="alert(1)" style="color:red">Contract</h1>' +
+      '<h1 onclick="alert(1)" style="text-align: center">Contract</h1>' +
+      '<img src="https://tracker.example/pixel.png" alt="tracker" />' +
       '<script>window.hacked=true<\/script>' +
       '<iframe src="https://evil.test"></iframe>' +
       '<p><a href="javascript:alert(2)">Bad link</a> and <strong>safe text</strong></p>';
@@ -86,29 +87,85 @@ describe("sanitizeDocumentHtml and parseDocumentSegments", () => {
     expect(clean).not.toContain("<script");
     expect(clean).not.toContain("window.hacked");
     expect(clean).not.toContain("<iframe");
+    expect(clean).not.toContain("<img");
+    expect(clean).not.toContain("tracker.example");
     expect(clean).not.toContain("onclick");
     expect(clean).not.toContain("style=");
     expect(clean).not.toContain("javascript:");
+    expect(clean).toContain('class="sp-align-center"');
     expect(clean).toContain("<strong>safe text</strong>");
   });
 
-  it("extracts inline field placements from {{id}}, [[id]] and data-field spans", () => {
+  it("keeps sentence paragraphs intact with inline slots", () => {
     const html =
-      '<p>Employee: {{empName}}</p>' +
-      '<p>ID: <span data-field="idNum">placeholder</span></p>' +
-      '<p>Unknown: {{notAField}}</p>' +
-      '<p>Sign here: [[sig1]]</p>';
-    const known = new Set(["empName", "idNum", "sig1"]);
-    const { segments, placedFieldIds } = parseDocumentSegments(html, known);
+      "<p>This agreement is between AM.CO.ZA and {{empName}}, ID {{idNumber}}, who starts on {{startDate}}.</p>";
+    const known = new Set(["empName", "idNumber", "startDate"]);
+    const res = prepareDocumentHtml(html, known);
 
-    expect(Array.from(placedFieldIds)).toEqual(["empName", "idNum", "sig1"]);
-    const fieldSegs = segments.filter((s) => s.kind === "field").map((s) => s.fieldId);
-    expect(fieldSegs).toEqual(["empName", "idNum", "sig1"]);
-    const htmlJoined = segments
-      .filter((s) => s.kind === "html")
-      .map((s) => s.html)
-      .join("");
-    expect(htmlJoined).toContain("{{notAField}}");
+    expect(res.html.startsWith("<p>This agreement is between AM.CO.ZA and <span")).toBe(true);
+    expect(res.html.endsWith(".</p>")).toBe(true);
+    expect(res.slots.map((s) => [s.fieldId, s.display])).toEqual([
+      ["empName", "inline"],
+      ["idNumber", "inline"],
+      ["startDate", "inline"],
+    ]);
+  });
+
+  it("keeps table and list structure intact with inline slots", () => {
+    const tableHtml =
+      "<table><tr><td>Name</td><td>{{empName}}</td></tr><tr><td>Signature</td><td>{{sigMain}}</td></tr></table>";
+    const listHtml = "<ul><li>Branch: {{workMode}}</li><li>Initials: {{ini1}}</li></ul>";
+    const known = new Set(["empName", "sigMain", "workMode", "ini1"]);
+
+    const tRes = prepareDocumentHtml(tableHtml, known);
+    expect(tRes.html).toMatch(/^<table><tr><td>Name<\/td><td><span[^>]+data-sp-field="empName"[^>]*><\/span><\/td><\/tr><tr><td>Signature<\/td><td><span[^>]+data-sp-field="sigMain"[^>]*><\/span><\/td><\/tr><\/table>$/);
+    expect(tRes.slots.every((s) => s.display === "inline")).toBe(true);
+
+    const lRes = prepareDocumentHtml(listHtml, known);
+    expect(lRes.html).toMatch(/^<ul><li>Branch: <span[^>]+data-sp-field="workMode"[^>]*><\/span><\/li><li>Initials: <span[^>]+data-sp-field="ini1"[^>]*><\/span><\/li><\/ul>$/);
+    expect(lRes.slots.every((s) => s.display === "inline")).toBe(true);
+  });
+
+  it("handles repeated field ids with unique occurrences and preserves block cards for standalone or adjacent tokens", () => {
+    const html =
+      "<p>Employee {{empName}} agrees below.</p>" +
+      "<table><tr><td>Full Name</td><td>{{empName}}</td></tr></table>" +
+      "<div>{{idNumber}}{{sigMain}}</div>";
+    const known = new Set(["empName", "idNumber", "sigMain"]);
+    const res = prepareDocumentHtml(html, known);
+
+    expect(res.slots.map((s) => ({ f: s.fieldId, occ: s.occurrence, d: s.display }))).toEqual([
+      { f: "empName", occ: 0, d: "inline" },
+      { f: "empName", occ: 1, d: "inline" },
+      { f: "idNumber", occ: 0, d: "block" },
+      { f: "sigMain", occ: 0, d: "block" },
+    ]);
+    expect(res.placedFieldIds.size).toBe(3);
+  });
+
+  it("supports all three marker styles: {{id}}, [[id]], and data-field / data-field-id elements", () => {
+    const html =
+      '<p>A: {{empName}}, B: [[idNumber]], C: <span data-field="ini1">x</span>, D: <div data-field-id="sig1">y</div>, E: {{unknown}}</p>';
+    const known = new Set(["empName", "idNumber", "ini1", "sig1"]);
+    const res = prepareDocumentHtml(html, known);
+
+    expect(res.slots.map((s) => s.fieldId)).toEqual(["empName", "idNumber", "ini1", "sig1"]);
+    expect(res.html).toContain("{{unknown}}");
+  });
+
+  it("substitutes known field tokens in headerHtml and footerHtml without leaking raw tokens", () => {
+    const known = new Set(["companyReg", "empName", "emptyField"]);
+    const header = "<p>{{companyReg}} | Prepared for [[empName]] <span data-field=\"emptyField\"></span></p>";
+    const out = renderStaticDocumentHtml(header, known, {
+      companyReg: { value: "AM.CO.ZA (Pty) Ltd", locked: true },
+      empName: { value: "Thabo <Mokoena>" },
+    });
+
+    expect(out).toContain("AM.CO.ZA (Pty) Ltd");
+    expect(out).toContain("Thabo &lt;Mokoena&gt;");
+    expect(out).not.toContain("{{companyReg}}");
+    expect(out).not.toContain("[[empName]]");
+    expect(out).not.toContain("emptyField");
   });
 });
 

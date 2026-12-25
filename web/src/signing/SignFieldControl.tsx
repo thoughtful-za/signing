@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { normalizePhone } from "../validate";
 import { isCompanyParty, isMarkType, validateSignField } from "./fieldValidation";
+import { SlotDisplay } from "./sanitizeHtml";
 import { MarkKind, SignAppliedMark, SignField, SignFieldValue } from "./types";
 
 export type FieldSaveState = "idle" | "saving" | "saved" | "error";
@@ -35,6 +36,8 @@ function fieldHint(field: SignField): string {
 
 export function SignFieldControl({
   field,
+  domId: customDomId,
+  display = "block",
   fieldValue,
   appliedMark,
   saveState,
@@ -47,6 +50,8 @@ export function SignFieldControl({
   onOpenMark,
 }: {
   field: SignField;
+  domId?: string;
+  display?: SlotDisplay;
   fieldValue?: SignFieldValue;
   appliedMark?: SignAppliedMark;
   saveState: FieldSaveState;
@@ -68,10 +73,301 @@ export function SignFieldControl({
     }
   }, [field.type, rawVal]);
 
-  const domId = "sign-field-" + field.id;
+  const domId = customDomId || "sign-field-" + field.id;
   const hintId = domId + "-hint";
   const errId = domId + "-err";
   const isCompany = isCompanyParty(field.party) || Boolean(fieldValue?.locked);
+
+  // =========================================================================
+  // INLINE MODE (inside a sentence, list item, or table cell)
+  // =========================================================================
+  if (display === "inline") {
+    // Company or locked value inside a sentence or table cell: plain text
+    if (isCompany) {
+      const displayVal = rawVal.trim();
+      return (
+        <span className="sp-inline-company" id={domId} title={field.label + " (" + businessName + ")"}>
+          {displayVal || "[" + businessName + "]"}
+        </span>
+      );
+    }
+
+    // Inline Signature or Initials button -> shows applied mark image
+    if (isMarkType(field.type)) {
+      const kind: MarkKind = field.type === "initials" ? "initials" : "signature";
+      const kindWord = kind === "initials" ? "initials" : "signature";
+      const showMissing = forceShowError && !appliedMark;
+
+      return (
+        <span className={"sp-inline-wrap" + (showMissing ? " is-error" : "")} id={domId}>
+          <button
+            type="button"
+            className={
+              "sp-inline-mark-btn" +
+              (kind === "initials" ? " is-initials" : "") +
+              (appliedMark ? " has-mark" : "")
+            }
+            aria-label={
+              appliedMark
+                ? field.label + ": " + kindWord + " applied. Tap to change."
+                : field.label + ": tap to add " + kindWord + " (required)"
+            }
+            aria-describedby={showMissing ? errId : undefined}
+            disabled={disabled}
+            onClick={() => onOpenMark(field, kind)}
+          >
+            {appliedMark ? (
+              appliedMark.imagePng ? (
+                <img
+                  src={appliedMark.imagePng}
+                  alt={field.label}
+                  className={"sp-inline-mark-img" + (kind === "initials" ? " is-initials" : "")}
+                />
+              ) : (
+                <span className="sp-inline-mark-done">
+                  {kind === "initials" ? "Initialled" : "Signed"}
+                </span>
+              )
+            ) : (
+              <span>
+                {kind === "initials" ? "Initial here" : "Sign here"}{" "}
+                <span className="sp-req" aria-hidden="true">*</span>
+              </span>
+            )}
+          </button>
+          {showMissing && (
+            <span id={errId} className="sp-inline-field-err" role="alert">
+              Add your {kindWord}
+            </span>
+          )}
+        </span>
+      );
+    }
+
+    // Inline interactive client field
+    const required = field.required !== false;
+    const validationErr = validateSignField(field, rawVal);
+    const showValidationErr = Boolean((touched || forceShowError) && validationErr);
+    const activeErr = saveError || (showValidationErr ? validationErr : null);
+    const isSaved = saveState === "saved" && !activeErr && rawVal.trim() !== "";
+    const ariaLabel = field.label + (required ? " (required)" : " (optional)");
+
+    function handleInlineBlur(val: string) {
+      setTouched(true);
+      onCommitValue(field, val);
+    }
+
+    if (field.type === "checkbox") {
+      const checked = rawVal === "true" || rawVal === "yes" || rawVal === "1";
+      return (
+        <span className={"sp-inline-wrap" + (activeErr ? " is-error" : "")} id={domId}>
+          <label className={"sp-inline-check" + (checked ? " is-checked" : "")}>
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={disabled}
+              aria-label={ariaLabel}
+              aria-invalid={activeErr ? "true" : undefined}
+              aria-describedby={activeErr ? errId : undefined}
+              onChange={(e) => {
+                const next = e.target.checked ? "true" : "";
+                setTouched(true);
+                onChangeValue(field.id, next);
+                onCommitValue(field, next);
+              }}
+            />
+            <span>
+              {field.label}
+              {required && <span className="sp-req" aria-hidden="true"> *</span>}
+            </span>
+          </label>
+          {activeErr && (
+            <span id={errId} className="sp-inline-field-err" role="alert">
+              {activeErr}
+            </span>
+          )}
+        </span>
+      );
+    }
+
+    if (field.type === "radio") {
+      const options = field.options && field.options.length > 0 ? field.options : ["Yes", "No"];
+      return (
+        <span className={"sp-inline-wrap sp-inline-radios-wrap" + (activeErr ? " is-error" : "")} id={domId}>
+          <span
+            className="sp-inline-radios"
+            role="radiogroup"
+            aria-label={ariaLabel}
+            aria-invalid={activeErr ? "true" : undefined}
+            aria-describedby={activeErr ? errId : undefined}
+          >
+            {options.map((opt) => (
+              <label key={opt} className={"sp-inline-radio" + (rawVal === opt ? " is-checked" : "")}>
+                <input
+                  type="radio"
+                  name={"sign-radio-" + domId}
+                  value={opt}
+                  checked={rawVal === opt}
+                  disabled={disabled}
+                  onChange={() => {
+                    setTouched(true);
+                    onChangeValue(field.id, opt);
+                    onCommitValue(field, opt);
+                  }}
+                />
+                <span>{opt}</span>
+              </label>
+            ))}
+          </span>
+          {activeErr && (
+            <span id={errId} className="sp-inline-field-err" role="alert">
+              {activeErr}
+            </span>
+          )}
+        </span>
+      );
+    }
+
+    if (field.type === "phone") {
+      return (
+        <span className={"sp-inline-wrap" + (activeErr ? " is-error" : "")} id={domId}>
+          <span className={"sp-inline-phone" + (isSaved ? " is-saved" : "")}>
+            <input
+              type="text"
+              className="sp-inline-input sp-inline-phone-cc"
+              aria-label={field.label + " country code"}
+              value={phoneParts.cc}
+              disabled={disabled}
+              onChange={(e) => {
+                const cc = e.target.value;
+                setPhoneParts((prev) => ({ ...prev, cc }));
+                const combined = phoneParts.local.trim() ? normalizePhone(cc, phoneParts.local) : "";
+                onChangeValue(field.id, combined);
+              }}
+              onBlur={() => {
+                const combined = phoneParts.local.trim()
+                  ? normalizePhone(phoneParts.cc, phoneParts.local)
+                  : "";
+                handleInlineBlur(combined);
+              }}
+            />
+            <input
+              id={domId + "-local"}
+              type="tel"
+              autoComplete="tel-national"
+              className="sp-inline-input sp-inline-phone-local"
+              aria-label={ariaLabel}
+              placeholder={field.label + (required ? " *" : "")}
+              value={phoneParts.local}
+              disabled={disabled}
+              aria-invalid={activeErr ? "true" : undefined}
+              aria-describedby={activeErr ? errId : undefined}
+              onChange={(e) => {
+                const local = e.target.value;
+                setPhoneParts((prev) => ({ ...prev, local }));
+                const combined = local.trim() ? normalizePhone(phoneParts.cc, local) : "";
+                onChangeValue(field.id, combined);
+              }}
+              onBlur={() => {
+                const combined = phoneParts.local.trim()
+                  ? normalizePhone(phoneParts.cc, phoneParts.local)
+                  : "";
+                handleInlineBlur(combined);
+              }}
+            />
+          </span>
+          {activeErr && (
+            <span id={errId} className="sp-inline-field-err" role="alert">
+              {activeErr}
+            </span>
+          )}
+        </span>
+      );
+    }
+
+    if (field.type === "dropdown") {
+      return (
+        <span className={"sp-inline-wrap" + (activeErr ? " is-error" : "")} id={domId}>
+          <select
+            id={domId + "-input"}
+            className={"sp-inline-input" + (isSaved ? " is-saved" : "")}
+            aria-label={ariaLabel}
+            value={rawVal}
+            disabled={disabled}
+            aria-invalid={activeErr ? "true" : undefined}
+            aria-describedby={activeErr ? errId : undefined}
+            onChange={(e) => {
+              const next = e.target.value;
+              setTouched(true);
+              onChangeValue(field.id, next);
+              onCommitValue(field, next);
+            }}
+          >
+            <option value="">{field.label}{required ? " *" : ""}</option>
+            {(field.options || []).map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+          {activeErr && (
+            <span id={errId} className="sp-inline-field-err" role="alert">
+              {activeErr}
+            </span>
+          )}
+        </span>
+      );
+    }
+
+    return (
+      <span className={"sp-inline-wrap" + (activeErr ? " is-error" : "")} id={domId}>
+        <input
+          id={domId + "-input"}
+          className={
+            "sp-inline-input" +
+            (isSaved ? " is-saved" : "") +
+            (field.type === "date" ? " sp-inline-date" : "")
+          }
+          type={
+            field.type === "email"
+              ? "email"
+              : field.type === "date"
+                ? "date"
+                : "text"
+          }
+          inputMode={field.type === "number" ? "decimal" : undefined}
+          autoComplete={
+            field.type === "fullname"
+              ? "name"
+              : field.type === "email"
+                ? "email"
+                : field.type === "location"
+                  ? "street-address"
+                  : undefined
+          }
+          aria-label={ariaLabel}
+          placeholder={field.label + (required ? " *" : "")}
+          title={fieldHint(field) || field.label}
+          value={rawVal}
+          disabled={disabled}
+          maxLength={field.maxLength && field.maxLength > 0 ? field.maxLength : undefined}
+          aria-invalid={activeErr ? "true" : undefined}
+          aria-describedby={activeErr ? errId : undefined}
+          onChange={(e) => onChangeValue(field.id, e.target.value)}
+          onBlur={(e) => handleInlineBlur(e.target.value)}
+        />
+        {activeErr && (
+          <span id={errId} className="sp-inline-field-err" role="alert">
+            {activeErr}
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  // =========================================================================
+  // BLOCK MODE (standalone / adjacent tokens or unplaced fields section)
+  // =========================================================================
 
   // Company / locked read-only field
   if (isCompany) {
@@ -257,7 +553,7 @@ export function SignFieldControl({
             <label key={opt} className={"sp-radio-row" + (rawVal === opt ? " is-checked" : "")}>
               <input
                 type="radio"
-                name={"sign-radio-" + field.id}
+                name={"sign-radio-" + domId}
                 value={opt}
                 checked={rawVal === opt}
                 disabled={disabled}
