@@ -224,7 +224,7 @@ func snapshotFromTemplates(tmpls []store.Template, prefilled map[string]store.Fi
 		Documents:            docs,
 		PrefilledFields:      pf,
 		SentAt:               now,
-		RendererVersion:      pdf.CellBlocksRendererVersion,
+		RendererVersion:      pdf.CurrentRendererVersion,
 		SeparateDocumentPDFs: len(tmpls) >= 2,
 	}
 }
@@ -307,6 +307,7 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 		Values:       snap.PrefilledFields,
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+		CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
 	})
 	if err != nil {
 		return store.Package{}, err
@@ -344,6 +345,7 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
 				Values:               snap.PrefilledFields,
 				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+				CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
 			})
 			if err != nil {
 				return store.Package{}, err
@@ -1403,6 +1405,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 				CompanySign:          docComp,
 				SigningDate:          now,
 				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+				CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
 				IncludeRecord: &pdf.LastPageInput{
 					BusinessName:   biz.Name,
 					AgreementName:  d.Name,
@@ -1447,6 +1450,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		SigningDate:  now,
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+		CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
 		IncludeRecord: &pdf.LastPageInput{
 			BusinessName: biz.Name,
 			PackageName:  p.Name,
