@@ -6,7 +6,6 @@ import (
 	"image"
 	"image/color"
 	"image/png"
-	"strings"
 	"sync"
 	"testing"
 )
@@ -199,10 +198,14 @@ func TestSpecimenCopiedInitialsAreFlaggedAndLegacySaveUnchanged(t *testing.T) {
 func TestSpecimenPartKeepsPermissionAnd2FARules(t *testing.T) {
 	h := newHarness(t)
 	bizID, _ := h.readyAdmin()
-	// Specimen not enabled yet.
+	// Specimen not enabled yet. Saving is allowed; the saved Specimen is just
+	// not used on documents until an Admin enables it.
 	st, body, _ := h.do("POST", "/api/v1/businesses/"+bizID+"/specimen", map[string]any{"method": "draw", "part": "signature", "signaturePng": markPNG(t, 120, 40, 3)})
-	if st != 400 || !strings.Contains(body["error"].(string), "not enabled") {
-		t.Fatalf("disabled specimen should be refused, got %d %v", st, body)
+	if st != 200 {
+		t.Fatalf("save before the Specimen is enabled should work, got %d %v", st, body)
+	}
+	if cur := currentSpecimen(t, h, bizID); cur["specimenEnabled"] != false {
+		t.Fatalf("saving must not enable the Specimen: %v", cur)
 	}
 	// Signed out.
 	anon := newHarness(t)

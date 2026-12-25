@@ -416,13 +416,12 @@ func (s *Service) DisableSpecimen(ctx context.Context, actor, target store.Membe
 	return s.RefreshTitleAlerts(ctx, target.BusinessID)
 }
 
+// CaptureSpecimen saves a new version of the member's own Specimen. A member
+// of any role may save before an Admin enables their Specimen, and without
+// 2FA, because saving only stores the images. Whether the Specimen is used on documents is decided by
+// m.SpecimenEnabled where documents are signed, never by a saved Specimen
+// existing.
 func (s *Service) CaptureSpecimen(ctx context.Context, u store.User, m store.Member, method, signatureKey, initialsKey string) (store.Specimen, error) {
-	if !m.SpecimenEnabled {
-		return store.Specimen{}, fmt.Errorf("your Specimen is not enabled")
-	}
-	if !u.TOTPEnabled {
-		return store.Specimen{}, err2FA{msg: "enable 2FA to update your Specimen"}
-	}
 	if method == "typed" || method == "font" {
 		return store.Specimen{}, fmt.Errorf("a business Specimen must be drawn or uploaded")
 	}
@@ -439,7 +438,7 @@ func (s *Service) CaptureSpecimen(ctx context.Context, u store.User, m store.Mem
 			c := cur
 			prev = &c
 		} else {
-			cur = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: true}
+			cur = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: m.SpecimenEnabled}
 		}
 		next := cur.ActiveVersion + 1
 		if cur.ActiveVersion == 0 {
@@ -448,7 +447,7 @@ func (s *Service) CaptureSpecimen(ctx context.Context, u store.User, m store.Mem
 		}
 		now := time.Now().UTC()
 		spec := cur
-		spec.Enabled = true
+		spec.Enabled = m.SpecimenEnabled
 		spec.ActiveVersion = next
 		spec.SignatureKey = signatureKey
 		spec.InitialsKey = initialsKey
@@ -494,13 +493,8 @@ var ErrSpecimenConflict = fmt.Errorf("your Specimen was changed by another save 
 // stored now. The read, merge and write are retried when another save lands in
 // between, so two tabs saving different parts never overwrite each other.
 // Stored versions are only ever appended, never changed.
+// Like CaptureSpecimen, a part can be saved before the Specimen is enabled.
 func (s *Service) CaptureSpecimenPart(ctx context.Context, u store.User, m store.Member, method, part, key string) (store.Specimen, error) {
-	if !m.SpecimenEnabled {
-		return store.Specimen{}, fmt.Errorf("your Specimen is not enabled")
-	}
-	if !u.TOTPEnabled {
-		return store.Specimen{}, err2FA{msg: "enable 2FA to update your Specimen"}
-	}
 	if method == "typed" || method == "font" {
 		return store.Specimen{}, fmt.Errorf("a business Specimen must be drawn or uploaded")
 	}
@@ -520,7 +514,7 @@ func (s *Service) CaptureSpecimenPart(ctx context.Context, u store.User, m store
 			c := cur
 			prev = &c
 		} else {
-			cur = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: true}
+			cur = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: m.SpecimenEnabled}
 		}
 		next := cur.ActiveVersion + 1
 		if cur.ActiveVersion == 0 {
@@ -529,7 +523,7 @@ func (s *Service) CaptureSpecimenPart(ctx context.Context, u store.User, m store
 		}
 		now := time.Now().UTC()
 		out := cur
-		out.Enabled = true
+		out.Enabled = m.SpecimenEnabled
 		out.ActiveVersion = next
 		out.UpdatedAt = now
 		action := "capture"
@@ -567,9 +561,6 @@ func (s *Service) CaptureSpecimenPart(ctx context.Context, u store.User, m store
 }
 
 func (s *Service) SwapSpecimen(ctx context.Context, u store.User, m store.Member, version int) (store.Specimen, error) {
-	if !m.SpecimenEnabled || !u.TOTPEnabled {
-		return store.Specimen{}, err2FA{msg: "Specimen swap requires an enabled Specimen and 2FA"}
-	}
 	vers, err := s.Store.ListSpecimenVersions(ctx, m.BusinessID, m.UserID)
 	if err != nil {
 		return store.Specimen{}, err

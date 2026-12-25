@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { processUploadedImageToTransparentPng } from "../signing/markRender";
 
@@ -6,6 +7,9 @@ type Part = "signature" | "initials";
 
 type SpecimenNow = {
   specimenEnabled: boolean;
+  role?: string;
+  userId?: string;
+  totpEnabled?: boolean;
   activeVersion: number;
   signaturePng: string;
   initialsPng: string;
@@ -86,6 +90,7 @@ function SpecimenBlock({
   savedPng,
   savedNote,
   needsAttention,
+  specimenEnabled,
   onSaved,
 }: {
   businessId: string;
@@ -93,6 +98,7 @@ function SpecimenBlock({
   savedPng: string;
   savedNote?: string;
   needsAttention: boolean;
+  specimenEnabled: boolean;
   onSaved: () => Promise<void>;
 }) {
   const label = part;
@@ -292,7 +298,14 @@ function SpecimenBlock({
       strokesRef.current = [];
       setStrokeCount(0);
       setUploadPng("");
-      setNotice(title + " saved. Your " + other + " not changed.");
+      setNotice(
+        specimenEnabled
+          ? title + " saved. Your " + other + " not changed."
+          : title +
+              " saved. Your " +
+              other +
+              " not changed. It will not be used on documents until your Specimen is enabled.",
+      );
       await onSaved();
       window.requestAnimationFrame(() => redraw());
     } catch (err) {
@@ -325,23 +338,42 @@ function SpecimenBlock({
           : "Your short initials, usually the first letters of your names. They go in initials boxes and on every page when a document asks for initials."}
       </p>
 
-      <div className="sp-saved">
-        <span className="sp-saved-label">Saved now</span>
-        {savedPng ? (
-          <img className="sp-saved-img" src={savedPng} alt={"Saved company " + label} />
-        ) : (
-          <span className="sp-saved-empty">Nothing saved yet</span>
+      <div className="sp-current-slot">
+        {savedPng && (
+          <div className="sp-current">
+            <span className="sp-current-label">
+              <svg className="sp-lock" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
+                <path
+                  fill="currentColor"
+                  d="M8 1.5A3.25 3.25 0 0 0 4.75 4.75V6.5H4a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 4 14.5h8a1.5 1.5 0 0 0 1.5-1.5V8A1.5 1.5 0 0 0 12 6.5h-.75V4.75A3.25 3.25 0 0 0 8 1.5Zm1.75 5H6.25V4.75a1.75 1.75 0 1 1 3.5 0V6.5Z"
+                />
+              </svg>
+              <span aria-hidden="true">Current</span>
+              <span className="sr-only">Current {label}, saved and locked. It cannot be edited here.</span>
+            </span>
+            <span className="sp-current-pic">
+              <img className="sp-current-img" src={savedPng} alt={"Current " + label} draggable={false} />
+            </span>
+          </div>
+        )}
+        {savedNote && (
+          <p className="sp-attention-note" role="note">
+            {savedNote}
+          </p>
         )}
       </div>
-      {savedNote && (
-        <p className="sp-attention-note" role="note">
-          {savedNote}
-        </p>
-      )}
 
       <p id={helpId} className="sp-help">
-        {savedPng && !needsAttention ? "To replace it, draw" : "Draw"} your {label} on the white pad with a finger,
-        pen or mouse, or upload an image. Then press Save {label}.
+        {savedPng ? (
+          <>
+            <strong className="sp-help-lead">Draw a new {label} to replace the current one.</strong> Use the white pad
+            below with a finger, pen or mouse, or upload an image. Then press Save {label}.
+          </>
+        ) : (
+          <>
+            Draw your {label} on the white pad with a finger, pen or mouse, or upload an image. Then press Save {label}.
+          </>
+        )}
       </p>
 
       <div className={"sp-pad-wrap sp-pad-" + part}>
@@ -408,6 +440,7 @@ function SpecimenBlock({
         </button>
       </div>
 
+      <div className="sp-msgs">
       <div aria-live="polite">
         {notice && (
           <div className="sa-notice sa-notice-ok sp-msg" role="status">
@@ -420,7 +453,107 @@ function SpecimenBlock({
           <span>{error}</span>
         </div>
       )}
+      </div>
     </section>
+  );
+}
+
+/**
+ * Notice shown while the member's own Specimen is not enabled. Anyone can save
+ * their signature and initials now; they are only used on documents once the
+ * Specimen is enabled.
+ */
+function NotEnabledNotice({
+  now,
+  businessId,
+  onEnabled,
+}: {
+  now: SpecimenNow;
+  businessId: string;
+  onEnabled: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const isAdmin = now.role === "Admin";
+  const has2FA = now.totpEnabled !== false;
+  const savedSomething = Boolean(now.signaturePng || now.initialsPng);
+
+  async function enableMine() {
+    if (busy || !now.userId) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/v1/businesses/${businessId}/members/${now.userId}/specimen/enable`, {
+        method: "POST",
+        body: "{}",
+      });
+      await onEnabled();
+      setDone(
+        savedSomething
+          ? "Your Specimen is enabled. Your saved signature and initials can now be used when the company signs."
+          : "Your Specimen is enabled. Save your signature and initials below so they can be used when the company signs.",
+      );
+    } catch (e) {
+      setError((e as Error).message || "Could not enable your Specimen. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (done && now.specimenEnabled) {
+    return (
+      <div className="sa-notice sa-notice-ok sp-enabled-notice" role="status">
+        <span>{done}</span>
+      </div>
+    );
+  }
+  if (now.specimenEnabled) return null;
+
+  return (
+    <div className="sa-notice sa-notice-warn sp-off-notice" role="status">
+      <div className="sp-off-body">
+        <strong className="sp-off-title">Your Specimen is not enabled for this business yet.</strong>
+        {isAdmin ? (
+          <>
+            <p>
+              You can save your signature and initials now. They will not be used on any document until your Specimen
+              is enabled. As an Admin, you can enable it yourself.
+            </p>
+            {!has2FA && (
+              <p>
+                First, turn on 2FA for your account. That is the step before enabling your Specimen.{" "}
+                <Link to="/app/security">Open Security</Link> or read{" "}
+                <a href="/help/enable-2fa">how to enable 2FA</a>.
+              </p>
+            )}
+            <div className="sp-off-actions">
+              <button
+                className="sa-btn sa-btn-primary"
+                type="button"
+                onClick={enableMine}
+                disabled={busy || !has2FA || !now.userId}
+                aria-busy={busy}
+              >
+                {busy ? "Enabling…" : "Enable my Specimen"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>
+              You can save your signature and initials now. They will not be used on any document until an Admin
+              enables your Specimen on the Team tab.
+            </p>
+          </>
+        )}
+        {error && (
+          <div className="sa-notice sa-notice-error sp-msg" role="alert">
+            <span>{error}</span>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -432,6 +565,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
   const [swapping, setSwapping] = useState<number | null>(null);
   const [swapNotice, setSwapNotice] = useState("");
   const [swapError, setSwapError] = useState("");
+  const [justEnabled, setJustEnabled] = useState(false);
 
   const reload = useCallback(async () => {
     const [cur, hist] = await Promise.all([
@@ -501,13 +635,15 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
         </div>
       ) : (
         <>
-          {now && !now.specimenEnabled && (
-            <div className="sa-notice sa-notice-warn" role="status">
-              <span>
-                Your Specimen is not enabled for this business yet. An Admin can enable it on the Team tab. Until then,
-                saving will not work.
-              </span>
-            </div>
+          {now && (!now.specimenEnabled || justEnabled) && (
+            <NotEnabledNotice
+              now={now}
+              businessId={businessId}
+              onEnabled={async () => {
+                await reload();
+                setJustEnabled(true);
+              }}
+            />
           )}
           <ol className="sp-steps" aria-label="Steps">
             <li className={sigSaved ? "sp-step-done" : ""}>
@@ -530,6 +666,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
               part="signature"
               savedPng={now?.signaturePng || ""}
               needsAttention={false}
+              specimenEnabled={Boolean(now?.specimenEnabled)}
               onSaved={reload}
             />
             <SpecimenBlock
@@ -537,6 +674,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
               part="initials"
               savedPng={now?.initialsPng || ""}
               needsAttention={copied}
+              specimenEnabled={Boolean(now?.specimenEnabled)}
               savedNote={
                 copied
                   ? "The initials saved here are a copy of your signature, from when this page saved one drawing as both. Please draw or upload your real initials and press Save initials. Your signature stays as it is."

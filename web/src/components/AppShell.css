@@ -1358,9 +1358,9 @@ dialog.sa-key-dialog::backdrop {
 }
 .sp-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
 }
 .sp-block {
   border: 1px solid var(--signing-border, #e2e8f0);
@@ -1368,6 +1368,11 @@ dialog.sa-key-dialog::backdrop {
   padding: 16px;
   background: rgba(11, 21, 35, 0.45);
   min-width: 0;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 7;
+  row-gap: 0;
+  align-content: start;
 }
 .sp-block-attention {
   border-color: #d97706;
@@ -1410,29 +1415,56 @@ dialog.sa-key-dialog::backdrop {
 .sp-chip-inline {
   margin-left: 6px;
 }
-.sp-saved {
+/* The slot is always present so both pads start at the same height. */
+.sp-current-slot {
+  min-width: 0;
+}
+/* Current saved picture: read-only, slightly gray, locked. Not a place to draw. */
+.sp-current {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 64px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  color: #112034;
+  margin-top: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #aeb7c3;
+  border: 1px solid #8b96a5;
+  color: #1f2a3a;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.sp-saved-label {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #64748b;
+.sp-current-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #334155;
 }
-.sp-saved-img {
-  max-height: 56px;
-  max-width: calc(100% - 90px);
+.sp-lock {
+  flex: none;
+  color: #475569;
+}
+.sp-current-pic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #bcc4cf;
+}
+.sp-current-img {
+  display: block;
+  max-height: 44px;
+  max-width: 100%;
   object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 .sp-saved-empty {
   color: #475569;
@@ -1450,6 +1482,7 @@ dialog.sa-key-dialog::backdrop {
 }
 .sp-help {
   margin: 12px 0 8px;
+  align-self: end;
   font-size: 14px;
   color: var(--signing-text-secondary);
   line-height: 1.5;
@@ -1515,13 +1548,50 @@ dialog.sa-key-dialog::backdrop {
 .sp-pad-wrap:has(.sp-upload-preview)::after {
   display: none;
 }
+.sp-help-lead {
+  color: var(--signing-text-primary);
+  font-weight: 600;
+}
 .sp-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-top: 12px;
+  align-items: flex-start;
+}
+.sp-actions .sa-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.sp-msgs {
+  min-width: 0;
+}
+.sp-off-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.sp-off-body p {
+  margin: 0;
+  line-height: 1.5;
+}
+.sp-off-body a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.sp-off-title {
+  display: block;
+}
+.sp-off-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 4px;
 }
-.sp-actions .sa-btn {
+.sp-off-actions .sa-btn {
   min-height: 44px;
 }
 .sp-file {
@@ -1548,9 +1618,16 @@ dialog.sa-key-dialog::backdrop {
   font-size: 12px;
   color: #92400e;
 }
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .sp-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .sp-block {
+    display: block;
+    grid-row: auto;
+  }
+  .sp-actions {
+    flex-wrap: wrap;
   }
 }
 @media (max-width: 480px) {
@@ -1558,7 +1635,13 @@ dialog.sa-key-dialog::backdrop {
     padding: 12px;
   }
   .sp-actions .sa-btn {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
+  }
+  .sp-off-actions .sa-btn {
+    width: 100%;
+  }
+  .sp-current {
+    flex-wrap: wrap;
   }
 }
 

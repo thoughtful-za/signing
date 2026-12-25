@@ -1302,12 +1302,17 @@ func (s *Server) specimenImages(r *http.Request, sigKey, iniKey string) (sig, in
 // picture as the signature, which happened when the earlier page saved one
 // drawing as both.
 func (s *Server) handleGetSpecimen(w http.ResponseWriter, r *http.Request) {
-	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	u, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
 	if !ok {
 		return
 	}
+	// role, userId and totpEnabled let the Specimen page show the right notice
+	// when the Specimen is not enabled, and let an Admin enable their own.
 	out := map[string]any{
 		"specimenEnabled":             m.SpecimenEnabled,
+		"role":                        m.Role,
+		"userId":                      m.UserID,
+		"totpEnabled":                 u.TOTPEnabled,
 		"activeVersion":               0,
 		"signaturePng":                "",
 		"initialsPng":                 "",
