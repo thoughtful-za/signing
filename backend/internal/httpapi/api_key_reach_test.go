@@ -3,9 +3,11 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -198,11 +200,19 @@ func TestAPIKeyBlockedOnEveryOtherBusinessRoute(t *testing.T) {
 		{"GET", "/packages/x/audit"}, {"POST", "/packages/x/delete"}, {"POST", "/packages/x/restore"},
 		{"GET", "/trash"},
 		{"GET", "/apikeys"}, {"POST", "/apikeys"}, {"POST", "/apikeys/x/revoke"},
+		{"POST", "/apikeys/x/reactivate"}, {"DELETE", "/apikeys/x"},
 		{"GET", "/webhooks"}, {"POST", "/webhooks"},
 	}
 	for _, rt := range routes {
 		st, body := h.doKey(rt.method, "/api/v1/businesses/"+b+rt.path, e.adminKey, map[string]any{})
-		if st != 403 || body["error"] != "this API key is scoped to another business" {
+		// API key management is browser-only since the API key list release,
+		// so a key is refused there with session_required before the business check.
+		keyMgmt := strings.Contains(rt.path, "/apikeys")
+		if keyMgmt {
+			if st != 403 || body["code"] != "session_required" {
+				t.Errorf("%s %s: want 403 session_required, got %d %v", rt.method, rt.path, st, body)
+			}
+		} else if st != 403 || body["error"] != "this API key is scoped to another business" {
 			t.Errorf("%s %s: want 403 scoped to another business, got %d %v", rt.method, rt.path, st, body)
 		}
 	}
@@ -242,7 +252,10 @@ func TestAPIKeyDocumentedBusinessCallsStillWork(t *testing.T) {
 	call("GET", "/alerts", nil, 200)
 	call("GET", "/title-matcher", nil, 200)
 	call("GET", "/webhooks", nil, 200)
-	call("GET", "/apikeys", nil, 200)
+	// API key management is browser-only, so even an Admin key is refused.
+	if st, b := h.doKey("GET", "/api/v1/businesses/"+a+"/apikeys", key, nil); st != 403 || b["code"] != "session_required" {
+		t.Fatalf("key listing keys: want 403 session_required, got %d %v", st, b)
+	}
 	// Clerk key keeps its own role inside its business.
 	if st, b := h.doKey("PATCH", "/api/v1/businesses/"+a, e.clerkKey, map[string]any{"name": "Clerk Renamed"}); st != 400 {
 		t.Fatalf("clerk key should not change settings: %d %v", st, b)
@@ -332,4 +345,72 @@ func TestReportClerkKeyChangesOwnTitleAndKeyCountersignPath(t *testing.T) {
 	st, b = h.doKey("POST", "/api/v1/businesses/"+e.bizA+"/apikeys", e.adminKey, map[string]any{"name": "made by key", "role": "Admin", "scopes": []string{"read"}})
 	t.Logf("REPORT admin key creating another key: %d", st)
 	_, _ = json.Marshal, crypto.SHA256Hex
+}
+
+// The API key list release added turn-on-again and delete. A key for business A
+// must not change keys of business B, or manage keys of its own business.
+func TestAPIKeyCannotManageKeysOfAnyBusiness(t *testing.T) {
+	e := setupKeyReach(t)
+	h := e.h
+	ctx := context.Background()
+	mk := func(biz, name string) string {
+		st, body, _ := h.do("POST", "/api/v1/businesses/"+biz+"/apikeys", map[string]any{"name": name, "role": "Clerk", "title": "Administrator"})
+		if st != 200 {
+			t.Fatalf("create key in %s: %d %v", biz, st, body)
+		}
+		return body["key"].(map[string]any)["id"].(string)
+	}
+	targetB := mk(e.bizB, "B target")
+	targetA := mk(e.bizA, "A target")
+	if st, body, _ := h.do("POST", "/api/v1/businesses/"+e.bizB+"/apikeys/"+targetB+"/revoke", map[string]any{}); st != 200 {
+		t.Fatalf("deactivate B target %d %v", st, body)
+	}
+	state := func(biz, id string) string {
+		list, _ := h.store.ListAPIKeys(ctx, biz)
+		for _, k := range list {
+			if k.ID == id {
+				return fmt.Sprintf("revoked=%v deleted=%v", k.Revoked, k.Deleted)
+			}
+		}
+		return "missing"
+	}
+	beforeB, beforeA := state(e.bizB, targetB), state(e.bizA, targetA)
+	for _, key := range []string{e.adminKey, e.clerkKey} {
+		for _, c := range []struct{ method, biz, kid, action string }{
+			{"GET", e.bizB, "", ""}, {"POST", e.bizB, "", ""},
+			{"POST", e.bizB, targetB, "/revoke"}, {"POST", e.bizB, targetB, "/reactivate"}, {"DELETE", e.bizB, targetB, ""},
+			{"GET", e.bizA, "", ""}, {"POST", e.bizA, "", ""},
+			{"POST", e.bizA, targetA, "/revoke"}, {"POST", e.bizA, targetA, "/reactivate"}, {"DELETE", e.bizA, targetA, ""},
+		} {
+			path := "/api/v1/businesses/" + c.biz + "/apikeys"
+			if c.kid != "" {
+				path += "/" + c.kid
+			}
+			st, body := h.doKey(c.method, path+c.action, key, map[string]any{"name": "by key", "role": "Admin"})
+			if st != 403 || body["code"] != "session_required" {
+				t.Errorf("%s %s with key: want 403 session_required, got %d %v", c.method, path+c.action, st, body)
+			}
+		}
+	}
+	if got := state(e.bizB, targetB); got != beforeB {
+		t.Errorf("B key changed: %s -> %s", beforeB, got)
+	}
+	if got := state(e.bizA, targetA); got != beforeA {
+		t.Errorf("A key changed: %s -> %s", beforeA, got)
+	}
+	for _, biz := range []string{e.bizA, e.bizB} {
+		list, _ := h.store.ListAPIKeys(ctx, biz)
+		for _, k := range list {
+			if k.Name == "by key" {
+				t.Errorf("a key created another key in %s", biz)
+			}
+		}
+	}
+	// The browser Admin can still turn the B key back on and delete it.
+	if st, body, _ := h.do("POST", "/api/v1/businesses/"+e.bizB+"/apikeys/"+targetB+"/reactivate", map[string]any{}); st != 200 {
+		t.Errorf("browser reactivate %d %v", st, body)
+	}
+	if st, body, _ := h.do("DELETE", "/api/v1/businesses/"+e.bizB+"/apikeys/"+targetB, nil); st != 200 {
+		t.Errorf("browser delete %d %v", st, body)
+	}
 }
