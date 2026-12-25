@@ -205,6 +205,9 @@ export function AppShell({
                         <p className="sa-dropdown-name">{user.fullName || "Account"}</p>
                         <p className="sa-dropdown-email">{user.email}</p>
                       </div>
+                      <Link role="menuitem" className="sa-dropdown-item" to="/app/profile">
+                        <span>Profile</span>
+                      </Link>
                       <Link role="menuitem" className="sa-dropdown-item" to="/app/security">
                         <span>Security &amp; 2FA</span>
                         <span>{user.totpEnabled ? "On" : "Off"}</span>
@@ -257,6 +260,12 @@ export function AppShell({
                 to="/app"
               >
                 Dashboard
+              </Link>
+              <Link
+                className={`sa-nav-link ${location.pathname === "/app/profile" ? "is-active" : ""}`}
+                to="/app/profile"
+              >
+                Profile
               </Link>
               <Link
                 className={`sa-nav-link ${location.pathname === "/app/security" ? "is-active" : ""}`}

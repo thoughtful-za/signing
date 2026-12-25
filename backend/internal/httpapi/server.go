@@ -941,16 +941,49 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		FullName string `json:"fullName"`
 	}
-	_ = readJSON(r, &in)
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
 	name, err := validate.FullName(in.FullName)
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	u.FullName = name
-	u.UpdatedAt = time.Now().UTC()
-	_ = s.Store.PutUser(r.Context(), u)
-	writeJSON(w, 200, map[string]any{"user": publicUser(u)})
+	// Reload so a change made elsewhere since this request started is kept.
+	fresh, err := s.Store.GetUser(r.Context(), u.ID)
+	if err != nil {
+		writeErr(w, 500, "could not save your name, try again")
+		return
+	}
+	now := time.Now().UTC()
+	fresh.FullName = name
+	fresh.UpdatedAt = now
+	if err := s.Store.PutUser(r.Context(), fresh); err != nil {
+		writeErr(w, 500, "could not save your name, try again")
+		return
+	}
+	// Each business keeps its own copy of the member's name (Team tab, Specimen,
+	// and the name printed for a company signature made later). Bring every copy
+	// up to date, including paused or removed memberships. Saving the same name
+	// again repairs any copy that an earlier failed save missed.
+	members, err := s.Store.ListMemberships(r.Context(), fresh.ID)
+	if err != nil {
+		writeErr(w, 500, "your name was saved, but not yet in every business. Save again.")
+		return
+	}
+	for _, m := range members {
+		if m.Name == name {
+			continue
+		}
+		m.Name = name
+		m.UpdatedAt = now
+		if err := s.Store.PutMember(r.Context(), m); err != nil {
+			writeErr(w, 500, "your name was saved, but not yet in every business. Save again.")
+			return
+		}
+	}
+	writeJSON(w, 200, map[string]any{"user": publicUser(fresh)})
 }
 
 func (s *Server) handleListBusinesses(w http.ResponseWriter, r *http.Request) {

@@ -9,6 +9,7 @@ import { CreateBusinessPage } from "./pages/CreateBusinessPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { HomePage } from "./pages/HomePage";
 import { InviteAcceptPage } from "./pages/InviteAcceptPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { SecurityPage } from "./pages/SecurityPage";
 import { SignPage } from "./pages/SignPage";
 import { SessionsPage } from "./pages/SessionsPage";
@@ -234,6 +235,16 @@ export default function App() {
           }
         />
         <Route path="/app/b/:id" element={user ? <WorkspacePage /> : <Navigate to="/login" />} />
+        <Route
+          path="/app/profile"
+          element={
+            user ? (
+              <ProfilePage user={user} businesses={businesses} onUserUpdated={refreshUser} />
+            ) : (
+              <Navigate to="/login" />
+            )
+          }
+        />
         <Route
           path="/app/sessions"
           element={

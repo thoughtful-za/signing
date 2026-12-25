@@ -682,7 +682,7 @@ export function TrashPanel({ businessId }: { businessId: string }) {
   );
 }
 
-function EditTitleDialog({
+export function EditTitleDialog({
   businessId,
   member,
   suggestions,
