@@ -24,10 +24,10 @@ const STAGES: StageMeta[] = [
     num: "01",
     shortLabel: "Digitalise",
     kicker: "01 / 06 · Digitalise & Edit",
-    title: "Traditional paper wakes up into structured digital clauses",
-    desc: "Start zoomed in on a classic South African agreement. Signing.co.za maps static clauses into live editable fields, smart chips, and reusable blocks.",
+    title: "Start with the agreement you already have on paper",
+    desc: "The page opens zoomed in on an ordinary South African agreement. Signing.co.za turns the fixed clauses into fields you can edit, small labelled values such as names and dates, and blocks you can reuse in the next agreement.",
     dogName: "Helper",
-    dogNote: "Lifting clauses into editable fields",
+    dogNote: "Turning fixed clauses into fields you can edit",
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     targetProgress: 0.0,
   },
@@ -36,8 +36,8 @@ const STAGES: StageMeta[] = [
     num: "02",
     shortLabel: "Verify",
     kicker: "02 / 06 · Verify",
-    title: "Every field and clause checked before a link goes out",
-    desc: "Security validates required inputs, page initials, dates, signer details, and company signing authority with instant Seal Green ticks before dispatch.",
+    title: "Every field and clause is checked before a link goes out",
+    desc: "Before anything is sent, Security checks the required answers, the page initials, the dates, the signer's details and who may sign for the company. Each check that passes gets a Seal Green tick.",
     dogName: "Security",
     dogNote: "Required fields & signer details verified",
     dogImg: "/toolkit/brand/dogs/dog-watchdog-inspecting-512.png",
@@ -48,10 +48,10 @@ const STAGES: StageMeta[] = [
     num: "03",
     shortLabel: "Send",
     kicker: "03 / 06 · Send to Client",
-    title: "One compact short link. Zero login friction.",
-    desc: "Tracker delivers a crisp signing.co.za/s/... link over WhatsApp or email so clients fill and review live inputs from any phone or desktop.",
+    title: "Your client gets one short link and needs no account",
+    desc: "Tracker sends a short signing.co.za/s/... link by WhatsApp or email. Your client opens it on a phone or a computer, fills in their details and reads the agreement.",
     dogName: "Tracker",
-    dogNote: "Dispatched via short link & live sync",
+    dogNote: "Short link sent by WhatsApp or email",
     dogImg: "/toolkit/brand/dogs/dog-rescue-nudging-512.png",
     targetProgress: 0.44,
   },
@@ -61,9 +61,9 @@ const STAGES: StageMeta[] = [
     shortLabel: "Sign",
     kicker: "04 / 06 · Sign",
     title: "Initials on every page and a clean final signature",
-    desc: "Capture smooth handwritten or typed initials, a crisp signature stroke, and verified SAST timestamp + IP audit metadata in seconds.",
+    desc: "Your client draws or types their initials and signs. The audit record keeps the time in SAST and the IP address used to sign.",
     dogName: "Helper",
-    dogNote: "Signature stroke & SAST audit captured",
+    dogNote: "Signature, initials and SAST time recorded",
     dogImg: "/toolkit/brand/dogs/dog-concierge-celebrating-512.png",
     targetProgress: 0.64,
   },
@@ -72,8 +72,8 @@ const STAGES: StageMeta[] = [
     num: "05",
     shortLabel: "Seal",
     kicker: "05 / 06 · Seal",
-    title: "Cryptographic AATL seal & SHA-256 fingerprint",
-    desc: "Protector locks the completed agreement with an AATL-trusted certificate and SHA-256 hash, fully tamper-evident and SA ECT Act compliant.",
+    title: "An AATL seal and a SHA-256 fingerprint on the PDF",
+    desc: "Protector seals the completed agreement with a certificate trusted on the Adobe Approved Trust List (AATL) and a SHA-256 hash, a fingerprint of the file. Any later change shows up, and the seal is SA ECT Act compliant.",
     dogName: "Protector",
     dogNote: "AATL certificate & SHA-256 locked",
     dogImg: "/toolkit/brand/dogs/dog-guardian-verifying-512.png",
@@ -83,11 +83,11 @@ const STAGES: StageMeta[] = [
     id: 5,
     num: "06",
     shortLabel: "Sealed",
-    kicker: "06 / 06 · Complete Digital Trust",
-    title: "A luminous, tamper-evident stack ready for your business",
-    desc: "Zoom out to a complete archive of digitally signed, cryptographically sealed South African agreements, built for teams, APIs, and AI agents.",
+    kicker: "06 / 06 · Done",
+    title: "Your signed agreements, sealed and kept together",
+    desc: "The view zooms out to show the agreements your business has signed and sealed. Your team can work from them, and other systems can reach them through the API or as AI agents.",
     dogName: "Protector",
-    dogNote: "All packs sealed & audit-ready",
+    dogNote: "Every agreement sealed, audit record kept",
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
     targetProgress: 0.99,
   },
@@ -238,7 +238,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
           id="assembly"
           className="s3-track"
           ref={trackRef}
-          aria-label="How Signing.co.za transforms paper contracts into cryptographically sealed digital agreements"
+          aria-label="How a paper contract becomes a signed and sealed digital agreement on Signing.co.za"
         >
           <div className="s3-sticky" style={stageStyle}>
             {/* Rich multi-layer studio backdrop */}
@@ -346,7 +346,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                 </div>
 
                 {/* Clickable 6-step scrubber rail */}
-                <nav className="s3-rail" aria-label="Agreement transformation stages">
+                <nav className="s3-rail" aria-label="Steps from paper agreement to sealed PDF">
                   {STAGES.map((item) => {
                     const isActive = item.id === activeStage;
                     const isDone = item.id < activeStage;
@@ -407,7 +407,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                         </div>
                         <h2 className="s3-finale-title">Signed, Sealed &amp; Tamper-Evident</h2>
                         <p className="s3-finale-sub">
-                          Every page initialled, timestamped in SAST, and cryptographically anchored under the SA ECT Act.
+                          Every page is initialled and timestamped in SAST, and the seal ties the PDF to the SA ECT Act.
                         </p>
                       </div>
 
@@ -446,7 +446,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <span className="s3-doc-ref">REF · ZA-2026-0842</span>
                           <span className="s3-folio-badge s3-badge-seal">05 · Seal</span>
                         </div>
-                        <h3 className="s3-page-h3">Cryptographic AATL Seal</h3>
+                        <h3 className="s3-page-h3">AATL Seal</h3>
                         <div className="s3-seal-medallion">
                           <div className="s3-seal-ring">
                             <img
@@ -495,9 +495,9 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <span className="s3-doc-ref">EXECUTION PAGE · P.04</span>
                           <span className="s3-folio-badge s3-badge-navy">04 · Sign</span>
                         </div>
-                        <h3 className="s3-page-h3">Authorised Execution &amp; Initials</h3>
+                        <h3 className="s3-page-h3">Signature &amp; Initials</h3>
                         <p className="s3-clause-text">
-                          Signed electronically by the duly authorised representative with verified session metadata and page-by-page initials.
+                          The authorised person signs electronically and initials each page. The time, IP address and browser are recorded with the signature.
                         </p>
                         <div className="s3-sig-panel">
                           <div className="s3-sig-row">
@@ -529,7 +529,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                             width={48}
                             height={48}
                           />
-                          <span>Helper captured signature &amp; initials on all 4 pages</span>
+                          <span>Helper collected the signature and initials on all 4 pages</span>
                         </div>
                       </div>
                       <div className="s3-face s3-face-back">
@@ -545,7 +545,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <span className="s3-doc-ref">CLIENT DISPATCH · LIVE</span>
                           <span className="s3-folio-badge s3-badge-blue">03 · Send</span>
                         </div>
-                        <h3 className="s3-page-h3">Instant Short Link &amp; Live Inputs</h3>
+                        <h3 className="s3-page-h3">Short Link &amp; Client Fields</h3>
                         <div className="s3-link-pill">
                           <span className="s3-link-dot" aria-hidden="true" />
                           <code>https://signing.co.za/s/k8m2p</code>
@@ -573,7 +573,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                             width={48}
                             height={48}
                           />
-                          <span>Tracker synced client session · 0 logins required</span>
+                          <span>Tracker sent the short link · no login needed</span>
                         </div>
                       </div>
                       <div className="s3-face s3-face-back">
@@ -589,7 +589,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <span className="s3-doc-ref">SCHEMA CHECK · ZA</span>
                           <span className="s3-folio-badge s3-badge-seal">02 · Verify</span>
                         </div>
-                        <h3 className="s3-page-h3">Automated Field &amp; Clause Verification</h3>
+                        <h3 className="s3-page-h3">Field &amp; Clause Check</h3>
                         <div className="s3-verify-list">
                           <div className="s3-verify-item">
                             <span className="s3-v-tick">✓</span>
@@ -621,7 +621,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                             width={48}
                             height={48}
                           />
-                          <span>Security cleared all 14 fields with zero warnings</span>
+                          <span>Security checked all 14 fields and found no problems</span>
                         </div>
                       </div>
                       <div className="s3-face s3-face-back">
@@ -662,7 +662,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                             width={48}
                             height={48}
                           />
-                          <span>Helper turning static paper into live fields</span>
+                          <span>Helper turning the paper agreement into fields you can fill in</span>
                         </div>
                       </div>
                       <div className="s3-face s3-face-back">

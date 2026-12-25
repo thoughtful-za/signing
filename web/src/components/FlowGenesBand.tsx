@@ -30,9 +30,9 @@ const PHASES: PhaseMeta[] = [
   {
     key: "signing",
     label: "Signing",
-    subtitle: "Draft, structure, send & capture legally binding signatures",
+    subtitle: "Draft the agreement, send it, and collect legally binding signatures",
     dogName: "Helper",
-    dogRole: "Guides every clause & signature",
+    dogRole: "Helps with each clause and signature",
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     stepIds: [0, 1, 2, 3],
   },
@@ -41,16 +41,16 @@ const PHASES: PhaseMeta[] = [
     label: "Sealing",
     subtitle: "Encrypted and Locked PDF",
     dogName: "Protector",
-    dogRole: "Locks SHA-256 & ECT Act proof",
+    dogRole: "Seals the PDF with a SHA-256 hash",
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
     stepIds: [4],
   },
   {
     key: "paying",
     label: "Paying",
-    subtitle: "Automated invoicing, EFT/PayShap collection & reporting",
+    subtitle: "Invoices, EFT and PayShap payments, and reports",
     dogName: "Tracker",
-    dogRole: "Tracks invoices & reconciles cash",
+    dogRole: "Follows invoices and matches payments",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     stepIds: [5, 6, 7],
   },
@@ -67,7 +67,7 @@ const STEPS: FlowStep[] = [
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     headline: "Start from any commercial or staff agreement",
     detail:
-      "Import an existing contract or draft one cleanly inside Signing.co.za with South African legal clauses, party details, and commercial terms ready for structure.",
+      "Bring in a contract you already use, or write one in Signing.co.za. Add the South African legal clauses, the parties' details and the commercial terms.",
     artifact: "master-service-agreement.docx -> structured clauses",
   },
   {
@@ -78,9 +78,9 @@ const STEPS: FlowStep[] = [
     phaseLabel: "Signing",
     dogName: "Helper",
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
-    headline: "Turn static text into reusable fillable blocks",
+    headline: "Turn the fixed text into fields you can reuse",
     detail:
-      "AI genes map repeating fields (names, dates, amounts and page initials) into validated templates your team or API can trigger in milliseconds.",
+      "The parts that change from client to client, such as names, dates, amounts and page initials, become fields in a template. Your team, or another system through the API, can use that template again for the next client.",
     artifact: "tpl_za_msa_v4 · 14 validated field slots",
   },
   {
@@ -93,7 +93,7 @@ const STEPS: FlowStep[] = [
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     headline: "Lock approved terms and pre-fill known values",
     detail:
-      "Verify required fields, lock commercial schedules, and apply company-side auto-sign where authorised before generating the client's short signing link.",
+      "Check the required fields and lock the commercial schedules. Where it is authorised, the company side is signed automatically. Then the client's short signing link is created.",
     artifact: "signing.co.za/s/k8m2p · terms locked",
   },
   {
@@ -104,9 +104,9 @@ const STEPS: FlowStep[] = [
     phaseLabel: "Signing",
     dogName: "Helper",
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
-    headline: "Frictionless mobile or desktop signing",
+    headline: "Your client signs on a phone or a computer",
     detail:
-      "Your client opens the link on any device, reviews highlighted clauses, initials each page, and signs with full SAST timestamp and session verification.",
+      "Your client opens the link on any device and reads the highlighted clauses. They initial each page and sign. The time in SAST and the session details are recorded.",
     artifact: "Signed · 2026-12-22 14:18 SAST · IP verified",
   },
   {
@@ -117,9 +117,9 @@ const STEPS: FlowStep[] = [
     phaseLabel: "Sealing",
     dogName: "Protector",
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
-    headline: "Cryptographic AATL seal & audit certificate",
+    headline: "AATL seal and audit certificate",
     detail:
-      "Protector embeds an AATL-trusted digital certificate and SHA-256 hash into the PDF. Any single-byte edit immediately breaks verification.",
+      "Protector puts a digital certificate trusted on the Adobe Approved Trust List (AATL), plus a SHA-256 hash, into the PDF. If even one byte is changed afterwards, verification fails.",
     artifact: "SHA-256 9f86d081...e4b7c21a · ECT Act compliant",
   },
   {
@@ -130,9 +130,9 @@ const STEPS: FlowStep[] = [
     phaseLabel: "Paying",
     dogName: "Tracker",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
-    headline: "Signed terms flow straight into a ZAR invoice",
+    headline: "The signed terms become a ZAR invoice",
     detail:
-      "Commercial amounts, VAT lines, and payment references extracted from the sealed agreement generate an accurate tax invoice with zero manual re-keying.",
+      "The amounts, VAT lines and payment reference are taken from the sealed agreement to make the tax invoice, so nobody has to type them in again.",
     artifact: "INV-2026-1048 · R 48,300.00 incl. VAT",
   },
   {
@@ -143,9 +143,9 @@ const STEPS: FlowStep[] = [
     phaseLabel: "Paying",
     dogName: "Tracker",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
-    headline: "Collect EFT & PayShap with live bank matching",
+    headline: "Collect EFT and PayShap payments and match them to the bank",
     detail:
-      "Tracker monitors incoming bank references and nudges overdue balances gently, automatically marking agreements paid the moment funds clear.",
+      "Tracker watches the references on incoming bank payments and sends a gentle reminder when a balance is overdue. When the money arrives, the agreement is marked as paid.",
     artifact: "PayShap / EFT matched · Ref SIGN-1048 · Cleared",
   },
   {
@@ -156,9 +156,9 @@ const STEPS: FlowStep[] = [
     phaseLabel: "Paying",
     dogName: "Tracker",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
-    headline: "Audit-ready revenue, renewal & compliance view",
+    headline: "See what was signed, what was paid and what is due for renewal",
     detail:
-      "Export sealed PDFs, payment proofs, and contract expiry dates into one live ledger, keeping finance, legal, and operations in lockstep.",
+      "Sealed PDFs, proof of payment and contract expiry dates go into one list that stays up to date, so finance, legal and operations all see the same records.",
     artifact: "100% sealed & settled · renewal alert set",
   },
 ];
@@ -188,15 +188,15 @@ export function FlowGenesBand() {
         <header className="fg-header">
           <div className="fg-eyebrow">
             <span className="fg-eyebrow-dot" aria-hidden="true" />
-            <span>AI-Native Agreement DNA</span>
+            <span>Signing, Sealing and Paying</span>
           </div>
           <h2 id="fg-band-heading" className="fg-title">
-            From first clause to cleared payment, woven by one intelligent strand
+            From the first draft of an agreement to the payment at the end
           </h2>
           <p className="fg-subtitle">
-            Signing.co.za pairs dedicated role dogs with continuous AI genes across{" "}
+            The work happens in three parts:{" "}
             <strong>Signing</strong>, <strong>Sealing</strong>, and{" "}
-            <strong>Paying</strong>. Click any step below to trace how data flows untouched from agreement to report.
+            <strong>Paying</strong>. One of our dogs looks after each step. Click any step below to see what happens, from the agreement through to the report.
           </p>
         </header>
 
