@@ -117,9 +117,9 @@ const STEPS: FlowStep[] = [
     phaseLabel: "Sealing",
     dogName: "Protector",
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
-    headline: "AATL seal and audit certificate",
+    headline: "Tamper-evident seal and audit certificate",
     detail:
-      "Protector puts a digital certificate trusted on the Adobe Approved Trust List (AATL), plus a SHA-256 hash, into the PDF. If even one byte is changed afterwards, verification fails.",
+      "Protector seals the PDF and adds a SHA-256 hash, so if even one byte is changed afterwards, verification fails. Today this runs in local sealing mode. The planned seal adds a certificate trusted on the Adobe Approved Trust List (AATL), once the GlobalSign USB token bridge is live.",
     artifact: "SHA-256 9f86d081...e4b7c21a · ECT Act compliant",
   },
   {
@@ -130,9 +130,9 @@ const STEPS: FlowStep[] = [
     phaseLabel: "Paying",
     dogName: "Tracker",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
-    headline: "The signed terms become a ZAR invoice",
+    headline: "The signed terms will become a ZAR invoice",
     detail:
-      "The amounts, VAT lines and payment reference are taken from the sealed agreement to make the tax invoice, so nobody has to type them in again.",
+      "Planned, not live yet. The amounts, VAT lines and payment reference will be taken from the sealed agreement to make the tax invoice, so nobody has to type them in again.",
     artifact: "INV-2026-1048 · R 48,300.00 incl. VAT",
   },
   {
@@ -145,7 +145,7 @@ const STEPS: FlowStep[] = [
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     headline: "Collect EFT and PayShap payments and match them to the bank",
     detail:
-      "Tracker watches the references on incoming bank payments and sends a gentle reminder when a balance is overdue. When the money arrives, the agreement is marked as paid.",
+      "Planned, not live yet. Tracker will watch the references on incoming bank payments and send a gentle reminder when a balance is overdue. When the money arrives, the agreement will be marked as paid.",
     artifact: "PayShap / EFT matched · Ref SIGN-1048 · Cleared",
   },
   {
@@ -158,7 +158,7 @@ const STEPS: FlowStep[] = [
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     headline: "See what was signed, what was paid and what is due for renewal",
     detail:
-      "Sealed PDFs, proof of payment and contract expiry dates go into one list that stays up to date, so finance, legal and operations all see the same records.",
+      "Planned, not live yet. Sealed PDFs, proof of payment and contract expiry dates will go into one list that stays up to date, so finance, legal and operations all see the same records.",
     artifact: "100% sealed & settled · renewal alert set",
   },
 ];

@@ -72,10 +72,10 @@ const STAGES: StageMeta[] = [
     num: "05",
     shortLabel: "Seal",
     kicker: "05 / 06 · Seal",
-    title: "An AATL seal and a SHA-256 fingerprint on the PDF",
-    desc: "Protector seals the completed agreement with a certificate trusted on the Adobe Approved Trust List (AATL) and a SHA-256 hash, a fingerprint of the file. Any later change shows up, and the seal is SA ECT Act compliant.",
+    title: "A seal and a SHA-256 fingerprint on the PDF",
+    desc: "Protector seals the completed agreement and adds a SHA-256 hash, a fingerprint of the file, so any later change shows up. Today sealing runs in local sealing mode. The planned seal uses a certificate trusted on the Adobe Approved Trust List (AATL), once the GlobalSign USB token bridge is live.",
     dogName: "Protector",
-    dogNote: "AATL certificate & SHA-256 locked",
+    dogNote: "Sealed in local mode, SHA-256 locked",
     dogImg: "/toolkit/brand/dogs/dog-guardian-verifying-512.png",
     targetProgress: 0.81,
   },
@@ -392,7 +392,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                       <div className="s3-folio-glow" aria-hidden="true" />
                       <div className="s3-folio-head">
                         <span className="s3-folio-brand">Signing.co.za</span>
-                        <span className="s3-folio-badge s3-badge-seal">AATL Sealed Archive</span>
+                        <span className="s3-folio-badge s3-badge-seal">Sealed Archive</span>
                       </div>
 
                       <div className="s3-finale-hero">
@@ -432,7 +432,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <span className="s3-doc-check" aria-hidden="true">✓</span>
                           <div>
                             <strong>Audit Certificate &amp; Event Log</strong>
-                            <span>AATL Root · SAST 2026-12-22</span>
+                            <span>Local sealing mode · SAST 2026-12-22</span>
                           </div>
                           <span className="s3-doc-pill">Verified</span>
                         </div>
@@ -446,7 +446,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                           <span className="s3-doc-ref">REF · ZA-2026-0842</span>
                           <span className="s3-folio-badge s3-badge-seal">05 · Seal</span>
                         </div>
-                        <h3 className="s3-page-h3">AATL Seal</h3>
+                        <h3 className="s3-page-h3">Tamperproof Seal</h3>
                         <div className="s3-seal-medallion">
                           <div className="s3-seal-ring">
                             <img
@@ -458,7 +458,7 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                             />
                           </div>
                           <div className="s3-seal-meta">
-                            <span className="s3-seal-status">AATL CERTIFICATE ACTIVE</span>
+                            <span className="s3-seal-status">LOCAL SEALING MODE</span>
                             <strong>Tamper-Evident PDF Locked</strong>
                             <code className="s3-hash">sha256: 9f86d081884c7d65...e4b7c21a</code>
                           </div>
