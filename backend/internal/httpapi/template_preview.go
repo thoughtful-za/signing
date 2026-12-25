@@ -368,9 +368,7 @@ func (s *Server) handlePublicTemplatePreview(w http.ResponseWriter, r *http.Requ
 		}
 		fields = append(fields, previewFieldView{ID: f.ID, Type: f.Type, Label: f.Label, Party: party, Options: f.Options, Required: f.Required})
 	}
-	writeJSON(w, 200, map[string]any{
-		"available": true,
-		"preview": map[string]any{
+	preview := map[string]any{
 			"businessName":              biz.Name,
 			"templateName":              t.Name,
 			"headerHtml":                pdf.SanitizeHTML(t.HeaderHTML),
@@ -381,6 +379,25 @@ func (s *Server) handlePublicTemplatePreview(w http.ResponseWriter, r *http.Requ
 			"initialsCorner":            t.InitialsCorner,
 			"excludeFinalSignaturePage": t.ExcludeFinalSignaturePage,
 			"updatedAt":                 t.UpdatedAt,
-		},
+	}
+	// Pages: the layout of the template PDF, read back from the PDF itself, so
+	// the preview can show the same pages with the same breaks and numbers.
+	// If the layout cannot be read, the preview is sent without pages and the
+	// page shows the document as one sheet, as before.
+	if layout, err := pdf.RenderTemplatePreviewLayout(pdf.RenderInput{
+		Title:                     t.Name,
+		HeaderHTML:                t.HeaderHTML,
+		BodyHTML:                  t.BodyHTML,
+		FooterHTML:                t.FooterHTML,
+		Fields:                    t.Fields,
+		RequireInitialsEveryPage:  t.RequireInitialsEveryPage,
+		InitialsCorner:            t.InitialsCorner,
+		ExcludeFinalSignaturePage: t.ExcludeFinalSignaturePage,
+	}); err == nil && layout != nil {
+		preview["layout"] = layout
+	}
+	writeJSON(w, 200, map[string]any{
+		"available": true,
+		"preview":   preview,
 	})
 }

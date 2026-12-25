@@ -1,0 +1,509 @@
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+
+// Shared template preview pages.
+//
+// The backend reads the page layout back from the template PDF, so each page
+// here holds exactly what the same page of the PDF holds, with the same page
+// breaks and the same "Page X of Y" footer. On a wide screen each page is drawn
+// as an A4 sheet with every piece in its PDF position. On a narrow screen the
+// same pieces are laid out again in reading order at a readable text size, so
+// pages keep the same content and numbers but become taller.
+
+export type LayoutItem = {
+  kind: "text" | "line" | "rect";
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  x2?: number;
+  y2?: number;
+  text?: string;
+  font?: string;
+  size?: number;
+  color?: string;
+  fill?: string;
+  stroke?: string;
+  lineWidth?: number;
+};
+
+export type PreviewLayout = {
+  pageWidth: number;
+  pageHeight: number;
+  pages: { items: LayoutItem[] | null }[];
+};
+
+export type PreviewFieldInfo = { id: string; type: string; label: string; party: string };
+
+const PT_TO_PX = 96 / 72;
+// Below this scale the 10.5 pt body text would drop under about 13 px, so the
+// narrow layout is used instead.
+const MIN_A4_SCALE = 0.9;
+const ASCENT = 0.905;
+
+function fontCss(font?: string): React.CSSProperties {
+  switch (font) {
+    case "sans-bold":
+      return { fontFamily: '"Signing Liberation Sans", Arial, sans-serif', fontWeight: 700 };
+    case "sans-italic":
+      return { fontFamily: '"Signing Liberation Sans", Arial, sans-serif', fontStyle: "italic" };
+    case "sans-bold-italic":
+      return { fontFamily: '"Signing Liberation Sans", Arial, sans-serif', fontWeight: 700, fontStyle: "italic" };
+    case "mono":
+      return { fontFamily: '"Signing Liberation Mono", ui-monospace, monospace' };
+    default:
+      return { fontFamily: '"Signing Liberation Sans", Arial, sans-serif' };
+  }
+}
+
+type Mark = { field?: PreviewFieldInfo; kind: "placeholder" | "blank" | "box" };
+
+function fieldFor(label: string, fields: PreviewFieldInfo[]): PreviewFieldInfo | undefined {
+  const l = label.trim().toLowerCase();
+  return fields.find((f) => (f.label || "").trim().toLowerCase() === l) || fields.find((f) => f.id.toLowerCase() === l);
+}
+
+function partyWord(p: string | undefined) {
+  return (p || "").toLowerCase() === "company" ? "Company" : "Client";
+}
+
+/** Finds the yellow input blocks: [Label] placeholders, blank lines and signature boxes. */
+function markItems(items: LayoutItem[], fields: PreviewFieldInfo[]) {
+  const marks = new Map<number, Mark>();
+  const boxRects = new Set<number>();
+  items.forEach((it, i) => {
+    if (it.kind === "rect" && !it.fill && it.stroke && (it.w || 0) > 100 && (it.h || 0) >= 28) {
+      const inside = items.filter(
+        (t) =>
+          t.kind === "text" &&
+          t.x >= it.x - 1 &&
+          t.x <= it.x + (it.w || 0) &&
+          t.y >= it.y &&
+          t.y <= it.y + (it.h || 0) + 2,
+      );
+      if (inside.some((t) => /^Awaiting /.test(t.text || ""))) {
+        boxRects.add(i);
+        const label = inside.find((t) => !/^Awaiting /.test(t.text || ""));
+        marks.set(i, { kind: "box", field: label ? fieldFor(label.text || "", fields) : undefined });
+      }
+    }
+    if (it.kind === "text") {
+      const t = (it.text || "").trim();
+      const m = /^\[(.+)\]$/.exec(t);
+      if (m && (it.font || "").includes("bold")) {
+        marks.set(i, { kind: "placeholder", field: fieldFor(m[1], fields) });
+      } else if (/^_{6,}$/.test(t)) {
+        // A blank line for a detail. The label is the text just before it, or the
+        // cell to its left in the "Completed details" table.
+        let field: PreviewFieldInfo | undefined;
+        for (let j = i - 1; j >= 0 && j >= i - 6; j--) {
+          const p = items[j];
+          if (p.kind !== "text") continue;
+          const pt = (p.text || "").trim().replace(/:$/, "");
+          field = fieldFor(pt, fields);
+          if (field) break;
+        }
+        marks.set(i, { kind: "blank", field });
+      }
+    }
+  });
+  return { marks, boxRects };
+}
+
+function markLabel(m: Mark): string {
+  const name = m.field ? m.field.label || m.field.type : "";
+  const who = m.field ? ", filled in by the " + partyWord(m.field.party).toLowerCase() : "";
+  if (m.kind === "box") return (name || "Signature") + who;
+  return (name || "Detail") + who;
+}
+
+function A4Page({
+  items,
+  width,
+  height,
+  fields,
+  pageNo,
+  total,
+}: {
+  items: LayoutItem[];
+  width: number;
+  height: number;
+  fields: PreviewFieldInfo[];
+  pageNo: number;
+  total: number;
+}) {
+  const { marks, boxRects } = useMemo(() => markItems(items, fields), [items, fields]);
+  const pct = (v: number, of: number) => (v / of) * 100 + "%";
+  return (
+    <div
+      className="tp-page tp-page-a4"
+      role="group"
+      aria-roledescription="page"
+      aria-label={"Page " + pageNo + " of " + total}
+      style={{ aspectRatio: width + " / " + height }}
+    >
+      {items.map((it, i) => {
+        if (it.kind === "rect") {
+          const box = boxRects.has(i);
+          return (
+            <div
+              key={i}
+              aria-hidden="true"
+              className={"tp-pg-rect" + (box ? " tp-pg-box" : "")}
+              style={{
+                left: pct(it.x, width),
+                top: pct(it.y, height),
+                width: pct(it.w || 0, width),
+                height: pct(it.h || 0, height),
+                background: box ? undefined : it.fill || "transparent",
+                borderColor: it.stroke || "transparent",
+                borderWidth: it.stroke ? Math.max(0.5, (it.lineWidth || 0.5) * PT_TO_PX) : 0,
+              }}
+            />
+          );
+        }
+        if (it.kind === "line") {
+          const x2 = it.x2 ?? it.x;
+          const y2 = it.y2 ?? it.y;
+          const lw = Math.max(0.5, (it.lineWidth || 0.5) * PT_TO_PX);
+          if (Math.abs(y2 - it.y) < 0.5) {
+            return (
+              <div
+                key={i}
+                aria-hidden="true"
+                className="tp-pg-line"
+                style={{
+                  left: pct(Math.min(it.x, x2), width),
+                  top: pct(it.y, height),
+                  width: pct(Math.abs(x2 - it.x), width),
+                  borderTopWidth: lw,
+                  borderTopColor: it.stroke,
+                }}
+              />
+            );
+          }
+          return (
+            <div
+              key={i}
+              aria-hidden="true"
+              className="tp-pg-line"
+              style={{
+                left: pct(it.x, width),
+                top: pct(Math.min(it.y, y2), height),
+                height: pct(Math.abs(y2 - it.y), height),
+                borderLeftWidth: lw,
+                borderLeftColor: it.stroke,
+              }}
+            />
+          );
+        }
+        const size = it.size || 10.5;
+        const mark = marks.get(i);
+        return (
+          <span
+            key={i}
+            className={"tp-pg-text" + (mark ? " tp-pg-mark tp-pg-mark-" + mark.kind : "")}
+            role={mark ? "note" : undefined}
+            aria-label={mark ? markLabel(mark) + ": " + (it.text || "").trim() : undefined}
+            style={{
+              left: pct(it.x, width),
+              top: pct(it.y - ASCENT * size, height),
+              fontSize: (size / width) * 100 + "cqw",
+              color: it.color,
+              ...fontCss(it.font),
+            }}
+          >
+            {it.text}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---- narrow screens: same page content, laid out again in reading order ----
+
+type Line = { y: number; texts: LayoutItem[]; idx: number[] };
+
+function groupLines(items: LayoutItem[]) {
+  const lines: Line[] = [];
+  items.forEach((it, i) => {
+    if (it.kind !== "text") return;
+    let line = lines.find((l) => Math.abs(l.y - it.y) < 2.5);
+    if (!line) {
+      line = { y: it.y, texts: [], idx: [] };
+      lines.push(line);
+    }
+    line.texts.push(it);
+    line.idx.push(i);
+  });
+  for (const l of lines) {
+    const order = l.texts.map((_t, k) => k).sort((a, b) => l.texts[a].x - l.texts[b].x);
+    l.texts = order.map((k) => l.texts[k]);
+    l.idx = order.map((k) => l.idx[k]);
+  }
+  lines.sort((a, b) => a.y - b.y);
+  return lines;
+}
+
+function NarrowPage({
+  items,
+  fields,
+  pageNo,
+  total,
+}: {
+  items: LayoutItem[];
+  fields: PreviewFieldInfo[];
+  pageNo: number;
+  total: number;
+}) {
+  const { marks, boxRects } = useMemo(() => markItems(items, fields), [items, fields]);
+  const lines = useMemo(() => groupLines(items), [items]);
+  const rects = items.map((it, i) => ({ it, i })).filter((r) => r.it.kind === "rect" && (r.it.h || 0) > 5);
+
+  // Underlines: thin filled rects just under a text baseline.
+  const underlined = new Set<number>();
+  items.forEach((r) => {
+    if (r.kind !== "rect" || (r.h || 0) > 2) return;
+    items.forEach((t, j) => {
+      if (t.kind === "text" && Math.abs(t.x - r.x) < 1.5 && r.y >= t.y - 1 && r.y <= t.y + 3) underlined.add(j);
+    });
+  });
+
+  const cellOf = (t: LayoutItem) =>
+    rects.find(
+      (r) =>
+        !boxRects.has(r.i) &&
+        t.x >= r.it.x - 0.5 &&
+        t.x <= r.it.x + (r.it.w || 0) + 0.5 &&
+        t.y >= r.it.y &&
+        t.y <= r.it.y + (r.it.h || 0) + 1,
+    );
+  const boxOf = (t: LayoutItem) =>
+    rects.find(
+      (r) =>
+        boxRects.has(r.i) &&
+        t.x >= r.it.x - 0.5 &&
+        t.x <= r.it.x + (r.it.w || 0) &&
+        t.y >= r.it.y &&
+        t.y <= r.it.y + (r.it.h || 0) + 2,
+    );
+
+  const nodes: React.ReactNode[] = [];
+  const usedLines = new Set<number>();
+  const renderedBoxes = new Set<number>();
+
+  const span = (t: LayoutItem, i: number, key: string) => {
+    const mark = marks.get(i);
+    const size = t.size || 10.5;
+    return (
+      <span
+        key={key}
+        className={"tp-np-text" + (mark ? " tp-pg-mark tp-pg-mark-" + mark.kind : "") + (underlined.has(i) ? " tp-np-u" : "")}
+        role={mark ? "note" : undefined}
+        aria-label={mark ? markLabel(mark) : undefined}
+        style={{ fontSize: Math.max(13, size * PT_TO_PX * 0.98) + "px", color: mark ? undefined : t.color, ...fontCss(t.font) }}
+      >
+        {t.text}
+      </span>
+    );
+  };
+
+  lines.forEach((line, li) => {
+    if (usedLines.has(li)) return;
+    // Footer and header bands are drawn as they are on the page.
+    const first = line.texts[0];
+    const inBox = line.texts.map(boxOf).find(Boolean);
+    if (inBox) {
+      if (renderedBoxes.has(inBox.i)) return;
+      renderedBoxes.add(inBox.i);
+      const inside: { t: LayoutItem; i: number }[] = [];
+      lines.forEach((l2, lj) => {
+        l2.texts.forEach((t, k) => {
+          const b = boxOf(t);
+          if (b && b.i === inBox.i) {
+            inside.push({ t, i: l2.idx[k] });
+            usedLines.add(lj);
+          }
+        });
+      });
+      const m = marks.get(inBox.i);
+      nodes.push(
+        <div key={"b" + li} className="tp-np-box" role="note" aria-label={m ? markLabel(m) : undefined}>
+          {inside.map((x, k) => (
+            <div key={k}>{span(x.t, x.i, "s" + k)}</div>
+          ))}
+        </div>,
+      );
+      return;
+    }
+    const cells = line.texts.map(cellOf);
+    if (cells.some(Boolean)) {
+      // Table: gather rows until lines leave the table.
+      const rows: { cells: { x: number; w: number; head: boolean; parts: { t: LayoutItem; i: number }[] }[] }[] = [];
+      let lj = li;
+      for (; lj < lines.length; lj++) {
+        const l2 = lines[lj];
+        const cs = l2.texts.map(cellOf);
+        if (!cs.some(Boolean)) break;
+        usedLines.add(lj);
+        const rowCells: { x: number; w: number; head: boolean; parts: { t: LayoutItem; i: number }[] }[] = [];
+        l2.texts.forEach((t, k) => {
+          const c = cs[k];
+          const cx = c ? c.it.x : t.x;
+          let rc = rowCells.find((r) => Math.abs(r.x - cx) < 1);
+          if (!rc) {
+            rc = { x: cx, w: c ? c.it.w || 0 : 0, head: !!(c && c.it.fill), parts: [] };
+            rowCells.push(rc);
+          }
+          rc.parts.push({ t, i: l2.idx[k] });
+        });
+        // A wrapped cell continues the row above when its text sits inside the same rect.
+        const prev = rows[rows.length - 1];
+        const rectTop = (t: LayoutItem) => cellOf(t)?.it.y;
+        const sameRow =
+          prev &&
+          l2.texts.every((t) => {
+            const c = cellOf(t);
+            return c && prev.cells.some((pc) => Math.abs(pc.x - c.it.x) < 1) ;
+          }) &&
+          lj > 0 &&
+          lines[lj - 1].texts.some((t) => rectTop(t) !== undefined && rectTop(t) === rectTop(l2.texts[0]));
+        if (sameRow && prev) {
+          for (const rc of rowCells) {
+            const pc = prev.cells.find((p) => Math.abs(p.x - rc.x) < 1);
+            if (pc) pc.parts.push(...rc.parts);
+          }
+        } else {
+          rows.push({ cells: rowCells.sort((a, b) => a.x - b.x) });
+        }
+      }
+      nodes.push(
+        <table key={"t" + li} className="tp-np-table">
+          <tbody>
+            {rows.map((r, ri) => (
+              <tr key={ri}>
+                {r.cells.map((c, ci) => (
+                  <td
+                    key={ci}
+                    className={
+                      (c.head ? "tp-np-th " : "") +
+                      (c.parts.map((p) => (p.t.text || "").trim()).join(" ").length <= 14 ? "tp-np-nowrap" : "")
+                    }
+                  >
+                    {c.parts.map((p, pi) => (
+                      <span key={pi}>
+                        {pi > 0 ? " " : ""}
+                        {span(p.t, p.i, "c" + pi)}
+                      </span>
+                    ))}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>,
+      );
+      return;
+    }
+    usedLines.add(li);
+    // Join the lines of one paragraph, so the text can wrap to the screen width.
+    const group: Line[] = [line];
+    const sameStyle = (a: LayoutItem, b: LayoutItem) => a.font === b.font && Math.abs((a.size || 10.5) - (b.size || 10.5)) < 0.1;
+    const isBulletStart = (l: Line) => {
+      const t = (l.texts[0]?.text || "").trim();
+      return l.texts.length > 1 && (t === "•" || t === '"' || /^\d+\.$/.test(t));
+    };
+    let lj = li + 1;
+    while (lj < lines.length) {
+      const prev = group[group.length - 1];
+      const next = lines[lj];
+      const size = prev.texts[0].size || 10.5;
+      const gap = next.y - prev.y;
+      if (
+        usedLines.has(lj) ||
+        next.texts.some((t) => cellOf(t) || boxOf(t)) ||
+        next.y > 770 ||
+        prev.y < 60 !== next.y < 60 ||
+        gap > size * 1.45 ||
+        !sameStyle(prev.texts[0], next.texts[0]) ||
+        isBulletStart(next) ||
+        Math.abs(next.texts[0].x - group[0].texts[0].x) > 3
+      )
+        break;
+      group.push(next);
+      usedLines.add(lj);
+      lj++;
+    }
+    const isFooter = first.y > 770;
+    const isHeader = first.y < 60;
+    const maxSize = Math.max(...line.texts.map((t) => t.size || 10.5));
+    const bullet = ["•", '"'].includes((first.text || "").trim()) || /^\d+\.$/.test((first.text || "").trim());
+    nodes.push(
+      <p
+        key={"l" + li}
+        className={
+          "tp-np-line" +
+          (isFooter ? " tp-np-footer" : "") +
+          (isHeader ? " tp-np-header" : "") +
+          (maxSize >= 14 ? " tp-np-title" : maxSize >= 12 ? " tp-np-heading" : "") +
+          (bullet && line.texts.length > 1 ? " tp-np-bullet" : "")
+        }
+      >
+        {group.map((g, gi) => (
+          <span key={"g" + gi}>
+            {gi > 0 ? " " : ""}
+            {g.texts.map((t, k) => (
+              <span key={k}>
+                {k > 0 ? " " : ""}
+                {span(t, g.idx[k], "s" + k)}
+              </span>
+            ))}
+          </span>
+        ))}
+      </p>,
+    );
+  });
+
+  // Horizontal rules that are not header or footer rules.
+  const rules = items.filter((it) => it.kind === "line" && Math.abs((it.y2 ?? it.y) - it.y) < 0.5 && it.y > 60 && it.y < 770);
+
+  return (
+    <div className="tp-page tp-page-narrow" role="group" aria-roledescription="page" aria-label={"Page " + pageNo + " of " + total}>
+      {nodes}
+      {rules.length > 0 && <hr className="tp-np-rule" />}
+      {!items.some((it) => it.kind === "text" && it.y > 770 && /Page \d+ of \d+/.test(it.text || "")) && (
+        <p className="tp-np-pageno">{"Page " + pageNo + " of " + total}</p>
+      )}
+    </div>
+  );
+}
+
+export function PreviewPages({ layout, fields }: { layout: PreviewLayout; fields: PreviewFieldInfo[] }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      const w = el.clientWidth;
+      const a4 = layout.pageWidth * PT_TO_PX;
+      setNarrow(Math.min(w, a4) / a4 < MIN_A4_SCALE);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [layout.pageWidth]);
+  const total = layout.pages.length;
+  return (
+    <div ref={ref} className="tp-pages" data-layout={narrow ? "narrow" : "a4"}>
+      {layout.pages.map((p, i) =>
+        narrow ? (
+          <NarrowPage key={i} items={p.items || []} fields={fields} pageNo={i + 1} total={total} />
+        ) : (
+          <A4Page key={i} items={p.items || []} width={layout.pageWidth} height={layout.pageHeight} fields={fields} pageNo={i + 1} total={total} />
+        ),
+      )}
+    </div>
+  );
+}

@@ -297,3 +297,226 @@
     width: 100%;
   }
 }
+
+/* Pages of the shared preview, laid out from the template PDF */
+@font-face {
+  font-family: "Signing Liberation Sans";
+  src: url("/fonts/LiberationSans-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Signing Liberation Sans";
+  src: url("/fonts/LiberationSans-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Signing Liberation Sans";
+  src: url("/fonts/LiberationSans-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Signing Liberation Sans";
+  src: url("/fonts/LiberationSans-BoldItalic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Signing Liberation Mono";
+  src: url("/fonts/LiberationMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.tp-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: 100%;
+}
+
+.tp-page {
+  color-scheme: light;
+  background: #ffffff;
+  color: #112034;
+  border-radius: 4px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  width: 100%;
+  max-width: 793.7px;
+  box-sizing: border-box;
+}
+
+.tp-page-a4 {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.tp-pg-rect {
+  position: absolute;
+  border-style: solid;
+  box-sizing: border-box;
+}
+
+.tp-pg-box {
+  background: #fff3b0;
+  border-color: #b8962e !important;
+  border-style: dashed;
+  border-radius: 3px;
+}
+
+.tp-pg-line {
+  position: absolute;
+  border-top-style: solid;
+  border-left-style: solid;
+  border-width: 0;
+}
+
+.tp-pg-text {
+  position: absolute;
+  white-space: pre;
+  line-height: 1;
+}
+
+.tp-pg-mark-placeholder,
+.tp-pg-mark-blank {
+  background: #fff3b0;
+  color: #112034 !important;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #d4b84a;
+}
+
+.tp-initials-note-pages {
+  margin: 20px auto 0;
+  max-width: 793.7px;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+}
+
+/* Narrow screens: the same pages, laid out again at a readable size */
+.tp-page-narrow {
+  padding: 22px 18px 14px;
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: break-word;
+}
+
+.tp-np-line {
+  margin: 0 0 0.55em;
+  line-height: 1.5;
+  color: #1f2a3a;
+}
+
+.tp-np-title {
+  margin: 0.2em 0 0.6em;
+  line-height: 1.3;
+}
+
+.tp-np-heading {
+  margin: 0.9em 0 0.45em;
+  line-height: 1.3;
+}
+
+.tp-np-bullet {
+  padding-left: 1.2em;
+  text-indent: -0.9em;
+}
+
+.tp-np-header {
+  color: #64748b;
+  margin-bottom: 0.2em;
+}
+
+.tp-np-header + .tp-np-line:not(.tp-np-header),
+.tp-np-header:has(+ :not(.tp-np-header)) {
+  padding-bottom: 8px;
+}
+
+.tp-np-footer {
+  margin: 0;
+  padding-top: 4px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.tp-np-u {
+  text-decoration: underline;
+}
+
+.tp-np-box {
+  margin: 6px 0 12px;
+  padding: 10px 12px;
+  min-height: 64px;
+  background: #fff3b0;
+  border: 1px dashed #b8962e;
+  border-radius: 6px;
+  color: #112034;
+}
+
+.tp-np-box .tp-pg-mark {
+  background: transparent;
+  box-shadow: none;
+}
+
+.tp-np-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 12px;
+  font-size: 14px;
+}
+
+.tp-np-table td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+  vertical-align: top;
+  color: #1f2a3a;
+}
+
+.tp-np-table td.tp-np-th {
+  background: #f1f5f9;
+  font-weight: 700;
+}
+
+.tp-np-rule {
+  border: 0;
+  border-top: 1px solid #cbd5e1;
+  margin: 10px 0;
+}
+
+.tp-np-pageno {
+  margin: auto 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
+}
+
+@media (max-width: 420px) {
+  .tp-pages {
+    gap: 20px;
+  }
+  .tp-page-narrow {
+    padding: 18px 14px 12px;
+  }
+}
+
+.tp-np-bullet .tp-np-text:first-child {
+  display: inline-block;
+  min-width: 1.1em;
+}
+
+.tp-np-table td {
+  overflow-wrap: break-word;
+}
+.tp-np-table td.tp-np-nowrap { white-space: nowrap; }

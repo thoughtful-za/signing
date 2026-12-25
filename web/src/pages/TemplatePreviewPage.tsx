@@ -12,6 +12,7 @@ import {
   previewPartyWords,
 } from "./templatePreviewLabels";
 import { PreparedSlot, prepareDocumentHtml } from "../signing/sanitizeHtml";
+import { PreviewLayout, PreviewPages } from "./PreviewPages";
 import "../components/AppShell.css";
 import "./SignPage.css";
 import "./TemplatePreviewPage.css";
@@ -35,6 +36,7 @@ type PreviewDoc = {
   requireInitialsEveryPage: boolean;
   initialsCorner: string;
   excludeFinalSignaturePage: boolean;
+  layout?: PreviewLayout;
 };
 
 type LoadState =
@@ -331,8 +333,18 @@ export function TemplatePreviewPage() {
         )}
       </section>
       <div className="sp-docs-stack">
-        <PreviewPaper doc={doc} />
+        {doc.layout && doc.layout.pages && doc.layout.pages.length > 0 ? (
+          <PreviewPages layout={doc.layout} fields={doc.fields} />
+        ) : (
+          <PreviewPaper doc={doc} />
+        )}
       </div>
+      {doc.layout && doc.layout.pages && doc.layout.pages.length > 0 && doc.requireInitialsEveryPage && (
+        <p className="tp-initials-note tp-initials-note-pages">
+          When this document is signed, the signer adds their initials in the {cornerWords(doc.initialsCorner)} corner of
+          every page{doc.excludeFinalSignaturePage ? ", except the final signature page" : ""}.
+        </p>
+      )}
     </div>,
   );
 }

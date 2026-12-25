@@ -164,8 +164,8 @@
   word-spacing: normal;
 }
 
-:is(.sh-surface, .sa-shell, .da-page) :is(.sp-paper, .sa-paper),
-:is(.sh-surface, .sa-shell, .da-page) :is(.sp-paper, .sa-paper) * {
+:is(.sh-surface, .sa-shell, .da-page) :is(.sp-paper, .sa-paper, .tp-page),
+:is(.sh-surface, .sa-shell, .da-page) :is(.sp-paper, .sa-paper, .tp-page) * {
   word-spacing: normal;
 }
 
