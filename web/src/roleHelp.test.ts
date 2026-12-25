@@ -32,10 +32,10 @@ describe("role pickers link to the roles help page", () => {
     expect(help).toContain("What can each role do?");
   });
 
-  it("is used once on the Team invite and once on the new API key form", () => {
+  it("is used on the Team invite and the Edit role pop-up, and once on the new API key form", () => {
     const team = read("web/src/pages/WorkspacePanelsB.tsx");
     const keys = read("web/src/pages/KeysPanel.tsx");
-    expect(team.match(/<RoleHelp /g)?.length).toBe(1);
+    expect(team.match(/<RoleHelp /g)?.length).toBe(2);
     expect(keys.match(/<RoleHelp /g)?.length).toBe(1);
     expect(team).not.toContain("ROLE_DESCRIPTIONS[role]");
   });

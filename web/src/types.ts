@@ -20,6 +20,8 @@ export type Member = {
   specimenSignatureSaved?: boolean;
   /** True when an initials picture is saved for this business. */
   specimenInitialsSaved?: boolean;
+  /** True when the person has turned on 2FA. */
+  twoFactorEnabled?: boolean;
 };
 
 export type Business = {

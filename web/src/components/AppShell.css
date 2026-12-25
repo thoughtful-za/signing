@@ -1731,3 +1731,15 @@ dialog.sa-key-dialog::backdrop {
     overflow-wrap: anywhere;
   }
 }
+
+/* Edit role pop-up: same look as Edit job title, scrolls when the screen is short. */
+.sa-edit-role-dialog {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.sa-edit-role-dialog .sa-notice a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

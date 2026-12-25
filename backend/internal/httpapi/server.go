@@ -1063,6 +1063,9 @@ type memberListItem struct {
 	store.Member
 	SpecimenSignatureSaved bool `json:"specimenSignatureSaved"`
 	SpecimenInitialsSaved  bool `json:"specimenInitialsSaved"`
+	// TwoFactorEnabled says whether the person has turned on 2FA, so an Admin
+	// can see before changing a role whether Admin, Manager or Filer would be refused.
+	TwoFactorEnabled bool `json:"twoFactorEnabled"`
 }
 
 func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
@@ -1077,11 +1080,15 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, m := range list {
 		sp := specs[m.UserID]
-		out = append(out, memberListItem{
+		item := memberListItem{
 			Member:                 m,
 			SpecimenSignatureSaved: sp.SignatureKey != "",
 			SpecimenInitialsSaved:  sp.InitialsKey != "",
-		})
+		}
+		if usr, err := s.Store.GetUser(r.Context(), m.UserID); err == nil {
+			item.TwoFactorEnabled = usr.TOTPEnabled
+		}
+		out = append(out, item)
 	}
 	writeJSON(w, 200, map[string]any{"members": out})
 }
@@ -1176,6 +1183,21 @@ func (s *Server) handlePatchMember(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = readJSON(r, &in)
 	if in.Role != "" {
+		// Only an Admin may change a role. For an API key, both the role stored on
+		// the key and the owner's own role in the business must be Admin, so a key
+		// made by someone who was later moved out of the Admin role cannot change roles.
+		ownerRole := actor.Role
+		if owner, err := s.Store.GetMember(r.Context(), r.PathValue("id"), u.ID); err == nil {
+			ownerRole = owner.Role
+		}
+		if actor.Role != store.RoleAdmin || ownerRole != store.RoleAdmin {
+			writeErr(w, 403, "only an Admin can change roles")
+			return
+		}
+		if target.Status == store.MemberRemoved {
+			writeErr(w, 400, "this person is no longer on the team, so their role cannot be changed")
+			return
+		}
 		if err := s.Business.ChangeRole(r.Context(), actor, target, in.Role); err != nil {
 			writeBizErr(w, 400, err)
 			return
