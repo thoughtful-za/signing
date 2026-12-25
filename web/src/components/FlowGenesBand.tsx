@@ -80,7 +80,7 @@ const STEPS: FlowStep[] = [
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     headline: "Turn static text into reusable fillable blocks",
     detail:
-      "AI genes map repeating fields—names, dates, amounts, and page initials—into validated templates your team or API can trigger in milliseconds.",
+      "AI genes map repeating fields (names, dates, amounts and page initials) into validated templates your team or API can trigger in milliseconds.",
     artifact: "tpl_za_msa_v4 · 14 validated field slots",
   },
   {
@@ -158,7 +158,7 @@ const STEPS: FlowStep[] = [
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     headline: "Audit-ready revenue, renewal & compliance view",
     detail:
-      "Export sealed PDFs, payment proofs, and contract expiry dates into one live ledger—keeping finance, legal, and operations in lockstep.",
+      "Export sealed PDFs, payment proofs, and contract expiry dates into one live ledger, keeping finance, legal, and operations in lockstep.",
     artifact: "100% sealed & settled · renewal alert set",
   },
 ];

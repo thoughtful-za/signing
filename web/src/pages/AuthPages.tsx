@@ -54,7 +54,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
       : props.initialEmailVerified
         ? "Email verified."
         : props.initialEmailSent === false
-          ? "Could not send email code yet — click Resend to try again."
+          ? "Could not send email code yet. Click Resend to try again."
           : "6-digit code sent from noreply@signing.co.za."
   );
 
@@ -77,7 +77,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
       : props.initialPhoneVerified
         ? "WhatsApp verified."
         : props.initialWhatsappSent === false
-          ? "WhatsApp code was not delivered yet — check your number or click Resend."
+          ? "WhatsApp code was not delivered yet. Check your number or click Resend."
           : "6-digit code sent via WhatsApp."
   );
 
@@ -304,7 +304,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
         <div className="sh-vrow-top">
           <div className="sh-vrow-channel">
             <span className="sh-vrow-title">Email</span>
-            <span className="sh-vrow-target">{email || "—"}</span>
+            <span className="sh-vrow-target">{email || "Not set"}</span>
             {!editingEmail && props.signupContext && (
               <button
                 type="button"
@@ -416,7 +416,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
         <div className="sh-vrow-top">
           <div className="sh-vrow-channel">
             <span className="sh-vrow-title">WhatsApp</span>
-            <span className="sh-vrow-target">{phoneDisplay || "—"}</span>
+            <span className="sh-vrow-target">{phoneDisplay || "Not set"}</span>
             {!editingPhone && (
               <button
                 type="button"
@@ -841,7 +841,7 @@ export function SignupPage() {
           <p className="sh-aside-name">{step === "verify" ? "Security" : "Helper"}</p>
           <p className="sh-aside-quote">
             {step === "verify"
-              ? "“Check your email and WhatsApp number right next to each code — fix a typo or resend any time.”"
+              ? "“Check your email and WhatsApp number right next to each code. Fix a typo or resend any time.”"
               : "“Welcome to Signing.co.za. Setup takes about a minute, and your data stays in South Africa.”"}
           </p>
           <ul className="sh-aside-list">

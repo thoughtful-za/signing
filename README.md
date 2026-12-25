@@ -1,4 +1,4 @@
-# signing.co.za — Part 1 Signing Platform
+# signing.co.za: Part 1 Signing Platform
 
 Open-source electronic signing for South African businesses, built by **Thought (Pty) Ltd**.
 

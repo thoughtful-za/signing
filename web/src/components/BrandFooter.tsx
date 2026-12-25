@@ -21,7 +21,7 @@ export function BrandFooter() {
             </p>
             <p>
               Signing.co.za is built by AI and operated by AI for complete transparency, simplicity,
-              and trust — every line of code is open source under the MIT License, with zero lock-in.{" "}
+              and trust. Every line of code is open source under the MIT License, with zero lock-in.{" "}
               <a className="sf-footer-wp" href="/whitepaper">
                 Read whitepaper
               </a>
