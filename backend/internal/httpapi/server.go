@@ -10,6 +10,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -161,6 +162,9 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/countersign", s.handleCountersign)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/decline", s.handleDecline)
 	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/pdf", s.handleDownloadPDF)
+	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/documents", s.handleListPackageDocuments)
+	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/documents/{n}/pdf", s.handleDownloadDocumentPDF)
+	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/documents.zip", s.handleDownloadDocumentsZip)
 	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/audit", s.handlePackageAudit)
 	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/review", s.handlePackageReview)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/delete", s.handleDeletePackage)
@@ -169,6 +173,8 @@ func (s *Server) routes() {
 
 	m.HandleFunc("GET /v1/sign/{code}", s.handlePublicSign)
 	m.HandleFunc("GET /v1/sign/{code}/document.pdf", s.handlePublicDocumentPDF)
+	m.HandleFunc("GET /v1/sign/{code}/documents/{n}/pdf", s.handlePublicDocumentPDFByIndex)
+	m.HandleFunc("GET /v1/sign/{code}/documents.zip", s.handlePublicDocumentsZip)
 	m.HandleFunc("POST /v1/sign/{code}/consent", s.handlePublicConsent)
 	m.HandleFunc("POST /v1/sign/{code}/fields", s.handlePublicField)
 	m.HandleFunc("POST /v1/sign/{code}/marks", s.handlePublicMark)
@@ -1969,6 +1975,9 @@ func (s *Server) handleDownloadPDF(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/pdf")
 		w.Header().Set("Content-Disposition", `inline; filename="`+WaitingPDFFilename+`"`)
 		w.Header().Set("X-Signing-Pdf-Kind", packages.PDFKindWaiting)
+		if len(p.DocumentPDFs) > 0 {
+			w.Header().Set("X-Signing-Pdf-Scope", "combined")
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(data)
 		return
@@ -1987,7 +1996,126 @@ func (s *Server) handleDownloadPDF(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("X-Signing-Pdf-Kind", kind)
+	if len(p.DocumentPDFs) > 0 {
+		w.Header().Set("X-Signing-Pdf-Scope", "combined")
+	}
 	_, _ = w.Write(blob.Bytes)
+}
+
+func wantsAttachmentDisposition(r *http.Request) bool {
+	v := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("download")))
+	return v == "1" || v == "true" || v == "yes"
+}
+
+func contentDispositionHeader(r *http.Request, filename string) string {
+	disp := "inline"
+	if wantsAttachmentDisposition(r) {
+		disp = "attachment"
+	}
+	return disp + `; filename="` + filename + `"`
+}
+
+func parseDocIndex(raw string) (int, bool) {
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || n < 1 {
+		return 0, false
+	}
+	return n - 1, true
+}
+
+func writeDocPDFErr(w http.ResponseWriter, err error) {
+	if store.IsUnavailable(err) {
+		writeStorageErr(w, err)
+		return
+	}
+	if errors.Is(err, packages.ErrDocumentNotFound) {
+		writeErr(w, 404, err.Error())
+		return
+	}
+	if errors.Is(err, packages.ErrCombinedPDFOnly) {
+		writeJSON(w, 409, map[string]string{
+			"error": err.Error(),
+			"code":  "combined_pdf_only",
+		})
+		return
+	}
+	writeOpErr(w, 400, err)
+}
+
+func (s *Server) handleListPackageDocuments(w http.ResponseWriter, r *http.Request) {
+	_, p, ok := s.loadVisiblePackage(w, r)
+	if !ok {
+		return
+	}
+	docs, split, kind, err := s.Packages.ListPackageDocuments(r.Context(), p)
+	if err != nil {
+		writeOpErr(w, 400, err)
+		return
+	}
+	type docItem struct {
+		packages.DocumentPDFSummary
+		PDFPath string `json:"pdfPath"`
+	}
+	items := make([]docItem, len(docs))
+	for i, d := range docs {
+		path := fmt.Sprintf("/v1/businesses/%s/packages/%s/documents/%d/pdf", p.BusinessID, p.ID, d.Index)
+		if !split && len(docs) >= 2 {
+			path = fmt.Sprintf("/v1/businesses/%s/packages/%s/pdf", p.BusinessID, p.ID)
+		}
+		items[i] = docItem{DocumentPDFSummary: d, PDFPath: path}
+	}
+	writeJSON(w, 200, map[string]any{
+		"separateDocumentPdfs": split,
+		"kind":                 kind,
+		"zipPath":              fmt.Sprintf("/v1/businesses/%s/packages/%s/documents.zip", p.BusinessID, p.ID),
+		"documents":            items,
+	})
+}
+
+func (s *Server) handleDownloadDocumentPDF(w http.ResponseWriter, r *http.Request) {
+	m, p, ok := s.loadVisiblePackage(w, r)
+	if !ok {
+		return
+	}
+	docIdx, valid := parseDocIndex(r.PathValue("n"))
+	if !valid {
+		writeErr(w, 404, packages.ErrDocumentNotFound.Error())
+		return
+	}
+	data, kind, filename, err := s.Packages.DocumentPDFForPackage(r.Context(), p, docIdx, wantsOriginalPDF(r))
+	if err != nil {
+		writeDocPDFErr(w, err)
+		return
+	}
+	if kind != packages.PDFKindWaiting {
+		s.Packages.RecordView(r.Context(), m, p, "downloaded", clientIP(r), r.UserAgent())
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", contentDispositionHeader(r, filename))
+	w.Header().Set("X-Signing-Pdf-Kind", kind)
+	w.Header().Set("X-Signing-Pdf-Scope", "document")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
+}
+
+func (s *Server) handleDownloadDocumentsZip(w http.ResponseWriter, r *http.Request) {
+	m, p, ok := s.loadVisiblePackage(w, r)
+	if !ok {
+		return
+	}
+	data, kind, filename, err := s.Packages.BuildDocumentsZip(r.Context(), p, wantsOriginalPDF(r))
+	if err != nil {
+		writeOpErr(w, 400, err)
+		return
+	}
+	if kind != packages.PDFKindWaiting {
+		s.Packages.RecordView(r.Context(), m, p, "downloaded", clientIP(r), r.UserAgent())
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	w.Header().Set("X-Signing-Pdf-Kind", kind)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
 }
 
 func (s *Server) handlePackageAudit(w http.ResponseWriter, r *http.Request) {
@@ -2072,6 +2200,7 @@ func writePublicSignErr(w http.ResponseWriter, err error) {
 }
 
 type publicDocumentView struct {
+	Index                     int           `json:"index"`
 	TemplateID                string        `json:"templateId"`
 	Name                      string        `json:"name"`
 	HeaderHTML                string        `json:"headerHtml"`
@@ -2081,6 +2210,10 @@ type publicDocumentView struct {
 	RequireInitialsEveryPage  bool          `json:"requireInitialsEveryPage"`
 	InitialsCorner            string        `json:"initialsCorner"`
 	ExcludeFinalSignaturePage bool          `json:"excludeFinalSignaturePage"`
+	Filename                  string        `json:"filename,omitempty"`
+	PDFHash                   string        `json:"pdfHash,omitempty"`
+	SignedHash                string        `json:"signedHash,omitempty"`
+	SignedPDFAvailable        bool          `json:"signedPdfAvailable,omitempty"`
 }
 
 // publicTemplateView is the legacy "templates" entry. It carries the same
@@ -2123,15 +2256,27 @@ type publicPackageView struct {
 	Message       string     `json:"message"`
 	DeclineReason string     `json:"declineReason,omitempty"`
 	DeletedAt     *time.Time `json:"deletedAt,omitempty"`
-	SignedPDF     bool       `json:"signedPdfAvailable,omitempty"`
+	SignedPDF            bool       `json:"signedPdfAvailable,omitempty"`
+	SeparateDocumentPDFs bool       `json:"separateDocumentPdfs,omitempty"`
 }
 
 func publicPackage(p store.Package) publicPackageView {
+	signedAvail := p.Status == store.PkgSigned && p.SignedPDFKey != ""
+	if !signedAvail && p.Status == store.PkgSigned && len(p.DocumentPDFs) > 0 {
+		signedAvail = true
+		for _, d := range p.DocumentPDFs {
+			if d.SignedPDFKey == "" {
+				signedAvail = false
+				break
+			}
+		}
+	}
 	return publicPackageView{
 		ID: p.ID, Name: p.Name, Status: p.Status, ShortCode: p.ShortCode, ExpiresAt: p.ExpiresAt,
 		ClientName: p.ClientName, PINProtected: p.PINProtected || p.PINHash != "", Consented: p.Consented,
 		RedirectURL: p.RedirectURL, Message: p.Message, DeclineReason: p.DeclineReason, DeletedAt: p.DeletedAt,
-		SignedPDF: p.Status == store.PkgSigned && p.SignedPDFKey != "",
+		SignedPDF: signedAvail,
+		SeparateDocumentPDFs: len(p.DocumentPDFs) > 0,
 	}
 }
 
@@ -2146,9 +2291,10 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 		writePublicSignErr(w, err)
 		return
 	}
+	docSummaries, _, _, _ := s.Packages.ListPackageDocuments(r.Context(), p)
 	docs := make([]publicDocumentView, 0, len(snap.Documents))
 	tmpls := make([]publicTemplateView, 0, len(snap.Documents))
-	for _, d := range snap.Documents {
+	for i, d := range snap.Documents {
 		cleanHeader := pdf.SanitizeHTML(d.HeaderHTML)
 		cleanBody := pdf.SanitizeHTML(d.BodyHTML)
 		cleanFooter := pdf.SanitizeHTML(d.FooterHTML)
@@ -2156,7 +2302,8 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 		if fields == nil {
 			fields = []store.Field{}
 		}
-		docs = append(docs, publicDocumentView{
+		dv := publicDocumentView{
+			Index:                     i + 1,
 			TemplateID:                d.TemplateID,
 			Name:                      d.Name,
 			HeaderHTML:                cleanHeader,
@@ -2166,7 +2313,14 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 			RequireInitialsEveryPage:  d.RequireInitialsEveryPage,
 			InitialsCorner:            d.InitialsCorner,
 			ExcludeFinalSignaturePage: d.ExcludeFinalSignaturePage,
-		})
+		}
+		if i < len(docSummaries) {
+			dv.Filename = docSummaries[i].Filename
+			dv.PDFHash = docSummaries[i].PDFHash
+			dv.SignedHash = docSummaries[i].SignedHash
+			dv.SignedPDFAvailable = docSummaries[i].SignedPDFAvailable
+		}
+		docs = append(docs, dv)
 		tmpls = append(tmpls, publicTemplateView{
 			ID:                        d.TemplateID,
 			Name:                      d.Name,
@@ -2242,6 +2396,48 @@ func (s *Server) handlePublicDocumentPDF(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("X-Signing-Pdf-Kind", kind)
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(pdfBytes)
+}
+
+func (s *Server) handlePublicDocumentPDFByIndex(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.Store.IncrRate(r.Context(), "sign:"+clientIP(r), time.Minute, s.Cfg.RateSignLimit); err != nil {
+		rateLimited(w, err, "", "too many requests")
+		return
+	}
+	docIdx, valid := parseDocIndex(r.PathValue("n"))
+	if !valid {
+		writeErr(w, 404, packages.ErrDocumentNotFound.Error())
+		return
+	}
+	pin := signingPIN(r, "")
+	pdfBytes, kind, filename, err := s.Packages.PublicDocumentPDFByIndex(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent(), docIdx, wantsOriginalPDF(r))
+	if err != nil {
+		writeDocPDFErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", contentDispositionHeader(r, filename))
+	w.Header().Set("X-Signing-Pdf-Kind", kind)
+	w.Header().Set("X-Signing-Pdf-Scope", "document")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(pdfBytes)
+}
+
+func (s *Server) handlePublicDocumentsZip(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.Store.IncrRate(r.Context(), "sign:"+clientIP(r), time.Minute, s.Cfg.RateSignLimit); err != nil {
+		rateLimited(w, err, "", "too many requests")
+		return
+	}
+	pin := signingPIN(r, "")
+	zipBytes, kind, filename, err := s.Packages.PublicDocumentsZip(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent(), wantsOriginalPDF(r))
+	if err != nil {
+		writeOpErr(w, 400, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	w.Header().Set("X-Signing-Pdf-Kind", kind)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(zipBytes)
 }
 
 func (s *Server) handlePublicConsent(w http.ResponseWriter, r *http.Request) {

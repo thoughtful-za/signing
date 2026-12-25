@@ -260,6 +260,23 @@ type PackageSnapshot struct {
 	// layout they were sent with, so later copies and the finished PDF look
 	// like the document that was sent.
 	RendererVersion int `json:"rendererVersion,omitempty"`
+	// SeparateDocumentPDFs is true for packages with 2 or more agreements sent
+	// after per-agreement PDFs were introduced. Snapshots written before (false)
+	// and single-agreement packages keep the single-PDF layout and behaviour.
+	SeparateDocumentPDFs bool `json:"separateDocumentPdfs,omitempty"`
+}
+
+// DocumentPDF holds the stored sent and signed PDFs and SHA-256 hashes for one
+// agreement in a multi-agreement package (0-based Index matches
+// PackageSnapshot.Documents).
+type DocumentPDF struct {
+	Index        int    `json:"index"`
+	TemplateID   string `json:"templateId,omitempty"`
+	Name         string `json:"name"`
+	PDFKey       string `json:"pdfKey,omitempty"`
+	PDFHash      string `json:"pdfHash,omitempty"`
+	SignedPDFKey string `json:"signedPdfKey,omitempty"`
+	SignedHash   string `json:"signedHash,omitempty"`
 }
 
 type Package struct {
@@ -293,6 +310,10 @@ type Package struct {
 	PDFKey             string                `json:"pdfKey"`
 	SignedPDFKey       string                `json:"signedPdfKey"`
 	PDFHash            string                `json:"pdfHash"`
+	// DocumentPDFs holds the per-agreement PDFs and hashes for packages sent with
+	// SeparateDocumentPDFs enabled (2+ agreements). Empty for single-agreement
+	// packages and packages sent before this release.
+	DocumentPDFs       []DocumentPDF         `json:"documentPdfs,omitempty"`
 	Consented          bool                  `json:"consented"`
 	ClientCompletedAt  *time.Time            `json:"clientCompletedAt,omitempty"`
 	CompanySignedBy    string                `json:"companySignedBy,omitempty"`
