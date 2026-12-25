@@ -927,9 +927,19 @@ func (d *Dynamo) GetAPIKeyByHash(ctx context.Context, hash string) (APIKey, erro
 	if k.BusinessID != "" && k.ID != "" {
 		if authIt, err := d.getItem(ctx, "BIZ#"+k.BusinessID, "APIKEY#"+k.ID); err == nil {
 			if fresh, err := decodeAPIKey(authIt.Data); err == nil {
+				if fresh.Deleted {
+					return APIKey{}, ErrNotFound
+				}
 				return fresh, nil
 			}
+		} else if err != ErrNotFound {
+			// Do not fall back to the lookup copy when the business copy could
+			// not be read: it may be a deleted or deactivated key.
+			return APIKey{}, err
 		}
+	}
+	if k.Deleted {
+		return APIKey{}, ErrNotFound
 	}
 	return k, nil
 }

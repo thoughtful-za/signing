@@ -7,6 +7,8 @@ import { Link } from "react-router-dom";
 import { asList, normalizeMatcherView } from "../lists";
 import { Business, Member, Pack, ROLE_DESCRIPTIONS, SpecimenVersion, Template } from "../types";
 
+export { KeysPanel } from "./KeysPanel";
+
 export function TeamPanel({ businessId }: { businessId: string }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -711,114 +713,6 @@ export function SettingsPanel({ business }: { business: Business }) {
 
       <StructureGuideCard />
     </div>
-  );
-}
-
-export function KeysPanel({ businessId }: { businessId: string }) {
-  const [name, setName] = useState("Integration");
-  const [role, setRole] = useState("Clerk");
-  const [secret, setSecret] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [error, setError] = useState("");
-
-  async function create(e: FormEvent) {
-    e.preventDefault();
-    if (creating) return;
-    setCreating(true);
-    setError("");
-    try {
-      const r = await api<{ secret: string }>(`/api/v1/businesses/${businessId}/apikeys`, {
-        method: "POST",
-        body: JSON.stringify({ name: name.trim() || "Integration", role }),
-      });
-      setSecret(r.secret);
-    } catch (err) {
-      setError((err as Error).message || "Could not create API key.");
-    } finally {
-      setCreating(false);
-    }
-  }
-
-  async function copyKey() {
-    try {
-      await navigator.clipboard.writeText(secret);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2500);
-    } catch {
-      setError("Could not copy automatically. Select the key and copy it manually.");
-    }
-  }
-
-  return (
-    <section className="sa-card">
-      <h2 className="sa-card-title">REST API keys</h2>
-      <p className="sa-card-sub">
-        Connect your own software to Signing.co.za at <code>s.thought.bz</code>. Keys are shown once
-        when created and stored only as hashes.
-      </p>
-
-      <form onSubmit={create}>
-        <div className="sa-grid-2">
-          <div className="sa-field">
-            <label className="sa-label" htmlFor="key-name">
-              Key label
-            </label>
-            <input
-              id="key-name"
-              className="sa-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <div className="sa-field">
-            <label className="sa-label" htmlFor="key-role">
-              Permission role
-            </label>
-            <select
-              id="key-role"
-              className="sa-select"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-            >
-              <option value="Clerk">Clerk</option>
-              <option value="Filer">Filer</option>
-              <option value="Manager">Manager</option>
-              <option value="Admin">Admin</option>
-            </select>
-          </div>
-        </div>
-        <button
-          className="sa-btn sa-btn-primary"
-          type="submit"
-          disabled={creating}
-          aria-busy={creating}
-        >
-          {creating ? "Creating key…" : "Create API key"}
-        </button>
-      </form>
-
-      {error && (
-        <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 14 }}>
-          <span>{error}</span>
-        </div>
-      )}
-
-      {secret && (
-        <div className="sa-notice sa-notice-ok" role="status" style={{ marginTop: 16 }}>
-          <div style={{ flex: 1 }}>
-            <strong>Copy this key now.</strong> For your security, we cannot show it again after you
-            leave this screen.
-            <div className="sa-secret-box">
-              <code className="sa-mono">{secret}</code>
-              <button className="sa-btn sa-btn-secondary sa-btn-sm" type="button" onClick={copyKey}>
-                {copied ? "Copied" : "Copy key"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </section>
   );
 }
 

@@ -1168,3 +1168,160 @@ body {
   background: #fff;
   box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.35);
 }
+
+/* API keys list */
+.sa-keys-list {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--signing-border);
+}
+
+.sa-keys-heading {
+  margin: 0 0 6px;
+  font-size: 17px;
+  color: var(--signing-text-primary);
+}
+
+.sa-keys-heading:focus {
+  outline: none;
+}
+
+.sa-keys-heading:focus-visible {
+  outline: 2px solid var(--signing-accent, #017d47);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.sa-keys {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 1px solid var(--signing-border);
+  border-radius: 12px;
+}
+
+.sa-key-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--signing-border);
+}
+
+.sa-key-row:last-child {
+  border-bottom: 0;
+}
+
+.sa-key-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.sa-key-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.sa-key-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 0 0;
+  font-size: 13.5px;
+}
+
+.sa-key-meta div {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sa-key-meta dt {
+  color: var(--signing-text-muted);
+}
+
+.sa-key-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sa-key-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--signing-text-secondary);
+}
+
+.sa-key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sa-key-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+dialog.sa-key-dialog {
+  width: calc(100% - 32px);
+  max-width: 460px;
+  padding: 0;
+  border: 1px solid var(--signing-border-strong);
+  border-radius: 18px;
+  background: var(--signing-bg-surface);
+  color: var(--signing-text-primary);
+  box-shadow: var(--sh-shadow-lg);
+}
+
+dialog.sa-key-dialog::backdrop {
+  background: rgba(4, 10, 18, 0.72);
+}
+
+.sa-key-dialog-body {
+  padding: 24px;
+}
+
+.sa-key-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+.sa-key-dialog p {
+  margin: 0 0 20px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--signing-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .sa-key-row {
+    flex-direction: column;
+    padding: 14px;
+  }
+
+  .sa-key-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .sa-key-dialog-body {
+    padding: 20px 18px;
+  }
+
+  .sa-key-dialog .sa-dialog-actions .sa-btn {
+    flex: 1 1 auto;
+  }
+}

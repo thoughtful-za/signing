@@ -574,7 +574,11 @@ func (m *Memory) GetAPIKeyByHash(_ context.Context, hash string) (APIKey, error)
 	if !ok {
 		return APIKey{}, ErrNotFound
 	}
-	return m.apiKeys[id], nil
+	k := m.apiKeys[id]
+	if k.Deleted {
+		return APIKey{}, ErrNotFound
+	}
+	return k, nil
 }
 
 func (m *Memory) ListAPIKeys(_ context.Context, businessID string) ([]APIKey, error) {

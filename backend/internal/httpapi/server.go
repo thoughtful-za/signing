@@ -161,6 +161,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/businesses/{id}/apikeys", s.handleListKeys)
 	m.HandleFunc("POST /v1/businesses/{id}/apikeys", s.handleCreateKey)
 	m.HandleFunc("POST /v1/businesses/{id}/apikeys/{kid}/revoke", s.handleRevokeKey)
+	m.HandleFunc("POST /v1/businesses/{id}/apikeys/{kid}/reactivate", s.handleReactivateKey)
+	m.HandleFunc("DELETE /v1/businesses/{id}/apikeys/{kid}", s.handleDeleteKey)
 	m.HandleFunc("GET /v1/businesses/{id}/webhooks", s.handleListWebhooks)
 	m.HandleFunc("POST /v1/businesses/{id}/webhooks", s.handleCreateWebhook)
 
@@ -1687,78 +1689,6 @@ func (s *Server) handleOGPreview(w http.ResponseWriter, r *http.Request) {
 		"title":       biz.Name + ": Document ready to sign on Signing.co.za",
 		"description": "A document is ready for you to read and sign.",
 	})
-}
-
-func (s *Server) handleListKeys(w http.ResponseWriter, r *http.Request) {
-	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
-	if !ok {
-		return
-	}
-	if m.Role != store.RoleAdmin {
-		writeErr(w, 403, "only an Admin can manage API keys")
-		return
-	}
-	list, _ := s.Store.ListAPIKeys(r.Context(), m.BusinessID)
-	writeJSON(w, 200, map[string]any{"keys": list})
-}
-
-func (s *Server) handleCreateKey(w http.ResponseWriter, r *http.Request) {
-	u, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
-	if !ok {
-		return
-	}
-	if m.Role != store.RoleAdmin {
-		writeErr(w, 403, "only an Admin can manage API keys")
-		return
-	}
-	var in struct {
-		Name   string   `json:"name"`
-		Role   string   `json:"role"`
-		Title  string   `json:"title"`
-		Scopes []string `json:"scopes"`
-	}
-	_ = readJSON(r, &in)
-	if in.Role == "" {
-		in.Role = store.RoleClerk
-	}
-	if err := validate.Role(in.Role); err != nil {
-		writeErr(w, 400, err.Error())
-		return
-	}
-	if business.Needs2FA(in.Role, false, b.Require2FAAll) && !u.TOTPEnabled {
-		writeErrCode(w, 403, "2fa_required", "enable 2FA before creating an API key with this role")
-		return
-	}
-	raw, _ := crypto.RandomHex(24)
-	id, _ := crypto.RandomHex(8)
-	k := store.APIKey{
-		ID: id, BusinessID: m.BusinessID, Name: in.Name, Prefix: raw[:8], Hash: crypto.SHA256Hex(raw),
-		Role: in.Role, Title: in.Title, UserID: u.ID, Scopes: in.Scopes, CreatedAt: time.Now().UTC(),
-	}
-	if k.Title == "" {
-		k.Title = m.Title
-	}
-	_ = s.Store.PutAPIKey(r.Context(), k)
-	writeJSON(w, 200, map[string]any{"key": k, "secret": "sk_" + raw})
-}
-
-func (s *Server) handleRevokeKey(w http.ResponseWriter, r *http.Request) {
-	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
-	if !ok {
-		return
-	}
-	if m.Role != store.RoleAdmin {
-		writeErr(w, 403, "only an Admin can manage API keys")
-		return
-	}
-	list, _ := s.Store.ListAPIKeys(r.Context(), m.BusinessID)
-	for _, k := range list {
-		if k.ID == r.PathValue("kid") {
-			k.Revoked = true
-			_ = s.Store.PutAPIKey(r.Context(), k)
-		}
-	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
 func (s *Server) handleListWebhooks(w http.ResponseWriter, r *http.Request) {

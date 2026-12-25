@@ -325,6 +325,15 @@ type APIKey struct {
 	Scopes     []string  `json:"scopes"`
 	Revoked    bool      `json:"revoked"`
 	CreatedAt  time.Time `json:"createdAt"`
+	// Deleted marks a key the owner deleted. The record stays as a tombstone so
+	// the key can never work again, and it is left out of every list.
+	Deleted bool `json:"deleted,omitempty"`
+	// StoppedByDisable marks a key that was switched off because the account
+	// that created it was disabled. Such a key can never be turned back on.
+	StoppedByDisable bool `json:"stoppedByDisable,omitempty"`
+	// DeactivatedByAdmin marks a key switched off from the API keys screen or
+	// the revoke endpoint, which may be turned back on.
+	DeactivatedByAdmin bool `json:"deactivatedByAdmin,omitempty"`
 }
 
 type Webhook struct {

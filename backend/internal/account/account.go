@@ -292,10 +292,35 @@ func (s *Service) stopOwnedKeys(ctx context.Context, userID string) (int, error)
 			return n, err
 		}
 		for _, k := range keys {
-			if k.UserID != userID || k.Revoked {
+			if k.UserID != userID || k.Revoked || k.Deleted {
+				continue
+			}
+			if mgr, ok := s.Store.(store.APIKeyManager); ok {
+				// Conditional write: never rewrites a key that was deleted or
+				// changed meanwhile, so a deleted key cannot come back.
+				stopped := false
+				_, err := mgr.MutateAPIKey(ctx, m.BusinessID, k.ID, func(cur store.APIKey) (store.APIKey, bool, error) {
+					if cur.UserID != userID || cur.Revoked {
+						return cur, false, nil
+					}
+					cur.Revoked = true
+					cur.StoppedByDisable = true
+					stopped = true
+					return cur, true, nil
+				})
+				if err == store.ErrNotFound {
+					continue
+				}
+				if err != nil {
+					return n, err
+				}
+				if stopped {
+					n++
+				}
 				continue
 			}
 			k.Revoked = true
+			k.StoppedByDisable = true
 			if err := s.Store.PutAPIKey(ctx, k); err != nil {
 				return n, err
 			}
