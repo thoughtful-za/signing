@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { normalizePhone } from "../validate";
 import { isCompanyParty, isMarkType, validateSignField } from "./fieldValidation";
 import { SlotDisplay } from "./sanitizeHtml";
@@ -32,6 +32,87 @@ function fieldHint(field: SignField): string {
     default:
       return "";
   }
+}
+
+function AutoWrapField({
+  id,
+  className,
+  ariaLabel,
+  placeholder,
+  title,
+  value,
+  disabled,
+  maxLength,
+  invalid,
+  describedBy,
+  multiline,
+  inputMode,
+  autoComplete,
+  onChange,
+  onBlur,
+}: {
+  id: string;
+  className: string;
+  ariaLabel: string;
+  placeholder: string;
+  title: string;
+  value: string;
+  disabled: boolean;
+  maxLength?: number;
+  invalid: boolean;
+  describedBy?: string;
+  multiline: boolean;
+  inputMode?: "email" | "text" | "decimal";
+  autoComplete?: string;
+  onChange: (next: string) => void;
+  onBlur: () => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+
+  const resize = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.max(44, el.scrollHeight + 2) + "px";
+  };
+
+  useLayoutEffect(resize, [value]);
+  useEffect(() => {
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
+
+  return (
+    <textarea
+      ref={ref}
+      id={id}
+      rows={multiline ? 3 : 1}
+      wrap="soft"
+      className={className}
+      aria-label={ariaLabel}
+      placeholder={placeholder}
+      title={title}
+      value={value}
+      disabled={disabled}
+      maxLength={maxLength}
+      inputMode={inputMode}
+      enterKeyHint={multiline ? "enter" : "next"}
+      autoComplete={autoComplete}
+      aria-invalid={invalid ? "true" : undefined}
+      aria-describedby={describedBy}
+      onKeyDown={(e) => {
+        if (!multiline && e.key === "Enter") {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        onChange(multiline ? raw : raw.replace(/[\r\n]+/g, " "));
+      }}
+      onBlur={onBlur}
+    />
+  );
 }
 
 export function SignFieldControl({
@@ -319,22 +400,44 @@ export function SignFieldControl({
       );
     }
 
-    if (field.type === "multiline" || field.type === "location") {
+    if (
+      field.type === "multiline" ||
+      field.type === "location" ||
+      field.type === "email" ||
+      field.type === "fullname" ||
+      field.type === "short" ||
+      field.type === "idpassport"
+    ) {
+      const isMulti = field.type === "multiline";
       return (
         <span className={"sp-inline-wrap sp-inline-wrap-grow" + (activeErr ? " is-error" : "")} id={domId}>
-          <textarea
+          <AutoWrapField
             id={domId + "-input"}
-            rows={field.type === "multiline" ? 3 : 2}
-            className={"sp-inline-input sp-inline-textarea" + (isSaved ? " is-saved" : "")}
-            aria-label={ariaLabel}
+            className={
+              "sp-inline-input sp-inline-textarea" +
+              (isMulti ? "" : " sp-inline-single-wrap") +
+              (isSaved ? " is-saved" : "")
+            }
+            ariaLabel={ariaLabel}
             placeholder={field.label + (required ? " *" : "")}
             title={fieldHint(field) || field.label}
             value={rawVal}
             disabled={disabled}
             maxLength={field.maxLength && field.maxLength > 0 ? field.maxLength : undefined}
-            aria-invalid={activeErr ? "true" : undefined}
-            aria-describedby={activeErr ? errId : undefined}
-            onChange={(e) => onChangeValue(field.id, e.target.value)}
+            invalid={Boolean(activeErr)}
+            describedBy={activeErr ? errId : undefined}
+            multiline={isMulti}
+            inputMode={field.type === "email" ? "email" : "text"}
+            autoComplete={
+              field.type === "fullname"
+                ? "name"
+                : field.type === "email"
+                  ? "email"
+                  : field.type === "location"
+                    ? "street-address"
+                    : undefined
+            }
+            onChange={(next) => onChangeValue(field.id, next)}
             onBlur={() => handleInlineBlur(rawVal)}
           />
           {activeErr && (

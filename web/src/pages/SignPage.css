@@ -1381,6 +1381,16 @@
   line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.sp-inline-single-wrap {
+  resize: none;
+  overflow: hidden;
+  padding-top: 9px;
+  padding-bottom: 9px;
 }
 
 @media (max-width: 560px) {

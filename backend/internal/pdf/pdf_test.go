@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/png"
 	"os/exec"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -636,5 +637,74 @@ func TestSASTTimesPlainAuditWordsMethodsAndHumanDates(t *testing.T) {
 		if strings.Contains(text, forbid) {
 			t.Errorf("did not expect raw string %q in PDF text", forbid)
 		}
+	}
+}
+
+func TestOrphanLabelStaysWithMarkBoxAndAuditDetailUsesHumanLabels(t *testing.T) {
+	sigBytes := makePNGBytes(t, 120, 40, false)
+	tUTC := time.Date(2026, 12, 25, 11, 30, 0, 0, time.UTC)
+
+	var body strings.Builder
+	for i := 1; i <= 25; i++ {
+		fmt.Fprintf(&body, "<p>Filler clause %d confirming terms and conditions for the parties.</p>", i)
+	}
+	body.WriteString("<p>Company countersignature: {{sigCompany}}</p>")
+
+	docs := []DocumentInput{
+		{
+			TemplateID: "t1",
+			Title:      "Keep Together Test",
+			BodyHTML:   body.String(),
+			Fields: []store.Field{
+				{ID: "empName", Type: "fullname", Label: "Employee Full Name", Party: "client"},
+				{ID: "unlabelledId", Type: "short", Label: "", Party: "client"},
+				{ID: "sigCompany", Type: store.FieldSignature, Label: "Company Countersignature", Party: "company"},
+			},
+		},
+	}
+
+	signedPDF, _, err := RenderPackage(PackageRenderInput{
+		Title:        "Keep Together Test",
+		BusinessName: "AM.CO.ZA (Pty) Ltd",
+		ClientName:   "Zoë",
+		Documents:    docs,
+		CompanySign:  &CompanySignAsset{SignerName: "Thandi", SignerTitle: "Admin", Action: "countersigned", SpecimenVersion: 1, SignatureBytes: sigBytes, SignedAt: tUTC},
+		IncludeRecord: &LastPageInput{
+			BusinessName: "AM.CO.ZA (Pty) Ltd",
+			PackageName:  "Keep Together Test",
+			PackageID:    "pkg-kt",
+			SignedAt:     tUTC,
+			Events: []store.AuditEvent{
+				{Action: "field_filled", State: "sent", Name: "Zoë", Detail: "empName", CreatedAt: tUTC},
+				{Action: "field_filled", State: "sent", Name: "Zoë", Detail: "unlabelledId", CreatedAt: tUTC},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("signed RenderPackage: %v", err)
+	}
+	signedText := extractPDFText(t, signedPDF)
+	pages := strings.Split(signedText, "")
+	if strings.Contains(pages[0], "Company countersignature:") && !strings.Contains(pages[0], "Company Countersignature") {
+		t.Fatalf("signed PDF orphaned 'Company countersignature:' on page 1 without its box")
+	}
+	if !strings.Contains(signedText, "Employee Full Name") || strings.Contains(signedText, "empName") {
+		t.Fatalf("expected human label 'Employee Full Name' instead of raw 'empName' in Signing Record")
+	}
+	if !strings.Contains(signedText, "unlabelledId") {
+		t.Fatalf("expected fallback to 'unlabelledId' when field has no label")
+	}
+
+	frozenPDF, _, err := RenderPackage(PackageRenderInput{
+		Title:        "Keep Together Test",
+		BusinessName: "AM.CO.ZA (Pty) Ltd",
+		Documents:    docs,
+	})
+	if err != nil {
+		t.Fatalf("frozen RenderPackage: %v", err)
+	}
+	frozenPages := strings.Split(extractPDFText(t, frozenPDF), "")
+	if strings.Contains(frozenPages[0], "Company countersignature:") && !strings.Contains(frozenPages[0], "Awaiting signature") {
+		t.Fatalf("frozen PDF orphaned 'Company countersignature:' on page 1 without its awaiting box")
 	}
 }

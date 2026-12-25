@@ -79,6 +79,7 @@ type LastPageInput struct {
 	Events       []store.AuditEvent
 	SignedAt     time.Time
 	CompanySign  *CompanySignAsset
+	FieldLabels  map[string]string
 }
 
 type PackageRenderInput struct {
@@ -530,6 +531,31 @@ func renderPackagePass(
 					drawMarkForField(f)
 				}
 			},
+			estimateMarkBoxHeight: func(fid string) float64 {
+				f, ok := fieldsByID[fid]
+				if !ok {
+					return 25.5
+				}
+				if strings.EqualFold(f.Party, "company") {
+					if in.CompanySign != nil && compSigImg != nil {
+						return 28.5
+					}
+					if f.Type == store.FieldInitials {
+						return 15.5
+					}
+					return 18.5
+				}
+				if _, ok := in.Marks[f.ID]; ok {
+					if f.Type == store.FieldInitials {
+						return 20.0
+					}
+					return 25.5
+				}
+				if f.Type == store.FieldInitials {
+					return 15.5
+				}
+				return 18.5
+			},
 			drawCellMark: func(fid string, cx, cy, cw, ch float64) {
 				f, ok := fieldsByID[fid]
 				if !ok {
@@ -638,6 +664,20 @@ func renderPackagePass(
 		if rec.CompanySign == nil {
 			rec.CompanySign = in.CompanySign
 		}
+		mergedLabels := map[string]string{}
+		for _, docIn := range in.Documents {
+			for _, f := range docIn.Fields {
+				if lbl := strings.TrimSpace(f.Label); lbl != "" {
+					mergedLabels[f.ID] = lbl
+				}
+			}
+		}
+		for k, v := range rec.FieldLabels {
+			if strings.TrimSpace(v) != "" {
+				mergedLabels[k] = v
+			}
+		}
+		rec.FieldLabels = mergedLabels
 		// Set signingRecordStartPage BEFORE AddPage() so the previous page's FooterFunc()
 		// still sees pageNo < signingRecordStartPage and renders the document footer + initials!
 		signingRecordStartPage = agreementPages + 1
@@ -1218,7 +1258,7 @@ func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
 			formatAuditAction(e.Action),
 			actor,
 			formatAuditState(e.State),
-			e.Detail,
+			formatAuditDetail(e.Detail, in.FieldLabels),
 		}
 		wrapped := make([][][]textRun, len(cols))
 		maxLines := 1
@@ -1266,4 +1306,15 @@ func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
 func AttachSignatureMarker(pdf []byte, signature []byte) []byte {
 	marker := fmt.Sprintf("\n%%SIGNING-CO-ZA-SEAL %x\n", signature)
 	return append(append([]byte{}, pdf...), []byte(marker)...)
+}
+
+func formatAuditDetail(detail string, fieldLabels map[string]string) string {
+	d := strings.TrimSpace(detail)
+	if d == "" || len(fieldLabels) == 0 {
+		return detail
+	}
+	if lbl, ok := fieldLabels[d]; ok && strings.TrimSpace(lbl) != "" {
+		return lbl
+	}
+	return detail
 }

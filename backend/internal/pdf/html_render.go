@@ -48,7 +48,8 @@ type htmlRenderer struct {
 	fieldLabels    map[string]string
 	fieldValues    map[string]string
 	renderedInline map[string]bool
-	drawInlineMark func(fieldID string)
+	drawInlineMark        func(fieldID string)
+	estimateMarkBoxHeight func(fieldID string) float64
 	drawCellMark   func(fieldID string, x, y, w, h float64)
 	leftMargin     float64
 	rightMargin    float64
@@ -234,10 +235,19 @@ func (r *htmlRenderer) renderBlockList(nodes []*html.Node, base textStyle, listD
 		return err
 	}
 
-	for _, n := range nodes {
+	for idx, n := range nodes {
 		if n.Type == html.ElementNode && isBlockTag(strings.ToLower(n.Data)) {
 			if err := flushInline(); err != nil {
 				return err
+			}
+			if nextMarkID := r.leadingMarkInNextBlock(nodes, idx); nextMarkID != "" && r.isShortTextOnlyBlock(n) {
+				markH := 26.0
+				if r.estimateMarkBoxHeight != nil {
+					markH = r.estimateMarkBoxHeight(nextMarkID)
+				}
+				if r.doc.GetY()+12.0+markH > r.breakTrigger {
+					r.doc.AddPage()
+				}
 			}
 			if err := r.renderBlockElement(n, base, listDepth, x, width, align); err != nil {
 				return err
@@ -438,6 +448,18 @@ func (r *htmlRenderer) renderInlineItems(items []inlineItem, x, width, lineH, tr
 		r.renderedInline[f.ID] = true
 
 		if f.Type == store.FieldSignature || f.Type == store.FieldInitials {
+			runs := trimRuns(proseBuf)
+			if len(runs) > 0 {
+				lines := r.wrapRuns(runs, width)
+				markH := 26.0
+				if r.estimateMarkBoxHeight != nil {
+					markH = r.estimateMarkBoxHeight(f.ID)
+				}
+				proseH := float64(len(lines))*lineH + trailingLn
+				if len(lines) <= 4 && r.doc.GetY()+proseH+markH > r.breakTrigger {
+					r.doc.AddPage()
+				}
+			}
 			flushProse(true)
 			if r.drawInlineMark != nil {
 				r.drawInlineMark(f.ID)
@@ -1205,4 +1227,52 @@ func ValidateTemplateHTML(title, headerHTML, bodyHTML, footerHTML string) error 
 		}
 	}
 	return nil
+}
+
+func (r *htmlRenderer) isShortTextOnlyBlock(n *html.Node) bool {
+	tag := strings.ToLower(n.Data)
+	switch tag {
+	case "p", "h1", "h2", "h3", "h4", "h5", "h6", "div":
+	default:
+		return false
+	}
+	var b strings.Builder
+	var walk func(*html.Node)
+	walk = func(cur *html.Node) {
+		if cur.Type == html.TextNode {
+			b.WriteString(cur.Data)
+		}
+		for c := cur.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(n)
+	txt := strings.TrimSpace(b.String())
+	return len(txt) > 0 && len(txt) <= 140 && !strings.Contains(txt, "{{") && !strings.Contains(txt, "[[")
+}
+
+func (r *htmlRenderer) leadingMarkInNextBlock(nodes []*html.Node, curIdx int) string {
+	for j := curIdx + 1; j < len(nodes); j++ {
+		n := nodes[j]
+		if n.Type == html.TextNode && strings.TrimSpace(n.Data) == "" {
+			continue
+		}
+		if n.Type != html.ElementNode {
+			return ""
+		}
+		items := r.collectItems(n, textStyle{size: 10}, false)
+		for _, it := range items {
+			if it.fieldID != "" {
+				if f, ok := r.fieldsByID[it.fieldID]; ok && (f.Type == store.FieldSignature || f.Type == store.FieldInitials) {
+					return f.ID
+				}
+				return ""
+			}
+			if strings.TrimSpace(it.run.text) != "" {
+				return ""
+			}
+		}
+		return ""
+	}
+	return ""
 }
