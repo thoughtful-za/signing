@@ -2,12 +2,15 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
+	"regexp"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/thoughtful-za/signing/internal/crypto"
 	"github.com/thoughtful-za/signing/internal/store"
 )
 
@@ -81,7 +84,7 @@ func TestTemplatePreviewLinkLifecycle(t *testing.T) {
 	}
 	l := linkOf(t, body)
 	tok1, _ := l["token"].(string)
-	if l["enabled"] != true || len(tok1) != 32 {
+	if l["enabled"] != true || !regexp.MustCompile(`^[a-z0-9]{16}$`).MatchString(tok1) {
 		t.Fatalf("create view %v", l)
 	}
 	if url, _ := l["url"].(string); url != "http://signing.test/p/"+tok1 {
@@ -358,5 +361,181 @@ func TestTemplatePreviewNonMemberRefused(t *testing.T) {
 		if st != 403 && st != 404 {
 			t.Errorf("non-member %s %s: %d %v", rt.method, rt.path, st, b)
 		}
+	}
+}
+
+// seedOldPreviewLink stores an older-format (32 URL-safe characters) preview
+// link for a template, as links made before the a-z0-9 change were stored.
+func seedOldPreviewLink(t *testing.T, h *harness, biz, tid, token string, active bool) {
+	t.Helper()
+	ps := h.store
+	now := time.Now().UTC()
+	if err := ps.PutTemplatePreview(t.Context(), store.TemplatePreviewLink{
+		BusinessID: biz, TemplateID: tid, Token: token, TokenHash: crypto.SHA256Hex(token),
+		Active: active, CreatedBy: "seed", CreatedAt: now, UpdatedAt: now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPreviewTokenFormat(t *testing.T) {
+	re := regexp.MustCompile(`^[a-z0-9]{16}$`)
+	seen := map[string]bool{}
+	var counts [36]int
+	const n = 20000
+	for i := 0; i < n; i++ {
+		tok, err := newPreviewToken()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !re.MatchString(tok) {
+			t.Fatalf("token %q is not 16 characters of a-z0-9", tok)
+		}
+		if seen[tok] {
+			t.Fatalf("duplicate token %q", tok)
+		}
+		seen[tok] = true
+		for _, c := range tok {
+			if c >= 'a' {
+				counts[c-'a']++
+			} else {
+				counts[26+c-'0']++
+			}
+		}
+	}
+	// Rough evenness check: each character should appear near 1/36 of draws.
+	expect := float64(n*16) / 36
+	for i, c := range counts {
+		if float64(c) < expect*0.85 || float64(c) > expect*1.15 {
+			t.Errorf("character %d appeared %d times, expected about %.0f", i, c, expect)
+		}
+	}
+	for _, bad := range []string{"Qm7xK2pL9vTaBcDeFgHjKlMnOpQrStUv", "abcdefghijklmnop", "ABCDEFGHIJKLMNOP", "abc-def_12345678", "abc123"} {
+		if bad == "abcdefghijklmnop" {
+			continue
+		}
+		if IsNewPreviewToken(bad) {
+			t.Errorf("%q accepted as new format", bad)
+		}
+	}
+}
+
+func TestOldStylePreviewLinkReplacedOnShare(t *testing.T) {
+	h := newHarness(t)
+	biz, _ := h.readyAdmin()
+	tid := makeTemplate(t, h, biz, nil)
+	base := "/api/v1/businesses/" + biz + "/templates/" + tid + "/preview-link"
+	old := "Qm7xK2pL9vTaBcDeFgHjKlMnOpQrStUv"
+	seedOldPreviewLink(t, h, biz, tid, old, true)
+
+	// The old link no longer opens.
+	if p := anonPreview(t, h, old); p.status != 404 || p.body["available"] != false || strings.Contains(p.raw, "Mokoena") {
+		t.Fatalf("old link still opens: %d %s", p.status, p.raw)
+	}
+
+	// GET writes nothing and shows the old link as off.
+	ps := h.store
+	st, body, _ := h.do("GET", base, nil)
+	if st != 200 || linkOf(t, body)["enabled"] != false {
+		t.Fatalf("GET with old link: %d %v", st, body)
+	}
+	if cur, err := ps.GetTemplatePreview(t.Context(), biz, tid); err != nil || cur.Token != old || !cur.Active {
+		t.Fatalf("GET changed the stored link: %+v %v", cur, err)
+	}
+
+	// Share preview (POST) replaces it with a new a-z0-9 link.
+	st, body, _ = h.do("POST", base, map[string]any{})
+	if st != 200 {
+		t.Fatalf("POST %d %v", st, body)
+	}
+	newTok, _ := linkOf(t, body)["token"].(string)
+	if linkOf(t, body)["enabled"] != true || !IsNewPreviewToken(newTok) {
+		t.Fatalf("replacement %v", body)
+	}
+	if p := anonPreview(t, h, newTok); p.status != 200 || p.body["available"] != true {
+		t.Fatalf("new link does not open: %d %s", p.status, p.raw)
+	}
+	if p := anonPreview(t, h, old); p.status != 404 {
+		t.Fatalf("old link after replacement: %d", p.status)
+	}
+	if _, err := ps.GetTemplatePreviewByTokenHash(t.Context(), crypto.SHA256Hex(old)); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("old lookup record not deleted: %v", err)
+	}
+
+	// Repeat POST and GET return the same new link.
+	_, body, _ = h.do("POST", base, map[string]any{})
+	if linkOf(t, body)["token"] != newTok {
+		t.Fatalf("repeat POST changed link: %v", body)
+	}
+	_, body, _ = h.do("GET", base, nil)
+	if linkOf(t, body)["enabled"] != true || linkOf(t, body)["token"] != newTok {
+		t.Fatalf("GET after replacement: %v", body)
+	}
+
+	// Turning off stops the new link; the old one stays dead.
+	if st, _, _ = h.do("POST", base+"/off", map[string]any{}); st != 200 {
+		t.Fatalf("off %d", st)
+	}
+	if p := anonPreview(t, h, newTok); p.status != 404 {
+		t.Fatalf("new link after off: %d", p.status)
+	}
+	if p := anonPreview(t, h, old); p.status != 404 {
+		t.Fatalf("old link after off: %d", p.status)
+	}
+}
+
+func TestOldStylePreviewLinkTurnedOffStaysOff(t *testing.T) {
+	h := newHarness(t)
+	biz, _ := h.readyAdmin()
+	tid := makeTemplate(t, h, biz, nil)
+	base := "/api/v1/businesses/" + biz + "/templates/" + tid + "/preview-link"
+	old := "aB3-_xYz09QwErTyUiOpAsDfGhJkLzXc"
+	seedOldPreviewLink(t, h, biz, tid, old, false)
+
+	_, body, _ := h.do("GET", base, nil)
+	if linkOf(t, body)["enabled"] != false {
+		t.Fatalf("GET: %v", body)
+	}
+	cur, err := h.store.GetTemplatePreview(t.Context(), biz, tid)
+	if err != nil || cur.Active || cur.Token != old {
+		t.Fatalf("off link changed: %+v %v", cur, err)
+	}
+	// Turning it on again makes a new-format link.
+	_, body, _ = h.do("POST", base, map[string]any{})
+	tok, _ := linkOf(t, body)["token"].(string)
+	if !IsNewPreviewToken(tok) {
+		t.Fatalf("new link %v", body)
+	}
+	if p := anonPreview(t, h, old); p.status != 404 {
+		t.Fatalf("old link %d", p.status)
+	}
+}
+
+func TestReplaceOldPreviewLinkDirect(t *testing.T) {
+	h := newHarness(t)
+	biz, _ := h.readyAdmin()
+	tid := makeTemplate(t, h, biz, nil)
+	old := "Zz9_-QwErTyUiOpAsDfGhJkLzXcVbNm1"
+	seedOldPreviewLink(t, h, biz, tid, old, true)
+	ps := h.store
+	cur, _ := ps.GetTemplatePreview(t.Context(), biz, tid)
+	next, replaced, err := ReplaceOldPreviewLink(t.Context(), ps, cur)
+	if err != nil || !replaced || !IsNewPreviewToken(next.Token) || !next.Active {
+		t.Fatalf("replace: %+v %v %v", next, replaced, err)
+	}
+	if p := anonPreview(t, h, next.Token); p.status != 200 {
+		t.Fatalf("new link %d", p.status)
+	}
+	// A second run does nothing.
+	if _, again, err := ReplaceOldPreviewLink(t.Context(), ps, next); err != nil || again {
+		t.Fatalf("second replace: %v %v", again, err)
+	}
+	// Collision check: reserving an existing token key fails.
+	if ok, err := ps.PutTemplatePreviewTokenIfAbsent(t.Context(), next); err != nil || ok {
+		t.Fatalf("collision not detected: %v %v", ok, err)
+	}
+	// Conditional replace refuses a stale old hash.
+	if ok, err := ps.ReplaceTemplatePreview(t.Context(), next, crypto.SHA256Hex(old)); err != nil || ok {
+		t.Fatalf("stale replace accepted: %v %v", ok, err)
 	}
 }

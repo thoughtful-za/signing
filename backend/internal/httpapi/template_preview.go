@@ -1,7 +1,7 @@
 package httpapi
 
 import (
-	"encoding/base64"
+	"context"
 	"errors"
 	"net/http"
 	"regexp"
@@ -20,22 +20,99 @@ import (
 // The link always shows the latest saved version of the template, and it can
 // be turned off at any time. Turning it on again makes a new link.
 
-// previewTokenBytes is 24 random bytes (192 bits), well above the 128-bit floor.
-const previewTokenBytes = 24
+// Preview tokens are 16 characters from a-z and 0-9 (about 82 bits of
+// randomness). Links issued earlier used 32 URL-safe characters; those no
+// longer open, and the template gets a new link in their place.
+const (
+	previewTokenLen      = 16
+	previewTokenAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+)
 
-var previewTokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]{32}$`)
+var previewTokenRe = regexp.MustCompile(`^[a-z0-9]{16}$`)
+
+// IsNewPreviewToken reports whether token has the current a-z0-9 format.
+func IsNewPreviewToken(token string) bool { return previewTokenRe.MatchString(token) }
 
 func (s *Server) previewStore() (store.TemplatePreviewStore, bool) {
 	ps, ok := s.Store.(store.TemplatePreviewStore)
 	return ps, ok
 }
 
+// newPreviewToken draws each character from a cryptographically secure
+// source. Bytes of 252 and above are thrown away, so every one of the 36
+// characters is equally likely (252 is 7 times 36).
 func newPreviewToken() (string, error) {
-	b, err := crypto.RandomBytes(previewTokenBytes)
-	if err != nil {
-		return "", err
+	out := make([]byte, 0, previewTokenLen)
+	for len(out) < previewTokenLen {
+		b, err := crypto.RandomBytes(previewTokenLen)
+		if err != nil {
+			return "", err
+		}
+		for _, c := range b {
+			if c >= 252 {
+				continue
+			}
+			out = append(out, previewTokenAlphabet[int(c)%len(previewTokenAlphabet)])
+			if len(out) == previewTokenLen {
+				break
+			}
+		}
 	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
+	return string(out), nil
+}
+
+// oldStylePreviewLink reports whether the template's link is on but uses the
+// older format, so it must be replaced.
+func oldStylePreviewLink(l store.TemplatePreviewLink, found bool) bool {
+	return found && l.Active && l.Token != "" && !previewTokenRe.MatchString(l.Token)
+}
+
+// issuePreviewToken makes a new token and reserves its lookup record, trying
+// again if the key is already taken.
+func issuePreviewToken(ctx context.Context, ps store.TemplatePreviewStore, l store.TemplatePreviewLink) (store.TemplatePreviewLink, error) {
+	for attempt := 0; attempt < 5; attempt++ {
+		token, err := newPreviewToken()
+		if err != nil {
+			return l, err
+		}
+		l.Token, l.TokenHash = token, crypto.SHA256Hex(token)
+		ok, err := ps.PutTemplatePreviewTokenIfAbsent(ctx, l)
+		if err != nil {
+			return l, err
+		}
+		if ok {
+			return l, nil
+		}
+	}
+	return l, errors.New("could not find a free preview token")
+}
+
+// ReplaceOldPreviewLink gives a template whose link is on but in the older
+// format a new a-z0-9 link, and deletes the old token's lookup record. It
+// changes nothing else. replaced is false when the link was not old-style
+// or another write changed it first; in that case the caller reloads.
+func ReplaceOldPreviewLink(ctx context.Context, ps store.TemplatePreviewStore, l store.TemplatePreviewLink) (next store.TemplatePreviewLink, replaced bool, err error) {
+	if !oldStylePreviewLink(l, true) {
+		return l, false, nil
+	}
+	next = l
+	next.UpdatedAt = time.Now().UTC()
+	next, err = issuePreviewToken(ctx, ps, next)
+	if err != nil {
+		return l, false, err
+	}
+	ok, err := ps.ReplaceTemplatePreview(ctx, next, l.TokenHash)
+	if err != nil || !ok {
+		// Not moved: drop the reserved new token again.
+		_ = ps.DeleteTemplatePreviewToken(ctx, next.TokenHash)
+		return l, false, err
+	}
+	if l.TokenHash != "" && l.TokenHash != next.TokenHash {
+		if err := ps.DeleteTemplatePreviewToken(ctx, l.TokenHash); err != nil {
+			return next, true, err
+		}
+	}
+	return next, true, nil
 }
 
 func (s *Server) previewURL(token string) string {
@@ -108,7 +185,13 @@ func (s *Server) handleGetTemplatePreviewLink(w http.ResponseWriter, r *http.Req
 		writeErr(w, 500, "could not load the preview link")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"previewLink": previewLinkView(s, t, l, err == nil)})
+	found := err == nil
+	if oldStylePreviewLink(l, found) {
+		// An older-format link no longer opens, so it is shown as off and
+		// the next Share preview or POST makes a new one. GET writes nothing.
+		l.Active = false
+	}
+	writeJSON(w, 200, map[string]any{"previewLink": previewLinkView(s, t, l, found)})
 }
 
 func (s *Server) handleCreateTemplatePreviewLink(w http.ResponseWriter, r *http.Request) {
@@ -125,20 +208,39 @@ func (s *Server) handleCreateTemplatePreviewLink(w http.ResponseWriter, r *http.
 		writeErr(w, 500, "could not load the preview link")
 		return
 	}
-	if err == nil && l.Active && l.Token != "" {
+	if err == nil && l.Active && l.Token != "" && !oldStylePreviewLink(l, true) {
 		// Already on: return the same link.
 		writeJSON(w, 200, map[string]any{"previewLink": previewLinkView(s, t, l, true)})
 		return
 	}
-	token, err := newPreviewToken()
-	if err != nil {
-		writeErr(w, 500, "could not create the preview link")
+	if oldStylePreviewLink(l, err == nil) {
+		// Older-format link still on: give it a new link and delete the old one.
+		next, replaced, rerr := ReplaceOldPreviewLink(r.Context(), ps, l)
+		if rerr != nil {
+			writeErr(w, 500, "could not create the preview link")
+			return
+		}
+		if !replaced {
+			next, rerr = ps.GetTemplatePreview(r.Context(), t.BusinessID, t.ID)
+			if rerr != nil || !next.Active || !previewTokenRe.MatchString(next.Token) {
+				writeErr(w, 409, "the preview link changed just now, please try again")
+				return
+			}
+		} else {
+			s.auditPreviewLink(r, u, m, t, "template_preview_link_created")
+		}
+		writeJSON(w, 200, map[string]any{"previewLink": previewLinkView(s, t, next, true)})
 		return
 	}
 	now := time.Now().UTC()
 	next := store.TemplatePreviewLink{
-		BusinessID: t.BusinessID, TemplateID: t.ID, Token: token, TokenHash: crypto.SHA256Hex(token),
+		BusinessID: t.BusinessID, TemplateID: t.ID,
 		Active: true, CreatedBy: u.ID, CreatedAt: now, UpdatedAt: now,
+	}
+	next, err = issuePreviewToken(r.Context(), ps, next)
+	if err != nil {
+		writeErr(w, 500, "could not create the preview link")
+		return
 	}
 	if err := ps.PutTemplatePreview(r.Context(), next); err != nil {
 		writeErr(w, 500, "could not create the preview link")
