@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thoughtful-za/signing/internal/account"
 	"github.com/thoughtful-za/signing/internal/audit"
 	"github.com/thoughtful-za/signing/internal/auth"
 	"github.com/thoughtful-za/signing/internal/business"
@@ -33,6 +34,7 @@ type Server struct {
 	Templates *templates.Service
 	Packages  *packages.Service
 	Audit     *audit.Logger
+	Account   *account.Service
 	Signer    signing.HashSigner
 	Mux       *http.ServeMux
 }
@@ -44,6 +46,7 @@ func New(cfg config.Config, st store.Store, n notify.Notifier, signer signing.Ha
 		Cfg: cfg, Store: st, Notify: n, Signer: signer, Audit: aud, Business: biz,
 		Auth:      &auth.Service{Store: st, Notify: n, Cfg: cfg},
 		Templates: &templates.Service{Store: st, Business: biz},
+		Account:   &account.Service{Store: st, Auth: &auth.Service{Store: st, Notify: n, Cfg: cfg}, Notify: n, Origin: cfg.PublicOrigin},
 		Packages:  &packages.Service{Store: st, Audit: aud, Business: biz, Signer: signer, Origin: cfg.PublicOrigin},
 		Mux:       http.NewServeMux(),
 	}
@@ -105,6 +108,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/auth/2fa/disable", s.handle2FADisable)
 	m.HandleFunc("POST /v1/auth/password", s.handleSetPassword)
 	m.HandleFunc("PATCH /v1/auth/profile", s.handleProfile)
+	s.accountRoutes()
 
 	m.HandleFunc("GET /v1/businesses", s.handleListBusinesses)
 	m.HandleFunc("POST /v1/businesses", s.handleCreateBusiness)
@@ -230,7 +234,13 @@ func (s *Server) current(r *http.Request) (store.User, store.Session, *store.API
 			return store.User{}, store.Session{}, nil, errString("invalid API key")
 		}
 		u, err := s.Store.GetUser(r.Context(), k.UserID)
-		return u, store.Session{}, &k, err
+		if err != nil {
+			return u, store.Session{}, &k, err
+		}
+		if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil || blocked {
+			return store.User{}, store.Session{}, nil, errString("invalid API key")
+		}
+		return u, store.Session{}, &k, nil
 	}
 	access := auth.CookieValue(r, auth.CookieAccess, s.Cfg.CookieSecure)
 	u, sess, err := s.Auth.UserFromAccess(r.Context(), access)
@@ -244,7 +254,13 @@ func (s *Server) current(r *http.Request) (store.User, store.Session, *store.API
 			return store.User{}, store.Session{}, nil, rerr
 		}
 		u, err = s.Store.GetUser(r.Context(), tok.Session.UserID)
-		return u, tok.Session, nil, err
+		if err != nil {
+			return u, tok.Session, nil, err
+		}
+		sess = tok.Session
+	}
+	if blocked, berr := s.Account.SessionBlocked(r.Context(), u.ID, sess); berr != nil || blocked {
+		return store.User{}, store.Session{}, nil, errString("not signed in")
 	}
 	return u, sess, nil, nil
 }
@@ -405,6 +421,10 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil || blocked {
+		writeErr(w, 400, "an account with this email already exists")
+		return
+	}
 	emailErr := s.Auth.SendEmailOTP(r.Context(), u.Email)
 	waErr := s.Auth.SendWhatsAppOTP(r.Context(), u.Phone)
 	if emailErr != nil {
@@ -538,6 +558,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 401, err.Error())
 		return
 	}
+	if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil || blocked {
+		s.disabledLoginResponse(w, r, u)
+		return
+	}
 	s.issueSession(w, r, u)
 }
 
@@ -548,6 +572,16 @@ func (s *Server) handleMagic(w http.ResponseWriter, r *http.Request) {
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
+	}
+	if email, err := validate.Email(in.Email); err == nil {
+		if u, err := s.Store.GetUserByEmail(r.Context(), email); err == nil {
+			if blocked, _ := s.Account.IsDisabled(r.Context(), u.ID); blocked {
+				// Same response as always. The owner gets a re-enable link instead of a sign-in link.
+				s.Account.SendReenableLink(r.Context(), email)
+				writeJSON(w, 200, map[string]bool{"ok": true})
+				return
+			}
+		}
 	}
 	_ = s.Auth.IssueMagicLink(r.Context(), in.Email, s.Cfg.PublicOrigin)
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -566,6 +600,20 @@ func (s *Server) handleMagicConsume(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil || blocked {
+		// Opening the emailed sign-in link proves control of the inbox, so hand
+		// back a re-enable token for the re-enable screen.
+		tok, terr := s.Account.IssueReenableToken(r.Context(), u)
+		if terr != nil {
+			writeErr(w, 500, "could not prepare the link to turn your account back on")
+			return
+		}
+		writeJSON(w, 403, map[string]any{
+			"error": "This account is disabled. You can turn it back on.", "code": "account_disabled",
+			"reenableToken": tok, "needs2fa": u.TOTPEnabled,
+		})
+		return
+	}
 	s.issueSession(w, r, u)
 }
 
@@ -581,6 +629,10 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid request")
 		return
 	}
+	if blocked, berr := s.Account.SessionBlocked(r.Context(), u.ID, sess); berr != nil || blocked {
+		writeErr(w, 401, "sign in to continue")
+		return
+	}
 	if err := s.Auth.VerifyTOTP(r.Context(), u, in.Code); err != nil {
 		writeErr(w, 400, err.Error())
 		return
@@ -594,6 +646,15 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	refresh := auth.CookieValue(r, auth.CookieRefresh, s.Cfg.CookieSecure)
+	if refresh != "" {
+		if sess, serr := s.Store.GetSessionByRefreshHash(r.Context(), crypto.SHA256Hex(refresh)); serr == nil {
+			if blocked, berr := s.Account.SessionBlocked(r.Context(), sess.UserID, sess); berr != nil || blocked {
+				auth.ClearAuthCookies(w, s.Cfg.CookieSecure)
+				writeErr(w, 401, "session expired")
+				return
+			}
+		}
+	}
 	tok, err := s.Auth.Refresh(r.Context(), refresh)
 	if err != nil {
 		auth.ClearAuthCookies(w, s.Cfg.CookieSecure)
