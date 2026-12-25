@@ -222,6 +222,10 @@ Status: LIVE. Page: the template editor, tick box "Company Auto-Sign"
 - It uses the saved Specimen of an active member whose Specimen is enabled and whose job title matches the template's company signing title (or the chosen company signer).
 - If a client field that is not marked "Safe for Auto-Sign" is left open for the client to fill in, Auto-Sign is switched off for that package, and a person signs for the company after review instead.
 - If no matching enabled Specimen is found, the package waits for review.
+- In a package with several agreements, every agreement that needs the company (a company signature or initials) must have Company Auto-Sign on. If one of them does not, the package is not signed automatically, and a person reviews and signs for the company after the client signs. An agreement that needs nothing from the company does not stop Auto-Sign.
+- One person must be allowed to sign for the company on every agreement that needs the company: an active member with an enabled, saved Specimen who is the chosen company signer, or whose job title is one of that agreement's company signing titles. If no single person can sign all of them, or the agreements choose different company signers, the package waits for review.
+- If a required company box is empty, Auto-Sign is off for that package. Optional company boxes may stay empty, and a company date that fills in the signing date counts as filled.
+- A package that was already sent is checked again against the agreements as they were when it was sent, so a mixed package sent earlier also waits for review.
 
 ## Declining a package
 Status: LIVE. Page: the package in your business
