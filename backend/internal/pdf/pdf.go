@@ -93,6 +93,11 @@ type PackageRenderInput struct {
 	CompanySign   *CompanySignAsset
 	SigningDate   time.Time
 	IncludeRecord *LastPageInput
+	// WaitingNotice, when set, marks the PDF as a copy made while the package
+	// waits for the company signature: a notice box is drawn at the top of
+	// every document and a faint watermark on every page. Empty (the default)
+	// leaves the sent and finished PDFs exactly as before.
+	WaitingNotice []string
 }
 
 type decodedImage struct {
@@ -433,6 +438,9 @@ func renderPackagePass(
 		doc.SetLineWidth(0.2)
 		doc.Line(pageMarginLeft, 19.5, pageWidthA4-pageMarginRight, 19.5)
 		doc.SetY(pageMarginTop)
+		if len(in.WaitingNotice) > 0 && !isRecordPage(pno) {
+			drawWaitingWatermark(doc)
+		}
 	}, true)
 
 	doc.SetFooterFunc(func() {
@@ -502,6 +510,11 @@ func renderPackagePass(
 		doc.SetAutoPageBreak(true, pageHeightA4-bodyBreak)
 		doc.AddPage()
 		startPage := doc.PageNo()
+
+		// Waiting copy notice, at the top of every document.
+		if len(in.WaitingNotice) > 0 {
+			drawWaitingNotice(doc, in.WaitingNotice)
+		}
 
 		// Document title banner.
 		docTitle := strings.TrimSpace(d.Title)
@@ -1361,4 +1374,52 @@ func formatAuditDetail(detail string, fieldLabels map[string]string) string {
 		return lbl
 	}
 	return detail
+}
+
+// WaitingNoticeLines is the plain wording printed on a copy made while the
+// client has signed and the company has not signed yet.
+var WaitingNoticeLines = []string{
+	"NOT THE FINAL DOCUMENT",
+	"The client has signed. The company has not signed yet.",
+	"This copy shows what the client filled in and signed. It is not the final document.",
+}
+
+func drawWaitingNotice(doc *fpdf.Fpdf, lines []string) {
+	if len(lines) == 0 {
+		return
+	}
+	lineH := 5.0
+	boxH := 4.0 + float64(len(lines))*lineH
+	y := doc.GetY()
+	doc.SetDrawColor(180, 83, 9)
+	doc.SetFillColor(255, 247, 237)
+	doc.SetLineWidth(0.4)
+	doc.Rect(pageMarginLeft, y, contentWidthA4, boxH, "DF")
+	for i, ln := range lines {
+		if i == 0 {
+			doc.SetFont(fontFamilySans, "B", 11)
+			doc.SetTextColor(146, 64, 14)
+		} else {
+			doc.SetFont(fontFamilySans, "", 9.5)
+			doc.SetTextColor(17, 32, 52)
+		}
+		doc.SetXY(pageMarginLeft+3, y+2.0+float64(i)*lineH)
+		doc.CellFormat(contentWidthA4-6, lineH, ln, "", 0, "L", false, 0, "")
+	}
+	doc.SetXY(pageMarginLeft, y+boxH+3.0)
+	doc.SetTextColor(17, 32, 52)
+}
+
+func drawWaitingWatermark(doc *fpdf.Fpdf) {
+	doc.SetAlpha(0.10, "Normal")
+	doc.SetFont(fontFamilySans, "B", 44)
+	doc.SetTextColor(180, 83, 9)
+	doc.TransformBegin()
+	doc.TransformRotate(35, pageWidthA4/2, pageHeightA4/2)
+	text := "NOT THE FINAL DOCUMENT"
+	w := doc.GetStringWidth(text)
+	doc.Text(pageWidthA4/2-w/2, pageHeightA4/2, text)
+	doc.TransformEnd()
+	doc.SetAlpha(1, "Normal")
+	doc.SetTextColor(17, 32, 52)
 }

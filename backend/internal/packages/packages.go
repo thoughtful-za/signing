@@ -427,39 +427,70 @@ func (s *Service) PublicDocumentPDF(ctx context.Context, code, pin, ip, ua strin
 
 // PublicDocumentPDFKind also reports whether the returned PDF is the signed one.
 func (s *Service) PublicDocumentPDFKind(ctx context.Context, code, pin, ip, ua string) ([]byte, bool, error) {
+	data, kind, err := s.PublicDocumentPDFChoice(ctx, code, pin, ip, ua, false)
+	return data, kind == PDFKindSigned, err
+}
+
+// PublicDocumentPDFChoice returns the PDF for a signing link and which kind it
+// is: the finished PDF once signed, a copy with the client's details while the
+// company has not signed yet, otherwise the document as sent. With
+// originalAsSent, the document exactly as it was sent is returned instead. The same PIN and expiry checks apply to all of them. Opening the
+// waiting copy adds no line to the signing record.
+func (s *Service) PublicDocumentPDFChoice(ctx context.Context, code, pin, ip, ua string, originalAsSent bool) ([]byte, string, error) {
 	p, err := s.openPublicPackage(ctx, code, pin, false)
 	if err != nil {
-		return nil, false, err
+		return nil, "", err
+	}
+	if !originalAsSent && WaitingForCompany(p) && p.SnapshotKey != "" {
+		data, err := s.WaitingCopyPDF(ctx, p)
+		if err != nil {
+			return nil, "", err
+		}
+		return data, PDFKindWaiting, nil
+	}
+	if originalAsSent && p.PDFKey != "" {
+		blob, err := s.Store.GetBlob(ctx, p.PDFKey)
+		if err != nil {
+			if !errors.Is(err, store.ErrNotFound) {
+				return nil, "", store.StorageFault(err)
+			}
+			return nil, "", fmt.Errorf("document PDF not found")
+		}
+		_, _ = s.Audit.Append(ctx, audit.Entry{
+			PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_sent_pdf", State: p.Status,
+			ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
+		})
+		return blob.Bytes, PDFKindSent, nil
 	}
 	if p.Status == store.PkgSigned && p.SignedPDFKey != "" {
 		blob, err := s.Store.GetBlob(ctx, p.SignedPDFKey)
 		if err != nil {
 			if !errors.Is(err, store.ErrNotFound) {
-				return nil, false, store.StorageFault(err)
+				return nil, "", store.StorageFault(err)
 			}
-			return nil, false, fmt.Errorf("signed PDF not found")
+			return nil, "", fmt.Errorf("signed PDF not found")
 		}
 		_, _ = s.Audit.Append(ctx, audit.Entry{
 			PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_signed_pdf", State: p.Status,
 			ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
 		})
-		return blob.Bytes, true, nil
+		return blob.Bytes, PDFKindSigned, nil
 	}
 	if p.PDFKey == "" {
-		return nil, false, fmt.Errorf("document PDF is not ready")
+		return nil, "", fmt.Errorf("document PDF is not ready")
 	}
 	blob, err := s.Store.GetBlob(ctx, p.PDFKey)
 	if err != nil {
 		if !errors.Is(err, store.ErrNotFound) {
-			return nil, false, store.StorageFault(err)
+			return nil, "", store.StorageFault(err)
 		}
-		return nil, false, fmt.Errorf("document PDF not found")
+		return nil, "", fmt.Errorf("document PDF not found")
 	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
 		PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_sent_pdf", State: p.Status,
 		ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
 	})
-	return blob.Bytes, false, nil
+	return blob.Bytes, PDFKindSent, nil
 }
 
 func clientName(p store.Package) string {

@@ -1938,15 +1938,43 @@ func (s *Server) handleDecline(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
+// WaitingPDFFilename is the download name of the copy made while the client
+// has signed and the company has not signed yet.
+const WaitingPDFFilename = "not-final-waiting-for-company-signature.pdf"
+
+// wantsOriginalPDF reports whether the caller asked for the document exactly
+// as it was sent (?original=1).
+func wantsOriginalPDF(r *http.Request) bool {
+	v := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("original")))
+	return v == "1" || v == "true" || v == "yes"
+}
+
 func (s *Server) handleDownloadPDF(w http.ResponseWriter, r *http.Request) {
 	m, p, ok := s.loadVisiblePackage(w, r)
 	if !ok {
 		return
 	}
+	if !wantsOriginalPDF(r) && packages.WaitingForCompany(p) && p.SnapshotKey != "" {
+		// Made on request, never stored, and no audit line, so the finished
+		// PDF and the signing record stay exactly as they would have been.
+		data, err := s.Packages.WaitingCopyPDF(r.Context(), p)
+		if err != nil {
+			writeOpErr(w, 404, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Content-Disposition", `inline; filename="`+WaitingPDFFilename+`"`)
+		w.Header().Set("X-Signing-Pdf-Kind", packages.PDFKindWaiting)
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(data)
+		return
+	}
 	s.Packages.RecordView(r.Context(), m, p, "downloaded", clientIP(r), r.UserAgent())
 	key := p.SignedPDFKey
-	if key == "" {
+	kind := packages.PDFKindSigned
+	if key == "" || wantsOriginalPDF(r) {
 		key = p.PDFKey
+		kind = packages.PDFKindSent
 	}
 	blob, err := s.Store.GetBlob(r.Context(), key)
 	if err != nil {
@@ -1954,6 +1982,7 @@ func (s *Server) handleDownloadPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("X-Signing-Pdf-Kind", kind)
 	_, _ = w.Write(blob.Bytes)
 }
 
@@ -2192,17 +2221,21 @@ func (s *Server) handlePublicDocumentPDF(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	pin := signingPIN(r, "")
-	pdfBytes, signed, err := s.Packages.PublicDocumentPDFKind(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent())
+	pdfBytes, kind, err := s.Packages.PublicDocumentPDFChoice(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent(), wantsOriginalPDF(r))
 	if err != nil {
 		writeOpErr(w, 400, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/pdf")
-	if signed {
+	switch kind {
+	case packages.PDFKindSigned:
 		w.Header().Set("Content-Disposition", `inline; filename="signed-document.pdf"`)
-	} else {
+	case packages.PDFKindWaiting:
+		w.Header().Set("Content-Disposition", `inline; filename="`+WaitingPDFFilename+`"`)
+	default:
 		w.Header().Set("Content-Disposition", `inline; filename="document.pdf"`)
 	}
+	w.Header().Set("X-Signing-Pdf-Kind", kind)
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(pdfBytes)
 }

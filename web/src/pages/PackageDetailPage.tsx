@@ -181,21 +181,28 @@ export function PackageDetailPage() {
     }
   }
 
-  async function downloadPdf(name: string) {
+  async function downloadPdf(name: string, originalAsSent = false) {
     if (downloading) return;
     setDownloading(true);
     setDownloadError("");
     try {
       const res = await fetch(
-        resolveApiUrl("/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/pdf"),
+        resolveApiUrl("/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/pdf" + (originalAsSent ? "?original=1" : "")),
         { credentials: "include" },
       );
       if (!res.ok) throw new Error("The PDF is not ready yet.");
       const blob = await res.blob();
+      const kind = res.headers.get("X-Signing-Pdf-Kind") || "";
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = (name || "document").replace(/[\\/:*?"<>|]+/g, "-") + ".pdf";
+      const base = (name || "document").replace(/[\\/:*?"<>|]+/g, "-");
+      a.download =
+        kind === "waiting"
+          ? base + "-not-final-waiting-for-company-signature.pdf"
+          : originalAsSent || kind === "sent"
+            ? base + "-as-sent.pdf"
+            : base + ".pdf";
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -269,6 +276,11 @@ export function PackageDetailPage() {
   const p = data.package;
   const st = packageStatus(p);
   const signed = p.status === "signed";
+  // Same rule as the PDF endpoint: the client finished and the company has not
+  // signed yet, even if the client link has since expired.
+  const waitingCopy =
+    Boolean(p.clientCompletedAt) &&
+    ["pending_review", "half-signed", "half_signed"].includes((p.status || "").toLowerCase());
   const values = p.fields || {};
   const companySigned = signed && Boolean(p.companySignedBy);
   const companyView = {
@@ -398,7 +410,8 @@ export function PackageDetailPage() {
             </h2>
             <p className="sa-card-sub">
               {p.clientCompletedAt
-                ? "This is what " + clientName + " completed and signed, shown on the page as it will appear in the PDF."
+                ? "This is what " + clientName + " completed and signed, shown on the page as it will appear in the PDF." +
+                  (waitingCopy ? " The company has not signed yet, so there is no finished PDF yet." : "")
                 : p.status === "draft"
                   ? "This package has not been sent yet."
                   : "This is the document as it stands now. " + clientName + " has not finished yet, so some boxes may still be empty."}
@@ -417,7 +430,7 @@ export function PackageDetailPage() {
                   <p>The document text is not available for this package.</p>
                   {p.status !== "draft" && (
                     <button className="sa-btn sa-btn-secondary" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
-                      {downloading ? "Preparing PDF…" : signed ? "Download finished PDF" : "Download PDF as sent"}
+                      {downloading ? "Preparing PDF…" : signed ? "Download finished PDF" : waitingCopy ? "Download copy with the client's details" : "Download PDF as sent"}
                     </button>
                   )}
                 </div>
@@ -436,11 +449,30 @@ export function PackageDetailPage() {
               )}
             </div>
             {p.status !== "draft" && data.documents.length > 0 && !signed && (
+              <>
               <div className="cs-actions">
                 <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
-                  {downloading ? "Preparing PDF…" : "Download PDF as sent"}
+                  {downloading
+                    ? "Preparing PDF…"
+                    : waitingCopy
+                      ? "Download copy with the client's details"
+                      : p.status === "declined" && p.clientCompletedAt
+                        ? "Download PDF as sent, without the client's details"
+                        : "Download PDF as sent"}
                 </button>
+                {waitingCopy && (
+                  <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name, true)}>
+                    Download PDF as sent
+                  </button>
+                )}
               </div>
+              {waitingCopy && (
+                <p className="sa-hint cs-pdf-note">
+                  The copy shows what {clientName} filled in and signed. The company has not signed yet, so it is not the
+                  final document. The finished PDF is made when the company signs.
+                </p>
+              )}
+              </>
             )}
           </section>
 

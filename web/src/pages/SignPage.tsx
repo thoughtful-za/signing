@@ -355,11 +355,16 @@ export function SignPage() {
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
+      const pdfKind = res.headers.get("X-Signing-Pdf-Kind") || "";
       const win = window.open(url, "_blank", "noopener,noreferrer");
       if (!win) {
         const a = document.createElement("a");
         a.href = url;
-        a.download = (payload?.package.status === "signed" ? "signed-" : "") + (payload?.package.name || "agreement").replace(/[^A-Za-z0-9._-]+/g, "-") + ".pdf";
+        const base = (payload?.package.name || "agreement").replace(/[^A-Za-z0-9._-]+/g, "-");
+        a.download =
+          pdfKind === "waiting"
+            ? base + "-not-final-waiting-for-company-signature.pdf"
+            : (payload?.package.status === "signed" ? "signed-" : "") + base + ".pdf";
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1056,7 +1061,9 @@ export function SignPage() {
           <h1 className="sp-state-title" style={{ marginTop: 12 }}>
             {justCompleted
               ? "Thank you. Your signature is recorded."
-              : "This agreement is already signed."}
+              : waitingCompany
+                ? "You have already signed."
+                : "This agreement is already signed."}
           </h1>
           <p className="sp-state-desc">
             <strong>{payload.package.name}</strong> from <strong>{payload.business.name}</strong>.{" "}
@@ -1073,7 +1080,7 @@ export function SignPage() {
               onClick={handleOpenPdf}
               disabled={pdfOpening}
             >
-              {pdfOpening ? "Opening PDF..." : waitingCompany ? "Open document PDF" : "Open signed PDF"}
+              {pdfOpening ? "Opening PDF..." : waitingCompany ? "Open copy with your details" : "Open signed PDF"}
             </button>
             {payload.package.redirectUrl && (
               <a
@@ -1085,6 +1092,12 @@ export function SignPage() {
               </a>
             )}
           </div>
+          {waitingCompany && (
+            <p className="sp-state-desc sp-pdf-note" style={{ marginTop: 12 }}>
+              The PDF shows what you filled in and signed. {payload.business.name} has not signed yet, so it is
+              not the final document. You can open the final PDF from this same link once everyone has signed.
+            </p>
+          )}
           {pdfError && (
             <div className="sp-inline-error" role="alert" style={{ marginTop: 12 }}>
               {pdfError}
