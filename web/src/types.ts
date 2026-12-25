@@ -110,3 +110,94 @@ export const ROLE_DESCRIPTIONS: Record<string, string> = {
   Filer: "Filer: creates packages from any template, sends the ones they made, sees every package and can move packages to Trash. Needs 2FA.",
   Clerk: "Clerk: creates packages from templates their job title can use, and sends the packages they made.",
 };
+
+export type ClientContact = {
+  id: string;
+  name: string;
+  role?: string;
+  email?: string;
+  phone?: string;
+};
+
+export type ClientField = {
+  id: string;
+  key: string;
+  label: string;
+  value: string;
+  sensitive?: boolean;
+  masked?: boolean;
+  current: boolean;
+  sourceKind: "package" | "manual" | "ai_approved" | string;
+  sourcePackageId?: string;
+  sourcePackageName?: string;
+  sourceActorId?: string;
+  sourceActorName?: string;
+  recordedAt: string;
+};
+
+export type ClientPackageLink = {
+  packageId: string;
+  packageName: string;
+  clientIndex: number;
+  status: string;
+  updatedAt: string;
+  linkedAt: string;
+};
+
+export type ClientMergeRef = {
+  mergeId: string;
+  sourceClientId: string;
+  sourceName: string;
+  mergedBy: string;
+  mergedByName: string;
+  mergedAt: string;
+  undone?: boolean;
+  undoneAt?: string;
+};
+
+export type ClientRecord = {
+  id: string;
+  businessId: string;
+  kind: "person" | "company";
+  status: string;
+  displayName: string;
+  needsName?: boolean;
+  email?: string;
+  phone?: string;
+  companyName?: string;
+  contacts?: ClientContact[];
+  tags?: string[];
+  notes?: string;
+  fields?: ClientField[];
+  packageLinks?: ClientPackageLink[];
+  merges?: ClientMergeRef[];
+  createdBy?: string;
+  createdByName?: string;
+  createdAt: string;
+  updatedAt: string;
+  lastActivityAt: string;
+};
+
+export type ClientHistoryEvent = {
+  id: string;
+  action: string;
+  actorName?: string;
+  actorRole?: string;
+  fieldLabel?: string;
+  summary: string;
+  createdAt: string;
+};
+
+export type ClientSuggestion = {
+  id: string;
+  kind: "tidy_phone" | "tidy_email" | "tidy_name" | "merge_duplicate" | "add_tag";
+  title: string;
+  reason: string;
+  source: "rule" | "ai";
+  clientId: string;
+  clientName: string;
+  otherClientId?: string;
+  otherName?: string;
+  proposedValue?: string;
+  proposedTags?: string[];
+};

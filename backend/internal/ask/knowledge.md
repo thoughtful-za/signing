@@ -236,6 +236,18 @@ Status: LIVE. Page: https://signing.co.za/features
 - When everyone has signed, Signing.co.za makes the finished PDF on its server. It contains the signed agreement, the client's details, initials and signatures, any company signature, and a signing record on the last page with the SHA-256 fingerprint of the document as sent and the audit trail in South African time.
 - Today no certificate seal is applied, and the PDF is not locked, so a PDF reader cannot show whether the file was changed later. A certificate seal is planned and not built yet.
 
+## Clients
+Status: LIVE. Page: the Clients tab of your business
+- Each business has its own Clients section. Clients from different businesses are always kept separate.
+- Everyone you send a signing package to appears in Clients automatically, along with their contact details, any answers they submitted, and links to all their agreements. You can also add a person or company by hand (a name is required).
+- Details are flexible: each client can have different fields (company number, passport, birthday, tags, notes). Earlier values are kept in history instead of being overwritten.
+- Signatures, initials, PINs, codes and IP addresses are never stored in Clients. Answers are gathered only after a client submits, not from half-typed drafts.
+- ID numbers, passport numbers, tax numbers and bank account numbers are masked until someone clicks Show (which logs the view in the client's history), and are never sent to AI.
+- Admin, Manager and Filer see all clients in the business. A Clerk sees only clients from packages they can see or clients they added themselves.
+- Only an Admin or Manager can merge clients (which can be undone), export a client record under POPIA, or remove a client record. Removing a client record never changes signed agreements or PDFs, and the removed client does not quietly return from older packages.
+- When creating a package, you can pick a saved client from the Client details search box instead of retyping their name, email and phone.
+- Optional AI search and suggestions use Google's paid Gemini API (model gemini-3.5-flash-lite) to help find clients from plain words, spot possible duplicates, and suggest tags. Nothing is merged or changed until a person clicks Approve. Under Google's Paid Services terms, prompts are not used to train Google's models.
+
 ## Audit trail and deleting documents
 Status: LIVE. Page: https://signing.co.za/app
 - Every view, signature and download is recorded in an audit trail that cannot be edited.

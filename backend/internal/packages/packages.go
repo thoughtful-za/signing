@@ -52,6 +52,8 @@ type Service struct {
 type DraftInput struct {
 	Name        string
 	TemplateIDs []string
+	ClientID    string   `json:"clientId,omitempty"`
+	ClientIDs   []string `json:"clientIds,omitempty"`
 	ClientName  string
 	ClientEmail string
 	ClientPhone string
@@ -148,6 +150,31 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	if in.PresetID != "" {
 		id = in.PresetID
 	}
+	// If clientId is provided, verify it belongs to this business and fill any blank contact details.
+	if cid := strings.TrimSpace(in.ClientID); cid != "" {
+		c, cerr := s.Store.GetClient(ctx, actor.BusinessID, cid)
+		if cerr != nil {
+			return store.Package{}, auto, fmt.Errorf("selected client was not found in this business")
+		}
+		if c.Status == store.ClientStatusMerged && c.MergedIntoID != "" {
+			if target, terr := s.Store.GetClient(ctx, actor.BusinessID, c.MergedIntoID); terr == nil && target.Status == store.ClientStatusActive {
+				c = target
+			}
+		}
+		if c.Status != store.ClientStatusActive {
+			return store.Package{}, auto, fmt.Errorf("selected client is no longer active")
+		}
+		in.ClientID = c.ID
+		if strings.TrimSpace(in.ClientName) == "" {
+			in.ClientName = c.DisplayName
+		}
+		if strings.TrimSpace(in.ClientEmail) == "" {
+			in.ClientEmail = c.Email
+		}
+		if strings.TrimSpace(in.ClientPhone) == "" {
+			in.ClientPhone = c.Phone
+		}
+	}
 	now := time.Now().UTC()
 	p := store.Package{
 		ID:              id,
@@ -163,6 +190,8 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 		AutoSign:        auto.Enabled,
 		AutoSignWarning: auto.Warning,
 		Fields:          in.Fields,
+		ClientID:        in.ClientID,
+		ClientIDs:       in.ClientIDs,
 		ClientName:      in.ClientName,
 		ClientEmail:     in.ClientEmail,
 		ClientPhone:     in.ClientPhone,

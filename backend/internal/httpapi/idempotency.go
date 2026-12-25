@@ -75,6 +75,7 @@ func (s *Server) idempotentDraft(w http.ResponseWriter, r *http.Request, m store
 			writeErr(w, 400, err.Error())
 			return
 		}
+		s.syncPackageToClients(r.Context(), p)
 		done := rec
 		done.Done = true
 		_, _ = ids.ReplaceIdempotency(r.Context(), rec, done)

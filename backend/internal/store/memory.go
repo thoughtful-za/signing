@@ -48,6 +48,10 @@ type Memory struct {
 	webhooks    map[string]Webhook
 	alerts      map[string][]TitleAlert
 	alertStates map[string]TitleAlertState
+	clients       map[string]Client
+	clientHistory map[string][]ClientHistoryEvent
+	clientMerges  map[string]ClientMergeSnapshot
+	clientSync    map[string]ClientSyncState
 	blobs       map[string]Blob
 }
 

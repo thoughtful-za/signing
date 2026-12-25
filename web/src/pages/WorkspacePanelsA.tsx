@@ -12,6 +12,7 @@ import {
   packageRowClass,
   sortPackagesForList,
 } from "./PackageListBits";
+import { ClientPicker, ClientPickerValue } from "../components/ClientPicker";
 import { TemplateSharePreview } from "./TemplateSharePreview";
 
 // The document editor (with its HTML parser) loads only when the templates tab opens.
@@ -57,6 +58,7 @@ export function PackagesPanel({
   const nameRef = useRef<HTMLInputElement>(null);
   const [businessExpiry, setBusinessExpiry] = useState(0);
   const [packageExpiry, setPackageExpiry] = useState(0);
+  const [clientVal, setClientVal] = useState<ClientPickerValue>({ clientId: "", clientName: "", clientEmail: "", clientPhone: "" });
 
   async function reload() {
     setError("");
@@ -112,6 +114,10 @@ export function PackagesPanel({
             name: name.trim(),
             templateIds: picked,
             fields: {},
+            ...(clientVal.clientId ? { clientId: clientVal.clientId } : {}),
+            ...(clientVal.clientName.trim() ? { clientName: clientVal.clientName.trim() } : {}),
+            ...(clientVal.clientEmail.trim() ? { clientEmail: clientVal.clientEmail.trim() } : {}),
+            ...(clientVal.clientPhone.trim() ? { clientPhone: clientVal.clientPhone.trim() } : {}),
             ...(packageExpiry > 0 ? { expiryDays: packageExpiry } : {}),
           }),
         },
@@ -120,6 +126,7 @@ export function PackagesPanel({
       setName("");
       setPicked([]);
       setPackageExpiry(0);
+      setClientVal({ clientId: "", clientName: "", clientEmail: "", clientPhone: "" });
       await reload();
     } catch (err) {
       setError((err as Error).message || "Could not draft this package.");
@@ -194,6 +201,8 @@ export function PackagesPanel({
                 required
               />
             </div>
+
+            <ClientPicker businessId={businessId} value={clientVal} onChange={setClientVal} />
 
             <fieldset
               style={{

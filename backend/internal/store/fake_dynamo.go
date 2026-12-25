@@ -269,10 +269,62 @@ func (f *FakeDynamoClient) Query(_ context.Context, in *dynamodb.QueryInput, _ .
 			matched[i], matched[j] = matched[j], matched[i]
 		}
 	}
+	if len(in.ExclusiveStartKey) > 0 {
+		startSK := ""
+		if av, ok := in.ExclusiveStartKey[skAttr].(*types.AttributeValueMemberS); ok {
+			startSK = av.Value
+		}
+		startPK := keyPK(in.ExclusiveStartKey)
+		startItemSK := keySK(in.ExclusiveStartKey)
+		desc := in.ScanIndexForward != nil && !*in.ScanIndexForward
+		idx := len(matched)
+		for i, it := range matched {
+			av, _ := it[skAttr].(*types.AttributeValueMemberS)
+			curSK := ""
+			if av != nil {
+				curSK = av.Value
+			}
+			if curSK == startSK && keyPK(it) == startPK && keySK(it) == startItemSK {
+				idx = i + 1
+				break
+			}
+			if desc && curSK < startSK {
+				idx = i
+				break
+			}
+			if !desc && curSK > startSK {
+				idx = i
+				break
+			}
+		}
+		if idx < len(matched) {
+			matched = matched[idx:]
+		} else {
+			matched = nil
+		}
+	}
+	var lastKey map[string]types.AttributeValue
 	if in.Limit != nil && int(*in.Limit) < len(matched) {
 		matched = matched[:*in.Limit]
+		if len(matched) > 0 {
+			last := matched[len(matched)-1]
+			lastKey = map[string]types.AttributeValue{
+				"PK": last["PK"],
+				"SK": last["SK"],
+			}
+			if idxName := aws.ToString(in.IndexName); idxName != "" {
+				pkIdx := idxName + "PK"
+				skIdx := idxName + "SK"
+				if v, ok := last[pkIdx]; ok {
+					lastKey[pkIdx] = v
+				}
+				if v, ok := last[skIdx]; ok {
+					lastKey[skIdx] = v
+				}
+			}
+		}
 	}
-	return &dynamodb.QueryOutput{Items: matched}, nil
+	return &dynamodb.QueryOutput{Items: matched, LastEvaluatedKey: lastKey}, nil
 }
 
 // RawItem exposes the stored AttributeValue map for white-box store tests.

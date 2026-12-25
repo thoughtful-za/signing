@@ -767,5 +767,45 @@
       "planned"
     ],
     "must_not": []
+  },
+  {
+    "id": 71,
+    "cat": "clients",
+    "q": "Where do the details in the Clients tab come from?",
+    "must_any": [
+      "packages",
+      "submit",
+      "hand",
+      "automatically"
+    ],
+    "must_not": [
+      "signature image",
+      "PIN"
+    ]
+  },
+  {
+    "id": 72,
+    "cat": "clients",
+    "q": "Are ID numbers or bank numbers in Clients sent to AI?",
+    "must_any": [
+      "never",
+      "masked",
+      "not sent"
+    ],
+    "must_not": []
+  },
+  {
+    "id": 73,
+    "cat": "clients",
+    "q": "What happens to signed agreements if I remove a client record?",
+    "must_any": [
+      "never",
+      "not changed",
+      "untouched",
+      "separate"
+    ],
+    "must_not": [
+      "deleted"
+    ]
   }
 ]

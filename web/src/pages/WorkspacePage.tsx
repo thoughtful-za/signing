@@ -4,6 +4,7 @@ import { api } from "../api";
 import { GuideBanner, StatusBadge } from "../components/AppUI";
 import { PageErrorBoundary } from "../components/PageErrorBoundary";
 import { Business, Member } from "../types";
+import { ClientsPanel } from "./ClientsPanel";
 import { PackagesPanel, TemplatesPanel } from "./WorkspacePanelsA";
 import {
   KeysPanel,
@@ -16,6 +17,7 @@ import {
 
 const TABS = [
   { id: "docs", label: "Packages" },
+  { id: "clients", label: "Clients" },
   { id: "templates", label: "Templates" },
   { id: "team", label: "Team" },
   { id: "specimen", label: "Specimen" },
@@ -118,6 +120,7 @@ export function WorkspacePage() {
         {tab === "docs" && (
           <PackagesPanel businessId={id} onGoTemplates={() => selectTab("templates")} />
         )}
+        {tab === "clients" && <ClientsPanel businessId={id} actorRole={member.role} />}
         {tab === "templates" && <TemplatesPanel businessId={id} />}
         {tab === "team" && (
           <TeamPanel
