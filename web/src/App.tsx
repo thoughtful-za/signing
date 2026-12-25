@@ -175,17 +175,20 @@ export default function App() {
     return <Navigate to="/login?step=2fa" replace />;
   }
 
+  // Signed-in pages all share one container width, so header, body and footer line up.
+  // Only the invitation and magic-link forms, which are not signed-in pages, stay narrow.
   const isNarrow =
-    location.pathname === "/app/security" ||
-    location.pathname === "/app/sessions" ||
     location.pathname.startsWith("/invite/") ||
     location.pathname.startsWith("/auth/magic/");
+  const isAccountPage =
+    location.pathname === "/app/security" || location.pathname === "/app/sessions";
 
   return (
     <AppShell
       user={user}
       businesses={businesses}
       narrow={isNarrow}
+      account={isAccountPage}
       onLoggedOut={() => {
         setUser(null);
         setBusinesses([]);
