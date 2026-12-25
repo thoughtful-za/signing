@@ -46,6 +46,21 @@ type ReviewPackage = {
   documentPdfs?: { index: number; templateId?: string; name: string; pdfHash?: string; signedHash?: string }[];
 };
 
+type CompanyAgreement = {
+  index: number;
+  name: string;
+  needsCompany: boolean;
+  signed: boolean;
+  signedBy?: string;
+  signedByName?: string;
+  signedByTitle?: string;
+  needed?: string;
+  canSign: boolean;
+  viewerSigned?: boolean;
+  someoneCanSign: boolean;
+  eligible?: string[];
+};
+
 type Eligible = { userId: string; name: string; title: string; specimenEnabled: boolean; specimenSaved: boolean };
 
 type ReviewResponse = {
@@ -83,6 +98,9 @@ type ReviewResponse = {
     canManageTeam: boolean;
   };
   countersign: { canSign: boolean; waiting: boolean; blockers: Blocker[] };
+  companyAgreements?: CompanyAgreement[];
+  companyStillNeeded?: string;
+  companyStuck?: string;
   canDecline: boolean;
 };
 
@@ -468,7 +486,9 @@ export function PackageDetailPage() {
     Array.isArray(p.documentPdfs) && p.documentPdfs.length > 1
       ? p.documentPdfs.map((d, i) => ({ index: i + 1, name: d.name || "Agreement " + (i + 1) }))
       : [];
-  const canSign = data.countersign.canSign && phase !== "done";
+  const canSign = data.countersign.canSign && (phase !== "done" || !signed);
+  const companyAgreements = (data.companyAgreements || []).filter((a) => a.needsCompany);
+  const mineToSign = companyAgreements.filter((a) => a.canSign);
   const blockers = data.countersign.blockers || [];
 
   let steps: { label: string; state: "done" | "now" | "todo" }[] = [];
@@ -528,6 +548,16 @@ export function PackageDetailPage() {
           </ol>
         )}
 
+        {phase === "done" && !signed && p.status !== "declined" && (
+          <div className="sa-notice sa-notice-ok" role="status">
+            <div>
+              <strong>Signed for the company.</strong>{" "}
+              {data.companyStillNeeded
+                ? "The package is not finished yet. " + data.companyStillNeeded
+                : "The package is waiting for the other company signatures."}
+            </div>
+          </div>
+        )}
         {phase === "done" || (signed && data.company.waitingCompany === false && companySigned) ? (
           signed && (
             <div className="sa-notice sa-notice-ok" role="status">
@@ -973,6 +1003,41 @@ export function PackageDetailPage() {
                 </li>
               )}
             </ul>
+            {companyAgreements.length > 0 && p.status !== "draft" && (
+              <div className="cs-company-agreements">
+                <p className="sa-hint">Company signature on each agreement:</p>
+                <ul className="cs-who">
+                  {companyAgreements.map((a) => (
+                    <li key={a.index}>
+                      <span className="cs-who-name">
+                        Agreement {a.index}: {a.name}
+                      </span>
+                      <span className="cs-who-role">
+                        {a.signed
+                          ? "Signed by " + (a.signedByName || "the company signer") + (a.signedByTitle ? " (" + a.signedByTitle + ")" : "")
+                          : "Needs " + (a.needed || "a company signer")}
+                      </span>
+                      <StatusBadge tone={a.signed ? "signed" : data.company.waitingCompany ? "required" : "draft"}>
+                        {a.signed
+                          ? "Signed"
+                          : p.status === "declined"
+                            ? "Declined"
+                            : data.company.waitingCompany
+                              ? a.canSign
+                                ? "You can sign"
+                                : "Waiting to sign"
+                              : "After the client finishes"}
+                      </StatusBadge>
+                    </li>
+                  ))}
+                </ul>
+                {!signed && data.companyStuck && (
+                  <p className="sa-notice sa-notice-error" role="status">
+                    {data.companyStuck}
+                  </p>
+                )}
+              </div>
+            )}
             {!companySigned && data.company.needsCompany && data.company.eligible.length > 0 && (
               <p className="sa-hint cs-eligible">
                 Can sign for the company:{" "}
@@ -993,9 +1058,17 @@ export function PackageDetailPage() {
               {canSign ? (
                 <>
                   <p className="sa-card-sub">
-                    {data.documents.length > 1
-                      ? "Read all " + data.documents.length + " agreements first. When you sign, your saved company signature and initials below are placed on every agreement that needs them."
-                      : "Read the document first. When you sign, your saved company signature and initials below are placed on it."}
+                    {mineToSign.length > 0 && mineToSign.length < companyAgreements.filter((a) => !a.signed).length
+                      ? "Read the agreements first. When you sign, your saved company signature and initials below are placed only on " +
+                        mineToSign.map((a) => "Agreement " + a.index + " (" + a.name + ")").join(" and ") +
+                        ". The other agreements wait for their own company signer."
+                      : mineToSign.length > 0 && companyAgreements.some((a) => a.signed)
+                        ? "Read the agreements first. When you sign, your saved company signature and initials below are placed on " +
+                          mineToSign.map((a) => "Agreement " + a.index + " (" + a.name + ")").join(" and ") +
+                          "."
+                        : data.documents.length > 1
+                          ? "Read all " + data.documents.length + " agreements first. When you sign, your saved company signature and initials below are placed on every agreement that needs them."
+                          : "Read the document first. When you sign, your saved company signature and initials below are placed on it."}
                   </p>
                   <div className="cs-specimen" aria-label="Your saved company signature and initials">
                     <figure className="cs-specimen-box">

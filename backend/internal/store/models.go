@@ -349,6 +349,11 @@ type Package struct {
 	// have them; they are resolved from the version history by time instead.
 	CompanySpecimenSigKey string `json:"companySpecimenSigKey,omitempty"`
 	CompanySpecimenIniKey string `json:"companySpecimenIniKey,omitempty"`
+	// CompanyDocSigns records each agreement's own company signature when the
+	// company signs by hand and different agreements are signed by different
+	// people. It is empty when one person signed the whole package for the
+	// company, which keeps using the CompanySignedBy fields above.
+	CompanyDocSigns []CompanyDocSign `json:"companyDocSigns,omitempty"`
 	DeclineReason      string                `json:"declineReason,omitempty"`
 	DeclinedBy         string                `json:"declinedBy,omitempty"`
 	DeletedAt          *time.Time            `json:"deletedAt,omitempty"`
@@ -369,6 +374,20 @@ type Package struct {
 	DuplicatePINNeeded bool `json:"duplicatePinNeeded,omitempty"`
 	CreatedAt          time.Time             `json:"createdAt"`
 	UpdatedAt          time.Time             `json:"updatedAt"`
+}
+
+// CompanyDocSign is one agreement's company signature, made by hand by a
+// member allowed to sign that agreement.
+type CompanyDocSign struct {
+	// Index is the agreement's position in the frozen snapshot, from 0.
+	Index       int       `json:"index"`
+	SignedBy    string    `json:"signedBy"`
+	SignerName  string    `json:"signerName,omitempty"`
+	SignerTitle string    `json:"signerTitle,omitempty"`
+	SpecimenVer int       `json:"specimenVer"`
+	SigKey      string    `json:"sigKey,omitempty"`
+	IniKey      string    `json:"iniKey,omitempty"`
+	SignedAt    time.Time `json:"signedAt"`
 }
 
 type AuditEvent struct {

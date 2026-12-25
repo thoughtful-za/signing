@@ -228,6 +228,10 @@ Status: LIVE. Page: the Packages tab, then the package
 3. Choose Sign for the company.
 - You can sign for the company only if your Specimen is enabled, you have 2FA on, you have saved your Specimen signature, and your job title is one of the template's company signing titles (or you were chosen as the company signer). Your role does not matter.
 - The client must have finished before the company can sign.
+- Each agreement is signed for the company only by someone allowed on that agreement: the chosen company signer, or a person whose job title is one of that agreement's company signing titles.
+- If you are allowed to sign every agreement that still needs the company, one click on Sign for the company signs all of them.
+- If agreements need different company signers, for example one needs the HR Manager and another needs the Director, each person signs only their own agreements. The package stays in pending review until every agreement that needs the company is signed, and then the finished PDF is made. Each agreement shows the company signer who signed it.
+- The package page lists each agreement that needs the company, whether it is signed and by whom, and who is still needed. If nobody on the team can sign an agreement yet, it says so and names the agreement and the job title or person needed.
 
 ## Company Auto-Sign
 Status: LIVE. Page: the template editor, tick box "Company Auto-Sign"
@@ -263,7 +267,7 @@ Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
 - REST API: https://s.thought.bz with an API key sent as Authorization: Bearer sk_... An Admin creates API keys on the API Keys tab of the business.
 - An Admin chooses a role and job title for each key. The key can do what that role can do in that one business. API keys cannot manage other API keys.
 - Rename a key: on the API Keys tab, choose Rename next to the key, type the new name and save. Only an Admin can rename keys.
-- An API key can sign for the company through the API, using the saved signature of the person who owns the key, without that person confirming. This works only if that person's Specimen is enabled, they have 2FA on, and the key's job title matches the template's company signing title.
+- An API key can sign for the company through the API, using the saved signature of the person who owns the key, without that person confirming. This works only if that person's Specimen is enabled, they have 2FA on, and the owner's current job title is allowed on the agreement. The job title stored on the key is not used for this. The key signs only the agreements its owner is allowed to sign, and the package finishes when every agreement that needs the company is signed.
 - embed.js opens a signing link inside another website: https://signing.co.za/embed.js
 - Webhook addresses can be saved, but delivery is not active yet.
 
