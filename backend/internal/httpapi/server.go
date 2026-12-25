@@ -1780,7 +1780,12 @@ func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"template": saved})
+	missing := pdf.TemplateMissingBlockCodes(saved.HeaderHTML, saved.BodyHTML, saved.FooterHTML, saved.Fields)
+	warnings := pdf.TemplateBlockCodeWarnings(saved.Name, missing)
+	if warnings == nil {
+		warnings = []string{}
+	}
+	writeJSON(w, 200, map[string]any{"template": saved, "warnings": warnings})
 }
 
 func (s *Server) handleGetTemplate(w http.ResponseWriter, r *http.Request) {
@@ -1793,7 +1798,12 @@ func (s *Server) handleGetTemplate(w http.ResponseWriter, r *http.Request) {
 		writeLookupErr(w, err, 404, "template not found")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"template": t})
+	missing := pdf.TemplateMissingBlockCodes(t.HeaderHTML, t.BodyHTML, t.FooterHTML, t.Fields)
+	warnings := pdf.TemplateBlockCodeWarnings(t.Name, missing)
+	if warnings == nil {
+		warnings = []string{}
+	}
+	writeJSON(w, 200, map[string]any{"template": t, "warnings": warnings})
 }
 
 func (s *Server) handleArchiveTemplate(w http.ResponseWriter, r *http.Request) {
@@ -2558,6 +2568,9 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 			DeclinedAt:  currentClient.DeclinedAt,
 		},
 		"business": map[string]string{"name": biz.Name, "brandColor": biz.BrandColor},
+		// packageBlockLookup: header, footer and body codes may use a block
+		// from another agreement of the package, as the PDF does.
+		"packageBlockLookup": pdf.PackageHeaderFooterFor(snap.RendererVersion),
 	}
 	if len(maskedFields) > 0 {
 		resp["maskedFields"] = maskedFields

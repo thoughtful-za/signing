@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EditorModel, FieldInfo, chipifyNewTokens, loadSource, rootIsUnchanged, serializeRoot } from "./sourceHtml";
 import { cleanPastedHtml, plainTextToHtml } from "./pasteClean";
+import { missingBlockCodeWarnings } from "./blockCodes";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -360,6 +361,7 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
   );
 
   const expanded = mode !== "normal";
+  const codeWarnings = missingBlockCodeWarnings(value, fields.map((f) => f.id));
 
   return (
     <div
@@ -480,6 +482,13 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
           : "You are editing the HTML code. Choose Document to go back to the page view."}
         {expanded ? " Press Esc or the exit button to go back." : ""}
       </p>
+      {codeWarnings.length > 0 && (
+        <div className="sg-code-warning" role="status">
+          {codeWarnings.map((w) => (
+            <p key={w}>{w}</p>
+          ))}
+        </div>
+      )}
 
       <div className="sg-scroll" hidden={view !== "doc"}>
         <article className="sg-page" aria-label="A4 document template editor">

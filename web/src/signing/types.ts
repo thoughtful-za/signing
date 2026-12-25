@@ -96,6 +96,8 @@ export type SignPayload = {
   clients?: SignClientSummary[];
   currentClient?: SignCurrentClient;
   maskedFields?: string[];
+  /** True when codes may use a block from another agreement, as the PDF does. */
+  packageBlockLookup?: boolean;
 };
 
 export type LinkFailureKind =
@@ -270,5 +272,6 @@ export function normalizeSignPayload(raw: unknown): SignPayload {
     maskedFields: Array.isArray(root.maskedFields)
       ? root.maskedFields.filter((x): x is string => typeof x === "string")
       : undefined,
+    packageBlockLookup: root.packageBlockLookup === true,
   };
 }

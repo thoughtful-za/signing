@@ -16,6 +16,7 @@ import {
   validateSignField,
 } from "../signing/fieldValidation";
 import { PreparedSlot, prepareDocumentHtml, renderStaticDocumentHtml, renderScreenFooterHtml } from "../signing/sanitizeHtml";
+import { fillSharedBodyCodes, sharedBlocksFor } from "../signing/sharedBlocks";
 import {
   LinkFailureKind,
   MarkKind,
@@ -1612,6 +1613,8 @@ export function SignPage() {
           currentClientIndex={currentClientIndex}
           clients={payload.clients}
           maskedFields={maskedFieldSet}
+          packageDocs={payload.documents}
+          packageBlockLookup={payload.packageBlockLookup}
             values={values}
             marks={marks}
             marksByField={marksByField}
@@ -2152,6 +2155,8 @@ export function SignPage() {
           currentClientIndex={currentClientIndex}
           clients={payload.clients}
           maskedFields={maskedFieldSet}
+          packageDocs={payload.documents}
+          packageBlockLookup={payload.packageBlockLookup}
           values={values}
           marks={marks}
           marksByField={marksByField}
@@ -2230,8 +2235,12 @@ function DocumentPaper({
   onCommitValue,
   onOpenMark,
   scopePerAgreement = false,
+  packageDocs,
+  packageBlockLookup = false,
 }: {
   doc: SignDocument;
+  packageDocs?: SignDocument[];
+  packageBlockLookup?: boolean;
   docNumber: number;
   totalDocs: number;
   scopePerAgreement?: boolean;
@@ -2261,26 +2270,42 @@ function DocumentPaper({
     [doc.fields],
   );
 
-  const knownFieldIds = useMemo(
+  const ownFieldIds = useMemo(
     () => new Set(doc.fields.map((f) => f.id)),
     [knownFieldIdsKey],
+  );
+  const shared = useMemo(
+    () => (packageBlockLookup && packageDocs ? sharedBlocksFor(doc.fields, packageDocs) : null),
+    [packageBlockLookup, packageDocs, doc.fields],
+  );
+  const knownFieldIds = ownFieldIds;
+  const headerFooterIds = shared ? shared.headerFooterIds : ownFieldIds;
+  // Only the values of blocks shared from other agreements matter for the body,
+  // so typing in this agreement's own boxes never rebuilds the body.
+  const sharedValuesKey = shared
+    ? Array.from(shared.bodyText.keys()).map((id) => id + "=" + (values[id]?.value || "")).join("\u0000")
+    : "";
+  const bodyHtml = useMemo(
+    () => (shared ? fillSharedBodyCodes(doc.bodyHtml, shared.bodyText, values) : doc.bodyHtml),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [doc.bodyHtml, shared, sharedValuesKey],
   );
 
   // Header and footer: substitute known field tokens (company/filled values), never show raw tokens
   const cleanHeader = useMemo(
-    () => renderStaticDocumentHtml(doc.headerHtml, knownFieldIds, values, marks),
-    [doc.headerHtml, knownFieldIds, values, marks],
+    () => renderStaticDocumentHtml(doc.headerHtml, headerFooterIds, values, marks),
+    [doc.headerHtml, headerFooterIds, values, marks],
   );
   const cleanFooter = useMemo(
-    () => renderScreenFooterHtml(doc.footerHtml, knownFieldIds, values, marks),
-    [doc.footerHtml, knownFieldIds, values, marks],
+    () => renderScreenFooterHtml(doc.footerHtml, headerFooterIds, values, marks),
+    [doc.footerHtml, headerFooterIds, values, marks],
   );
 
   // Body HTML: sanitised and tokenized ONCE per document/fields definition.
   // Does NOT depend on values/marks so typing never resets the DOM or drops focus.
   const preparedBody = useMemo(
-    () => prepareDocumentHtml(doc.bodyHtml, knownFieldIds),
-    [doc.bodyHtml, knownFieldIds],
+    () => prepareDocumentHtml(bodyHtml, knownFieldIds),
+    [bodyHtml, knownFieldIds],
   );
 
   const bodyRef = useRef<HTMLDivElement | null>(null);

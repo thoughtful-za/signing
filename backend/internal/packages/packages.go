@@ -685,6 +685,15 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 	}
 	p.AutoSign = auto.Enabled
 	p.AutoSignWarning = auto.Warning
+	// Refuse to send when an agreement has a block code that would print raw.
+	codeDocs := make([]pdf.PackageCodeDocument, 0, len(snap.Documents))
+	for _, d := range snap.Documents {
+		codeDocs = append(codeDocs, pdf.PackageCodeDocument{Name: d.Name, HeaderHTML: d.HeaderHTML, BodyHTML: d.BodyHTML, FooterHTML: d.FooterHTML, Fields: d.Fields})
+	}
+	if err := pdf.CheckPackageBlockCodes(codeDocs, p.Fields, pdf.PackageHeaderFooterFor(snap.RendererVersion)); err != nil {
+		return store.Package{}, err
+	}
+
 	pdfBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
 		Title:        p.Name,
 		BusinessName: biz.Name,
@@ -692,6 +701,7 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 		ClientNames:  packageClientNames(p),
 		ClientRoles:  snap.ClientRoles,
 		Documents:    renderDocsFromSnapshot(snap),
+		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:       snap.PrefilledFields,
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
@@ -779,6 +789,7 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 				BusinessName:         biz.Name,
 				ClientName:           p.ClientName,
 				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 				Values:               snap.PrefilledFields,
 				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 				CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
@@ -2188,6 +2199,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 				BusinessName:         biz.Name,
 				ClientName:           clientName(p),
 				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 				Values:               p.Fields,
 				Marks:                markAssets,
 				PageInitials:         pageInitials,
@@ -2228,18 +2240,19 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 	}
 
 	signedPDF, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
-		Title:              p.Name,
-		BusinessName:       biz.Name,
-		ClientName:         clientName(p),
-		ClientNames:        packageClientNames(p),
-		ClientRoles:        snap.ClientRoles,
-		Documents:          renderDocsFromSnapshot(snap),
-		Values:             p.Fields,
-		Marks:              markAssets,
-		PageInitials:       pageInitials,
-		ClientPageInitials: clientPageInits,
-		CompanySign:        compAsset,
-		SigningDate:        now,
+		Title:                     p.Name,
+		BusinessName:              biz.Name,
+		ClientName:                clientName(p),
+		ClientNames:               packageClientNames(p),
+		ClientRoles:               snap.ClientRoles,
+		Documents:                 renderDocsFromSnapshot(snap),
+		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
+		Values:                    p.Fields,
+		Marks:                     markAssets,
+		PageInitials:              pageInitials,
+		ClientPageInitials:        clientPageInits,
+		CompanySign:               compAsset,
+		SigningDate:               now,
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 		CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
