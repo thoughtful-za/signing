@@ -1,16 +1,6 @@
 // Small request helper for the disable and re-enable screens.
 // It keeps the HTTP status and error code, which the shared api() helper drops.
-import { resolveApiUrl } from "../api";
-
-let csrf = "";
-
-async function csrfToken(): Promise<string> {
-  if (csrf) return csrf;
-  const res = await fetch(resolveApiUrl("/v1/auth/csrf"), { credentials: "include" });
-  const body = (await res.json()) as { csrf?: string };
-  csrf = body.csrf || "";
-  return csrf;
-}
+import { ensureCSRF, resolveApiUrl, setCSRF } from "../api";
 
 export type ApiResult<T> = { ok: boolean; status: number; data: T & { error?: string; code?: string } };
 
@@ -18,7 +8,7 @@ export async function accountRequest<T>(path: string, init: { method?: string; b
   const method = (init.method || "GET").toUpperCase();
   const headers = new Headers();
   if (method !== "GET") {
-    headers.set("X-CSRF-Token", await csrfToken());
+    headers.set("X-CSRF-Token", await ensureCSRF());
     headers.set("Content-Type", "application/json");
   }
   const res = await fetch(resolveApiUrl(path), {
@@ -34,7 +24,7 @@ export async function accountRequest<T>(path: string, init: { method?: string; b
   } catch {
     data = {} as typeof data;
   }
-  if (data.csrf) csrf = data.csrf;
+  if (data.csrf) setCSRF(data.csrf);
   return { ok: res.ok, status: res.status, data };
 }
 

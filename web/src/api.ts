@@ -55,7 +55,7 @@ export function resolveApiUrl(path: string): string {
   return `${base}${suffix}`;
 }
 
-async function ensureCSRF(): Promise<string> {
+export async function ensureCSRF(): Promise<string> {
   if (csrf) return csrf;
   const res = await fetch(resolveApiUrl("/v1/auth/csrf"), { credentials: "include" });
   const body = (await res.json()) as { csrf: string };
@@ -103,6 +103,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (typeof data.csrf === "string" && data.csrf) csrf = data.csrf;
   return data as T;
+}
+
+export function setCSRF(token: string) {
+  if (token) csrf = token;
 }
 
 export function resetCSRF() {

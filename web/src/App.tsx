@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "./api";
 import { AppShell } from "./components/AppShell";
@@ -15,16 +15,19 @@ import { SessionsPage } from "./pages/SessionsPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 import { Business, User } from "./types";
 
-function MagicConsume() {
+function MagicConsume({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const { token } = useParams();
   const nav = useNavigate();
   const [error, setError] = useState("");
+  const consumedTokenRef = useRef<string | undefined>(undefined);
   useEffect(() => {
+    if (!token || consumedTokenRef.current === token) return;
+    consumedTokenRef.current = token;
     accountRequest<{ needsVerification: boolean; pending2fa: boolean; reenableToken?: string }>("/v1/auth/magic/consume", {
       method: "POST",
       body: { token },
     })
-      .then((r) => {
+      .then(async (r) => {
         if (r.status === 403 && r.data.code === "account_disabled" && r.data.reenableToken) {
           nav("/auth/re-enable/" + encodeURIComponent(r.data.reenableToken), { replace: true });
           return;
@@ -34,6 +37,7 @@ function MagicConsume() {
           return;
         }
         const res = r.data;
+        await onSignedIn();
         if (res.pending2fa) {
           nav(res.needsVerification ? "/login?step=2fa&next=/verify" : "/login?step=2fa", { replace: true });
           return;
@@ -41,7 +45,7 @@ function MagicConsume() {
         nav(res.needsVerification ? "/verify" : "/app", { replace: true });
       })
       .catch((err) => setError((err as Error).message));
-  }, [token, nav]);
+  }, [token, nav, onSignedIn]);
   return (
     <section className="sa-card">
       <h1 className="sa-card-title">{error ? "Could not sign you in" : "Signing you in…"}</h1>
@@ -108,7 +112,7 @@ export default function App() {
     return <SignupPage />;
   }
   if (location.pathname === "/login") {
-    return <LoginPage />;
+    return <LoginPage onSignedIn={refreshUser} />;
   }
   if (location.pathname === "/verify") {
     return <VerifyGatePage />;
@@ -116,7 +120,7 @@ export default function App() {
   if (location.pathname.startsWith("/auth/re-enable/")) {
     return (
       <Routes>
-        <Route path="/auth/re-enable/:token" element={<ReenableAccountPage />} />
+        <Route path="/auth/re-enable/:token" element={<ReenableAccountPage onSignedIn={refreshUser} />} />
       </Routes>
     );
   }
@@ -152,9 +156,9 @@ export default function App() {
       <Routes>
         <Route path="/" element={<HomePage user={user} />} />
         <Route path="/signup" element={<SignupPage />} />
-        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={<LoginPage onSignedIn={refreshUser} />} />
         <Route path="/verify" element={<VerifyGatePage />} />
-        <Route path="/auth/magic/:token" element={<MagicConsume />} />
+        <Route path="/auth/magic/:token" element={<MagicConsume onSignedIn={refreshUser} />} />
         <Route
           path="/invite/:token"
           element={

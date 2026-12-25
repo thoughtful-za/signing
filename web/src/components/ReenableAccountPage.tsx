@@ -13,7 +13,7 @@ import "./DisableAccount.css";
  * The emailed link is https://signing.co.za/auth/re-enable/<token>.
  * /auth/* already reaches the app shell through CloudFront and the SPA fallback.
  */
-export function ReenableAccountPage() {
+export function ReenableAccountPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } = {}) {
   const { token = "" } = useParams();
   const nav = useNavigate();
   const [checking, setChecking] = useState(true);
@@ -88,7 +88,10 @@ export function ReenableAccountPage() {
               <button
                 type="button"
                 className="da-btn da-btn-primary"
-                onClick={() => nav(done.needsVerification ? "/verify" : "/app")}
+                onClick={async () => {
+                  if (onSignedIn) await onSignedIn();
+                  nav(done.needsVerification ? "/verify" : "/app", { replace: true });
+                }}
               >
                 {done.needsVerification ? "Finish verifying your email and WhatsApp" : "Go to my dashboard"}
               </button>

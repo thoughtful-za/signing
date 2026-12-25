@@ -859,7 +859,7 @@ export function SignupPage() {
   );
 }
 
-export function LoginPage() {
+export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } = {}) {
   const nav = useNavigate();
   const [searchParams] = useSearchParams();
   const initial2fa = searchParams.get("step") === "2fa";
@@ -959,7 +959,8 @@ export function LoginPage() {
         setNeed2fa(true);
         return;
       }
-      nav(res.needsVerification ? "/verify" : "/app");
+      if (onSignedIn) await onSignedIn();
+      nav(res.needsVerification ? "/verify" : "/app", { replace: true });
     } catch (err) {
       const msg = (err as Error).message;
       failLogin(msg, msg.toLowerCase().includes("password is required") ? "login-password" : "login-email");
@@ -989,7 +990,8 @@ export function LoginPage() {
     setBusy(true);
     try {
       await api("/api/v1/auth/2fa/login", { method: "POST", body: JSON.stringify({ code: submittedCode }) });
-      nav(after2faDest);
+      if (onSignedIn) await onSignedIn();
+      nav(after2faDest, { replace: true });
     } catch (err) {
       failLogin((err as Error).message, targetField);
     } finally {
