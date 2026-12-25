@@ -18,9 +18,9 @@ type Memory struct {
 	refreshIndex     map[string]string
 	prevRefreshIndex map[string]string
 
-	otps   map[string]OTP
-	magic  map[string]MagicLink
-	rates  map[string]RateBucket
+	otps  map[string]OTP
+	magic map[string]MagicLink
+	rates map[string]RateBucket
 
 	businesses map[string]Business
 	members    map[string]Member
@@ -36,11 +36,11 @@ type Memory struct {
 
 	audit map[string][]AuditEvent
 
-	apiKeys   map[string]APIKey
-	apiHash   map[string]string
-	webhooks  map[string]Webhook
-	alerts    map[string][]TitleAlert
-	blobs     map[string]Blob
+	apiKeys  map[string]APIKey
+	apiHash  map[string]string
+	webhooks map[string]Webhook
+	alerts   map[string][]TitleAlert
+	blobs    map[string]Blob
 }
 
 func NewMemory() *Memory {
@@ -72,11 +72,11 @@ func NewMemory() *Memory {
 	}
 }
 
-func memberKey(bid, uid string) string { return bid + "/" + uid }
+func memberKey(bid, uid string) string     { return bid + "/" + uid }
 func otpKey(purpose, target string) string { return purpose + "/" + target }
-func tmplKey(bid, id string) string { return bid + "/" + id }
-func pkgKey(bid, id string) string { return bid + "/" + id }
-func specKey(bid, uid string) string { return bid + "/" + uid }
+func tmplKey(bid, id string) string        { return bid + "/" + id }
+func pkgKey(bid, id string) string         { return bid + "/" + id }
+func specKey(bid, uid string) string       { return bid + "/" + uid }
 
 func (m *Memory) PutUser(_ context.Context, u User) error {
 	m.mu.Lock()
@@ -133,6 +133,38 @@ func (m *Memory) PutSession(_ context.Context, s Session) error {
 		m.prevRefreshIndex[s.PrevRefreshHash] = s.ID
 	}
 	return nil
+}
+
+func (m *Memory) CompareAndSwapSession(_ context.Context, prev, next Session) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old, ok := m.sessions[prev.ID]
+	if !ok || old != prev {
+		return false, nil
+	}
+	if old.Revoked && !next.Revoked {
+		return false, nil
+	}
+	if old.AccessHash != "" {
+		delete(m.accessIndex, old.AccessHash)
+	}
+	if old.RefreshHash != "" {
+		delete(m.refreshIndex, old.RefreshHash)
+	}
+	if old.PrevRefreshHash != "" {
+		delete(m.prevRefreshIndex, old.PrevRefreshHash)
+	}
+	m.sessions[next.ID] = next
+	if next.AccessHash != "" {
+		m.accessIndex[next.AccessHash] = next.ID
+	}
+	if next.RefreshHash != "" {
+		m.refreshIndex[next.RefreshHash] = next.ID
+	}
+	if next.PrevRefreshHash != "" {
+		m.prevRefreshIndex[next.PrevRefreshHash] = next.ID
+	}
+	return true, nil
 }
 
 func (m *Memory) GetSession(_ context.Context, id string) (Session, error) {

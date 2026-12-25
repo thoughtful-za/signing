@@ -7,8 +7,8 @@ import (
 )
 
 var (
-	ErrNotFound      = errors.New("not found")
-	ErrConflict      = errors.New("conflict")
+	ErrNotFound       = errors.New("not found")
+	ErrConflict       = errors.New("conflict")
 	ErrAuditImmutable = errors.New("audit events are append-only")
 )
 
@@ -25,6 +25,11 @@ type Store interface {
 	GetSessionByPrevRefreshHash(ctx context.Context, hash string) (Session, error)
 	ListSessionsByUser(ctx context.Context, userID string) ([]Session, error)
 	RevokeSessionFamily(ctx context.Context, familyID string) error
+	// CompareAndSwapSession writes next only if the stored session record is
+	// still exactly prev. It returns false (and no error) when another write,
+	// such as a logout, changed the record first. A session that is already
+	// revoked is never written back as active.
+	CompareAndSwapSession(ctx context.Context, prev, next Session) (bool, error)
 
 	PutOTP(ctx context.Context, o OTP) error
 	GetOTP(ctx context.Context, purpose, target string) (OTP, error)

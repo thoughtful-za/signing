@@ -27,6 +27,10 @@ const (
 	MagicTTL      = 5 * time.Minute
 	MaxOTPTries   = 5
 	CookieTTL     = 400 * 24 * time.Hour
+	// RefreshGrace is how long a refresh token that POST /v1/auth/refresh
+	// replaced still works on ordinary requests, so a lost response or a
+	// second tab can catch up. After that, presenting it is treated as reuse.
+	RefreshGrace = 2 * time.Minute
 )
 
 type Service struct {
@@ -421,6 +425,7 @@ func (s *Service) Refresh(ctx context.Context, refresh string) (Tokens, error) {
 	if sess.Revoked {
 		return Tokens{}, fmt.Errorf("session expired")
 	}
+	before := sess
 	access, err := crypto.RandomHex(24)
 	if err != nil {
 		return Tokens{}, err
@@ -441,11 +446,17 @@ func (s *Service) Refresh(ctx context.Context, refresh string) (Tokens, error) {
 	sess.PrevRefreshHash = sess.RefreshHash
 	sess.RefreshHash = crypto.SHA256Hex(next)
 	sess.RefreshEnc = enc
+	sess.RefreshRotatedAt = now
 	sess.AccessHash = crypto.SHA256Hex(access)
 	sess.AccessExpires = now.Add(AccessTTL)
 	sess.LastActive = now
-	if err := s.Store.PutSession(ctx, sess); err != nil {
+	ok, err := s.Store.CompareAndSwapSession(ctx, before, sess)
+	if err != nil {
 		return Tokens{}, err
+	}
+	if !ok {
+		// A logout, revoke or another rotation changed the session first.
+		return Tokens{}, fmt.Errorf("session expired")
 	}
 	return Tokens{Access: access, Refresh: next, CSRF: csrf, Session: sess}, nil
 }
@@ -457,48 +468,113 @@ func (s *Service) Refresh(ctx context.Context, refresh string) (Tokens, error) {
 // retry after a lost response, or a request sent just as the access token
 // runs out can never look like token theft.
 //
-// If the browser still holds the refresh token that an earlier explicit
-// rotation replaced, the session carries on and cookieRefresh returns the
-// current refresh token (when the server can recover it) so the browser
-// catches up. Reuse detection stays on POST /v1/auth/refresh.
+// If the browser still holds the refresh token that POST /v1/auth/refresh
+// replaced, the session carries on only during RefreshGrace, and
+// cookieRefresh returns the current refresh token so the browser catches up.
+// After the grace period the replaced token is treated as reuse and the
+// session family is revoked, as POST /v1/auth/refresh does.
+//
+// Sessions rotated by the earlier live code, which replaced the refresh
+// token without sending the new one and stored no encrypted copy, have no
+// rotation time. Their replaced token is caught up once: a new refresh token
+// is issued and sent, and the old one then has only RefreshGrace left.
+//
+// Every write is a compare-and-swap against the record that was read, so a
+// logout, logout everywhere, device revoke or family revoke that lands at
+// the same moment cannot be overwritten and bring the session back.
 func (s *Service) Renew(ctx context.Context, refresh, access string) (sess store.Session, newAccess, cookieRefresh string, rotated bool, err error) {
 	if refresh == "" {
 		return store.Session{}, "", "", false, fmt.Errorf("not signed in")
 	}
 	hash := crypto.SHA256Hex(refresh)
-	sess, err = s.Store.GetSessionByRefreshHash(ctx, hash)
-	if err != nil {
-		prev, err2 := s.Store.GetSessionByPrevRefreshHash(ctx, hash)
-		if err2 != nil || prev.Revoked {
-			return store.Session{}, "", "", false, fmt.Errorf("not signed in")
+	for attempt := 0; attempt < 4; attempt++ {
+		sess, newAccess, cookieRefresh, rotated, err, retry := s.renewOnce(ctx, hash, refresh, access)
+		if !retry {
+			return sess, newAccess, cookieRefresh, rotated, err
 		}
-		sess = prev
+	}
+	return store.Session{}, "", "", false, fmt.Errorf("not signed in")
+}
+
+func (s *Service) renewOnce(ctx context.Context, hash, refresh, access string) (store.Session, string, string, bool, error, bool) {
+	notIn := fmt.Errorf("not signed in")
+	prev := false
+	sess, err := s.Store.GetSessionByRefreshHash(ctx, hash)
+	if err != nil {
+		found, err2 := s.Store.GetSessionByPrevRefreshHash(ctx, hash)
+		if err2 != nil || found.Revoked || found.PrevRefreshHash != hash {
+			return store.Session{}, "", "", false, notIn, false
+		}
+		sess = found
+		prev = true
 		access = ""
 	}
 	if sess.Revoked {
-		return store.Session{}, "", "", false, fmt.Errorf("not signed in")
+		return store.Session{}, "", "", false, notIn, false
 	}
-	cookieRefresh = refresh
-	if sess.RefreshHash != hash && sess.RefreshEnc != "" {
-		if cur, derr := crypto.Decrypt(crypto.KeyFromSecret(s.Cfg.SessionSecret), sess.RefreshEnc); derr == nil && crypto.SHA256Hex(cur) == sess.RefreshHash {
+	before := sess
+	now := s.Clock()
+	cookieRefresh := refresh
+	changed := false
+
+	if prev {
+		legacy := sess.RefreshRotatedAt.IsZero() && sess.RefreshEnc == ""
+		if !legacy && (sess.RefreshRotatedAt.IsZero() || now.Sub(sess.RefreshRotatedAt) > RefreshGrace) {
+			_ = s.Store.RevokeSessionFamily(ctx, sess.FamilyID)
+			return store.Session{}, "", "", false, notIn, false
+		}
+		if legacy {
+			next, err := crypto.RandomHex(32)
+			if err != nil {
+				return store.Session{}, "", "", false, err, false
+			}
+			enc, err := crypto.Encrypt(crypto.KeyFromSecret(s.Cfg.SessionSecret), next)
+			if err != nil {
+				return store.Session{}, "", "", false, err, false
+			}
+			// Keep the browser's old token as the previous one, so a lost
+			// response can retry within the grace period.
+			sess.RefreshHash = crypto.SHA256Hex(next)
+			sess.RefreshEnc = enc
+			sess.RefreshRotatedAt = now
+			cookieRefresh = next
+			changed = true
+		} else if cur, ok := s.currentRefresh(sess); ok {
 			cookieRefresh = cur
+		} else {
+			return store.Session{}, "", "", false, notIn, false
 		}
 	}
-	now := s.Clock()
-	if access != "" && crypto.SHA256Hex(access) == sess.AccessHash && now.Before(sess.AccessExpires) {
-		return sess, "", cookieRefresh, false, nil
+
+	if !changed && access != "" && crypto.SHA256Hex(access) == sess.AccessHash && now.Before(sess.AccessExpires) {
+		return sess, "", cookieRefresh, false, nil, false
 	}
-	next, err := crypto.RandomHex(24)
+	nextAccess, err := crypto.RandomHex(24)
 	if err != nil {
-		return store.Session{}, "", "", false, err
+		return store.Session{}, "", "", false, err, false
 	}
-	sess.AccessHash = crypto.SHA256Hex(next)
+	sess.AccessHash = crypto.SHA256Hex(nextAccess)
 	sess.AccessExpires = now.Add(AccessTTL)
 	sess.LastActive = now
-	if err := s.Store.PutSession(ctx, sess); err != nil {
-		return store.Session{}, "", "", false, err
+	ok, err := s.Store.CompareAndSwapSession(ctx, before, sess)
+	if err != nil {
+		return store.Session{}, "", "", false, err, false
 	}
-	return sess, next, cookieRefresh, true, nil
+	if !ok {
+		return store.Session{}, "", "", false, notIn, true
+	}
+	return sess, nextAccess, cookieRefresh, true, nil, false
+}
+
+func (s *Service) currentRefresh(sess store.Session) (string, bool) {
+	if sess.RefreshEnc == "" {
+		return "", false
+	}
+	cur, err := crypto.Decrypt(crypto.KeyFromSecret(s.Cfg.SessionSecret), sess.RefreshEnc)
+	if err != nil || crypto.SHA256Hex(cur) != sess.RefreshHash {
+		return "", false
+	}
+	return cur, true
 }
 
 func (s *Service) UserFromAccess(ctx context.Context, access string) (store.User, store.Session, error) {
@@ -517,9 +593,17 @@ func (s *Service) UserFromAccess(ctx context.Context, access string) (store.User
 }
 
 func (s *Service) Complete2FA(ctx context.Context, sess store.Session) error {
+	before := sess
 	sess.Pending2FA = false
 	sess.LastActive = s.Clock()
-	return s.Store.PutSession(ctx, sess)
+	ok, err := s.Store.CompareAndSwapSession(ctx, before, sess)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("session changed, sign in again")
+	}
+	return nil
 }
 
 func (s *Service) Logout(ctx context.Context, sess store.Session) error {

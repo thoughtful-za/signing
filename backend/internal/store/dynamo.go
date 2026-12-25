@@ -238,6 +238,68 @@ func (d *Dynamo) PutSession(ctx context.Context, s Session) error {
 	return nil
 }
 
+func (d *Dynamo) CompareAndSwapSession(ctx context.Context, prev, next Session) (bool, error) {
+	if prev.ID == "" || next.ID != prev.ID {
+		return false, fmt.Errorf("session compare-and-swap needs the same session id")
+	}
+	if prev.Revoked && !next.Revoked {
+		return false, nil
+	}
+	cur, err := d.getItem(ctx, "SESSION#"+prev.ID, "META")
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	want, err := encodeSession(prev)
+	if err != nil {
+		return false, err
+	}
+	if cur.Data != want {
+		return false, nil
+	}
+	data, err := encodeSession(next)
+	if err != nil {
+		return false, err
+	}
+	it := item{PK: "SESSION#" + next.ID, SK: "META", GSI1PK: "USERSESS#" + next.UserID, GSI1SK: "SESSION#" + next.ID, GSI2PK: "FAMILY#" + next.FamilyID, GSI2SK: "SESSION#" + next.ID, Data: data, Type: "session"}
+	av, err := attributevalue.MarshalMap(it)
+	if err != nil {
+		return false, err
+	}
+	_, err = d.client.PutItem(ctx, &dynamodb.PutItemInput{
+		TableName:                 aws.String(d.table),
+		Item:                      av,
+		ConditionExpression:       aws.String("attribute_exists(PK) AND #d = :data"),
+		ExpressionAttributeNames:  map[string]string{"#d": "Data"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{":data": &types.AttributeValueMemberS{Value: cur.Data}},
+	})
+	var ccf *types.ConditionalCheckFailedException
+	if errors.As(err, &ccf) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if next.AccessHash != "" {
+		if err := d.put(ctx, item{PK: "ACCESS#" + next.AccessHash, SK: "META", Data: data, Type: "session-access"}); err != nil {
+			return false, err
+		}
+	}
+	if next.RefreshHash != "" {
+		if err := d.put(ctx, item{PK: "REFRESH#" + next.RefreshHash, SK: "META", Data: data, Type: "session-refresh"}); err != nil {
+			return false, err
+		}
+	}
+	if next.PrevRefreshHash != "" {
+		if err := d.put(ctx, item{PK: "PREVREFRESH#" + next.PrevRefreshHash, SK: "META", Data: data, Type: "session-prev"}); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 func (d *Dynamo) GetSession(ctx context.Context, id string) (Session, error) {
 	it, err := d.getItem(ctx, "SESSION#"+id, "META")
 	if err != nil {

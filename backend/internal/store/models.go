@@ -44,28 +44,33 @@ func (u User) FullyVerified() bool {
 }
 
 type Session struct {
-	ID              string    `json:"id"`
-	UserID          string    `json:"userId"`
-	FamilyID        string    `json:"familyId"`
-	AccessHash      string    `json:"-"`
-	RefreshHash     string    `json:"-"`
-	PrevRefreshHash string    `json:"-"`
-	DeviceLabel     string    `json:"deviceLabel"`
-	IP              string    `json:"ip"`
-	UserAgent       string    `json:"userAgent"`
-	Pending2FA      bool      `json:"pending2fa"`
+	ID              string `json:"id"`
+	UserID          string `json:"userId"`
+	FamilyID        string `json:"familyId"`
+	AccessHash      string `json:"-"`
+	RefreshHash     string `json:"-"`
+	PrevRefreshHash string `json:"-"`
+	DeviceLabel     string `json:"deviceLabel"`
+	IP              string `json:"ip"`
+	UserAgent       string `json:"userAgent"`
+	Pending2FA      bool   `json:"pending2fa"`
 	// SignInMethod records how the session started: "password", "email_link",
 	// "signup" or "reenable". Empty on sessions created before this was recorded.
-	SignInMethod    string    `json:"signInMethod,omitempty"`
-	Revoked         bool      `json:"revoked"`
+	SignInMethod string `json:"signInMethod,omitempty"`
+	Revoked      bool   `json:"revoked"`
 	// RefreshEnc is the current refresh token, encrypted with the server session
 	// secret. It lets a renewal that arrives twice (two tabs, or a retry after a
 	// lost response) hand back the same refresh token instead of treating the
 	// repeat as theft. Empty on sessions that have not rotated since this was added.
 	RefreshEnc string `json:"-"`
-	AccessExpires   time.Time `json:"accessExpires"`
-	LastActive      time.Time `json:"lastActive"`
-	CreatedAt       time.Time `json:"createdAt"`
+	// RefreshRotatedAt is when the refresh token was last replaced by
+	// POST /v1/auth/refresh or by a one-time catch-up. A replaced token is
+	// accepted on ordinary requests only for RefreshGrace after this time.
+	// Zero on sessions that have not replaced a refresh token since this was added.
+	RefreshRotatedAt time.Time `json:"-"`
+	AccessExpires    time.Time `json:"accessExpires"`
+	LastActive       time.Time `json:"lastActive"`
+	CreatedAt        time.Time `json:"createdAt"`
 }
 
 type OTP struct {
@@ -99,25 +104,25 @@ type RateBucket struct {
 }
 
 type Business struct {
-	ID               string    `json:"id"`
-	Name             string    `json:"name"`
-	RegNumber        string    `json:"regNumber"`
-	VATNumber        string    `json:"vatNumber"`
-	Address          string    `json:"address"`
-	ContactEmail     string    `json:"contactEmail"`
-	ContactPhone     string    `json:"contactPhone"`
-	Website          string    `json:"website"`
-	LogoKey          string    `json:"logoKey"`
-	BrandColor       string    `json:"brandColor"`
-	DefaultExpiryDays int      `json:"defaultExpiryDays"`
-	Timezone         string    `json:"timezone"`
-	ReminderDays     int       `json:"reminderDays"`
-	RedirectURL      string    `json:"redirectUrl"`
-	RetentionMonths  int       `json:"retentionMonths"`
-	Require2FAAll    bool      `json:"require2faAll"`
-	CreatedBy        string    `json:"createdBy"`
-	CreatedAt        time.Time `json:"createdAt"`
-	UpdatedAt        time.Time `json:"updatedAt"`
+	ID                string    `json:"id"`
+	Name              string    `json:"name"`
+	RegNumber         string    `json:"regNumber"`
+	VATNumber         string    `json:"vatNumber"`
+	Address           string    `json:"address"`
+	ContactEmail      string    `json:"contactEmail"`
+	ContactPhone      string    `json:"contactPhone"`
+	Website           string    `json:"website"`
+	LogoKey           string    `json:"logoKey"`
+	BrandColor        string    `json:"brandColor"`
+	DefaultExpiryDays int       `json:"defaultExpiryDays"`
+	Timezone          string    `json:"timezone"`
+	ReminderDays      int       `json:"reminderDays"`
+	RedirectURL       string    `json:"redirectUrl"`
+	RetentionMonths   int       `json:"retentionMonths"`
+	Require2FAAll     bool      `json:"require2faAll"`
+	CreatedBy         string    `json:"createdBy"`
+	CreatedAt         time.Time `json:"createdAt"`
+	UpdatedAt         time.Time `json:"updatedAt"`
 }
 
 type Member struct {
@@ -147,13 +152,13 @@ type Invite struct {
 }
 
 type Specimen struct {
-	BusinessID      string    `json:"businessId"`
-	UserID          string    `json:"userId"`
-	Enabled         bool      `json:"enabled"`
-	ActiveVersion   int       `json:"activeVersion"`
-	SignatureKey    string    `json:"signatureKey"`
-	InitialsKey     string    `json:"initialsKey"`
-	UpdatedAt       time.Time `json:"updatedAt"`
+	BusinessID    string    `json:"businessId"`
+	UserID        string    `json:"userId"`
+	Enabled       bool      `json:"enabled"`
+	ActiveVersion int       `json:"activeVersion"`
+	SignatureKey  string    `json:"signatureKey"`
+	InitialsKey   string    `json:"initialsKey"`
+	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
 type SpecimenVersion struct {
@@ -186,33 +191,33 @@ type Field struct {
 }
 
 type Template struct {
-	ID                         string    `json:"id"`
-	BusinessID                 string    `json:"businessId"`
-	Name                       string    `json:"name"`
-	Kind                       string    `json:"kind"`
-	HeaderHTML                 string    `json:"headerHtml"`
-	BodyHTML                   string    `json:"bodyHtml"`
-	FooterHTML                 string    `json:"footerHtml"`
-	PDFKey                     string    `json:"pdfKey"`
-	Fields                     []Field   `json:"fields"`
-	ViewableByTitles           []string  `json:"viewableByTitles"`
-	SigningTitles              []string  `json:"signingTitles"`
-	CompanySignerType          string    `json:"companySignerType"`
-	CompanySignerID            string    `json:"companySignerId"`
-	AutoSign                   bool      `json:"autoSign"`
-	RequireInitialsEveryPage   bool      `json:"requireInitialsEveryPage"`
-	InitialsCorner             string    `json:"initialsCorner"`
-	ExcludeFinalSignaturePage  bool      `json:"excludeFinalSignaturePage"`
-	ExpiryDays                 int       `json:"expiryDays"`
-	Archived                   bool      `json:"archived"`
-	CreatedBy                  string    `json:"createdBy"`
-	CreatedAt                  time.Time `json:"createdAt"`
-	UpdatedAt                  time.Time `json:"updatedAt"`
+	ID                        string    `json:"id"`
+	BusinessID                string    `json:"businessId"`
+	Name                      string    `json:"name"`
+	Kind                      string    `json:"kind"`
+	HeaderHTML                string    `json:"headerHtml"`
+	BodyHTML                  string    `json:"bodyHtml"`
+	FooterHTML                string    `json:"footerHtml"`
+	PDFKey                    string    `json:"pdfKey"`
+	Fields                    []Field   `json:"fields"`
+	ViewableByTitles          []string  `json:"viewableByTitles"`
+	SigningTitles             []string  `json:"signingTitles"`
+	CompanySignerType         string    `json:"companySignerType"`
+	CompanySignerID           string    `json:"companySignerId"`
+	AutoSign                  bool      `json:"autoSign"`
+	RequireInitialsEveryPage  bool      `json:"requireInitialsEveryPage"`
+	InitialsCorner            string    `json:"initialsCorner"`
+	ExcludeFinalSignaturePage bool      `json:"excludeFinalSignaturePage"`
+	ExpiryDays                int       `json:"expiryDays"`
+	Archived                  bool      `json:"archived"`
+	CreatedBy                 string    `json:"createdBy"`
+	CreatedAt                 time.Time `json:"createdAt"`
+	UpdatedAt                 time.Time `json:"updatedAt"`
 }
 
 type FieldValue struct {
-	Value  string `json:"value"`
-	Locked bool   `json:"locked"`
+	Value    string `json:"value"`
+	Locked   bool   `json:"locked"`
 	FilledBy string `json:"filledBy"`
 }
 
@@ -250,43 +255,43 @@ type PackageSnapshot struct {
 }
 
 type Package struct {
-	ID                    string                `json:"id"`
-	BusinessID            string                `json:"businessId"`
-	Name                  string                `json:"name"`
-	TemplateIDs           []string              `json:"templateIds"`
-	CreatedBy             string                `json:"createdBy"`
-	CreatedByName         string                `json:"createdByName"`
-	CreatedByTitle        string                `json:"createdByTitle"`
-	Status                string                `json:"status"`
-	ShortCode             string                `json:"shortCode"`
-	ExpiryDays            int                   `json:"expiryDays"`
-	ExpiresAt             time.Time             `json:"expiresAt"`
-	AutoSign              bool                  `json:"autoSign"`
-	AutoSignWarning       string                `json:"autoSignWarning,omitempty"`
-	Fields                map[string]FieldValue `json:"fields"`
-	Marks                 []AppliedMark         `json:"marks"`
-	ClientName            string                `json:"clientName"`
-	ClientEmail           string                `json:"clientEmail"`
-	ClientPhone           string                `json:"clientPhone"`
-	PINProtected          bool                  `json:"pinProtected,omitempty"`
-	PINHash               string                `json:"-"`
-	RequireWhatsApp       bool                  `json:"requireWhatsapp"`
-	RedirectURL           string                `json:"redirectUrl"`
-	Message               string                `json:"message"`
-	SnapshotKey           string                `json:"snapshotKey,omitempty"`
-	PDFKey                string                `json:"pdfKey"`
-	SignedPDFKey          string                `json:"signedPdfKey"`
-	PDFHash               string                `json:"pdfHash"`
-	Consented             bool                  `json:"consented"`
-	ClientCompletedAt     *time.Time            `json:"clientCompletedAt,omitempty"`
-	CompanySignedBy       string                `json:"companySignedBy,omitempty"`
-	CompanySpecimenVer    int                   `json:"companySpecimenVer,omitempty"`
-	DeclineReason         string                `json:"declineReason,omitempty"`
-	DeletedAt             *time.Time            `json:"deletedAt,omitempty"`
-	DeletedBy             string                `json:"deletedBy,omitempty"`
-	DeletedByName         string                `json:"deletedByName,omitempty"`
-	CreatedAt             time.Time             `json:"createdAt"`
-	UpdatedAt             time.Time             `json:"updatedAt"`
+	ID                 string                `json:"id"`
+	BusinessID         string                `json:"businessId"`
+	Name               string                `json:"name"`
+	TemplateIDs        []string              `json:"templateIds"`
+	CreatedBy          string                `json:"createdBy"`
+	CreatedByName      string                `json:"createdByName"`
+	CreatedByTitle     string                `json:"createdByTitle"`
+	Status             string                `json:"status"`
+	ShortCode          string                `json:"shortCode"`
+	ExpiryDays         int                   `json:"expiryDays"`
+	ExpiresAt          time.Time             `json:"expiresAt"`
+	AutoSign           bool                  `json:"autoSign"`
+	AutoSignWarning    string                `json:"autoSignWarning,omitempty"`
+	Fields             map[string]FieldValue `json:"fields"`
+	Marks              []AppliedMark         `json:"marks"`
+	ClientName         string                `json:"clientName"`
+	ClientEmail        string                `json:"clientEmail"`
+	ClientPhone        string                `json:"clientPhone"`
+	PINProtected       bool                  `json:"pinProtected,omitempty"`
+	PINHash            string                `json:"-"`
+	RequireWhatsApp    bool                  `json:"requireWhatsapp"`
+	RedirectURL        string                `json:"redirectUrl"`
+	Message            string                `json:"message"`
+	SnapshotKey        string                `json:"snapshotKey,omitempty"`
+	PDFKey             string                `json:"pdfKey"`
+	SignedPDFKey       string                `json:"signedPdfKey"`
+	PDFHash            string                `json:"pdfHash"`
+	Consented          bool                  `json:"consented"`
+	ClientCompletedAt  *time.Time            `json:"clientCompletedAt,omitempty"`
+	CompanySignedBy    string                `json:"companySignedBy,omitempty"`
+	CompanySpecimenVer int                   `json:"companySpecimenVer,omitempty"`
+	DeclineReason      string                `json:"declineReason,omitempty"`
+	DeletedAt          *time.Time            `json:"deletedAt,omitempty"`
+	DeletedBy          string                `json:"deletedBy,omitempty"`
+	DeletedByName      string                `json:"deletedByName,omitempty"`
+	CreatedAt          time.Time             `json:"createdAt"`
+	UpdatedAt          time.Time             `json:"updatedAt"`
 }
 
 type AuditEvent struct {

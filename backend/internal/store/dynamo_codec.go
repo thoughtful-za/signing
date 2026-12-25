@@ -1,6 +1,9 @@
 package store
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Storage-only codecs for models that contain json:"-" fields.
 // API responses still marshal the model types directly so json:"-" continues
@@ -37,10 +40,11 @@ func decodeUser(data string) (User, error) {
 
 type sessionStorage struct {
 	Session
-	AccessHash      string `json:"accessHash,omitempty"`
-	RefreshHash     string `json:"refreshHash,omitempty"`
-	PrevRefreshHash string `json:"prevRefreshHash,omitempty"`
-	RefreshEnc      string `json:"refreshEnc,omitempty"`
+	AccessHash       string `json:"accessHash,omitempty"`
+	RefreshHash      string `json:"refreshHash,omitempty"`
+	PrevRefreshHash  string `json:"prevRefreshHash,omitempty"`
+	RefreshEnc       string `json:"refreshEnc,omitempty"`
+	RefreshRotatedAt string `json:"refreshRotatedAt,omitempty"`
 }
 
 func encodeSession(s Session) (string, error) {
@@ -50,6 +54,9 @@ func encodeSession(s Session) (string, error) {
 		RefreshHash:     s.RefreshHash,
 		PrevRefreshHash: s.PrevRefreshHash,
 		RefreshEnc:      s.RefreshEnc,
+	}
+	if !s.RefreshRotatedAt.IsZero() {
+		st.RefreshRotatedAt = s.RefreshRotatedAt.UTC().Format(time.RFC3339Nano)
 	}
 	b, err := json.Marshal(st)
 	return string(b), err
@@ -65,6 +72,11 @@ func decodeSession(data string) (Session, error) {
 	s.RefreshHash = st.RefreshHash
 	s.PrevRefreshHash = st.PrevRefreshHash
 	s.RefreshEnc = st.RefreshEnc
+	if st.RefreshRotatedAt != "" {
+		if t, err := time.Parse(time.RFC3339Nano, st.RefreshRotatedAt); err == nil {
+			s.RefreshRotatedAt = t.UTC()
+		}
+	}
 	return s, nil
 }
 

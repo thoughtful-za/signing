@@ -87,6 +87,15 @@ func (f *FakeDynamoClient) PutItem(_ context.Context, in *dynamodb.PutItemInput,
 			if _, used := existing["UsedFlag"]; used {
 				return nil, &types.ConditionalCheckFailedException{Message: aws.String("condition failed")}
 			}
+		case "attribute_exists(PK) AND #d = :data":
+			if !exists {
+				return nil, &types.ConditionalCheckFailedException{Message: aws.String("condition failed")}
+			}
+			want, ok1 := in.ExpressionAttributeValues[":data"].(*types.AttributeValueMemberS)
+			got, ok2 := existing["Data"].(*types.AttributeValueMemberS)
+			if !ok1 || !ok2 || got.Value != want.Value {
+				return nil, &types.ConditionalCheckFailedException{Message: aws.String("condition failed")}
+			}
 		default:
 			return nil, fmt.Errorf("unsupported condition expression in FakeDynamoClient: %s", cond)
 		}

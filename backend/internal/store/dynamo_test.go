@@ -444,7 +444,11 @@ func TestGuardNoModelDropsHiddenFields(t *testing.T) {
 					t.Fatalf("unsupported json:\"-\" slice type %s.%s", tc.name, f.Name)
 				}
 			default:
-				t.Fatalf("unsupported json:\"-\" field type %s.%s (%s)", tc.name, f.Name, f.Type.Kind())
+				if f.Type == reflect.TypeOf(time.Time{}) {
+					rv.Field(i).Set(reflect.ValueOf(now.Add(time.Duration(i) * time.Minute)))
+				} else {
+					t.Fatalf("unsupported json:\"-\" field type %s.%s (%s)", tc.name, f.Name, f.Type.Kind())
+				}
 			}
 		}
 		if len(hiddenIdx) == 0 {
@@ -475,5 +479,31 @@ func TestGuardNoModelDropsHiddenFields(t *testing.T) {
 					tc.name, f.Name, rv.Field(idx).Interface(), gotV.Field(idx).Interface())
 			}
 		}
+	}
+}
+
+func TestOldSessionRecordWithoutNewFieldsLoads(t *testing.T) {
+	old := `{"id":"s-old","userId":"u-old","familyId":"f-old","deviceLabel":"Chrome","ip":"1.2.3.4","userAgent":"UA","pending2fa":false,"revoked":false,"accessExpires":"2026-12-25T08:00:00Z","lastActive":"2026-12-25T07:45:00Z","createdAt":"2026-12-25T07:45:00Z","accessHash":"acc-old","refreshHash":"ref-old","prevRefreshHash":"prev-old"}`
+	s, err := decodeSession(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.ID != "s-old" || s.AccessHash != "acc-old" || s.RefreshHash != "ref-old" || s.PrevRefreshHash != "prev-old" {
+		t.Fatalf("old record decoded wrong: %+v", s)
+	}
+	if s.RefreshEnc != "" || !s.RefreshRotatedAt.IsZero() {
+		t.Fatal("missing new fields should load as empty")
+	}
+	// Re-encoding an unchanged old record gives the same JSON, so a
+	// compare-and-swap against it still matches.
+	again, err := encodeSession(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a, b map[string]any
+	_ = json.Unmarshal([]byte(old), &a)
+	_ = json.Unmarshal([]byte(again), &b)
+	if len(a) != len(b) {
+		t.Fatalf("re-encoded old record changed: %s", again)
 	}
 }
