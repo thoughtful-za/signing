@@ -203,6 +203,8 @@ type Template struct {
 	FooterHTML                string    `json:"footerHtml"`
 	PDFKey                    string    `json:"pdfKey"`
 	Fields                    []Field   `json:"fields"`
+	ClientCount               int       `json:"clientCount,omitempty"`
+	ClientRoles               []string  `json:"clientRoles,omitempty"`
 	ViewableByTitles          []string  `json:"viewableByTitles"`
 	SigningTitles             []string  `json:"signingTitles"`
 	CompanySignerType         string    `json:"companySignerType"`
@@ -230,6 +232,8 @@ type AppliedMark struct {
 	Method          string    `json:"method"`
 	ImageKey        string    `json:"imageKey"`
 	SpecimenVersion int       `json:"specimenVersion,omitempty"`
+	ClientIndex     int       `json:"clientIndex,omitempty"`
+	SignerName      string    `json:"signerName,omitempty"`
 	AppliedAt       time.Time `json:"appliedAt"`
 	Bulk            bool      `json:"bulk"`
 }
@@ -243,6 +247,8 @@ type DocumentSnapshot struct {
 	BodyHTML                  string   `json:"bodyHtml"`
 	FooterHTML                string   `json:"footerHtml"`
 	Fields                    []Field  `json:"fields"`
+	ClientCount               int      `json:"clientCount,omitempty"`
+	ClientRoles               []string `json:"clientRoles,omitempty"`
 	RequireInitialsEveryPage  bool     `json:"requireInitialsEveryPage"`
 	InitialsCorner            string   `json:"initialsCorner"`
 	ExcludeFinalSignaturePage bool     `json:"excludeFinalSignaturePage"`
@@ -253,6 +259,8 @@ type DocumentSnapshot struct {
 
 type PackageSnapshot struct {
 	Documents       []DocumentSnapshot    `json:"documents"`
+	ClientCount     int                   `json:"clientCount,omitempty"`
+	ClientRoles     []string              `json:"clientRoles,omitempty"`
 	PrefilledFields map[string]FieldValue `json:"prefilledFields,omitempty"`
 	SentAt          time.Time             `json:"sentAt"`
 	// RendererVersion is the PDF layout version chosen when the package was
@@ -279,6 +287,23 @@ type DocumentPDF struct {
 	SignedHash   string `json:"signedHash,omitempty"`
 }
 
+type PackageClient struct {
+	Index         int        `json:"index"`
+	Role          string     `json:"role,omitempty"`
+	Name          string     `json:"name"`
+	Email         string     `json:"email"`
+	Phone         string     `json:"phone"`
+	ShortCode     string     `json:"shortCode,omitempty"`
+	PINProtected  bool       `json:"pinProtected,omitempty"`
+	PINHash       string     `json:"-"`
+	ExpiresAt     time.Time  `json:"expiresAt,omitempty"`
+	Consented     bool       `json:"consented,omitempty"`
+	OpenedAt      *time.Time `json:"openedAt,omitempty"`
+	CompletedAt   *time.Time `json:"completedAt,omitempty"`
+	DeclinedAt    *time.Time `json:"declinedAt,omitempty"`
+	DeclineReason string     `json:"declineReason,omitempty"`
+}
+
 type Package struct {
 	ID                 string                `json:"id"`
 	BusinessID         string                `json:"businessId"`
@@ -303,6 +328,7 @@ type Package struct {
 	ClientName         string                `json:"clientName"`
 	ClientEmail        string                `json:"clientEmail"`
 	ClientPhone        string                `json:"clientPhone"`
+	Clients            []PackageClient       `json:"clients,omitempty"`
 	PINProtected       bool                  `json:"pinProtected,omitempty"`
 	PINHash            string                `json:"-"`
 	RequireWhatsApp    bool                  `json:"requireWhatsapp"`
@@ -326,6 +352,7 @@ type Package struct {
 	CompanySpecimenSigKey string `json:"companySpecimenSigKey,omitempty"`
 	CompanySpecimenIniKey string `json:"companySpecimenIniKey,omitempty"`
 	DeclineReason      string                `json:"declineReason,omitempty"`
+	DeclinedBy         string                `json:"declinedBy,omitempty"`
 	DeletedAt          *time.Time            `json:"deletedAt,omitempty"`
 	DeletedBy          string                `json:"deletedBy,omitempty"`
 	DeletedByName      string                `json:"deletedByName,omitempty"`

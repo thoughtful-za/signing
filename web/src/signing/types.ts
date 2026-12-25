@@ -21,6 +21,8 @@ export type SignDocument = {
   bodyHtml: string;
   footerHtml: string;
   fields: SignField[];
+  clientCount?: number;
+  clientRoles?: string[];
   requireInitialsEveryPage: boolean;
   initialsCorner: string;
   filename?: string;
@@ -37,9 +39,30 @@ export type SignAppliedMark = {
   fieldId: string;
   kind: MarkKind;
   method: MarkMethod;
+  clientIndex?: number;
+  signerName?: string;
   appliedAt?: string;
   imagePng?: string;
   bulk?: boolean;
+};
+
+export type SignClientSummary = {
+  index: number;
+  role?: string;
+  name: string;
+  status: "waiting" | "opened" | "signed" | "declined" | string;
+  completedAt?: string;
+  declinedAt?: string;
+};
+
+export type SignCurrentClient = {
+  index: number;
+  role?: string;
+  name: string;
+  consented: boolean;
+  openedAt?: string;
+  completedAt?: string;
+  declinedAt?: string;
 };
 
 export type SignPackageMeta = {
@@ -56,6 +79,7 @@ export type SignPackageMeta = {
   redirectUrl?: string;
   message?: string;
   declineReason?: string;
+  declinedBy?: string;
   deletedAt?: string | null;
   separateDocumentPdfs?: boolean;
 };
@@ -69,6 +93,9 @@ export type SignPayload = {
   documents: SignDocument[];
   values: Record<string, SignFieldValue>;
   marks: SignAppliedMark[];
+  clients?: SignClientSummary[];
+  currentClient?: SignCurrentClient;
+  maskedFields?: string[];
   /** True when codes may use a block from another agreement, as the PDF does. */
   packageBlockLookup?: boolean;
 };
@@ -116,6 +143,8 @@ function normalizeDocument(raw: unknown, index: number): SignDocument {
     bodyHtml: asString(r.bodyHtml),
     footerHtml: asString(r.footerHtml),
     fields: rawFields.map(normalizeField),
+    clientCount: typeof r.clientCount === "number" ? r.clientCount : undefined,
+    clientRoles: Array.isArray(r.clientRoles) ? r.clientRoles.filter((x): x is string => typeof x === "string") : undefined,
     requireInitialsEveryPage: Boolean(r.requireInitialsEveryPage),
     initialsCorner: asString(r.initialsCorner, "bottom-right"),
     filename: asString(r.filename) || undefined,
@@ -159,6 +188,8 @@ function normalizeMarks(raw: unknown): SignAppliedMark[] {
       fieldId: asString(r.fieldId),
       kind,
       method,
+      clientIndex: typeof r.clientIndex === "number" ? r.clientIndex : undefined,
+      signerName: asString(r.signerName) || undefined,
       appliedAt: asString(r.appliedAt) || undefined,
       imagePng: asString(r.imagePng) || undefined,
       bulk: Boolean(r.bulk),
@@ -200,6 +231,7 @@ export function normalizeSignPayload(raw: unknown): SignPayload {
       redirectUrl: asString(pkg.redirectUrl) || undefined,
       message: asString(pkg.message) || undefined,
       declineReason: asString(pkg.declineReason) || undefined,
+      declinedBy: asString(pkg.declinedBy) || undefined,
       deletedAt: typeof pkg.deletedAt === "string" ? pkg.deletedAt : null,
       separateDocumentPdfs: Boolean(pkg.separateDocumentPdfs),
     },
@@ -210,6 +242,36 @@ export function normalizeSignPayload(raw: unknown): SignPayload {
     documents: rawDocs.map(normalizeDocument),
     values: normalizeValues(valuesSource),
     marks: normalizeMarks(marksSource),
+    clients: Array.isArray(root.clients)
+      ? root.clients.map((item, idx) => {
+          const cr = asRecord(item);
+          return {
+            index: typeof cr.index === "number" ? cr.index : idx + 1,
+            role: asString(cr.role) || undefined,
+            name: asString(cr.name),
+            status: asString(cr.status, "waiting"),
+            completedAt: asString(cr.completedAt) || undefined,
+            declinedAt: asString(cr.declinedAt) || undefined,
+          };
+        })
+      : undefined,
+    currentClient: root.currentClient && typeof root.currentClient === "object"
+      ? (() => {
+          const cc = asRecord(root.currentClient);
+          return {
+            index: typeof cc.index === "number" ? cc.index : 1,
+            role: asString(cc.role) || undefined,
+            name: asString(cc.name),
+            consented: Boolean(cc.consented),
+            openedAt: asString(cc.openedAt) || undefined,
+            completedAt: asString(cc.completedAt) || undefined,
+            declinedAt: asString(cc.declinedAt) || undefined,
+          };
+        })()
+      : undefined,
+    maskedFields: Array.isArray(root.maskedFields)
+      ? root.maskedFields.filter((x): x is string => typeof x === "string")
+      : undefined,
     packageBlockLookup: root.packageBlockLookup === true,
   };
 }

@@ -279,6 +279,16 @@ Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
 - embed.js opens a signing link inside another website: https://signing.co.za/embed.js
 - Webhook addresses can be saved, but delivery is not active yet.
 
+## Multiple clients on one agreement or package
+- A template can have from 1 to 10 clients (default is 1). Set "How many clients sign?" in the template editor and optionally name each client role (for example Tenant, Co-tenant, Guarantor).
+- Each block in the template can belong to the Company, Client 1, or Client 2 up to Client 10. You cannot lower the number of clients while a higher client still has blocks in the template; reassign or remove those blocks first.
+- A package uses the highest client count across the templates you pick. You can save a draft with blank client names, but every client must have a non-blank name before you send the package. Email, phone and PIN are optional.
+- When you send a multi-client package, each client gets their own signing link (and optional PIN). Signing.co.za does not email signing links; copy and share each link with the matching client.
+- Clients can open their link and sign in any order. Each client sees only the agreements that include them, and sees other clients' filled-in values as read-only (with other clients' ID numbers, phone numbers and emails masked until the final signed PDF is sealed).
+- Any client can decline to sign from their link, which stops the package for everyone and records who declined.
+- If a client's link expires before they sign, you can resend just that client's link from the Clients card on the package page without affecting clients who already signed.
+- Company Auto-Sign waits until the last client finishes signing, and only runs if every agreement needing the company is set to Company Auto-Sign, all content boxes for every client are locked or marked Safe for Auto-Sign, and one company signer qualifies for all of them.
+
 ## The answers box
 - "Get the answers now" is an AI assistant called Guide. It explains how to use Signing.co.za and can guide you step by step on the page (either showing you each step, or filling safe steps for you while always stopping so you press serious buttons like Send, Sign, Invite, Create API key, or Delete yourself). It cannot see your documents, your account or anyone else's account, and it cannot change anything.
 - Your question goes to an outside AI provider, Google's Gemini AI service, to write the answer. Email addresses, phone numbers, ID numbers, card numbers, codes, keys and signing links are removed from the question first.

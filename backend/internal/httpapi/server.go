@@ -157,6 +157,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/businesses/{id}/packages", s.handleListPackages)
 	m.HandleFunc("POST /v1/businesses/{id}/packages", s.handleDraftPackage)
 	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}", s.handleGetPackage)
+	m.HandleFunc("PATCH /v1/businesses/{id}/packages/{pid}", s.handleUpdateDraftPackage)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/send", s.handleSendPackage)
 	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/duplicate", s.handleDuplicatePreview)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/duplicate", s.handleDuplicatePackage)
@@ -183,6 +184,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/sign/{code}/marks", s.handlePublicMark)
 	m.HandleFunc("POST /v1/sign/{code}/marks/all", s.handlePublicMarkAll)
 	m.HandleFunc("POST /v1/sign/{code}/complete", s.handlePublicComplete)
+	m.HandleFunc("POST /v1/sign/{code}/decline", s.handlePublicDecline)
 	m.HandleFunc("GET /v1/sign/{code}/preview", s.handleOGPreview)
 	m.HandleFunc("GET /v1/template-previews/{token}", s.handlePublicTemplatePreview)
 
@@ -1908,6 +1910,30 @@ func (s *Server) loadVisiblePackage(w http.ResponseWriter, r *http.Request) (sto
 	return m, p, true
 }
 
+func (s *Server) handleUpdateDraftPackage(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in struct {
+		Clients     []packages.ClientInput `json:"clients"`
+		ClientName  string                 `json:"clientName"`
+		ClientEmail string                 `json:"clientEmail"`
+		ClientPhone string                 `json:"clientPhone"`
+		PIN         string                 `json:"pin"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	p, err := s.Packages.UpdateDraftClients(r.Context(), m, r.PathValue("pid"), in.Clients, in.ClientName, in.ClientEmail, in.ClientPhone, in.PIN)
+	if err != nil {
+		writeOpErr(w, 400, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"package": p})
+}
+
 func (s *Server) handleGetPackage(w http.ResponseWriter, r *http.Request) {
 	m, p, ok := s.loadVisiblePackage(w, r)
 	if !ok {
@@ -1924,13 +1950,45 @@ func (s *Server) handleSendPackage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p, err := s.Packages.Send(r.Context(), m, b, r.PathValue("pid"))
+	var in struct {
+		ClientIndex int `json:"clientIndex"`
+	}
+	_ = readJSON(r, &in)
+	p, err := s.Packages.SendClient(r.Context(), m, b, r.PathValue("pid"), in.ClientIndex)
 	if err != nil {
 		writeOpErr(w, 400, err)
 		return
 	}
 	s.syncPackageToClients(r.Context(), p)
-	writeJSON(w, 200, map[string]any{"package": p, "link": "https://signing.co.za/s/" + p.ShortCode})
+	type sendLinkView struct {
+		Index     int       `json:"index"`
+		Role      string    `json:"role,omitempty"`
+		Name      string    `json:"name"`
+		ShortCode string    `json:"shortCode"`
+		Link      string    `json:"link"`
+		ExpiresAt time.Time `json:"expiresAt"`
+	}
+	clients := p.EffectiveClients()
+	links := make([]sendLinkView, 0, len(clients))
+	for i, c := range clients {
+		idx := c.Index
+		if idx <= 0 {
+			idx = i + 1
+		}
+		links = append(links, sendLinkView{
+			Index:     idx,
+			Role:      c.Role,
+			Name:      c.Name,
+			ShortCode: c.ShortCode,
+			Link:      "https://signing.co.za/s/" + c.ShortCode,
+			ExpiresAt: c.ExpiresAt,
+		})
+	}
+	writeJSON(w, 200, map[string]any{
+		"package": p,
+		"link":    "https://signing.co.za/s/" + p.ShortCode,
+		"links":   links,
+	})
 }
 
 func (s *Server) handleCountersign(w http.ResponseWriter, r *http.Request) {
@@ -2224,6 +2282,8 @@ type publicDocumentView struct {
 	BodyHTML                  string        `json:"bodyHtml"`
 	FooterHTML                string        `json:"footerHtml"`
 	Fields                    []store.Field `json:"fields"`
+	ClientCount               int           `json:"clientCount,omitempty"`
+	ClientRoles               []string      `json:"clientRoles,omitempty"`
 	RequireInitialsEveryPage  bool          `json:"requireInitialsEveryPage"`
 	InitialsCorner            string        `json:"initialsCorner"`
 	ExcludeFinalSignaturePage bool          `json:"excludeFinalSignaturePage"`
@@ -2243,38 +2303,91 @@ type publicTemplateView struct {
 	BodyHTML                  string        `json:"bodyHtml"`
 	FooterHTML                string        `json:"footerHtml"`
 	Fields                    []store.Field `json:"fields"`
+	ClientCount               int           `json:"clientCount,omitempty"`
+	ClientRoles               []string      `json:"clientRoles,omitempty"`
 	RequireInitialsEveryPage  bool          `json:"requireInitialsEveryPage"`
 	InitialsCorner            string        `json:"initialsCorner"`
 	ExcludeFinalSignaturePage bool          `json:"excludeFinalSignaturePage"`
 }
 
 type publicMarkView struct {
-	FieldID   string    `json:"fieldId"`
-	Kind      string    `json:"kind"`
-	Method    string    `json:"method"`
-	AppliedAt time.Time `json:"appliedAt"`
-	ImagePNG  string    `json:"imagePng,omitempty"`
-	Bulk      bool      `json:"bulk"`
+	FieldID     string    `json:"fieldId"`
+	Kind        string    `json:"kind"`
+	Method      string    `json:"method"`
+	ClientIndex int       `json:"clientIndex,omitempty"`
+	SignerName  string    `json:"signerName,omitempty"`
+	AppliedAt   time.Time `json:"appliedAt"`
+	ImagePNG    string    `json:"imagePng,omitempty"`
+	Bulk        bool      `json:"bulk"`
+}
+
+type publicClientSummary struct {
+	Index       int        `json:"index"`
+	Role        string     `json:"role,omitempty"`
+	Name        string     `json:"name"`
+	Status      string     `json:"status"`
+	CompletedAt *time.Time `json:"completedAt,omitempty"`
+	DeclinedAt  *time.Time `json:"declinedAt,omitempty"`
+}
+
+type publicCurrentClient struct {
+	Index       int        `json:"index"`
+	Role        string     `json:"role,omitempty"`
+	Name        string     `json:"name"`
+	Consented   bool       `json:"consented"`
+	OpenedAt    *time.Time `json:"openedAt,omitempty"`
+	CompletedAt *time.Time `json:"completedAt,omitempty"`
+	DeclinedAt  *time.Time `json:"declinedAt,omitempty"`
 }
 
 // publicPackageView is the only package information a signer sees through their
-// link. It leaves out the client's email and phone, who created the package,
-// internal storage keys, and company signing details.
+// link. It leaves out client emails and phones, other clients' links and PINs,
+// who created the package, internal storage keys, and company signing details.
 type publicPackageView struct {
-	ID            string     `json:"id"`
-	Name          string     `json:"name"`
-	Status        string     `json:"status"`
-	ShortCode     string     `json:"shortCode"`
-	ExpiresAt     time.Time  `json:"expiresAt"`
-	ClientName    string     `json:"clientName"`
-	PINProtected  bool       `json:"pinProtected,omitempty"`
-	Consented     bool       `json:"consented"`
-	RedirectURL   string     `json:"redirectUrl"`
-	Message       string     `json:"message"`
-	DeclineReason string     `json:"declineReason,omitempty"`
-	DeletedAt     *time.Time `json:"deletedAt,omitempty"`
-	SignedPDF            bool       `json:"signedPdfAvailable,omitempty"`
-	SeparateDocumentPDFs bool       `json:"separateDocumentPdfs,omitempty"`
+	ID                   string                `json:"id"`
+	Name                 string                `json:"name"`
+	Status               string                `json:"status"`
+	ShortCode            string                `json:"shortCode"`
+	ExpiresAt            time.Time             `json:"expiresAt"`
+	ClientName           string                `json:"clientName"`
+	PINProtected         bool                  `json:"pinProtected,omitempty"`
+	Consented            bool                  `json:"consented"`
+	RedirectURL          string                `json:"redirectUrl"`
+	Message              string                `json:"message"`
+	DeclineReason        string                `json:"declineReason,omitempty"`
+	DeclinedBy           string                `json:"declinedBy,omitempty"`
+	DeletedAt            *time.Time            `json:"deletedAt,omitempty"`
+	SignedPDF            bool                  `json:"signedPdfAvailable,omitempty"`
+	SeparateDocumentPDFs bool                  `json:"separateDocumentPdfs,omitempty"`
+	Clients              []publicClientSummary `json:"clients,omitempty"`
+}
+
+func publicClientsOf(p store.Package) []publicClientSummary {
+	clients := p.EffectiveClients()
+	out := make([]publicClientSummary, 0, len(clients))
+	for i, c := range clients {
+		idx := c.Index
+		if idx <= 0 {
+			idx = i + 1
+		}
+		st := "waiting"
+		if c.DeclinedAt != nil {
+			st = "declined"
+		} else if c.CompletedAt != nil {
+			st = "signed"
+		} else if c.OpenedAt != nil {
+			st = "opened"
+		}
+		out = append(out, publicClientSummary{
+			Index:       idx,
+			Role:        c.Role,
+			Name:        c.Name,
+			Status:      st,
+			CompletedAt: c.CompletedAt,
+			DeclinedAt:  c.DeclinedAt,
+		})
+	}
+	return out
 }
 
 func publicPackage(p store.Package) publicPackageView {
@@ -2291,10 +2404,46 @@ func publicPackage(p store.Package) publicPackageView {
 	return publicPackageView{
 		ID: p.ID, Name: p.Name, Status: p.Status, ShortCode: p.ShortCode, ExpiresAt: p.ExpiresAt,
 		ClientName: p.ClientName, PINProtected: p.PINProtected || p.PINHash != "", Consented: p.Consented,
-		RedirectURL: p.RedirectURL, Message: p.Message, DeclineReason: p.DeclineReason, DeletedAt: p.DeletedAt,
-		SignedPDF: signedAvail,
+		RedirectURL: p.RedirectURL, Message: p.Message, DeclineReason: p.DeclineReason, DeclinedBy: p.DeclinedBy,
+		DeletedAt: p.DeletedAt, SignedPDF: signedAvail,
 		SeparateDocumentPDFs: len(p.DocumentPDFs) > 0,
+		Clients: publicClientsOf(p),
 	}
+}
+
+func publicPackageForClient(p store.Package, c store.PackageClient) publicPackageView {
+	v := publicPackage(p)
+	if c.ShortCode != "" {
+		v.ShortCode = c.ShortCode
+	}
+	if !c.ExpiresAt.IsZero() {
+		v.ExpiresAt = c.ExpiresAt
+	}
+	if c.Name != "" {
+		v.ClientName = c.Name
+	}
+	v.PINProtected = c.PINProtected || c.PINHash != ""
+	v.Consented = c.Consented
+	return v
+}
+
+func isPersonalFieldType(t string) bool {
+	switch strings.ToLower(strings.TrimSpace(t)) {
+	case "idpassport", "phone", "email":
+		return true
+	}
+	return false
+}
+
+func maskPersonalValue(val string) string {
+	r := []rune(strings.TrimSpace(val))
+	if len(r) == 0 {
+		return ""
+	}
+	if len(r) <= 4 {
+		return "Filled in"
+	}
+	return "••••••" + string(r[len(r)-3:])
 }
 
 func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
@@ -2308,16 +2457,28 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 		writePublicSignErr(w, err)
 		return
 	}
+	code := r.PathValue("code")
+	currentClient, currentIdx, _ := p.ClientByCode(code)
+	if currentIdx <= 0 {
+		currentIdx = 1
+	}
 	docSummaries, _, _, _ := s.Packages.ListPackageDocuments(r.Context(), p)
 	docs := make([]publicDocumentView, 0, len(snap.Documents))
 	tmpls := make([]publicTemplateView, 0, len(snap.Documents))
+	fieldDefByID := map[string]store.Field{}
 	for i, d := range snap.Documents {
+		if !d.IncludesClient(currentIdx) {
+			continue
+		}
 		cleanHeader := pdf.SanitizeHTML(d.HeaderHTML)
 		cleanBody := pdf.SanitizeHTML(d.BodyHTML)
 		cleanFooter := pdf.SanitizeHTML(d.FooterHTML)
 		fields := d.Fields
 		if fields == nil {
 			fields = []store.Field{}
+		}
+		for _, f := range fields {
+			fieldDefByID[f.ID] = f
 		}
 		dv := publicDocumentView{
 			Index:                     i + 1,
@@ -2327,6 +2488,8 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 			BodyHTML:                  cleanBody,
 			FooterHTML:                cleanFooter,
 			Fields:                    fields,
+			ClientCount:               d.EffectiveClientCount(),
+			ClientRoles:               d.ClientRoles,
 			RequireInitialsEveryPage:  d.RequireInitialsEveryPage,
 			InitialsCorner:            d.InitialsCorner,
 			ExcludeFinalSignaturePage: d.ExcludeFinalSignaturePage,
@@ -2346,14 +2509,27 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 			BodyHTML:                  cleanBody,
 			FooterHTML:                cleanFooter,
 			Fields:                    fields,
+			ClientCount:               d.EffectiveClientCount(),
+			ClientRoles:               d.ClientRoles,
 			RequireInitialsEveryPage:  d.RequireInitialsEveryPage,
 			InitialsCorner:            d.InitialsCorner,
 			ExcludeFinalSignaturePage: d.ExcludeFinalSignaturePage,
 		})
 	}
-	values := p.Fields
-	if values == nil {
-		values = map[string]store.FieldValue{}
+	values := make(map[string]store.FieldValue, len(p.Fields))
+	var maskedFields []string
+	for fid, fv := range p.Fields {
+		if f, ok := fieldDefByID[fid]; ok {
+			fIdx := store.PartyClientIndex(f.Party)
+			if fIdx >= 1 && fIdx != currentIdx && isPersonalFieldType(f.Type) && strings.TrimSpace(fv.Value) != "" {
+				masked := fv
+				masked.Value = maskPersonalValue(fv.Value)
+				values[fid] = masked
+				maskedFields = append(maskedFields, fid)
+				continue
+			}
+		}
+		values[fid] = fv
 	}
 	marks := make([]publicMarkView, 0, len(p.Marks))
 	for _, m := range p.Marks {
@@ -2367,12 +2543,14 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		marks = append(marks, publicMarkView{
-			FieldID:   m.FieldID,
-			Kind:      m.Kind,
-			Method:    m.Method,
-			AppliedAt: m.AppliedAt,
-			ImagePNG:  imgPNG,
-			Bulk:      m.Bulk,
+			FieldID:     m.FieldID,
+			Kind:        m.Kind,
+			Method:      m.Method,
+			ClientIndex: m.ClientIndex,
+			SignerName:  m.SignerName,
+			AppliedAt:   m.AppliedAt,
+			ImagePNG:    imgPNG,
+			Bulk:        m.Bulk,
 		})
 	}
 	biz, berr := s.Store.GetBusiness(r.Context(), p.BusinessID)
@@ -2380,17 +2558,31 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 		writeStorageErr(w, berr)
 		return
 	}
-	writeJSON(w, 200, map[string]any{
-		"package":   publicPackage(p),
+	resp := map[string]any{
+		"package":   publicPackageForClient(p, currentClient),
 		"templates": tmpls,
 		"documents": docs,
 		"values":    values,
 		"marks":     marks,
-		"business":  map[string]string{"name": biz.Name, "brandColor": biz.BrandColor},
+		"clients":   publicClientsOf(p),
+		"currentClient": publicCurrentClient{
+			Index:       currentIdx,
+			Role:        currentClient.Role,
+			Name:        currentClient.Name,
+			Consented:   currentClient.Consented,
+			OpenedAt:    currentClient.OpenedAt,
+			CompletedAt: currentClient.CompletedAt,
+			DeclinedAt:  currentClient.DeclinedAt,
+		},
+		"business": map[string]string{"name": biz.Name, "brandColor": biz.BrandColor},
 		// packageBlockLookup: header, footer and body codes may use a block
 		// from another agreement of the package, as the PDF does.
 		"packageBlockLookup": pdf.PackageHeaderFooterFor(snap.RendererVersion),
-	})
+	}
+	if len(maskedFields) > 0 {
+		resp["maskedFields"] = maskedFields
+	}
+	writeJSON(w, 200, resp)
 }
 
 func (s *Server) handlePublicDocumentPDF(w http.ResponseWriter, r *http.Request) {
@@ -2532,13 +2724,32 @@ func (s *Server) handlePublicComplete(w http.ResponseWriter, r *http.Request) {
 		PIN string `json:"pin"`
 	}
 	_ = readJSON(r, &in)
-	p, err := s.Packages.CompleteClient(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), clientIP(r), r.UserAgent())
+	code := r.PathValue("code")
+	p, err := s.Packages.CompleteClient(r.Context(), code, signingPIN(r, in.PIN), clientIP(r), r.UserAgent())
 	if err != nil {
 		writePublicSignErr(w, err)
 		return
 	}
 	s.syncPackageToClients(r.Context(), p)
-	writeJSON(w, 200, map[string]any{"package": publicPackage(p), "message": "Signed. Thank you"})
+	c, _, _ := p.ClientByCode(code)
+	writeJSON(w, 200, map[string]any{"package": publicPackageForClient(p, c), "message": "Signed. Thank you"})
+}
+
+func (s *Server) handlePublicDecline(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Reason string `json:"reason"`
+		PIN    string `json:"pin"`
+	}
+	_ = readJSON(r, &in)
+	code := r.PathValue("code")
+	p, err := s.Packages.ClientDecline(r.Context(), code, signingPIN(r, in.PIN), in.Reason, clientIP(r), r.UserAgent())
+	if err != nil {
+		writePublicSignErr(w, err)
+		return
+	}
+	s.syncPackageToClients(r.Context(), p)
+	c, _, _ := p.ClientByCode(code)
+	writeJSON(w, 200, map[string]any{"ok": true, "package": publicPackageForClient(p, c)})
 }
 
 func (s *Server) handleOGPreview(w http.ResponseWriter, r *http.Request) {

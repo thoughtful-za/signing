@@ -7,7 +7,7 @@
 // and only nodes that changed are written out again.
 import { parseFragment } from "parse5";
 
-export type FieldInfo = { id: string; label: string; party: string; type: string };
+export type FieldInfo = { id: string; label: string; party: string; type: string; partyLabel?: string };
 
 type Loc = {
   startOffset: number;
@@ -270,9 +270,11 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
   label.textContent = f ? (f.label || f.type || fieldId) : fieldId;
   chip.appendChild(label);
   if (f) {
+    const pLow = (f.party || "").trim().toLowerCase();
+    chip.setAttribute("data-sg-party", pLow === "company" ? "company" : pLow.startsWith("client:") ? "c" + pLow.slice(7) : "c1");
     const party = doc.createElement("span");
     party.className = "sg-chip-party";
-    party.textContent = (f.party || "").trim().toLowerCase() === "company" ? "Company" : "Client";
+    party.textContent = f.partyLabel || (pLow === "company" ? "Company" : "Client");
     chip.appendChild(party);
   }
   return chip;

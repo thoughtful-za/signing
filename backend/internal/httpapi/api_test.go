@@ -465,7 +465,7 @@ func TestAutoSignExpiryVisibilityAuditDeleteAPI(t *testing.T) {
 
 	// state 2: lock non-safe field keeps auto-sign
 	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages", map[string]any{
-		"name": "Offer B", "templateIds": []string{tmplID}, "expiryDays": 10,
+		"name": "Offer B", "templateIds": []string{tmplID}, "expiryDays": 10, "clientName": "Test Client",
 		"fields": map[string]any{
 			"terms": map[string]any{"value": "Standard terms", "locked": true},
 		},

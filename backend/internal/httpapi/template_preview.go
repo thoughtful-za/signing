@@ -362,9 +362,9 @@ func (s *Server) handlePublicTemplatePreview(w http.ResponseWriter, r *http.Requ
 	}
 	fields := make([]previewFieldView, 0, len(t.Fields))
 	for _, f := range t.Fields {
-		party := "client"
-		if strings.EqualFold(strings.TrimSpace(f.Party), "company") {
-			party = "company"
+		party, err := store.NormalizeParty(f.Party)
+		if err != nil {
+			party = "client"
 		}
 		fields = append(fields, previewFieldView{ID: f.ID, Type: f.Type, Label: f.Label, Party: party, Options: f.Options, Required: f.Required})
 	}
@@ -375,6 +375,8 @@ func (s *Server) handlePublicTemplatePreview(w http.ResponseWriter, r *http.Requ
 			"bodyHtml":                  pdf.SanitizeHTML(t.BodyHTML),
 			"footerHtml":                pdf.SanitizeHTML(t.FooterHTML),
 			"fields":                    fields,
+			"clientCount":               t.EffectiveClientCount(),
+			"clientRoles":               t.ClientRoles,
 			"requireInitialsEveryPage":  t.RequireInitialsEveryPage,
 			"initialsCorner":            t.InitialsCorner,
 			"excludeFinalSignaturePage": t.ExcludeFinalSignaturePage,

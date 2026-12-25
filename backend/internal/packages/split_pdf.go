@@ -441,25 +441,33 @@ func (s *Service) DocumentPDFForPackage(ctx context.Context, p store.Package, do
 // PublicDocumentPDFByIndex returns one agreement's PDF for a client signing
 // link, enforcing the same PIN, trash and expiry checks as PublicDocumentPDFChoice.
 func (s *Service) PublicDocumentPDFByIndex(ctx context.Context, code, pin, ip, ua string, docIdx int, originalAsSent bool) ([]byte, string, string, error) {
-	p, err := s.openPublicPackage(ctx, code, pin, false)
+	p, client, idx, err := s.openPublicPackageForClient(ctx, code, pin, false)
 	if err != nil {
 		return nil, "", "", err
+	}
+	if p.SnapshotKey != "" {
+		if snap, serr := s.LoadSnapshot(ctx, p); serr == nil && docIdx >= 0 && docIdx < len(snap.Documents) {
+			if !snap.Documents[docIdx].IncludesClient(idx) {
+				return nil, "", "", ErrDocumentNotFound
+			}
+		}
 	}
 	data, kind, filename, err := s.DocumentPDFForPackage(ctx, p, docIdx, originalAsSent)
 	if err != nil {
 		return nil, "", "", err
 	}
+	actorName := clientAuditName(client, idx, len(p.EffectiveClients()))
 	switch kind {
 	case PDFKindSigned:
 		_, _ = s.Audit.Append(ctx, audit.Entry{
 			PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_signed_pdf", State: p.Status,
-			ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
+			ActorType: "client", Name: actorName, IP: ip, UserAgent: ua,
 			Detail: fmt.Sprintf("agreement %d (%s)", docIdx+1, filename),
 		})
 	case PDFKindSent:
 		_, _ = s.Audit.Append(ctx, audit.Entry{
 			PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_sent_pdf", State: p.Status,
-			ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
+			ActorType: "client", Name: actorName, IP: ip, UserAgent: ua,
 			Detail: fmt.Sprintf("agreement %d (%s)", docIdx+1, filename),
 		})
 	}
@@ -547,7 +555,7 @@ func (s *Service) BuildDocumentsZip(ctx context.Context, p store.Package, origin
 // PublicDocumentsZip returns a ZIP of all agreements for a signing link,
 // enforcing the same PIN, trash and expiry checks as PublicDocumentPDFChoice.
 func (s *Service) PublicDocumentsZip(ctx context.Context, code, pin, ip, ua string, originalAsSent bool) ([]byte, string, string, error) {
-	p, err := s.openPublicPackage(ctx, code, pin, false)
+	p, client, idx, err := s.openPublicPackageForClient(ctx, code, pin, false)
 	if err != nil {
 		return nil, "", "", err
 	}
@@ -555,17 +563,18 @@ func (s *Service) PublicDocumentsZip(ctx context.Context, code, pin, ip, ua stri
 	if err != nil {
 		return nil, "", "", err
 	}
+	actorName := clientAuditName(client, idx, len(p.EffectiveClients()))
 	switch kind {
 	case PDFKindSigned:
 		_, _ = s.Audit.Append(ctx, audit.Entry{
 			PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_signed_pdf", State: p.Status,
-			ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
+			ActorType: "client", Name: actorName, IP: ip, UserAgent: ua,
 			Detail: "all agreements (zip)",
 		})
 	case PDFKindSent:
 		_, _ = s.Audit.Append(ctx, audit.Entry{
 			PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_sent_pdf", State: p.Status,
-			ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
+			ActorType: "client", Name: actorName, IP: ip, UserAgent: ua,
 			Detail: "all agreements (zip)",
 		})
 	}

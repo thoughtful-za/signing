@@ -13,6 +13,8 @@ export function asList<T>(value: T[] | null | undefined): T[] {
 export function normalizeTemplate(t: Template): Template {
   return {
     ...t,
+    clientCount: typeof t.clientCount === "number" && t.clientCount >= 1 ? t.clientCount : 1,
+    clientRoles: asList(t.clientRoles),
     fields: asList(t.fields),
     viewableByTitles: asList(t.viewableByTitles),
     signingTitles: asList(t.signingTitles),

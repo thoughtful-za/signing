@@ -479,6 +479,19 @@ body.sg-editor-expanded .sa-shell {
   isolation: auto;
 }
 
+/* Distinct per-client chip accents (always paired with explicit text labels) */
+.sg-chip[data-sg-party="company"] .sg-chip-party { background: #e2e8f0; color: #1e293b; }
+.sg-chip[data-sg-party="c1"] .sg-chip-party { background: #dcfce7; color: #166534; }
+.sg-chip[data-sg-party="c2"] .sg-chip-party { background: #dbeafe; color: #1e40af; }
+.sg-chip[data-sg-party="c3"] .sg-chip-party { background: #f3e8ff; color: #6b21a8; }
+.sg-chip[data-sg-party="c4"] .sg-chip-party { background: #ffedd5; color: #9a3412; }
+.sg-chip[data-sg-party="c5"] .sg-chip-party { background: #fce7f3; color: #9d174d; }
+.sg-chip[data-sg-party="c6"] .sg-chip-party,
+.sg-chip[data-sg-party="c7"] .sg-chip-party,
+.sg-chip[data-sg-party="c8"] .sg-chip-party,
+.sg-chip[data-sg-party="c9"] .sg-chip-party,
+.sg-chip[data-sg-party="c10"] .sg-chip-party { background: #e0f2fe; color: #075985; }
+
 .sg-code-warning {
   margin: 8px 0;
   padding: 8px 12px;

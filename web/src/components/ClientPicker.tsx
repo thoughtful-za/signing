@@ -13,10 +13,12 @@ export function ClientPicker({
   businessId,
   value,
   onChange,
+  hideInputs = false,
 }: {
   businessId: string;
   value: ClientPickerValue;
   onChange: (next: ClientPickerValue) => void;
+  hideInputs?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ClientRecord[]>([]);
@@ -150,7 +152,7 @@ export function ClientPicker({
         </div>
       )}
 
-      <div className="cli-picker-grid">
+      {!hideInputs && <div className="cli-picker-grid">
         <div className="sa-field" style={{ marginBottom: 0 }}>
           <label className="sa-label" htmlFor="pkg-client-name">
             Client name
@@ -192,7 +194,7 @@ export function ClientPicker({
             onChange={(e) => onChange({ ...value, clientPhone: e.target.value })}
           />
         </div>
-      </div>
+      </div>}
     </fieldset>
   );
 }

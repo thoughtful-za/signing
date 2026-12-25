@@ -54,16 +54,53 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		}
 		t.SigningTitles[i] = n
 	}
-	for _, f := range t.Fields {
+	if t.ClientCount == 0 {
+		t.ClientCount = 1
+	}
+	if t.ClientCount < 1 || t.ClientCount > store.MaxClientCount {
+		return store.Template{}, fmt.Errorf("number of clients must be between 1 and %d", store.MaxClientCount)
+	}
+	if len(t.ClientRoles) > t.ClientCount {
+		t.ClientRoles = t.ClientRoles[:t.ClientCount]
+	}
+	hasAnyRole := false
+	for i := range t.ClientRoles {
+		r := strings.TrimSpace(t.ClientRoles[i])
+		if len([]rune(r)) > 60 {
+			return store.Template{}, fmt.Errorf("client role name is limited to 60 characters")
+		}
+		t.ClientRoles[i] = r
+		if r != "" {
+			hasAnyRole = true
+		}
+	}
+	if !hasAnyRole {
+		t.ClientRoles = nil
+	}
+	var orphaned []string
+	for i := range t.Fields {
+		f := &t.Fields[i]
 		if _, ok := allowedTypes[f.Type]; !ok {
 			return store.Template{}, fmt.Errorf("unknown field type %s", f.Type)
 		}
-		if f.Type != "initials" && f.Type != "signature" && f.Party == "" {
-			f.Party = "client"
+		normParty, err := store.NormalizeParty(f.Party)
+		if err != nil {
+			return store.Template{}, err
+		}
+		f.Party = normParty
+		if idx := store.PartyClientIndex(f.Party); idx > t.ClientCount {
+			lbl := strings.TrimSpace(f.Label)
+			if lbl == "" {
+				lbl = f.ID
+			}
+			orphaned = append(orphaned, fmt.Sprintf("%s (Client %d)", lbl, idx))
 		}
 		if f.MaxLength < 0 {
 			return store.Template{}, fmt.Errorf("max length cannot be negative")
 		}
+	}
+	if len(orphaned) > 0 {
+		return store.Template{}, fmt.Errorf("cannot lower clients to %d while these blocks still belong to removed clients: %s; reassign or delete them first", t.ClientCount, strings.Join(orphaned, ", "))
 	}
 	// 0 means this template uses the business setting when a signing link is made.
 	if t.ExpiryDays < 0 || t.ExpiryDays > 90 {

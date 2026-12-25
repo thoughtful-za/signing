@@ -128,13 +128,28 @@ func decodeInvite(data string) (Invite, error) {
 
 type packageStorage struct {
 	Package
-	PINHash string `json:"pinHash,omitempty"`
+	PINHash         string         `json:"pinHash,omitempty"`
+	ClientPINHashes map[int]string `json:"clientPinHashes,omitempty"`
 }
 
 func encodePackage(p Package) (string, error) {
+	var cPins map[int]string
+	for i, c := range p.Clients {
+		if c.PINHash != "" {
+			if cPins == nil {
+				cPins = map[int]string{}
+			}
+			idx := c.Index
+			if idx <= 0 {
+				idx = i + 1
+			}
+			cPins[idx] = c.PINHash
+		}
+	}
 	b, err := json.Marshal(packageStorage{
-		Package: p,
-		PINHash: p.PINHash,
+		Package:         p,
+		PINHash:         p.PINHash,
+		ClientPINHashes: cPins,
 	})
 	return string(b), err
 }
@@ -146,6 +161,17 @@ func decodePackage(data string) (Package, error) {
 	}
 	p := st.Package
 	p.PINHash = st.PINHash
+	if len(st.ClientPINHashes) > 0 {
+		for i := range p.Clients {
+			idx := p.Clients[i].Index
+			if idx <= 0 {
+				idx = i + 1
+			}
+			if h, ok := st.ClientPINHashes[idx]; ok {
+				p.Clients[i].PINHash = h
+			}
+		}
+	}
 	return p, nil
 }
 
