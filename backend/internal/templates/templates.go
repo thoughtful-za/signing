@@ -111,11 +111,14 @@ func (s *Service) Archive(ctx context.Context, actor store.Member, id string) er
 
 func (s *Service) Preview(ctx context.Context, t store.Template) ([]byte, error) {
 	return pdf.RenderA4(pdf.RenderInput{
-		Title:      t.Name,
-		HeaderHTML: t.HeaderHTML,
-		BodyHTML:   t.BodyHTML,
-		FooterHTML: t.FooterHTML,
-		Fields:     t.Fields,
+		Title:                     t.Name,
+		HeaderHTML:                t.HeaderHTML,
+		BodyHTML:                  t.BodyHTML,
+		FooterHTML:                t.FooterHTML,
+		Fields:                    t.Fields,
+		RequireInitialsEveryPage:  t.RequireInitialsEveryPage,
+		InitialsCorner:            t.InitialsCorner,
+		ExcludeFinalSignaturePage: t.ExcludeFinalSignaturePage,
 	})
 }
 

@@ -339,13 +339,13 @@ func TestNameTitleLastAdminSpecimenMatcher(t *testing.T) {
 		t.Fatalf("typed specimen should fail: %v", body)
 	}
 	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/specimen", map[string]any{
-		"method": "draw", "signaturePng": "sig-v1", "initialsPng": "ini-v1",
+		"method": "draw", "signaturePng": makeTestPNGDataURL(t, 40, 16, false), "initialsPng": makeTestPNGDataURL(t, 20, 16, false),
 	})
 	if status != 200 {
 		t.Fatalf("capture v1 %v", body)
 	}
 	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/specimen", map[string]any{
-		"method": "upload", "signaturePng": "sig-v2", "initialsPng": "ini-v2",
+		"method": "upload", "signaturePng": makeTestPNGDataURL(t, 40, 16, false), "initialsPng": makeTestPNGDataURL(t, 20, 16, false),
 	})
 	if status != 200 {
 		t.Fatalf("capture v2 %v", body)
@@ -392,7 +392,7 @@ func TestAutoSignExpiryVisibilityAuditDeleteAPI(t *testing.T) {
 	me, _ := h.store.GetUserByEmail(t.Context(), "thandi@example.co.za")
 	_, _, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/members/"+me.ID+"/specimen/enable", map[string]any{})
 	_, _, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/specimen", map[string]any{
-		"method": "draw", "signaturePng": "sig", "initialsPng": "ini",
+		"method": "draw", "signaturePng": makeTestPNGDataURL(t, 40, 16, false), "initialsPng": makeTestPNGDataURL(t, 20, 16, false),
 	})
 	status, body, _ := h.do("POST", "/api/v1/businesses/"+bizID+"/templates", map[string]any{
 		"name": "Offer Letter", "kind": "html", "headerHtml": "<p>Header</p>", "bodyHtml": "<p>Body</p>", "footerHtml": "Page",
@@ -463,8 +463,8 @@ func TestAutoSignExpiryVisibilityAuditDeleteAPI(t *testing.T) {
 	}
 	_, _, _ = h.do("POST", "/api/v1/sign/"+code+"/consent", map[string]any{})
 	_, _, _ = h.do("POST", "/api/v1/sign/"+code+"/fields", map[string]any{"fieldId": "city", "value": "Cape Town"})
-	_, _, _ = h.do("POST", "/api/v1/sign/"+code+"/marks", map[string]any{"fieldId": "sig", "kind": "signature", "method": "typed"})
-	_, _, _ = h.do("POST", "/api/v1/sign/"+code+"/marks", map[string]any{"fieldId": "ini", "kind": "initials", "method": "draw"})
+	_, _, _ = h.do("POST", "/api/v1/sign/"+code+"/marks", map[string]any{"fieldId": "sig", "kind": "signature", "method": "typed", "imagePng": makeTestPNGDataURL(t, 60, 20, false)})
+	_, _, _ = h.do("POST", "/api/v1/sign/"+code+"/marks", map[string]any{"fieldId": "ini", "kind": "initials", "method": "draw", "imagePng": makeTestPNGDataURL(t, 24, 18, false)})
 	status, body, _ = h.do("POST", "/api/v1/sign/"+code+"/complete", map[string]any{})
 	if status != 200 {
 		t.Fatalf("complete %v", body)

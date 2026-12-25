@@ -10,72 +10,64 @@ import (
 	"github.com/thoughtful-za/signing/internal/store"
 )
 
+const (
+	pageMarginLeft   = 18.0
+	pageMarginRight  = 18.0
+	pageMarginTop    = 24.0
+	pageMarginBottom = 26.0
+	pageWidthA4      = 210.0
+	pageHeightA4     = 297.0
+	contentWidthA4   = pageWidthA4 - pageMarginLeft - pageMarginRight // 174mm
+	breakTriggerA4   = pageHeightA4 - pageMarginBottom                // 271mm
+
+	// Exact closing wording kept in sync with feature/disable-account for clean rebase.
+	SigningRecordNotice = "This last page is the signing record kept by Signing.co.za. This PDF does not carry a certificate-based digital seal yet, so a PDF reader cannot show whether the file was changed later."
+)
+
 type RenderInput struct {
-	Title      string
-	HeaderHTML string
-	BodyHTML   string
-	FooterHTML string
-	Fields     []store.Field
-	Values     map[string]store.FieldValue
-	BrandName  string
+	Title                     string
+	HeaderHTML                string
+	BodyHTML                  string
+	FooterHTML                string
+	Fields                    []store.Field
+	Values                    map[string]store.FieldValue
+	BrandName                 string
+	RequireInitialsEveryPage  bool
+	InitialsCorner            string
+	ExcludeFinalSignaturePage bool
 }
 
-func RenderA4(in RenderInput) ([]byte, error) {
-	doc := fpdf.New("P", "mm", "A4", "")
-	doc.SetTitle(in.Title, false)
-	doc.SetAuthor("signing.co.za", false)
-	doc.AliasNbPages("{nb}")
-	doc.SetMargins(18, 22, 18)
-	doc.SetAutoPageBreak(true, 22)
-	doc.AddPage()
-	doc.SetFont("Times", "B", 16)
-	doc.SetTextColor(17, 32, 52)
-	doc.MultiCell(0, 8, in.Title, "", "L", false)
-	doc.Ln(2)
-	if in.HeaderHTML != "" {
-		doc.SetFont("Times", "", 11)
-		doc.MultiCell(0, 6, stripHTML(in.HeaderHTML), "", "L", false)
-		doc.Ln(2)
-	}
-	doc.SetFont("Times", "", 12)
-	doc.SetTextColor(31, 42, 58)
-	body := stripHTML(in.BodyHTML)
-	if body == "" {
-		body = "This document is ready for review and signature."
-	}
-	doc.MultiCell(0, 6, body, "", "L", false)
-	doc.Ln(4)
-	for _, f := range in.Fields {
-		val := ""
-		if in.Values != nil {
-			val = in.Values[f.ID].Value
-		}
-		label := f.Label
-		if label == "" {
-			label = f.Type
-		}
-		doc.SetFont("Times", "B", 11)
-		doc.Cell(0, 6, label)
-		doc.Ln(6)
-		doc.SetFont("Times", "", 11)
-		if val == "" {
-			val = "____________________"
-		}
-		doc.MultiCell(0, 6, val, "", "L", false)
-		doc.Ln(2)
-	}
-	doc.SetY(-18)
-	doc.SetFont("Times", "I", 9)
-	footer := stripHTML(in.FooterHTML)
-	if footer == "" {
-		footer = "signing.co.za"
-	}
-	doc.CellFormat(0, 6, fmt.Sprintf("%s    Page %d of {nb}", footer, doc.PageNo()), "", 0, "C", false, 0, "")
-	var buf bytes.Buffer
-	if err := doc.Output(&buf); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
+type DocumentInput struct {
+	TemplateID                string
+	Title                     string
+	Kind                      string
+	PDFKey                    string
+	HeaderHTML                string
+	BodyHTML                  string
+	FooterHTML                string
+	Fields                    []store.Field
+	RequireInitialsEveryPage  bool
+	InitialsCorner            string
+	ExcludeFinalSignaturePage bool
+}
+
+type MarkAsset struct {
+	FieldID    string
+	Kind       string // "signature" or "initials"
+	Method     string // "draw", "upload", "typed"
+	ImageBytes []byte
+	AppliedAt  time.Time
+	SignerName string
+}
+
+type CompanySignAsset struct {
+	SignerName      string
+	SignerTitle     string
+	Action          string // "auto_signed" or "countersigned"
+	SpecimenVersion int
+	SignatureBytes  []byte
+	InitialsBytes   []byte
+	SignedAt        time.Time
 }
 
 type LastPageInput struct {
@@ -86,90 +78,1094 @@ type LastPageInput struct {
 	PageCount    int
 	Events       []store.AuditEvent
 	SignedAt     time.Time
+	CompanySign  *CompanySignAsset
 }
 
-func AppendLastPage(original []byte, in LastPageInput) ([]byte, error) {
-	// Rebuild a complete document: original pages are represented by a cover note plus the last page.
-	// Local rendering produces a self-contained A4 PDF that includes the source text hash and the last page.
+type PackageRenderInput struct {
+	Title         string
+	BusinessName  string
+	ClientName    string
+	Documents     []DocumentInput
+	Values        map[string]store.FieldValue
+	Marks         map[string]MarkAsset
+	PageInitials  *MarkAsset
+	CompanySign   *CompanySignAsset
+	SigningDate   time.Time
+	IncludeRecord *LastPageInput
+}
+
+type decodedImage struct {
+	name   string
+	bytes  []byte
+	format string
+	w, h   int
+}
+
+type docPageRange struct {
+	start int
+	end   int
+}
+
+type docHeaderFooter struct {
+	headerLines []string
+	footerText  string
+}
+
+// RenderA4 renders a single template/document preview to A4 PDF bytes.
+func RenderA4(in RenderInput) ([]byte, error) {
+	b, _, err := RenderPackage(PackageRenderInput{
+		Title:        in.Title,
+		BusinessName: in.BrandName,
+		Documents: []DocumentInput{{
+			Title:                     in.Title,
+			HeaderHTML:                in.HeaderHTML,
+			BodyHTML:                  in.BodyHTML,
+			FooterHTML:                in.FooterHTML,
+			Fields:                    in.Fields,
+			RequireInitialsEveryPage:  in.RequireInitialsEveryPage,
+			InitialsCorner:            in.InitialsCorner,
+			ExcludeFinalSignaturePage: in.ExcludeFinalSignaturePage,
+		}},
+		Values: in.Values,
+	})
+	return b, err
+}
+
+// RenderPackage renders all documents in a package into an A4 PDF with full
+// HTML formatting, headers, footers, field values, client marks, page initials,
+// company countersignature, and (when IncludeRecord is non-nil) the Signing
+// Record as the final page(s). Returns the PDF bytes and the exact agreement
+// page count (excluding the signing record).
+func RenderPackage(in PackageRenderInput) ([]byte, int, error) {
+	if len(in.Documents) == 0 {
+		return nil, 0, fmt.Errorf("cannot render PDF: package has no documents")
+	}
+
+	// Fail closed on unsupported document kinds before rendering.
+	for _, d := range in.Documents {
+		if strings.EqualFold(d.Kind, "pdf") || strings.TrimSpace(d.PDFKey) != "" {
+			return nil, 0, fmt.Errorf("uploaded PDF template %q cannot be rendered yet", d.Title)
+		}
+	}
+
+	// Pre-decode and validate every supplied mark and specimen image.
+	markImgs := map[string]decodedImage{}
+	for fid, m := range in.Marks {
+		imgBytes, format, w, h, err := DecodeStoredImage(m.ImageBytes)
+		if err != nil {
+			return nil, 0, fmt.Errorf("mark image for field %q is invalid: %w", fid, err)
+		}
+		markImgs[fid] = decodedImage{
+			name:   "mark_" + fid,
+			bytes:  imgBytes,
+			format: format,
+			w:      w,
+			h:      h,
+		}
+	}
+
+	var pageInitImg *decodedImage
+	if in.PageInitials != nil {
+		imgBytes, format, w, h, err := DecodeStoredImage(in.PageInitials.ImageBytes)
+		if err != nil {
+			return nil, 0, fmt.Errorf("page initials image is invalid: %w", err)
+		}
+		di := decodedImage{name: "page_initials", bytes: imgBytes, format: format, w: w, h: h}
+		pageInitImg = &di
+	}
+
+	var compSigImg *decodedImage
+	var compInitImg *decodedImage
+	if in.CompanySign != nil {
+		imgBytes, format, w, h, err := DecodeStoredImage(in.CompanySign.SignatureBytes)
+		if err != nil {
+			return nil, 0, fmt.Errorf("company specimen signature image is invalid: %w", err)
+		}
+		di := decodedImage{name: "company_sig", bytes: imgBytes, format: format, w: w, h: h}
+		compSigImg = &di
+		if len(in.CompanySign.InitialsBytes) > 0 {
+			if ib, ifmt, iw, ih, err := DecodeStoredImage(in.CompanySign.InitialsBytes); err == nil {
+				ci := decodedImage{name: "company_ini", bytes: ib, format: ifmt, w: iw, h: ih}
+				compInitImg = &ci
+			}
+		}
+	}
+
+	// Check if any document requires page initials when sealing (IncludeRecord != nil).
+	if in.IncludeRecord != nil {
+		for _, d := range in.Documents {
+			if d.RequireInitialsEveryPage && pageInitImg == nil {
+				return nil, 0, fmt.Errorf("document %q requires initials on every page, but no initials image is available", d.Title)
+			}
+		}
+	}
+
+	// Pass 1: measure exact page ranges for each document and total agreement pages.
+	_, ranges, agreementPages, err := renderPackagePass(in, markImgs, pageInitImg, compSigImg, compInitImg, nil, 0)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	// Pass 2: final render with exact page ranges and agreement page count.
+	pdfBytes, _, agreementPages, err := renderPackagePass(in, markImgs, pageInitImg, compSigImg, compInitImg, ranges, agreementPages)
+	if err != nil {
+		return nil, 0, err
+	}
+	return pdfBytes, agreementPages, nil
+}
+
+func renderPackagePass(
+	in PackageRenderInput,
+	markImgs map[string]decodedImage,
+	pageInitImg *decodedImage,
+	compSigImg *decodedImage,
+	compInitImg *decodedImage,
+	knownRanges []docPageRange,
+	knownAgreementPages int,
+) ([]byte, []docPageRange, int, error) {
+	// Collect package-wide known fields and values so headerHtml/footerHtml tokens
+	// (e.g. {{companyName}}, {{empName}}) resolve on every page and never print raw.
+	pkgKnownFields := map[string]bool{}
+	pkgFieldVals := map[string]string{}
+	for _, d := range in.Documents {
+		for _, f := range d.Fields {
+			pkgKnownFields[f.ID] = true
+			if f.Type != store.FieldSignature && f.Type != store.FieldInitials {
+				pkgFieldVals[f.ID] = resolveFieldDisplayValue(f, in.Values, in.SigningDate)
+			}
+		}
+	}
+	for k, v := range in.Values {
+		pkgKnownFields[k] = true
+		if _, exists := pkgFieldVals[k]; !exists {
+			pkgFieldVals[k] = strings.TrimSpace(v.Value)
+		}
+	}
+
+	// Precompute header/footer text per document so page transitions never mix footers.
+	docMeta := make([]docHeaderFooter, len(in.Documents))
+	for i, d := range in.Documents {
+		hLines, err := extractHeaderFooterLines(d.HeaderHTML, pkgKnownFields, pkgFieldVals)
+		if err != nil {
+			return nil, nil, 0, fmt.Errorf("invalid header HTML in %q: %w", d.Title, err)
+		}
+		fLines, err := extractHeaderFooterLines(d.FooterHTML, pkgKnownFields, pkgFieldVals)
+		if err != nil {
+			return nil, nil, 0, fmt.Errorf("invalid footer HTML in %q: %w", d.Title, err)
+		}
+		docMeta[i] = docHeaderFooter{
+			headerLines: hLines,
+			footerText:  strings.Join(fLines, "  |  "),
+		}
+	}
+
 	doc := fpdf.New("P", "mm", "A4", "")
-	doc.SetTitle(in.PackageName, false)
+	registerFonts(doc)
+	title := in.Title
+	if title == "" {
+		title = in.Documents[0].Title
+	}
+	doc.SetTitle(title, true)
+	doc.SetAuthor("Signing.co.za", true)
+	doc.SetCreator("Signing.co.za", true)
 	doc.AliasNbPages("{nb}")
-	doc.AddPage()
-	doc.SetFont("Times", "B", 14)
+	doc.SetMargins(pageMarginLeft, pageMarginTop, pageMarginRight)
+	doc.SetAutoPageBreak(true, pageMarginBottom)
+
+	// Register all images once so fpdf reuses them cleanly across pages.
+	registerImg := func(di decodedImage) {
+		opts := fpdf.ImageOptions{ImageType: di.format, ReadDpi: false}
+		doc.RegisterImageOptionsReader(di.name, opts, bytes.NewReader(di.bytes))
+	}
+	for _, di := range markImgs {
+		registerImg(di)
+	}
+	if pageInitImg != nil {
+		registerImg(*pageInitImg)
+	}
+	if compSigImg != nil {
+		registerImg(*compSigImg)
+	}
+	if compInitImg != nil {
+		registerImg(*compInitImg)
+	}
+
+	// Track which document owns each page number cleanly.
+	// In fpdf, AddPage() calls FooterFunc() for the PREVIOUS page BEFORE incrementing PageNo()
+	// and calling HeaderFunc() for the NEW page. Using pageDocIdx[pageNo] and
+	// signingRecordStartPage ensures every agreement page gets its own document footer and
+	// page initials, and ONLY the actual signing record page(s) get the signing record footer.
+	nextDocIdx := -1
+	pageDocIdx := map[int]int{}
+	signingRecordStartPage := 0
+
+	isRecordPage := func(pageNo int) bool {
+		return signingRecordStartPage > 0 && pageNo >= signingRecordStartPage
+	}
+
+	shouldStampInitials := func(docIdx, pageNo int) (bool, string) {
+		if isRecordPage(pageNo) || docIdx < 0 || docIdx >= len(in.Documents) {
+			return false, ""
+		}
+		d := in.Documents[docIdx]
+		if !d.RequireInitialsEveryPage || pageInitImg == nil {
+			return false, ""
+		}
+		if d.ExcludeFinalSignaturePage && knownRanges != nil && docIdx < len(knownRanges) {
+			r := knownRanges[docIdx]
+			if pageNo == r.end && r.end > r.start {
+				return false, ""
+			}
+		}
+		corner := strings.ToLower(strings.TrimSpace(d.InitialsCorner))
+		if corner == "" {
+			corner = "bottom-right"
+		}
+		return true, corner
+	}
+
+	drawCornerInitials := func(corner string) {
+		if pageInitImg == nil {
+			return
+		}
+		hasComp := compInitImg != nil
+		boxW := 24.0
+		if hasComp {
+			boxW = 46.0
+		}
+		boxH := 11.0
+		var bx, by float64
+		switch corner {
+		case "top-left":
+			bx, by = pageMarginLeft, 7.0
+		case "top-right":
+			bx, by = pageWidthA4-pageMarginRight-boxW, 7.0
+		case "bottom-left":
+			bx, by = pageMarginLeft, pageHeightA4-18.0
+		default: // bottom-right
+			bx, by = pageWidthA4-pageMarginRight-boxW, pageHeightA4-18.0
+		}
+		doc.SetDrawColor(203, 213, 225)
+		doc.SetFillColor(248, 250, 252)
+		doc.SetLineWidth(0.2)
+		doc.Rect(bx, by, boxW, boxH, "DF")
+
+		doc.SetFont(fontFamilySans, "", 6.5)
+		doc.SetTextColor(100, 116, 139)
+		if hasComp {
+			half := boxW / 2
+			doc.Line(bx+half, by, bx+half, by+boxH)
+			doc.SetXY(bx+1, by+0.5)
+			doc.CellFormat(half-2, 2.8, "Client initials", "", 0, "L", false, 0, "")
+			placeImageFit(doc, *pageInitImg, bx+1, by+3.2, half-2, boxH-3.8)
+
+			doc.SetXY(bx+half+1, by+0.5)
+			doc.CellFormat(half-2, 2.8, "Company initials", "", 0, "L", false, 0, "")
+			placeImageFit(doc, *compInitImg, bx+half+1, by+3.2, half-2, boxH-3.8)
+		} else {
+			doc.SetXY(bx+1, by+0.5)
+			doc.CellFormat(boxW-2, 2.8, "Initials", "", 0, "L", false, 0, "")
+			placeImageFit(doc, *pageInitImg, bx+1, by+3.2, boxW-2, boxH-3.8)
+		}
+	}
+
+	doc.SetHeaderFuncMode(func() {
+		pno := doc.PageNo()
+		if isRecordPage(pno) {
+			return
+		}
+		dIdx := nextDocIdx
+		pageDocIdx[pno] = dIdx
+		stamp, corner := shouldStampInitials(dIdx, pno)
+		if stamp && (corner == "top-left" || corner == "top-right") {
+			drawCornerInitials(corner)
+		}
+		if dIdx >= 0 && dIdx < len(docMeta) && len(docMeta[dIdx].headerLines) > 0 {
+			hx := pageMarginLeft
+			hw := contentWidthA4
+			if stamp && corner == "top-left" {
+				hx = pageMarginLeft + 50
+				hw = contentWidthA4 - 50
+			} else if stamp && corner == "top-right" {
+				hw = contentWidthA4 - 50
+			}
+			lines := docMeta[dIdx].headerLines
+			if len(lines) == 1 {
+				doc.SetFont(fontFamilySans, "", 8.5)
+				doc.SetTextColor(100, 116, 139)
+				doc.SetXY(hx, 9.5)
+				doc.CellFormat(hw, 5, lines[0], "", 0, "L", false, 0, "")
+			} else {
+				doc.SetFont(fontFamilySans, "B", 8.5)
+				doc.SetTextColor(17, 32, 52)
+				doc.SetXY(hx, 7.2)
+				doc.CellFormat(hw, 4.5, lines[0], "", 0, "L", false, 0, "")
+
+				sub := strings.Join(lines[1:], "  |  ")
+				doc.SetFont(fontFamilySans, "", 7.8)
+				doc.SetTextColor(100, 116, 139)
+				doc.SetXY(hx, 12.2)
+				doc.CellFormat(hw, 4.5, sub, "", 0, "L", false, 0, "")
+			}
+		}
+		doc.SetDrawColor(226, 232, 240)
+		doc.SetLineWidth(0.2)
+		doc.Line(pageMarginLeft, 19.5, pageWidthA4-pageMarginRight, 19.5)
+		doc.SetY(pageMarginTop)
+	}, true)
+
+	doc.SetFooterFunc(func() {
+		pno := doc.PageNo()
+		if isRecordPage(pno) {
+			doc.SetDrawColor(226, 232, 240)
+			doc.SetLineWidth(0.2)
+			doc.Line(pageMarginLeft, pageHeightA4-19, pageWidthA4-pageMarginRight, pageHeightA4-19)
+			doc.SetFont(fontFamilySans, "", 8.5)
+			doc.SetTextColor(100, 116, 139)
+			doc.SetXY(pageMarginLeft, pageHeightA4-16)
+			doc.CellFormat(contentWidthA4, 5, fmt.Sprintf("Signing.co.za  |  Signing record  |  Page %d of {nb}", pno), "", 0, "C", false, 0, "")
+			return
+		}
+		dIdx, ok := pageDocIdx[pno]
+		if !ok {
+			dIdx = nextDocIdx
+		}
+		doc.SetDrawColor(226, 232, 240)
+		doc.SetLineWidth(0.2)
+		doc.Line(pageMarginLeft, pageHeightA4-20, pageWidthA4-pageMarginRight, pageHeightA4-20)
+
+		stamp, corner := shouldStampInitials(dIdx, pno)
+		if stamp && (corner == "bottom-left" || corner == "bottom-right") {
+			drawCornerInitials(corner)
+		}
+
+		rawFooter := ""
+		if dIdx >= 0 && dIdx < len(docMeta) {
+			rawFooter = docMeta[dIdx].footerText
+		}
+		footerLabel := formatFooterText(rawFooter, pno)
+		fx := pageMarginLeft
+		fw := contentWidthA4
+		align := "C"
+		if stamp && corner == "bottom-left" {
+			fx = pageMarginLeft + 50
+			fw = contentWidthA4 - 50
+			align = "R"
+		} else if stamp && corner == "bottom-right" {
+			fw = contentWidthA4 - 50
+			align = "L"
+		}
+		doc.SetFont(fontFamilySans, "", 8.5)
+		doc.SetTextColor(100, 116, 139)
+		doc.SetXY(fx, pageHeightA4-15)
+		doc.CellFormat(fw, 5, footerLabel, "", 0, align, false, 0, "")
+	})
+
+	ranges := make([]docPageRange, len(in.Documents))
+	companySigRendered := false
+
+	for idx, d := range in.Documents {
+		nextDocIdx = idx
+		doc.AddPage()
+		startPage := doc.PageNo()
+
+		// Document title banner.
+		docTitle := strings.TrimSpace(d.Title)
+		if docTitle == "" {
+			docTitle = title
+		}
+		doc.SetFont(fontFamilySans, "B", 15)
+		doc.SetTextColor(17, 32, 52)
+		doc.SetX(pageMarginLeft)
+		doc.MultiCell(contentWidthA4, 7.2, docTitle, "", "L", false)
+		doc.Ln(2.5)
+
+		// Prepare field lookup maps for ALL fields (including signature & initials) so
+		// {{id}}, [[id]], and data-field/data-field-id markers all render inline cleanly.
+		fieldsByID := map[string]store.Field{}
+		fieldLabels := map[string]string{}
+		fieldVals := map[string]string{}
+		for _, f := range d.Fields {
+			fieldsByID[f.ID] = f
+			lbl := f.Label
+			if lbl == "" {
+				lbl = f.Type
+			}
+			fieldLabels[f.ID] = lbl
+			if f.Type != store.FieldSignature && f.Type != store.FieldInitials {
+				fieldVals[f.ID] = resolveFieldDisplayValue(f, in.Values, in.SigningDate)
+			}
+		}
+
+		drawMarkForField := func(f store.Field) {
+			if strings.EqualFold(f.Party, "company") {
+				if in.CompanySign != nil && compSigImg != nil {
+					drawCompanyMarkBox(doc, f, in.BusinessName, *in.CompanySign, *compSigImg, compInitImg)
+					if f.Type == store.FieldSignature {
+						companySigRendered = true
+					}
+				} else {
+					drawEmptyMarkBox(doc, f, "Company "+f.Type)
+				}
+				return
+			}
+			if m, ok := in.Marks[f.ID]; ok {
+				if di, okImg := markImgs[f.ID]; okImg {
+					drawClientMarkBox(doc, f, m, di, in.ClientName)
+					return
+				}
+			}
+			drawEmptyMarkBox(doc, f, "Client "+f.Type)
+		}
+
+		hr := &htmlRenderer{
+			doc:            doc,
+			docTitle:       docTitle,
+			fieldsByID:     fieldsByID,
+			fieldLabels:    fieldLabels,
+			fieldValues:    fieldVals,
+			renderedInline: map[string]bool{},
+			drawInlineMark: func(fid string) {
+				if f, ok := fieldsByID[fid]; ok {
+					drawMarkForField(f)
+				}
+			},
+			drawCellMark: func(fid string, cx, cy, cw, ch float64) {
+				f, ok := fieldsByID[fid]
+				if !ok {
+					return
+				}
+				if strings.EqualFold(f.Party, "company") {
+					if in.CompanySign != nil && compSigImg != nil {
+						img := *compSigImg
+						if f.Type == store.FieldInitials && compInitImg != nil {
+							img = *compInitImg
+						}
+						drawMarkInCell(doc, f, img, in.CompanySign.SignerName, cx, cy, cw, ch)
+						if f.Type == store.FieldSignature {
+							companySigRendered = true
+						}
+						return
+					}
+					drawEmptyMarkInCell(doc, f, cx, cy, cw, ch)
+					return
+				}
+				if m, ok := in.Marks[f.ID]; ok {
+					if di, okImg := markImgs[f.ID]; okImg {
+						signer := m.SignerName
+						if signer == "" {
+							signer = in.ClientName
+						}
+						drawMarkInCell(doc, f, di, signer, cx, cy, cw, ch)
+						return
+					}
+				}
+				drawEmptyMarkInCell(doc, f, cx, cy, cw, ch)
+			},
+			leftMargin:   pageMarginLeft,
+			rightMargin:  pageMarginRight,
+			contentWidth: contentWidthA4,
+			breakTrigger: breakTriggerA4,
+		}
+
+		bodyHTML := d.BodyHTML
+		if strings.TrimSpace(bodyHTML) == "" {
+			bodyHTML = "<p>This document is ready for review and signature.</p>"
+		}
+		if err := hr.renderBody(bodyHTML); err != nil {
+			return nil, nil, 0, err
+		}
+
+		// Render only fields and marks that had NO marker in bodyHtml.
+		var remainingFields []store.Field
+		var remainingMarks []store.Field
+		for _, f := range d.Fields {
+			if hr.renderedInline[f.ID] {
+				continue
+			}
+			if f.Type == store.FieldSignature || f.Type == store.FieldInitials {
+				remainingMarks = append(remainingMarks, f)
+				continue
+			}
+			remainingFields = append(remainingFields, f)
+		}
+
+		if len(remainingFields) > 0 {
+			drawFieldsTable(hr, remainingFields, in.Values, in.SigningDate)
+		}
+
+		if len(remainingMarks) > 0 {
+			firstBoxH := 23.0
+			if remainingMarks[0].Type == store.FieldInitials {
+				firstBoxH = 17.0
+			}
+			if doc.GetY()+11+firstBoxH > breakTriggerA4 {
+				doc.AddPage()
+			}
+			doc.Ln(2.5)
+			doc.SetFont(fontFamilySans, "B", 11.5)
+			doc.SetTextColor(17, 32, 52)
+			doc.SetX(pageMarginLeft)
+			doc.CellFormat(contentWidthA4, 6.5, "Signatures and initials", "", 1, "L", false, 0, "")
+			doc.Ln(1.5)
+
+			for _, f := range remainingMarks {
+				drawMarkForField(f)
+			}
+		}
+
+		// On the final document, if company auto-signed or countersigned and no
+		// explicit company signature field already placed the specimen, draw the
+		// company countersignature block here.
+		if idx == len(in.Documents)-1 && in.CompanySign != nil && compSigImg != nil && !companySigRendered {
+			drawCompanyCountersignBlock(doc, in.BusinessName, *in.CompanySign, *compSigImg)
+			companySigRendered = true
+		}
+
+		ranges[idx] = docPageRange{start: startPage, end: doc.PageNo()}
+	}
+
+	agreementPages := doc.PageNo()
+
+	// Append the Signing Record as the LAST page(s) when requested.
+	if in.IncludeRecord != nil {
+		rec := *in.IncludeRecord
+		if knownAgreementPages > 0 {
+			rec.PageCount = knownAgreementPages
+		} else {
+			rec.PageCount = agreementPages
+		}
+		if rec.CompanySign == nil {
+			rec.CompanySign = in.CompanySign
+		}
+		// Set signingRecordStartPage BEFORE AddPage() so the previous page's FooterFunc()
+		// still sees pageNo < signingRecordStartPage and renders the document footer + initials!
+		signingRecordStartPage = agreementPages + 1
+		drawSigningRecordPages(doc, rec)
+	}
+
+	if err := doc.Error(); err != nil {
+		return nil, nil, 0, fmt.Errorf("PDF generation failed: %w", err)
+	}
+	var buf bytes.Buffer
+	if err := doc.Output(&buf); err != nil {
+		return nil, nil, 0, fmt.Errorf("PDF output failed: %w", err)
+	}
+	return buf.Bytes(), ranges, agreementPages, nil
+}
+
+func formatFooterText(raw string, pageNo int) string {
+	pageLabel := fmt.Sprintf("Page %d of {nb}", pageNo)
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "Signing.co.za  |  " + pageLabel
+	}
+	if strings.Contains(s, "Page X of Y") {
+		return strings.ReplaceAll(s, "Page X of Y", pageLabel)
+	}
+	if strings.Contains(s, "{nb}") {
+		return s
+	}
+	return s + "  |  " + pageLabel
+}
+
+func resolveFieldDisplayValue(f store.Field, values map[string]store.FieldValue, signingDate time.Time) string {
+	val := ""
+	if values != nil {
+		val = strings.TrimSpace(values[f.ID].Value)
+	}
+	if val == "" && f.Type == "date" && f.AutoFillSigningDate && !signingDate.IsZero() {
+		val = signingDate.UTC().Format("2006-01-02")
+	}
+	if f.Type == "checkbox" {
+		switch strings.ToLower(val) {
+		case "true", "yes", "1", "checked", "on":
+			return "[X] Yes"
+		case "":
+			return "[ ] No"
+		default:
+			return "[ ] " + val
+		}
+	}
+	return val
+}
+
+func drawFieldsTable(hr *htmlRenderer, fields []store.Field, values map[string]store.FieldValue, signingDate time.Time) {
+	doc := hr.doc
+	if doc.GetY()+18 > breakTriggerA4 {
+		doc.AddPage()
+	}
+	doc.Ln(2.5)
+	doc.SetFont(fontFamilySans, "B", 11.5)
 	doc.SetTextColor(17, 32, 52)
-	doc.MultiCell(0, 8, in.PackageName, "", "L", false)
-	doc.SetFont("Times", "", 11)
-	doc.MultiCell(0, 6, "The signed pages of this agreement are bound to the SHA-256 fingerprint below.", "", "L", false)
+	doc.SetX(pageMarginLeft)
+	doc.CellFormat(contentWidthA4, 6.5, "Completed details", "", 1, "L", false, 0, "")
+	doc.Ln(1.5)
+
+	labelW := 56.0
+	valueW := contentWidthA4 - labelW
+	const padX = 2.5
+	const padY = 2.0
+	const lineH = 4.8
+
+	lblStyle := textStyle{bold: true, size: 9.5, r: 17, g: 32, b: 52}
+	valStyle := textStyle{size: 9.5, r: 31, g: 42, b: 58}
+	emptyStyle := textStyle{italic: true, size: 9.2, r: 100, g: 116, b: 139}
+
+	for _, f := range fields {
+		lbl := f.Label
+		if lbl == "" {
+			lbl = f.Type
+		}
+		val := resolveFieldDisplayValue(f, values, signingDate)
+		lblLines := hr.wrapRuns([]textRun{{text: lbl, style: lblStyle}}, labelW-2*padX)
+		var valLines [][]textRun
+		if val == "" {
+			valLines = hr.wrapRuns([]textRun{{text: "____________________", style: emptyStyle}}, valueW-2*padX)
+		} else {
+			valLines = hr.wrapRuns([]textRun{{text: val, style: valStyle}}, valueW-2*padX)
+		}
+		maxLines := len(lblLines)
+		if len(valLines) > maxLines {
+			maxLines = len(valLines)
+		}
+		if maxLines < 1 {
+			maxLines = 1
+		}
+		rowH := float64(maxLines)*lineH + 2*padY
+		if doc.GetY()+rowH > breakTriggerA4 {
+			doc.AddPage()
+		}
+		y := doc.GetY()
+		doc.SetDrawColor(203, 213, 225)
+		doc.SetFillColor(248, 250, 252)
+		doc.SetLineWidth(0.2)
+		doc.Rect(pageMarginLeft, y, labelW, rowH, "DF")
+		doc.Rect(pageMarginLeft+labelW, y, valueW, rowH, "D")
+
+		cy := y + padY
+		for _, ln := range lblLines {
+			hr.drawLineRuns(ln, pageMarginLeft+padX, cy, lineH)
+			cy += lineH
+		}
+		cy = y + padY
+		for _, ln := range valLines {
+			hr.drawLineRuns(ln, pageMarginLeft+labelW+padX, cy, lineH)
+			cy += lineH
+		}
+		doc.SetXY(pageMarginLeft, y+rowH)
+	}
 	doc.Ln(2)
-	doc.SetFont("Courier", "", 9)
-	doc.MultiCell(0, 5, in.PDFHash, "", "L", false)
-	doc.AddPage()
-	doc.SetFillColor(17, 32, 52)
-	doc.Rect(0, 0, 210, 28, "F")
-	doc.SetTextColor(255, 255, 255)
-	doc.SetFont("Times", "B", 16)
-	doc.SetXY(18, 10)
-	doc.Cell(0, 8, "signing.co.za")
+}
+
+func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedImage, fallbackName string) {
+	boxH := 23.0
+	if f.Type == store.FieldInitials {
+		boxH = 17.5
+	}
+	if doc.GetY()+boxH+2.5 > breakTriggerA4 {
+		doc.AddPage()
+	}
+	y := doc.GetY()
+	doc.SetDrawColor(203, 213, 225)
+	doc.SetFillColor(248, 250, 252)
+	doc.SetLineWidth(0.25)
+	doc.Rect(pageMarginLeft, y, contentWidthA4, boxH, "DF")
+
+	label := f.Label
+	if label == "" {
+		label = strings.ToUpper(f.Type[:1]) + f.Type[1:]
+	}
+	doc.SetFont(fontFamilySans, "B", 9)
 	doc.SetTextColor(17, 32, 52)
-	doc.SetXY(18, 36)
-	doc.SetFont("Times", "B", 14)
-	doc.Cell(0, 8, "Signing record")
-	doc.Ln(12)
-	doc.SetFont("Times", "", 11)
-	doc.SetX(18)
-	doc.MultiCell(174, 6, fmt.Sprintf("Business: %s", in.BusinessName), "", "L", false)
-	doc.SetX(18)
-	doc.MultiCell(174, 6, fmt.Sprintf("Document: %s", in.PackageName), "", "L", false)
-	doc.SetX(18)
-	doc.MultiCell(174, 6, fmt.Sprintf("Package ID: %s", in.PackageID), "", "L", false)
-	doc.SetX(18)
-	doc.MultiCell(174, 6, fmt.Sprintf("Signed at (UTC): %s", in.SignedAt.UTC().Format(time.RFC3339)), "", "L", false)
-	doc.SetX(18)
-	doc.MultiCell(174, 6, fmt.Sprintf("Source pages: %d", in.PageCount), "", "L", false)
-	doc.SetX(18)
-	doc.MultiCell(174, 6, fmt.Sprintf("Audit events: %d", len(in.Events)), "", "L", false)
-	doc.Ln(3)
-	doc.SetX(18)
-	doc.SetFont("Times", "B", 12)
-	doc.Cell(0, 7, "Audit summary")
-	doc.Ln(8)
-	doc.SetFont("Times", "", 9)
-	for _, e := range in.Events {
-		line := fmt.Sprintf("%s  %s  %s  %s", e.CreatedAt.UTC().Format("2006-01-02 15:04:05"), e.Action, e.Name, e.State)
-		doc.SetX(18)
-		doc.MultiCell(174, 5, line, "", "L", false)
+	doc.SetXY(pageMarginLeft+3, y+1.8)
+	doc.CellFormat(contentWidthA4-6, 4.2, label, "", 0, "L", false, 0, "")
+
+	imgW := 68.0
+	if f.Type == store.FieldInitials {
+		imgW = 32.0
 	}
+	placeImageFit(doc, img, pageMarginLeft+3, y+6.2, imgW, boxH-8.0)
+
+	metaX := pageMarginLeft + 80
+	metaW := contentWidthA4 - 83
+	signer := m.SignerName
+	if signer == "" {
+		signer = fallbackName
+	}
+	if signer == "" {
+		signer = "Client"
+	}
+	doc.SetFont(fontFamilySans, "", 8.0)
+	doc.SetTextColor(71, 85, 105)
+	if f.Type == store.FieldInitials {
+		doc.SetXY(metaX, y+5.8)
+		doc.CellFormat(metaW, 4.0, "Initialled by: "+signer+" ("+formatMethod(m.Method)+")", "", 1, "L", false, 0, "")
+		if !m.AppliedAt.IsZero() {
+			doc.SetX(metaX)
+			doc.CellFormat(metaW, 4.0, "Applied (UTC): "+m.AppliedAt.UTC().Format("2006-01-02 15:04:05"), "", 1, "L", false, 0, "")
+		}
+	} else {
+		doc.SetXY(metaX, y+6.2)
+		doc.CellFormat(metaW, 4.2, "Signed by: "+signer, "", 1, "L", false, 0, "")
+		doc.SetX(metaX)
+		doc.CellFormat(metaW, 4.2, "Method: "+formatMethod(m.Method), "", 1, "L", false, 0, "")
+		if !m.AppliedAt.IsZero() {
+			doc.SetX(metaX)
+			doc.CellFormat(metaW, 4.2, "Applied (UTC): "+m.AppliedAt.UTC().Format("2006-01-02 15:04:05"), "", 1, "L", false, 0, "")
+		}
+	}
+
+	doc.SetXY(pageMarginLeft, y+boxH+2.5)
+}
+
+func drawCompanyMarkBox(doc *fpdf.Fpdf, f store.Field, bizName string, comp CompanySignAsset, sigImg decodedImage, iniImg *decodedImage) {
+	img := sigImg
+	if f.Type == store.FieldInitials && iniImg != nil {
+		img = *iniImg
+	}
+	label := f.Label
+	if label == "" {
+		label = "Company " + f.Type
+	}
+	drawCompanyBoxInternal(doc, label, bizName, comp, img)
+}
+
+func drawCompanyCountersignBlock(doc *fpdf.Fpdf, bizName string, comp CompanySignAsset, sigImg decodedImage) {
+	if doc.GetY()+36 > breakTriggerA4 {
+		doc.AddPage()
+	}
+	doc.Ln(2.5)
+	doc.SetFont(fontFamilySans, "B", 11.5)
+	doc.SetTextColor(17, 32, 52)
+	doc.SetX(pageMarginLeft)
+	doc.CellFormat(contentWidthA4, 6.5, "Company countersignature", "", 1, "L", false, 0, "")
+	doc.Ln(1.5)
+	drawCompanyBoxInternal(doc, "Authorised company signature", bizName, comp, sigImg)
+}
+
+func drawCompanyBoxInternal(doc *fpdf.Fpdf, heading, bizName string, comp CompanySignAsset, img decodedImage) {
+	const boxH = 26.0
+	if doc.GetY()+boxH+2.5 > breakTriggerA4 {
+		doc.AddPage()
+	}
+	y := doc.GetY()
+	doc.SetDrawColor(1, 125, 71)
+	doc.SetFillColor(248, 250, 252)
+	doc.SetLineWidth(0.3)
+	doc.Rect(pageMarginLeft, y, contentWidthA4, boxH, "DF")
+
+	doc.SetFont(fontFamilySans, "B", 9.0)
+	doc.SetTextColor(17, 32, 52)
+	doc.SetXY(pageMarginLeft+3, y+1.8)
+	doc.CellFormat(contentWidthA4-6, 4.2, heading, "", 0, "L", false, 0, "")
+
+	placeImageFit(doc, img, pageMarginLeft+3, y+6.4, 68, boxH-8.4)
+
+	metaX := pageMarginLeft + 80
+	metaW := contentWidthA4 - 83
+	doc.SetFont(fontFamilySans, "", 8.0)
+	doc.SetTextColor(71, 85, 105)
+	doc.SetXY(metaX, y+6.0)
+	if bizName != "" {
+		doc.CellFormat(metaW, 4.0, "Company: "+bizName, "", 1, "L", false, 0, "")
+		doc.SetX(metaX)
+	}
+	signerLine := comp.SignerName
+	if comp.SignerTitle != "" {
+		signerLine += " (" + comp.SignerTitle + ")"
+	}
+	doc.CellFormat(metaW, 4.0, "Signed by: "+signerLine, "", 1, "L", false, 0, "")
+	doc.SetX(metaX)
+	actionLabel := "Countersigned"
+	if comp.Action == "auto_signed" {
+		actionLabel = "Auto-signed"
+	}
+	doc.CellFormat(metaW, 4.0, fmt.Sprintf("Method: %s (Specimen v%d)", actionLabel, comp.SpecimenVersion), "", 1, "L", false, 0, "")
+	if !comp.SignedAt.IsZero() {
+		doc.SetX(metaX)
+		doc.CellFormat(metaW, 4.0, "Applied (UTC): "+comp.SignedAt.UTC().Format("2006-01-02 15:04:05"), "", 1, "L", false, 0, "")
+	}
+
+	doc.SetXY(pageMarginLeft, y+boxH+2.5)
+}
+
+func drawEmptyMarkBox(doc *fpdf.Fpdf, f store.Field, fallbackLabel string) {
+	boxH := 16.0
+	if f.Type == store.FieldInitials {
+		boxH = 13.0
+	}
+	if doc.GetY()+boxH+2.5 > breakTriggerA4 {
+		doc.AddPage()
+	}
+	y := doc.GetY()
+	doc.SetDrawColor(203, 213, 225)
+	doc.SetLineWidth(0.2)
+	doc.Rect(pageMarginLeft, y, contentWidthA4, boxH, "D")
+
+	label := f.Label
+	if label == "" {
+		label = fallbackLabel
+	}
+	doc.SetFont(fontFamilySans, "B", 8.8)
+	doc.SetTextColor(17, 32, 52)
+	doc.SetXY(pageMarginLeft+3, y+1.8)
+	doc.CellFormat(contentWidthA4-6, 4.0, label, "", 0, "L", false, 0, "")
+
+	doc.SetFont(fontFamilySans, "I", 8.2)
+	doc.SetTextColor(148, 163, 184)
+	doc.SetXY(pageMarginLeft+3, y+boxH-6.5)
+	doc.CellFormat(contentWidthA4-6, 4.5, "Awaiting "+f.Type+":  ________________________________________", "", 0, "L", false, 0, "")
+
+	doc.SetXY(pageMarginLeft, y+boxH+2.5)
+}
+
+func drawMarkInCell(doc *fpdf.Fpdf, f store.Field, img decodedImage, signer string, x, y, w, h float64) {
+	label := f.Label
+	if label == "" {
+		label = strings.ToUpper(f.Type[:1]) + f.Type[1:]
+	}
+	doc.SetFont(fontFamilySans, "B", 7.2)
+	doc.SetTextColor(100, 116, 139)
+	doc.SetXY(x, y)
+	doc.CellFormat(w, 3.4, label, "", 0, "L", false, 0, "")
+
+	imgH := h - 6.8
+	if imgH < 6 {
+		imgH = 6
+	}
+	placeImageFit(doc, img, x, y+3.5, w, imgH)
+
+	if signer != "" {
+		doc.SetFont(fontFamilySans, "", 6.8)
+		doc.SetTextColor(100, 116, 139)
+		doc.SetXY(x, y+h-3.2)
+		doc.CellFormat(w, 3.0, signer, "", 0, "L", false, 0, "")
+	}
+}
+
+func drawEmptyMarkInCell(doc *fpdf.Fpdf, f store.Field, x, y, w, h float64) {
+	label := f.Label
+	if label == "" {
+		label = strings.ToUpper(f.Type[:1]) + f.Type[1:]
+	}
+	doc.SetFont(fontFamilySans, "B", 7.2)
+	doc.SetTextColor(100, 116, 139)
+	doc.SetXY(x, y)
+	doc.CellFormat(w, 3.4, label, "", 0, "L", false, 0, "")
+
+	doc.SetDrawColor(203, 213, 225)
+	doc.SetLineWidth(0.2)
+	lineY := y + h - 4.0
+	doc.Line(x, lineY, x+w, lineY)
+
+	doc.SetFont(fontFamilySans, "I", 6.8)
+	doc.SetTextColor(148, 163, 184)
+	doc.SetXY(x, lineY+0.6)
+	doc.CellFormat(w, 3.0, "Awaiting "+f.Type, "", 0, "L", false, 0, "")
+}
+
+func placeImageFit(doc *fpdf.Fpdf, img decodedImage, x, y, maxW, maxH float64) {
+	if img.w <= 0 || img.h <= 0 || maxW <= 0 || maxH <= 0 {
+		return
+	}
+	ratio := float64(img.w) / float64(img.h)
+	w := maxW
+	h := w / ratio
+	if h > maxH {
+		h = maxH
+		w = h * ratio
+	}
+	dy := y + (maxH-h)/2
+	opts := fpdf.ImageOptions{ImageType: img.format, ReadDpi: false}
+	doc.ImageOptions(img.name, x, dy, w, h, false, opts, 0, "")
+}
+
+func formatMethod(method string) string {
+	switch strings.ToLower(method) {
+	case "draw":
+		return "Drawn on screen"
+	case "upload":
+		return "Uploaded image"
+	case "typed":
+		return "Typed style"
+	default:
+		return method
+	}
+}
+
+func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
+	doc.AddPage()
+
+	// Top Ink Navy banner + Seal Green accent bar.
+	doc.SetFillColor(17, 32, 52)
+	doc.Rect(0, 0, pageWidthA4, 26, "F")
+	doc.SetFillColor(1, 125, 71)
+	doc.Rect(0, 26, pageWidthA4, 2, "F")
+
+	doc.SetTextColor(255, 255, 255)
+	doc.SetFont(fontFamilySans, "B", 16)
+	doc.SetXY(pageMarginLeft, 7)
+	doc.CellFormat(100, 7, "Signing.co.za", "", 0, "L", false, 0, "")
+	doc.SetFont(fontFamilySans, "", 10)
+	doc.SetXY(pageMarginLeft, 15)
+	doc.CellFormat(140, 5, "Signing record", "", 0, "L", false, 0, "")
+
+	doc.SetY(34)
+
+	metaRows := [][2]string{
+		{"Business", in.BusinessName},
+		{"Document", in.PackageName},
+		{"Package ID", in.PackageID},
+		{"Signed at (UTC)", in.SignedAt.UTC().Format(time.RFC3339)},
+		{"Agreement pages", fmt.Sprintf("%d", in.PageCount)},
+		{"Audit events", fmt.Sprintf("%d", len(in.Events))},
+	}
+	if in.CompanySign != nil {
+		act := "Countersigned"
+		if in.CompanySign.Action == "auto_signed" {
+			act = "Auto-signed"
+		}
+		cs := fmt.Sprintf("%s (%s, %s, Specimen v%d)", in.CompanySign.SignerName, in.CompanySign.SignerTitle, act, in.CompanySign.SpecimenVersion)
+		metaRows = append(metaRows, [2]string{"Company signer", cs})
+	}
+
+	hr := &htmlRenderer{
+		doc:          doc,
+		leftMargin:   pageMarginLeft,
+		rightMargin:  pageMarginRight,
+		contentWidth: contentWidthA4,
+		breakTrigger: breakTriggerA4,
+	}
+
+	lblW := 44.0
+	valW := contentWidthA4 - lblW
+	lblStyle := textStyle{bold: true, size: 9.2, r: 17, g: 32, b: 52}
+	valStyle := textStyle{size: 9.2, r: 31, g: 42, b: 58}
+
+	for _, mr := range metaRows {
+		vLines := hr.wrapRuns([]textRun{{text: mr[1], style: valStyle}}, valW-5)
+		if len(vLines) < 1 {
+			vLines = [][]textRun{{}}
+		}
+		rowH := float64(len(vLines))*4.6 + 3.2
+		y := doc.GetY()
+		doc.SetDrawColor(203, 213, 225)
+		doc.SetFillColor(248, 250, 252)
+		doc.SetLineWidth(0.2)
+		doc.Rect(pageMarginLeft, y, lblW, rowH, "DF")
+		doc.Rect(pageMarginLeft+lblW, y, valW, rowH, "D")
+		hr.drawLineRuns([]textRun{{text: mr[0], style: lblStyle}}, pageMarginLeft+2.5, y+1.6, 4.6)
+		cy := y + 1.6
+		for _, ln := range vLines {
+			hr.drawLineRuns(ln, pageMarginLeft+lblW+2.5, cy, 4.6)
+			cy += 4.6
+		}
+		doc.SetXY(pageMarginLeft, y+rowH)
+	}
+
+	// Clearly labelled SHA-256 of the document as sent (frozen.pdf).
 	doc.Ln(4)
-	doc.SetX(18)
-	doc.SetFont("Times", "I", 9)
-	doc.MultiCell(174, 5, "This last page is attached before the AATL seal so the track record is tamper-evident. The seal proves integrity and time.", "", "L", false)
-	var last bytes.Buffer
-	if err := doc.Output(&last); err != nil {
-		return nil, err
+	y := doc.GetY()
+	doc.SetDrawColor(203, 213, 225)
+	doc.SetFillColor(248, 250, 252)
+	doc.Rect(pageMarginLeft, y, contentWidthA4, 15, "DF")
+	doc.SetFont(fontFamilySans, "B", 8.8)
+	doc.SetTextColor(17, 32, 52)
+	doc.SetXY(pageMarginLeft+3, y+2)
+	doc.CellFormat(contentWidthA4-6, 4.5, "SHA-256 fingerprint of document as sent (frozen.pdf)", "", 1, "L", false, 0, "")
+	doc.SetFont(fontFamilyMono, "", 8.2)
+	doc.SetTextColor(31, 42, 58)
+	doc.SetXY(pageMarginLeft+3, y+7.5)
+	hashText := in.PDFHash
+	if hashText == "" {
+		hashText = "(not recorded)"
 	}
-	// Concatenate by returning the last-page document that already summarises the source.
-	// The original bytes remain stored separately; the sealed artefact is this complete PDF.
-	_ = original
-	return last.Bytes(), nil
+	doc.CellFormat(contentWidthA4-6, 4.5, hashText, "", 1, "L", false, 0, "")
+	doc.SetXY(pageMarginLeft, y+18.5)
+
+	// Audit summary table.
+	doc.SetFont(fontFamilySans, "B", 11)
+	doc.SetTextColor(17, 32, 52)
+	doc.SetX(pageMarginLeft)
+	doc.CellFormat(contentWidthA4, 6, "Audit trail summary", "", 1, "L", false, 0, "")
+	doc.Ln(1)
+
+	cols := []float64{34, 30, 44, 24, 42}
+	headers := []string{"Timestamp (UTC)", "Action", "Actor", "State", "Detail"}
+	headStyle := textStyle{bold: true, size: 8.2, r: 17, g: 32, b: 52}
+	cellStyle := textStyle{size: 8.0, r: 31, g: 42, b: 58}
+
+	drawAuditHeader := func() {
+		hy := doc.GetY()
+		cx := pageMarginLeft
+		for i, h := range headers {
+			doc.SetDrawColor(203, 213, 225)
+			doc.SetFillColor(241, 245, 249)
+			doc.Rect(cx, hy, cols[i], 6.5, "DF")
+			hr.drawLineRuns([]textRun{{text: h, style: headStyle}}, cx+1.5, hy+1.2, 4.2)
+			cx += cols[i]
+		}
+		doc.SetXY(pageMarginLeft, hy+6.5)
+	}
+
+	drawAuditHeader()
+	for _, e := range in.Events {
+		actor := e.Name
+		if e.Title != "" {
+			actor += " (" + e.Title + ")"
+		}
+		vals := []string{
+			e.CreatedAt.UTC().Format("2006-01-02 15:04:05"),
+			e.Action,
+			actor,
+			e.State,
+			e.Detail,
+		}
+		wrapped := make([][][]textRun, len(cols))
+		maxLines := 1
+		for i, v := range vals {
+			lns := hr.wrapRuns([]textRun{{text: v, style: cellStyle}}, cols[i]-3)
+			if len(lns) < 1 {
+				lns = [][]textRun{{}}
+			}
+			wrapped[i] = lns
+			if len(lns) > maxLines {
+				maxLines = len(lns)
+			}
+		}
+		rowH := float64(maxLines)*4.0 + 2.4
+		if doc.GetY()+rowH > breakTriggerA4 {
+			doc.AddPage()
+			doc.SetY(pageMarginTop)
+			drawAuditHeader()
+		}
+		ry := doc.GetY()
+		cx := pageMarginLeft
+		for i := range cols {
+			doc.SetDrawColor(203, 213, 225)
+			doc.Rect(cx, ry, cols[i], rowH, "D")
+			cy := ry + 1.2
+			for _, ln := range wrapped[i] {
+				hr.drawLineRuns(ln, cx+1.5, cy, 4.0)
+				cy += 4.0
+			}
+			cx += cols[i]
+		}
+		doc.SetXY(pageMarginLeft, ry+rowH)
+	}
+
+	// Closing notice (exact wording preserved for clean rebase with feature/disable-account).
+	doc.Ln(5)
+	if doc.GetY()+14 > breakTriggerA4 {
+		doc.AddPage()
+		doc.SetY(pageMarginTop)
+	}
+	noticeStyle := textStyle{italic: true, size: 8.8, r: 71, g: 85, b: 105}
+	hr.drawWrappedRuns([]textRun{{text: SigningRecordNotice, style: noticeStyle}}, pageMarginLeft, contentWidthA4, 4.6)
 }
 
 func AttachSignatureMarker(pdf []byte, signature []byte) []byte {
 	marker := fmt.Sprintf("\n%%SIGNING-CO-ZA-SEAL %x\n", signature)
 	return append(append([]byte{}, pdf...), []byte(marker)...)
-}
-
-func stripHTML(s string) string {
-	var b strings.Builder
-	inTag := false
-	for _, r := range s {
-		switch {
-		case r == '<':
-			inTag = true
-		case r == '>':
-			inTag = false
-		case !inTag:
-			b.WriteRune(r)
-		}
-	}
-	return strings.TrimSpace(b.String())
 }

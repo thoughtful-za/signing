@@ -1,0 +1,1190 @@
+package pdf
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/go-pdf/fpdf"
+	"github.com/thoughtful-za/signing/internal/store"
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
+)
+
+var unsupportedRenderTags = map[string]bool{
+	"img": true, "svg": true, "canvas": true, "iframe": true,
+	"object": true, "embed": true, "video": true, "audio": true,
+	"form": true, "math": true, "applet": true, "picture": true,
+}
+
+// Matches both {{fieldId}} and [[fieldId]] token styles.
+var placeholderRe = regexp.MustCompile("(?:" + "\\{\\{\\s*([A-Za-z0-9_.-]+)\\s*\\}\\}" + "|" + "\\[\\[\\s*([A-Za-z0-9_.-]+)\\s*\\]\\]" + ")")
+
+type textStyle struct {
+	bold      bool
+	italic    bool
+	underline bool
+	mono      bool
+	size      float64
+	r, g, b   int
+}
+
+type textRun struct {
+	text  string
+	style textStyle
+}
+
+// inlineItem is either a normal styled text run or a recognised field marker.
+type inlineItem struct {
+	run     textRun
+	fieldID string // non-empty when this item is a known field token
+}
+
+type htmlRenderer struct {
+	doc            *fpdf.Fpdf
+	docTitle       string
+	fieldsByID     map[string]store.Field
+	fieldLabels    map[string]string
+	fieldValues    map[string]string
+	renderedInline map[string]bool
+	drawInlineMark func(fieldID string)
+	drawCellMark   func(fieldID string, x, y, w, h float64)
+	leftMargin     float64
+	rightMargin    float64
+	contentWidth   float64
+	breakTrigger   float64
+}
+
+func validateHTMLNodes(nodes []*html.Node, docTitle string) error {
+	var walk func(*html.Node) error
+	walk = func(n *html.Node) error {
+		if n.Type == html.ElementNode {
+			tag := strings.ToLower(n.Data)
+			if unsupportedRenderTags[tag] {
+				return fmt.Errorf("document %q contains unsupported <%s> content that cannot be rendered into the PDF", docTitle, tag)
+			}
+			if tag == "script" || tag == "style" {
+				return nil
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			if err := walk(c); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, n := range nodes {
+		if err := walk(n); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func parseHTMLFragment(raw string) ([]*html.Node, error) {
+	root := &html.Node{Type: html.ElementNode, DataAtom: atom.Div, Data: "div"}
+	return html.ParseFragment(strings.NewReader(raw), root)
+}
+
+func isHeaderFooterBreakTag(tag string) bool {
+	switch tag {
+	case "p", "div", "section", "article", "header", "footer", "main",
+		"h1", "h2", "h3", "h4", "h5", "h6", "li", "tr", "br", "hr":
+		return true
+	}
+	return false
+}
+
+// extractHeaderFooterLines splits block elements (h1..h6, p, div, br, etc.)
+// into distinct non-empty trimmed lines so adjacent blocks never run together.
+func resolveTokensInString(s string, knownFields map[string]bool, fieldValues map[string]string) string {
+	if len(knownFields) == 0 {
+		return s
+	}
+	return placeholderRe.ReplaceAllStringFunc(s, func(match string) string {
+		sub := placeholderRe.FindStringSubmatch(match)
+		fid := ""
+		if len(sub) > 1 && sub[1] != "" {
+			fid = sub[1]
+		} else if len(sub) > 2 && sub[2] != "" {
+			fid = sub[2]
+		}
+		if knownFields[fid] {
+			return strings.TrimSpace(fieldValues[fid])
+		}
+		return match
+	})
+}
+
+func extractHeaderFooterLines(raw string, knownFields map[string]bool, fieldValues map[string]string) ([]string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	nodes, err := parseHTMLFragment(raw)
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	var cur strings.Builder
+	flush := func() {
+		s := strings.Join(strings.Fields(cur.String()), " ")
+		if s != "" {
+			lines = append(lines, s)
+		}
+		cur.Reset()
+	}
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.TextNode {
+			cur.WriteString(resolveTokensInString(n.Data, knownFields, fieldValues))
+			return
+		}
+		if n.Type == html.ElementNode {
+			tag := strings.ToLower(n.Data)
+			if tag == "script" || tag == "style" {
+				return
+			}
+			if tag == "br" || tag == "hr" {
+				flush()
+				return
+			}
+			for _, a := range n.Attr {
+				k := strings.ToLower(a.Key)
+				if k == "data-field" || k == "data-field-id" {
+					fid := strings.TrimSpace(a.Val)
+					if knownFields[fid] {
+						cur.WriteString(strings.TrimSpace(fieldValues[fid]))
+						return
+					}
+				}
+			}
+			brk := isHeaderFooterBreakTag(tag)
+			if brk {
+				flush()
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
+			if brk {
+				flush()
+			}
+		}
+	}
+	for _, n := range nodes {
+		walk(n)
+	}
+	flush()
+	return lines, nil
+}
+
+func nodeAlignment(n *html.Node, inherited string) string {
+	al := inherited
+	if n != nil && n.Type == html.ElementNode {
+		for _, a := range n.Attr {
+			k := strings.ToLower(strings.TrimSpace(a.Key))
+			if k == "align" {
+				if v := normalizeSafeAlign(a.Val); v != "" {
+					al = v
+				}
+			} else if k == "style" {
+				if v := extractSafeTextAlign(a.Val); v != "" {
+					al = v
+				}
+			}
+		}
+	}
+	return al
+}
+
+func (r *htmlRenderer) renderBody(raw string) error {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	nodes, err := parseHTMLFragment(raw)
+	if err != nil {
+		return fmt.Errorf("failed to parse HTML for %q: %w", r.docTitle, err)
+	}
+	if err := validateHTMLNodes(nodes, r.docTitle); err != nil {
+		return err
+	}
+	base := textStyle{size: 10.5, r: 31, g: 42, b: 58}
+	return r.renderBlockList(nodes, base, 0, r.leftMargin, r.contentWidth, "")
+}
+
+func isBlockTag(tag string) bool {
+	switch tag {
+	case "p", "div", "section", "article", "header", "footer", "main",
+		"h1", "h2", "h3", "h4", "h5", "h6",
+		"ul", "ol", "li", "blockquote", "pre", "hr", "table":
+		return true
+	}
+	return false
+}
+
+func (r *htmlRenderer) renderBlockList(nodes []*html.Node, base textStyle, listDepth int, x, width float64, align string) error {
+	var inlineBuf []*html.Node
+	flushInline := func() error {
+		if len(inlineBuf) == 0 {
+			return nil
+		}
+		err := r.renderInlineParagraph(inlineBuf, base, x, width, true, align)
+		inlineBuf = nil
+		return err
+	}
+
+	for _, n := range nodes {
+		if n.Type == html.ElementNode && isBlockTag(strings.ToLower(n.Data)) {
+			if err := flushInline(); err != nil {
+				return err
+			}
+			if err := r.renderBlockElement(n, base, listDepth, x, width, align); err != nil {
+				return err
+			}
+		} else {
+			inlineBuf = append(inlineBuf, n)
+		}
+	}
+	return flushInline()
+}
+
+func (r *htmlRenderer) renderBlockElement(n *html.Node, base textStyle, listDepth int, x, width float64, inheritedAlign string) error {
+	align := nodeAlignment(n, inheritedAlign)
+	tag := strings.ToLower(n.Data)
+	switch tag {
+	case "script", "style":
+		return nil
+	case "h1", "h2", "h3", "h4", "h5", "h6":
+		size := map[string]float64{"h1": 16, "h2": 13.5, "h3": 12, "h4": 11, "h5": 10.5, "h6": 10}[tag]
+		hStyle := textStyle{bold: true, size: size, r: 17, g: 32, b: 52}
+		r.ensureSpace(14)
+		r.doc.Ln(2.5)
+		items := r.collectItems(n, hStyle, false)
+		r.renderInlineItems(items, x, width, size*0.46, 2.0, align)
+		return nil
+	case "p":
+		items := r.collectItems(n, base, false)
+		if len(items) > 0 {
+			r.renderInlineItems(items, x, width, 5.2, 2.6, align)
+		}
+		return nil
+	case "div", "section", "article", "header", "footer", "main":
+		var children []*html.Node
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			children = append(children, c)
+		}
+		return r.renderBlockList(children, base, listDepth, x, width, align)
+	case "blockquote":
+		r.doc.Ln(1.5)
+		startY := r.doc.GetY()
+		startPage := r.doc.PageNo()
+		qStyle := base
+		qStyle.italic = true
+		qStyle.r, qStyle.g, qStyle.b = 71, 85, 105
+		var children []*html.Node
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			children = append(children, c)
+		}
+		if err := r.renderBlockList(children, qStyle, listDepth, x+5, width-5, align); err != nil {
+			return err
+		}
+		endY := r.doc.GetY()
+		if r.doc.PageNo() == startPage && endY > startY {
+			r.doc.SetDrawColor(1, 125, 71)
+			r.doc.SetLineWidth(0.8)
+			r.doc.Line(x+1.5, startY, x+1.5, endY-1.5)
+			r.doc.SetLineWidth(0.2)
+		}
+		r.doc.Ln(1.5)
+		return nil
+	case "pre":
+		preStyle := textStyle{mono: true, size: 9, r: 31, g: 42, b: 58}
+		runs := r.itemsToPlainRuns(r.collectItems(n, preStyle, true))
+		r.drawWrappedRuns(runs, x+2, width-4, 4.6)
+		r.doc.Ln(2.5)
+		return nil
+	case "hr":
+		r.ensureSpace(6)
+		r.doc.Ln(2)
+		y := r.doc.GetY()
+		r.doc.SetDrawColor(203, 213, 225)
+		r.doc.SetLineWidth(0.3)
+		r.doc.Line(x, y, x+width, y)
+		r.doc.Ln(3.5)
+		return nil
+	case "ul", "ol":
+		return r.renderList(n, tag == "ol", base, listDepth, x, width)
+	case "table":
+		return r.renderTable(n, base, x, width)
+	default:
+		items := r.collectItems(n, base, false)
+		if len(items) > 0 {
+			r.renderInlineItems(items, x, width, 5.2, 2.2, align)
+		}
+		return nil
+	}
+}
+
+func (r *htmlRenderer) renderInlineParagraph(nodes []*html.Node, base textStyle, x, width float64, preservePlainNewlines bool, align string) error {
+	allText := true
+	var rawText strings.Builder
+	for _, n := range nodes {
+		if n.Type == html.TextNode {
+			rawText.WriteString(n.Data)
+		} else {
+			allText = false
+			break
+		}
+	}
+	if allText && preservePlainNewlines {
+		txt := strings.ReplaceAll(rawText.String(), "\r\n", "\n")
+		if strings.TrimSpace(txt) == "" {
+			return nil
+		}
+		paragraphs := strings.Split(txt, "\n\n")
+		for _, p := range paragraphs {
+			p = strings.TrimSpace(p)
+			if p == "" {
+				continue
+			}
+			lines := strings.Split(p, "\n")
+			var items []inlineItem
+			for i, ln := range lines {
+				if i > 0 {
+					items = append(items, inlineItem{run: textRun{text: "\n", style: base}})
+				}
+				items = append(items, r.expandPlaceholdersToItems(ln, base)...)
+			}
+			r.renderInlineItems(items, x, width, 5.2, 2.6, align)
+		}
+		return nil
+	}
+
+	var items []inlineItem
+	for _, n := range nodes {
+		items = append(items, r.collectNodeItems(n, base, false)...)
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	r.renderInlineItems(items, x, width, 5.2, 2.4, align)
+	return nil
+}
+
+// renderInlineItems renders a sequence of text runs and field tokens:
+//   - Mark fields (signature/initials) are drawn inline as mark boxes at that exact spot.
+//   - Adjacent non-mark field tokens (with no prose between them, or in a token-only block)
+//     are printed one per line as "Label: value" so values never run together.
+//   - Single non-mark field tokens inside a normal prose sentence stay inline with no label.
+func (r *htmlRenderer) renderInlineItems(items []inlineItem, x, width, lineH, trailingLn float64, align string) {
+	// Determine whether each non-mark field token is "adjacent/standalone" vs "in-sentence".
+	// Build a list of meaningful (non-whitespace) item indices.
+	type sigIdx struct {
+		idx     int
+		isField bool
+	}
+	var meaningful []sigIdx
+	hasProse := false
+	for i, it := range items {
+		if it.fieldID != "" {
+			meaningful = append(meaningful, sigIdx{idx: i, isField: true})
+		} else if strings.TrimSpace(it.run.text) != "" {
+			meaningful = append(meaningful, sigIdx{idx: i, isField: false})
+			hasProse = true
+		}
+	}
+	if len(meaningful) == 0 {
+		return
+	}
+
+	standaloneField := map[int]bool{}
+	for mi, entry := range meaningful {
+		if !entry.isField {
+			continue
+		}
+		prevIsField := mi > 0 && meaningful[mi-1].isField
+		nextIsField := mi+1 < len(meaningful) && meaningful[mi+1].isField
+		if !hasProse || prevIsField || nextIsField {
+			standaloneField[entry.idx] = true
+		}
+	}
+
+	var proseBuf []textRun
+	drewAnything := false
+	flushProse := func(addSpacing bool) {
+		runs := trimRuns(proseBuf)
+		proseBuf = nil
+		if len(runs) == 0 {
+			return
+		}
+		r.drawWrappedRunsAligned(runs, x, width, lineH, align)
+		if addSpacing {
+			r.doc.Ln(trailingLn)
+		}
+		drewAnything = true
+	}
+
+	for i, it := range items {
+		if it.fieldID == "" {
+			proseBuf = append(proseBuf, it.run)
+			continue
+		}
+		f, known := r.fieldsByID[it.fieldID]
+		if !known {
+			proseBuf = append(proseBuf, it.run)
+			continue
+		}
+		r.renderedInline[f.ID] = true
+
+		if f.Type == store.FieldSignature || f.Type == store.FieldInitials {
+			flushProse(true)
+			if r.drawInlineMark != nil {
+				r.drawInlineMark(f.ID)
+			}
+			drewAnything = true
+			continue
+		}
+
+		val := strings.TrimSpace(r.fieldValues[f.ID])
+		lbl := r.fieldLabels[f.ID]
+		if standaloneField[i] {
+			flushProse(true)
+			lblStyle := textStyle{bold: true, size: it.run.style.size, r: 17, g: 32, b: 52}
+			valStyle := textStyle{size: it.run.style.size, r: 31, g: 42, b: 58}
+			if val == "" {
+				val = "____________________"
+				valStyle.r, valStyle.g, valStyle.b = 100, 116, 139
+			}
+			lineRuns := []textRun{
+				{text: lbl + ": ", style: lblStyle},
+				{text: val, style: valStyle},
+			}
+			r.drawWrappedRuns(lineRuns, x, width, lineH)
+			r.doc.Ln(1.2)
+			drewAnything = true
+		} else {
+			// Inside a normal prose sentence: inline with no label.
+			displayVal := val
+			if displayVal == "" {
+				if lbl != "" {
+					displayVal = "[" + lbl + "]"
+				} else {
+					displayVal = "____________________"
+				}
+			}
+			fs := it.run.style
+			fs.bold = true
+			fs.r, fs.g, fs.b = 17, 32, 52
+			proseBuf = append(proseBuf, textRun{text: displayVal, style: fs})
+		}
+	}
+
+	flushProse(true)
+	if !drewAnything && trailingLn > 0 {
+		r.doc.Ln(trailingLn)
+	}
+}
+
+func (r *htmlRenderer) itemsToPlainRuns(items []inlineItem) []textRun {
+	var out []textRun
+	for _, it := range items {
+		if it.fieldID == "" {
+			out = append(out, it.run)
+			continue
+		}
+		f, known := r.fieldsByID[it.fieldID]
+		if !known {
+			out = append(out, it.run)
+			continue
+		}
+		r.renderedInline[f.ID] = true
+		val := strings.TrimSpace(r.fieldValues[f.ID])
+		if val == "" {
+			lbl := r.fieldLabels[f.ID]
+			if lbl != "" {
+				val = "[" + lbl + "]"
+			} else {
+				val = "____________________"
+			}
+		}
+		fs := it.run.style
+		fs.bold = true
+		fs.r, fs.g, fs.b = 17, 32, 52
+		out = append(out, textRun{text: val, style: fs})
+	}
+	return out
+}
+
+func (r *htmlRenderer) renderList(n *html.Node, ordered bool, base textStyle, depth int, x, width float64) error {
+	idx := 0
+	indent := 6.0
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode || strings.ToLower(c.Data) != "li" {
+			continue
+		}
+		idx++
+		marker := "\u2022"
+		if ordered {
+			marker = fmt.Sprintf("%d.", idx)
+		}
+		r.ensureSpace(6)
+		startY := r.doc.GetY()
+		r.applyStyle(base)
+		r.doc.SetXY(x, startY)
+		r.doc.CellFormat(indent-1, 5.2, marker, "", 0, "R", false, 0, "")
+		r.doc.SetXY(x+indent, startY)
+
+		var inlineBuf []*html.Node
+		flush := func() {
+			if len(inlineBuf) == 0 {
+				return
+			}
+			var items []inlineItem
+			for _, cn := range inlineBuf {
+				items = append(items, r.collectNodeItems(cn, base, false)...)
+			}
+			if len(items) > 0 {
+				r.renderInlineItems(items, x+indent, width-indent, 5.2, 1.4, "")
+			}
+			inlineBuf = nil
+		}
+		for lc := c.FirstChild; lc != nil; lc = lc.NextSibling {
+			if lc.Type == html.ElementNode && isBlockTag(strings.ToLower(lc.Data)) {
+				flush()
+				if err := r.renderBlockElement(lc, base, depth+1, x+indent, width-indent, ""); err != nil {
+					return err
+				}
+			} else {
+				inlineBuf = append(inlineBuf, lc)
+			}
+		}
+		flush()
+	}
+	if depth == 0 {
+		r.doc.Ln(1.6)
+	}
+	return nil
+}
+
+type tableCell struct {
+	runs         []textRun
+	markFieldIDs []string
+	align        string
+	isHead       bool
+	colspan      int
+}
+
+type tableRow struct {
+	cells  []tableCell
+	isHead bool
+}
+
+func (r *htmlRenderer) renderTable(n *html.Node, base textStyle, x, width float64) error {
+	var headRows []tableRow
+	var bodyRows []tableRow
+
+	var collectRows func(*html.Node, bool)
+	collectRows = func(cur *html.Node, inHead bool) {
+		for c := cur.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type != html.ElementNode {
+				continue
+			}
+			tag := strings.ToLower(c.Data)
+			switch tag {
+			case "thead":
+				collectRows(c, true)
+			case "tbody", "tfoot":
+				collectRows(c, false)
+			case "tr":
+				row := tableRow{isHead: inHead}
+				allTh := true
+				for cell := c.FirstChild; cell != nil; cell = cell.NextSibling {
+					if cell.Type != html.ElementNode {
+						continue
+					}
+					ctag := strings.ToLower(cell.Data)
+					if ctag != "th" && ctag != "td" {
+						continue
+					}
+					isTh := ctag == "th"
+					if !isTh {
+						allTh = false
+					}
+					colspan := 1
+					for _, a := range cell.Attr {
+						if strings.ToLower(a.Key) == "colspan" {
+							if v, err := strconv.Atoi(strings.TrimSpace(a.Val)); err == nil && v >= 1 && v <= 20 {
+								colspan = v
+							}
+						}
+					}
+					cStyle := base
+					cStyle.size = 9.2
+					if isTh || inHead {
+						cStyle.bold = true
+						cStyle.r, cStyle.g, cStyle.b = 17, 32, 52
+					}
+					cellItems := r.collectItems(cell, cStyle, false)
+					var cellRuns []textRun
+					var cellMarks []string
+					for _, it := range cellItems {
+						if it.fieldID != "" {
+							if f, ok := r.fieldsByID[it.fieldID]; ok && (f.Type == store.FieldSignature || f.Type == store.FieldInitials) {
+								r.renderedInline[f.ID] = true
+								cellMarks = append(cellMarks, f.ID)
+								continue
+							}
+						}
+						cellRuns = append(cellRuns, r.itemsToPlainRuns([]inlineItem{it})...)
+					}
+					row.cells = append(row.cells, tableCell{
+						runs:         trimRuns(cellRuns),
+						markFieldIDs: cellMarks,
+						align:        nodeAlignment(cell, ""),
+						isHead:       isTh || inHead,
+						colspan:      colspan,
+					})
+				}
+				if len(row.cells) > 0 {
+					if inHead || (len(headRows) == 0 && len(bodyRows) == 0 && allTh) {
+						row.isHead = true
+						headRows = append(headRows, row)
+					} else {
+						bodyRows = append(bodyRows, row)
+					}
+				}
+			}
+		}
+	}
+	collectRows(n, false)
+
+	allRows := append(append([]tableRow{}, headRows...), bodyRows...)
+	if len(allRows) == 0 {
+		return nil
+	}
+
+	numCols := 0
+	for _, row := range allRows {
+		cols := 0
+		for _, cell := range row.cells {
+			cols += cell.colspan
+		}
+		if cols > numCols {
+			numCols = cols
+		}
+	}
+	if numCols == 0 {
+		return nil
+	}
+
+	weights := make([]float64, numCols)
+	for i := range weights {
+		weights[i] = 10
+	}
+	for _, row := range allRows {
+		colIdx := 0
+		for _, cell := range row.cells {
+			if cell.colspan == 1 && colIdx < numCols {
+				textLen := 0
+				for _, run := range cell.runs {
+					textLen += len([]rune(run.text))
+				}
+				w := float64(textLen)
+				if w > 60 {
+					w = 60
+				}
+				if w > weights[colIdx] {
+					weights[colIdx] = w
+				}
+			}
+			colIdx += cell.colspan
+		}
+	}
+	totalW := 0.0
+	for _, w := range weights {
+		totalW += w
+	}
+	colWidths := make([]float64, numCols)
+	minColW := width / float64(numCols) * 0.45
+	if minColW < 16 {
+		minColW = 16
+	}
+	if minColW*float64(numCols) > width {
+		minColW = width / float64(numCols)
+	}
+	sumW := 0.0
+	for i, w := range weights {
+		cw := width * (w / totalW)
+		if cw < minColW {
+			cw = minColW
+		}
+		colWidths[i] = cw
+		sumW += cw
+	}
+	scale := width / sumW
+	for i := range colWidths {
+		colWidths[i] *= scale
+	}
+
+	const cellPadX = 2.2
+	const cellPadY = 1.8
+	const lineH = 4.6
+
+	markHeightFor := func(fid string) float64 {
+		if f, ok := r.fieldsByID[fid]; ok && f.Type == store.FieldInitials {
+			return 15.0
+		}
+		return 20.0
+	}
+
+	measureRow := func(row tableRow) ([][][]textRun, float64) {
+		wrapped := make([][][]textRun, len(row.cells))
+		maxH := lineH + 2*cellPadY
+		colIdx := 0
+		for i, cell := range row.cells {
+			cw := 0.0
+			for k := 0; k < cell.colspan && colIdx+k < numCols; k++ {
+				cw += colWidths[colIdx+k]
+			}
+			colIdx += cell.colspan
+			innerW := cw - 2*cellPadX
+			if innerW < 6 {
+				innerW = 6
+			}
+			lines := r.wrapRuns(cell.runs, innerW)
+			if len(lines) == 0 && len(cell.markFieldIDs) == 0 {
+				lines = [][]textRun{{}}
+			}
+			wrapped[i] = lines
+			cellH := float64(len(lines))*lineH + 2*cellPadY
+			for _, fid := range cell.markFieldIDs {
+				cellH += markHeightFor(fid) + 1.5
+			}
+			if cellH > maxH {
+				maxH = cellH
+			}
+		}
+		return wrapped, maxH
+	}
+
+	drawRow := func(row tableRow, wrapped [][][]textRun, rowH float64) {
+		startY := r.doc.GetY()
+		curX := x
+		colIdx := 0
+		for i, cell := range row.cells {
+			cw := 0.0
+			for k := 0; k < cell.colspan && colIdx+k < numCols; k++ {
+				cw += colWidths[colIdx+k]
+			}
+			colIdx += cell.colspan
+
+			r.doc.SetDrawColor(203, 213, 225)
+			r.doc.SetLineWidth(0.2)
+			if cell.isHead || row.isHead {
+				r.doc.SetFillColor(241, 245, 249)
+				r.doc.Rect(curX, startY, cw, rowH, "DF")
+			} else {
+				r.doc.Rect(curX, startY, cw, rowH, "D")
+			}
+			cy := startY + cellPadY
+			innerW := cw - 2*cellPadX
+			for _, ln := range wrapped[i] {
+				r.drawLineRunsAligned(ln, curX+cellPadX, cy, innerW, lineH, cell.align)
+				cy += lineH
+			}
+			if r.drawCellMark != nil {
+				for _, fid := range cell.markFieldIDs {
+					mh := markHeightFor(fid)
+					r.drawCellMark(fid, curX+cellPadX, cy, innerW, mh)
+					cy += mh + 1.5
+				}
+			}
+			curX += cw
+		}
+		r.doc.SetXY(x, startY+rowH)
+	}
+
+	drawHeader := func() {
+		for _, hr := range headRows {
+			wrapped, rowH := measureRow(hr)
+			if r.doc.GetY()+rowH > r.breakTrigger {
+				r.doc.AddPage()
+			}
+			drawRow(hr, wrapped, rowH)
+		}
+	}
+
+	r.doc.Ln(1.5)
+	drawHeader()
+	for _, br := range bodyRows {
+		wrapped, rowH := measureRow(br)
+		if r.doc.GetY()+rowH > r.breakTrigger {
+			if rowH <= (r.breakTrigger - 30) {
+				r.doc.AddPage()
+				drawHeader()
+				drawRow(br, wrapped, rowH)
+			} else {
+				maxLines := 0
+				for _, cellLines := range wrapped {
+					if len(cellLines) > maxLines {
+						maxLines = len(cellLines)
+					}
+				}
+				offset := 0
+				for offset < maxLines {
+					availH := r.breakTrigger - r.doc.GetY()
+					linesPerSlice := int((availH - 2*cellPadY) / lineH)
+					if linesPerSlice < 1 {
+						r.doc.AddPage()
+						drawHeader()
+						availH = r.breakTrigger - r.doc.GetY()
+						linesPerSlice = int((availH - 2*cellPadY) / lineH)
+						if linesPerSlice < 1 {
+							linesPerSlice = 1
+						}
+					}
+					end := offset + linesPerSlice
+					if end > maxLines {
+						end = maxLines
+					}
+					sliceWrapped := make([][][]textRun, len(wrapped))
+					for i, cellLines := range wrapped {
+						if offset < len(cellLines) {
+							ce := end
+							if ce > len(cellLines) {
+								ce = len(cellLines)
+							}
+							sliceWrapped[i] = cellLines[offset:ce]
+						} else {
+							sliceWrapped[i] = [][]textRun{{}}
+						}
+					}
+					sliceH := float64(end-offset)*lineH + 2*cellPadY
+					drawRow(br, sliceWrapped, sliceH)
+					offset = end
+				}
+			}
+		} else {
+			drawRow(br, wrapped, rowH)
+		}
+	}
+	r.doc.Ln(2.5)
+	return nil
+}
+
+func (r *htmlRenderer) collectItems(n *html.Node, style textStyle, preserveWS bool) []inlineItem {
+	var out []inlineItem
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		out = append(out, r.collectNodeItems(c, style, preserveWS)...)
+	}
+	return out
+}
+
+func (r *htmlRenderer) collectNodeItems(n *html.Node, style textStyle, preserveWS bool) []inlineItem {
+	switch n.Type {
+	case html.TextNode:
+		t := n.Data
+		if !preserveWS {
+			t = collapseSpaces(t)
+		}
+		if t == "" {
+			return nil
+		}
+		return r.expandPlaceholdersToItems(t, style)
+	case html.ElementNode:
+		tag := strings.ToLower(n.Data)
+		if tag == "script" || tag == "style" {
+			return nil
+		}
+		if tag == "br" {
+			return []inlineItem{{run: textRun{text: "\n", style: style}}}
+		}
+		for _, a := range n.Attr {
+			k := strings.ToLower(a.Key)
+			if k == "data-field" || k == "data-field-id" {
+				fid := strings.TrimSpace(a.Val)
+				if _, ok := r.fieldsByID[fid]; ok {
+					return []inlineItem{{fieldID: fid, run: textRun{style: style}}}
+				}
+			}
+		}
+		childStyle := style
+		switch tag {
+		case "b", "strong":
+			childStyle.bold = true
+		case "i", "em":
+			childStyle.italic = true
+		case "u":
+			childStyle.underline = true
+		case "code":
+			childStyle.mono = true
+			childStyle.size = style.size * 0.92
+		case "small":
+			childStyle.size = style.size * 0.85
+		case "a":
+			childStyle.underline = true
+			childStyle.r, childStyle.g, childStyle.b = 1, 125, 71
+		}
+		return r.collectItems(n, childStyle, preserveWS)
+	}
+	return nil
+}
+
+func (r *htmlRenderer) expandPlaceholdersToItems(s string, style textStyle) []inlineItem {
+	matches := placeholderRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return []inlineItem{{run: textRun{text: s, style: style}}}
+	}
+	var out []inlineItem
+	last := 0
+	for _, m := range matches {
+		if m[0] > last {
+			out = append(out, inlineItem{run: textRun{text: s[last:m[0]], style: style}})
+		}
+		fid := ""
+		if m[2] >= 0 && m[3] >= 0 {
+			fid = s[m[2]:m[3]]
+		} else if m[4] >= 0 && m[5] >= 0 {
+			fid = s[m[4]:m[5]]
+		}
+		if _, known := r.fieldsByID[fid]; known {
+			out = append(out, inlineItem{fieldID: fid, run: textRun{style: style}})
+		} else {
+			out = append(out, inlineItem{run: textRun{text: s[m[0]:m[1]], style: style}})
+		}
+		last = m[1]
+	}
+	if last < len(s) {
+		out = append(out, inlineItem{run: textRun{text: s[last:], style: style}})
+	}
+	return out
+}
+
+func collapseSpaces(s string) string {
+	var b strings.Builder
+	prevSpace := false
+	for _, ch := range s {
+		if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f' {
+			if !prevSpace {
+				b.WriteByte(' ')
+				prevSpace = true
+			}
+		} else {
+			b.WriteRune(ch)
+			prevSpace = false
+		}
+	}
+	return b.String()
+}
+
+func trimRuns(runs []textRun) []textRun {
+	for len(runs) > 0 {
+		runs[0].text = strings.TrimLeft(runs[0].text, " \t")
+		if runs[0].text == "" {
+			runs = runs[1:]
+		} else {
+			break
+		}
+	}
+	for len(runs) > 0 {
+		last := len(runs) - 1
+		runs[last].text = strings.TrimRight(runs[last].text, " \t")
+		if runs[last].text == "" {
+			runs = runs[:last]
+		} else {
+			break
+		}
+	}
+	return runs
+}
+
+func (r *htmlRenderer) applyStyle(s textStyle) {
+	fam := fontFamilySans
+	st := ""
+	if s.mono {
+		fam = fontFamilyMono
+	} else {
+		if s.bold {
+			st += "B"
+		}
+		if s.italic {
+			st += "I"
+		}
+	}
+	if s.underline {
+		st += "U"
+	}
+	size := s.size
+	if size <= 0 {
+		size = 10.5
+	}
+	r.doc.SetFont(fam, st, size)
+	r.doc.SetTextColor(s.r, s.g, s.b)
+}
+
+func (r *htmlRenderer) runWidth(text string, s textStyle) float64 {
+	r.applyStyle(s)
+	return r.doc.GetStringWidth(text)
+}
+
+func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
+	if maxWidth < 5 {
+		maxWidth = 5
+	}
+	type token struct {
+		text    string
+		style   textStyle
+		newline bool
+		space   bool
+	}
+	var tokens []token
+	for _, run := range runs {
+		parts := strings.Split(run.text, "\n")
+		for pi, part := range parts {
+			if pi > 0 {
+				tokens = append(tokens, token{newline: true, style: run.style})
+			}
+			if part == "" {
+				continue
+			}
+			i := 0
+			rs := []rune(part)
+			for i < len(rs) {
+				isSp := rs[i] == ' ' || rs[i] == '\t'
+				j := i + 1
+				for j < len(rs) && (rs[j] == ' ' || rs[j] == '\t') == isSp {
+					j++
+				}
+				tok := string(rs[i:j])
+				if isSp {
+					tokens = append(tokens, token{text: " ", style: run.style, space: true})
+				} else {
+					tokens = append(tokens, token{text: tok, style: run.style})
+				}
+				i = j
+			}
+		}
+	}
+
+	var lines [][]textRun
+	var curLine []textRun
+	curW := 0.0
+
+	flushLine := func() {
+		for len(curLine) > 0 && strings.TrimSpace(curLine[len(curLine)-1].text) == "" {
+			curLine = curLine[:len(curLine)-1]
+		}
+		lines = append(lines, curLine)
+		curLine = nil
+		curW = 0
+	}
+
+	appendToLine := func(txt string, st textStyle, w float64) {
+		if len(curLine) > 0 && curLine[len(curLine)-1].style == st {
+			curLine[len(curLine)-1].text += txt
+		} else {
+			curLine = append(curLine, textRun{text: txt, style: st})
+		}
+		curW += w
+	}
+
+	for _, tok := range tokens {
+		if tok.newline {
+			flushLine()
+			continue
+		}
+		if tok.space && len(curLine) == 0 {
+			continue
+		}
+		w := r.runWidth(tok.text, tok.style)
+		if curW+w <= maxWidth {
+			appendToLine(tok.text, tok.style, w)
+			continue
+		}
+		if tok.space {
+			flushLine()
+			continue
+		}
+		if len(curLine) > 0 {
+			flushLine()
+		}
+		if w <= maxWidth {
+			appendToLine(tok.text, tok.style, w)
+			continue
+		}
+		rs := []rune(tok.text)
+		start := 0
+		for start < len(rs) {
+			end := start + 1
+			for end < len(rs) && r.runWidth(string(rs[start:end+1]), tok.style) <= maxWidth {
+				end++
+			}
+			chunk := string(rs[start:end])
+			cw := r.runWidth(chunk, tok.style)
+			appendToLine(chunk, tok.style, cw)
+			start = end
+			if start < len(rs) {
+				flushLine()
+			}
+		}
+	}
+	if len(curLine) > 0 {
+		flushLine()
+	}
+	return lines
+}
+
+func (r *htmlRenderer) drawWrappedRuns(runs []textRun, x, width, lineH float64) {
+	r.drawWrappedRunsAligned(runs, x, width, lineH, "")
+}
+
+func (r *htmlRenderer) drawWrappedRunsAligned(runs []textRun, x, width, lineH float64, align string) {
+	lines := r.wrapRuns(runs, width)
+	for _, ln := range lines {
+		r.ensureSpace(lineH)
+		y := r.doc.GetY()
+		r.drawLineRunsAligned(ln, x, y, width, lineH, align)
+		r.doc.SetXY(x, y+lineH)
+	}
+}
+
+func (r *htmlRenderer) drawLineRuns(line []textRun, x, y, lineH float64) {
+	r.drawLineRunsAligned(line, x, y, 0, lineH, "")
+}
+
+func (r *htmlRenderer) drawLineRunsAligned(line []textRun, x, y, width, lineH float64, align string) {
+	curX := x
+	if (align == "center" || align == "right") && width > 0 {
+		totalW := 0.0
+		for _, run := range line {
+			if run.text == "" {
+				continue
+			}
+			totalW += r.runWidth(run.text, run.style)
+		}
+		if totalW < width {
+			if align == "center" {
+				curX = x + (width-totalW)/2
+			} else if align == "right" {
+				curX = x + (width - totalW)
+			}
+		}
+	}
+	for _, run := range line {
+		if run.text == "" {
+			continue
+		}
+		r.applyStyle(run.style)
+		w := r.doc.GetStringWidth(run.text)
+		r.doc.SetXY(curX, y)
+		r.doc.CellFormat(w, lineH, run.text, "", 0, "L", false, 0, "")
+		curX += w
+	}
+}
+
+func (r *htmlRenderer) ensureSpace(needed float64) {
+	if r.doc.GetY()+needed > r.breakTrigger {
+		r.doc.AddPage()
+	}
+}

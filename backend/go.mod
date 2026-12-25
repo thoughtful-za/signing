@@ -14,7 +14,8 @@ require (
 	github.com/awslabs/aws-lambda-go-api-proxy v0.16.2
 	github.com/go-pdf/fpdf v0.9.0
 	github.com/pquerna/otp v1.5.0
-	golang.org/x/crypto v0.40.0
+	golang.org/x/crypto v0.61.0
+	golang.org/x/net v0.65.0
 )
 
 require (
