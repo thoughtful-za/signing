@@ -17,6 +17,7 @@ import { TemplatePreviewPage } from "./pages/TemplatePreviewPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 import { PackageDetailPage } from "./pages/PackageDetailPage";
+import { DuplicatePage } from "./pages/DuplicatePage";
 import { Business, User } from "./types";
 
 function MagicConsume({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
@@ -274,6 +275,10 @@ export default function App() {
         <Route
           path="/app/b/:id/packages/:pid"
           element={user ? <PackageDetailPage /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/app/b/:id/packages/:pid/duplicate"
+          element={user ? <DuplicatePage /> : <Navigate to="/login" />}
         />
         <Route
           path="/app/sessions"
