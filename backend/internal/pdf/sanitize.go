@@ -1,0 +1,202 @@
+package pdf
+
+import (
+	"bytes"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
+)
+
+var allowedSanitizeTags = map[string]bool{
+	"p": true, "div": true, "span": true, "br": true, "hr": true,
+	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
+	"strong": true, "b": true, "em": true, "i": true, "u": true, "s": true,
+	"small": true, "sub": true, "sup": true, "mark": true,
+	"code": true, "pre": true, "blockquote": true,
+	"ul": true, "ol": true, "li": true,
+	"table": true, "thead": true, "tbody": true, "tfoot": true,
+	"tr": true, "th": true, "td": true, "caption": true,
+	"section": true, "article": true, "header": true, "footer": true, "main": true,
+	"a": true,
+}
+
+var dropSubtreeTags = map[string]bool{
+	"script": true, "style": true, "iframe": true, "object": true, "embed": true,
+	"applet": true, "noscript": true, "svg": true, "math": true, "form": true,
+	"input": true, "button": true, "textarea": true, "select": true, "option": true,
+	"link": true, "meta": true, "base": true, "img": true, "picture": true,
+	"video": true, "audio": true, "source": true, "track": true, "canvas": true,
+	"template": true, "head": true, "title": true,
+}
+
+var safeFieldIDRe = regexp.MustCompile("^[A-Za-z0-9_.-]{1,64}$")
+
+// SanitizeHTML cleans template HTML with a strict allowlist so the browser
+// signing view cannot execute scripts, fire event handlers, navigate to
+// javascript: URLs, or trigger external resource loads.
+func SanitizeHTML(raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	root := &html.Node{Type: html.ElementNode, DataAtom: atom.Div, Data: "div"}
+	nodes, err := html.ParseFragment(strings.NewReader(raw), root)
+	if err != nil {
+		return html.EscapeString(raw)
+	}
+	var out bytes.Buffer
+	for _, n := range nodes {
+		writeSanitizedNode(&out, n)
+	}
+	return out.String()
+}
+
+func writeSanitizedNode(out *bytes.Buffer, n *html.Node) {
+	switch n.Type {
+	case html.TextNode:
+		out.WriteString(html.EscapeString(n.Data))
+	case html.ElementNode:
+		tag := strings.ToLower(n.Data)
+		if dropSubtreeTags[tag] {
+			return
+		}
+		if !allowedSanitizeTags[tag] {
+			// Unwrap unknown elements but preserve their safe child content.
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				writeSanitizedNode(out, c)
+			}
+			return
+		}
+		attrs := filterSanitizedAttrs(tag, n.Attr)
+		out.WriteByte('<')
+		out.WriteString(tag)
+		for _, a := range attrs {
+			out.WriteByte(' ')
+			out.WriteString(a.Key)
+			out.WriteString(`="`)
+			out.WriteString(html.EscapeString(a.Val))
+			out.WriteByte('"')
+		}
+		if tag == "br" || tag == "hr" {
+			out.WriteString(" />")
+			return
+		}
+		out.WriteByte('>')
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			writeSanitizedNode(out, c)
+		}
+		out.WriteString("</")
+		out.WriteString(tag)
+		out.WriteByte('>')
+	case html.DocumentNode:
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			writeSanitizedNode(out, c)
+		}
+	}
+}
+
+func isAlignableTag(tag string) bool {
+	switch tag {
+	case "h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "td", "th":
+		return true
+	}
+	return false
+}
+
+func extractSafeTextAlign(styleVal string) string {
+	for _, decl := range strings.Split(styleVal, ";") {
+		parts := strings.SplitN(decl, ":", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		prop := strings.ToLower(strings.TrimSpace(parts[0]))
+		val := strings.ToLower(strings.TrimSpace(parts[1]))
+		if prop == "text-align" {
+			switch val {
+			case "left", "center", "right", "justify":
+				return val
+			}
+		}
+	}
+	return ""
+}
+
+func normalizeSafeAlign(val string) string {
+	switch strings.ToLower(strings.TrimSpace(val)) {
+	case "left", "center", "right", "justify":
+		return strings.ToLower(strings.TrimSpace(val))
+	}
+	return ""
+}
+
+func filterSanitizedAttrs(tag string, attrs []html.Attribute) []html.Attribute {
+	var kept []html.Attribute
+	hasHref := false
+	for _, a := range attrs {
+		key := strings.ToLower(strings.TrimSpace(a.Key))
+		if strings.HasPrefix(key, "on") || key == "src" || key == "srcset" || key == "background" {
+			continue
+		}
+		if key == "style" {
+			if isAlignableTag(tag) {
+				if al := extractSafeTextAlign(a.Val); al != "" {
+					kept = append(kept, html.Attribute{Key: "style", Val: "text-align: " + al})
+				}
+			}
+			continue
+		}
+		if key == "align" {
+			if isAlignableTag(tag) {
+				if al := normalizeSafeAlign(a.Val); al != "" {
+					kept = append(kept, html.Attribute{Key: "align", Val: al})
+				}
+			}
+			continue
+		}
+		switch tag {
+		case "a":
+			if key == "href" {
+				if safeHref := sanitizeHref(a.Val); safeHref != "" {
+					kept = append(kept, html.Attribute{Key: "href", Val: safeHref})
+					hasHref = true
+				}
+			}
+		case "td", "th":
+			if key == "colspan" || key == "rowspan" {
+				if v, err := strconv.Atoi(strings.TrimSpace(a.Val)); err == nil && v >= 1 && v <= 20 {
+					kept = append(kept, html.Attribute{Key: key, Val: strconv.Itoa(v)})
+				}
+			}
+		case "span":
+			if (key == "data-field" || key == "data-field-id") && safeFieldIDRe.MatchString(strings.TrimSpace(a.Val)) {
+				kept = append(kept, html.Attribute{Key: key, Val: strings.TrimSpace(a.Val)})
+			}
+		}
+	}
+	if tag == "a" && hasHref {
+		kept = append(kept,
+			html.Attribute{Key: "rel", Val: "noopener noreferrer"},
+			html.Attribute{Key: "target", Val: "_blank"},
+		)
+	}
+	return kept
+}
+
+func sanitizeHref(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	u, err := url.Parse(s)
+	if err != nil {
+		return ""
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme == "http" || scheme == "https" || scheme == "mailto" {
+		return u.String()
+	}
+	return ""
+}

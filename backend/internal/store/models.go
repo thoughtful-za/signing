@@ -221,6 +221,29 @@ type AppliedMark struct {
 	Bulk            bool      `json:"bulk"`
 }
 
+type DocumentSnapshot struct {
+	TemplateID                string   `json:"templateId"`
+	Name                      string   `json:"name"`
+	Kind                      string   `json:"kind,omitempty"`
+	PDFKey                    string   `json:"pdfKey,omitempty"`
+	HeaderHTML                string   `json:"headerHtml"`
+	BodyHTML                  string   `json:"bodyHtml"`
+	FooterHTML                string   `json:"footerHtml"`
+	Fields                    []Field  `json:"fields"`
+	RequireInitialsEveryPage  bool     `json:"requireInitialsEveryPage"`
+	InitialsCorner            string   `json:"initialsCorner"`
+	ExcludeFinalSignaturePage bool     `json:"excludeFinalSignaturePage"`
+	SigningTitles             []string `json:"signingTitles,omitempty"`
+	CompanySignerID           string   `json:"companySignerId,omitempty"`
+	AutoSign                  bool     `json:"autoSign,omitempty"`
+}
+
+type PackageSnapshot struct {
+	Documents       []DocumentSnapshot    `json:"documents"`
+	PrefilledFields map[string]FieldValue `json:"prefilledFields,omitempty"`
+	SentAt          time.Time             `json:"sentAt"`
+}
+
 type Package struct {
 	ID                    string                `json:"id"`
 	BusinessID            string                `json:"businessId"`
@@ -245,10 +268,12 @@ type Package struct {
 	RequireWhatsApp       bool                  `json:"requireWhatsapp"`
 	RedirectURL           string                `json:"redirectUrl"`
 	Message               string                `json:"message"`
+	SnapshotKey           string                `json:"snapshotKey,omitempty"`
 	PDFKey                string                `json:"pdfKey"`
 	SignedPDFKey          string                `json:"signedPdfKey"`
 	PDFHash               string                `json:"pdfHash"`
 	Consented             bool                  `json:"consented"`
+	ClientCompletedAt     *time.Time            `json:"clientCompletedAt,omitempty"`
 	CompanySignedBy       string                `json:"companySignedBy,omitempty"`
 	CompanySpecimenVer    int                   `json:"companySpecimenVer,omitempty"`
 	DeclineReason         string                `json:"declineReason,omitempty"`

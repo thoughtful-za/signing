@@ -19,6 +19,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/crypto"
 	"github.com/thoughtful-za/signing/internal/notify"
 	"github.com/thoughtful-za/signing/internal/packages"
+	"github.com/thoughtful-za/signing/internal/pdf"
 	"github.com/thoughtful-za/signing/internal/signing"
 	"github.com/thoughtful-za/signing/internal/store"
 	"github.com/thoughtful-za/signing/internal/templates"
@@ -149,6 +150,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/businesses/{id}/trash", s.handleTrash)
 
 	m.HandleFunc("GET /v1/sign/{code}", s.handlePublicSign)
+	m.HandleFunc("GET /v1/sign/{code}/document.pdf", s.handlePublicDocumentPDF)
 	m.HandleFunc("POST /v1/sign/{code}/consent", s.handlePublicConsent)
 	m.HandleFunc("POST /v1/sign/{code}/fields", s.handlePublicField)
 	m.HandleFunc("POST /v1/sign/{code}/marks", s.handlePublicMark)
@@ -1044,11 +1046,34 @@ func (s *Server) handleCaptureSpecimen(w http.ResponseWriter, r *http.Request) {
 		SignaturePNG string `json:"signaturePng"`
 		InitialsPNG  string `json:"initialsPng"`
 	}
-	_ = readJSON(r, &in)
-	sigKey := "specimens/" + m.BusinessID + "/" + m.UserID + "/sig-" + time.Now().UTC().Format("20060102150405")
-	iniKey := "specimens/" + m.BusinessID + "/" + m.UserID + "/ini-" + time.Now().UTC().Format("20060102150405")
-	_ = s.Store.PutBlob(r.Context(), store.Blob{Key: sigKey, ContentType: "image/png", Bytes: []byte(in.SignaturePNG)})
-	_ = s.Store.PutBlob(r.Context(), store.Blob{Key: iniKey, ContentType: "image/png", Bytes: []byte(in.InitialsPNG)})
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	sigBytes, _, _, err := pdf.DecodePNGDataURL(in.SignaturePNG)
+	if err != nil {
+		writeErr(w, 400, "signaturePng: "+err.Error())
+		return
+	}
+	ts := time.Now().UTC().Format("20060102150405")
+	sigKey := "specimens/" + m.BusinessID + "/" + m.UserID + "/sig-" + ts + ".png"
+	if err := s.Store.PutBlob(r.Context(), store.Blob{Key: sigKey, ContentType: "image/png", Bytes: sigBytes}); err != nil {
+		writeErr(w, 500, "could not save specimen signature")
+		return
+	}
+	iniKey := ""
+	if strings.TrimSpace(in.InitialsPNG) != "" {
+		iniBytes, _, _, err := pdf.DecodePNGDataURL(in.InitialsPNG)
+		if err != nil {
+			writeErr(w, 400, "initialsPng: "+err.Error())
+			return
+		}
+		iniKey = "specimens/" + m.BusinessID + "/" + m.UserID + "/ini-" + ts + ".png"
+		if err := s.Store.PutBlob(r.Context(), store.Blob{Key: iniKey, ContentType: "image/png", Bytes: iniBytes}); err != nil {
+			writeErr(w, 500, "could not save specimen initials")
+			return
+		}
+	}
 	spec, err := s.Business.CaptureSpecimen(r.Context(), u, m, in.Method, sigKey, iniKey)
 	if err != nil {
 		writeBizErr(w, 400, err)
@@ -1372,28 +1397,129 @@ func (s *Server) handleTrash(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"packages": trash})
 }
 
+func signingPIN(r *http.Request, bodyPIN string) string {
+	if q := r.URL.Query().Get("pin"); q != "" {
+		return q
+	}
+	if h := r.Header.Get("X-Signing-Pin"); h != "" {
+		return h
+	}
+	return bodyPIN
+}
+
+type publicDocumentView struct {
+	TemplateID                string        `json:"templateId"`
+	Name                      string        `json:"name"`
+	HeaderHTML                string        `json:"headerHtml"`
+	BodyHTML                  string        `json:"bodyHtml"`
+	FooterHTML                string        `json:"footerHtml"`
+	Fields                    []store.Field `json:"fields"`
+	RequireInitialsEveryPage  bool          `json:"requireInitialsEveryPage"`
+	InitialsCorner            string        `json:"initialsCorner"`
+	ExcludeFinalSignaturePage bool          `json:"excludeFinalSignaturePage"`
+}
+
+type publicMarkView struct {
+	FieldID   string    `json:"fieldId"`
+	Kind      string    `json:"kind"`
+	Method    string    `json:"method"`
+	AppliedAt time.Time `json:"appliedAt"`
+	Bulk      bool      `json:"bulk"`
+}
+
 func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.Store.IncrRate(r.Context(), "sign:"+clientIP(r), time.Minute, s.Cfg.RateSignLimit); err != nil {
 		writeErr(w, 429, "too many requests")
 		return
 	}
-	pin := r.URL.Query().Get("pin")
-	p, err := s.Packages.PublicOpen(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent())
+	pin := signingPIN(r, "")
+	p, snap, err := s.Packages.PublicOpen(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent())
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	var tmpls []store.Template
-	for _, id := range p.TemplateIDs {
-		t, _ := s.Store.GetTemplate(r.Context(), p.BusinessID, id)
-		tmpls = append(tmpls, t)
+	docs := make([]publicDocumentView, 0, len(snap.Documents))
+	tmpls := make([]store.Template, 0, len(snap.Documents))
+	for _, d := range snap.Documents {
+		cleanHeader := pdf.SanitizeHTML(d.HeaderHTML)
+		cleanBody := pdf.SanitizeHTML(d.BodyHTML)
+		cleanFooter := pdf.SanitizeHTML(d.FooterHTML)
+		fields := d.Fields
+		if fields == nil {
+			fields = []store.Field{}
+		}
+		docs = append(docs, publicDocumentView{
+			TemplateID:                d.TemplateID,
+			Name:                      d.Name,
+			HeaderHTML:                cleanHeader,
+			BodyHTML:                  cleanBody,
+			FooterHTML:                cleanFooter,
+			Fields:                    fields,
+			RequireInitialsEveryPage:  d.RequireInitialsEveryPage,
+			InitialsCorner:            d.InitialsCorner,
+			ExcludeFinalSignaturePage: d.ExcludeFinalSignaturePage,
+		})
+		tmpls = append(tmpls, store.Template{
+			ID:                        d.TemplateID,
+			BusinessID:                p.BusinessID,
+			Name:                      d.Name,
+			Kind:                      d.Kind,
+			HeaderHTML:                cleanHeader,
+			BodyHTML:                  cleanBody,
+			FooterHTML:                cleanFooter,
+			Fields:                    fields,
+			RequireInitialsEveryPage:  d.RequireInitialsEveryPage,
+			InitialsCorner:            d.InitialsCorner,
+			ExcludeFinalSignaturePage: d.ExcludeFinalSignaturePage,
+		})
+	}
+	values := p.Fields
+	if values == nil {
+		values = map[string]store.FieldValue{}
+	}
+	marks := make([]publicMarkView, 0, len(p.Marks))
+	for _, m := range p.Marks {
+		marks = append(marks, publicMarkView{
+			FieldID:   m.FieldID,
+			Kind:      m.Kind,
+			Method:    m.Method,
+			AppliedAt: m.AppliedAt,
+			Bulk:      m.Bulk,
+		})
 	}
 	biz, _ := s.Store.GetBusiness(r.Context(), p.BusinessID)
-	writeJSON(w, 200, map[string]any{"package": p, "templates": tmpls, "business": map[string]string{"name": biz.Name, "brandColor": biz.BrandColor}})
+	writeJSON(w, 200, map[string]any{
+		"package":   p,
+		"templates": tmpls,
+		"documents": docs,
+		"values":    values,
+		"marks":     marks,
+		"business":  map[string]string{"name": biz.Name, "brandColor": biz.BrandColor},
+	})
+}
+
+func (s *Server) handlePublicDocumentPDF(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.Store.IncrRate(r.Context(), "sign:"+clientIP(r), time.Minute, s.Cfg.RateSignLimit); err != nil {
+		writeErr(w, 429, "too many requests")
+		return
+	}
+	pin := signingPIN(r, "")
+	pdfBytes, err := s.Packages.PublicDocumentPDF(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent())
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `inline; filename="document.pdf"`)
+	_, _ = w.Write(pdfBytes)
 }
 
 func (s *Server) handlePublicConsent(w http.ResponseWriter, r *http.Request) {
-	if err := s.Packages.Consent(r.Context(), r.PathValue("code"), clientIP(r), r.UserAgent()); err != nil {
+	var in struct {
+		PIN string `json:"pin"`
+	}
+	_ = readJSON(r, &in)
+	if err := s.Packages.Consent(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), clientIP(r), r.UserAgent()); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
@@ -1404,9 +1530,10 @@ func (s *Server) handlePublicField(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		FieldID string `json:"fieldId"`
 		Value   string `json:"value"`
+		PIN     string `json:"pin"`
 	}
 	_ = readJSON(r, &in)
-	if err := s.Packages.FillField(r.Context(), r.PathValue("code"), in.FieldID, in.Value, clientIP(r), r.UserAgent()); err != nil {
+	if err := s.Packages.FillField(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), in.FieldID, in.Value, clientIP(r), r.UserAgent()); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
@@ -1418,10 +1545,16 @@ func (s *Server) handlePublicMark(w http.ResponseWriter, r *http.Request) {
 		FieldID  string `json:"fieldId"`
 		Kind     string `json:"kind"`
 		Method   string `json:"method"`
+		ImagePNG string `json:"imagePng"`
 		ImageKey string `json:"imageKey"`
+		PIN      string `json:"pin"`
 	}
 	_ = readJSON(r, &in)
-	if err := s.Packages.ApplyMark(r.Context(), r.PathValue("code"), in.FieldID, in.Kind, in.Method, in.ImageKey, clientIP(r), r.UserAgent(), false); err != nil {
+	if strings.TrimSpace(in.ImageKey) != "" {
+		writeErr(w, 400, "client-supplied imageKey is not allowed; send imagePng")
+		return
+	}
+	if err := s.Packages.ApplyMark(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), in.FieldID, in.Kind, in.Method, in.ImagePNG, clientIP(r), r.UserAgent(), false); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
@@ -1432,10 +1565,16 @@ func (s *Server) handlePublicMarkAll(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Kind     string `json:"kind"`
 		Method   string `json:"method"`
+		ImagePNG string `json:"imagePng"`
 		ImageKey string `json:"imageKey"`
+		PIN      string `json:"pin"`
 	}
 	_ = readJSON(r, &in)
-	if err := s.Packages.ApplyAll(r.Context(), r.PathValue("code"), in.Kind, in.Method, in.ImageKey, clientIP(r), r.UserAgent()); err != nil {
+	if strings.TrimSpace(in.ImageKey) != "" {
+		writeErr(w, 400, "client-supplied imageKey is not allowed; send imagePng")
+		return
+	}
+	if err := s.Packages.ApplyAll(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), in.Kind, in.Method, in.ImagePNG, clientIP(r), r.UserAgent()); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
@@ -1443,7 +1582,11 @@ func (s *Server) handlePublicMarkAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePublicComplete(w http.ResponseWriter, r *http.Request) {
-	p, err := s.Packages.CompleteClient(r.Context(), r.PathValue("code"), clientIP(r), r.UserAgent())
+	var in struct {
+		PIN string `json:"pin"`
+	}
+	_ = readJSON(r, &in)
+	p, err := s.Packages.CompleteClient(r.Context(), r.PathValue("code"), signingPIN(r, in.PIN), clientIP(r), r.UserAgent())
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
@@ -1459,7 +1602,7 @@ func (s *Server) handleOGPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	biz, _ := s.Store.GetBusiness(r.Context(), p.BusinessID)
 	writeJSON(w, 200, map[string]string{
-		"title":       biz.Name + ": Document ready to sign on signing.co.za",
+		"title":       biz.Name + ": Document ready to sign on Signing.co.za",
 		"description": "A document is ready for you to read and sign.",
 	})
 }

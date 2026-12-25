@@ -2,6 +2,7 @@ package packages
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -120,25 +121,25 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	}
 	now := time.Now().UTC()
 	p := store.Package{
-		ID:             id,
-		BusinessID:     actor.BusinessID,
-		Name:           in.Name,
-		TemplateIDs:    in.TemplateIDs,
-		CreatedBy:      actor.UserID,
-		CreatedByName:  actor.Name,
-		CreatedByTitle: actor.Title,
-		Status:         store.PkgDraft,
-		ExpiryDays:     expiry,
-		AutoSign:       auto.Enabled,
+		ID:              id,
+		BusinessID:      actor.BusinessID,
+		Name:            in.Name,
+		TemplateIDs:     in.TemplateIDs,
+		CreatedBy:       actor.UserID,
+		CreatedByName:   actor.Name,
+		CreatedByTitle:  actor.Title,
+		Status:          store.PkgDraft,
+		ExpiryDays:      expiry,
+		AutoSign:        auto.Enabled,
 		AutoSignWarning: auto.Warning,
-		Fields:         in.Fields,
-		ClientName:     in.ClientName,
-		ClientEmail:    in.ClientEmail,
-		ClientPhone:    in.ClientPhone,
-		RedirectURL:    in.RedirectURL,
-		Message:        in.Message,
-		CreatedAt:      now,
-		UpdatedAt:      now,
+		Fields:          in.Fields,
+		ClientName:      in.ClientName,
+		ClientEmail:     in.ClientEmail,
+		ClientPhone:     in.ClientPhone,
+		RedirectURL:     in.RedirectURL,
+		Message:         in.Message,
+		CreatedAt:       now,
+		UpdatedAt:       now,
 	}
 	if p.Name == "" {
 		p.Name = tmpls[0].Name
@@ -157,6 +158,83 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	return p, auto, nil
 }
 
+func snapshotFromTemplates(tmpls []store.Template, prefilled map[string]store.FieldValue, now time.Time) store.PackageSnapshot {
+	docs := make([]store.DocumentSnapshot, 0, len(tmpls))
+	for _, t := range tmpls {
+		fields := make([]store.Field, len(t.Fields))
+		for i, f := range t.Fields {
+			cp := f
+			if len(f.Options) > 0 {
+				cp.Options = append([]string(nil), f.Options...)
+			}
+			fields[i] = cp
+		}
+		docs = append(docs, store.DocumentSnapshot{
+			TemplateID:                t.ID,
+			Name:                      t.Name,
+			Kind:                      t.Kind,
+			PDFKey:                    t.PDFKey,
+			HeaderHTML:                t.HeaderHTML,
+			BodyHTML:                  t.BodyHTML,
+			FooterHTML:                t.FooterHTML,
+			Fields:                    fields,
+			RequireInitialsEveryPage:  t.RequireInitialsEveryPage,
+			InitialsCorner:            t.InitialsCorner,
+			ExcludeFinalSignaturePage: t.ExcludeFinalSignaturePage,
+			SigningTitles:             append([]string(nil), t.SigningTitles...),
+			CompanySignerID:           t.CompanySignerID,
+			AutoSign:                  t.AutoSign,
+		})
+	}
+	pf := make(map[string]store.FieldValue, len(prefilled))
+	for k, v := range prefilled {
+		pf[k] = v
+	}
+	return store.PackageSnapshot{
+		Documents:       docs,
+		PrefilledFields: pf,
+		SentAt:          now,
+	}
+}
+
+func renderDocsFromSnapshot(snap store.PackageSnapshot) []pdf.DocumentInput {
+	docs := make([]pdf.DocumentInput, 0, len(snap.Documents))
+	for _, d := range snap.Documents {
+		docs = append(docs, pdf.DocumentInput{
+			TemplateID:                d.TemplateID,
+			Title:                     d.Name,
+			Kind:                      d.Kind,
+			PDFKey:                    d.PDFKey,
+			HeaderHTML:                d.HeaderHTML,
+			BodyHTML:                  d.BodyHTML,
+			FooterHTML:                d.FooterHTML,
+			Fields:                    d.Fields,
+			RequireInitialsEveryPage:  d.RequireInitialsEveryPage,
+			InitialsCorner:            d.InitialsCorner,
+			ExcludeFinalSignaturePage: d.ExcludeFinalSignaturePage,
+		})
+	}
+	return docs
+}
+
+func (s *Service) LoadSnapshot(ctx context.Context, p store.Package) (store.PackageSnapshot, error) {
+	if p.SnapshotKey == "" {
+		return store.PackageSnapshot{}, fmt.Errorf("this package has no immutable document snapshot; download document.pdf to view the original sent document")
+	}
+	blob, err := s.Store.GetBlob(ctx, p.SnapshotKey)
+	if err != nil {
+		return store.PackageSnapshot{}, fmt.Errorf("could not load document snapshot: %w", err)
+	}
+	var snap store.PackageSnapshot
+	if err := json.Unmarshal(blob.Bytes, &snap); err != nil {
+		return store.PackageSnapshot{}, fmt.Errorf("document snapshot is corrupt: %w", err)
+	}
+	if len(snap.Documents) == 0 {
+		return store.PackageSnapshot{}, fmt.Errorf("document snapshot has no documents")
+	}
+	return snap, nil
+}
+
 func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Business, pkgID string) (store.Package, error) {
 	p, err := s.Store.GetPackage(ctx, actor.BusinessID, pkgID)
 	if err != nil {
@@ -166,24 +244,30 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 		return store.Package{}, fmt.Errorf("you cannot send this package")
 	}
 	var tmpls []store.Template
-	var fields []store.Field
-	body := strings.Builder{}
 	for _, id := range p.TemplateIDs {
 		t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
 		if err != nil {
 			return store.Package{}, err
 		}
 		tmpls = append(tmpls, t)
-		fields = append(fields, t.Fields...)
-		body.WriteString(t.BodyHTML)
-		body.WriteString("\n")
 	}
 	auto := EvaluateAutoSign(tmpls, p.Fields)
 	p.AutoSign = auto.Enabled
 	p.AutoSignWarning = auto.Warning
-	pdfBytes, err := pdf.RenderA4(pdf.RenderInput{
-		Title: p.Name, BodyHTML: body.String(), Fields: fields, Values: p.Fields, BrandName: biz.Name,
+
+	now := time.Now().UTC()
+	snap := snapshotFromTemplates(tmpls, p.Fields, now)
+	pdfBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
+		Title:        p.Name,
+		BusinessName: biz.Name,
+		ClientName:   p.ClientName,
+		Documents:    renderDocsFromSnapshot(snap),
+		Values:       snap.PrefilledFields,
 	})
+	if err != nil {
+		return store.Package{}, err
+	}
+	snapBytes, err := json.Marshal(snap)
 	if err != nil {
 		return store.Package{}, err
 	}
@@ -191,17 +275,22 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	if err != nil {
 		return store.Package{}, err
 	}
+	snapKey := fmt.Sprintf("packages/%s/%s/snapshot.json", p.BusinessID, p.ID)
+	if err := s.Store.PutBlob(ctx, store.Blob{Key: snapKey, ContentType: "application/json", Bytes: snapBytes}); err != nil {
+		return store.Package{}, err
+	}
 	key := fmt.Sprintf("packages/%s/%s/frozen.pdf", p.BusinessID, p.ID)
 	if err := s.Store.PutBlob(ctx, store.Blob{Key: key, ContentType: "application/pdf", Bytes: pdfBytes}); err != nil {
 		return store.Package{}, err
 	}
 	sum := signing.Digest(pdfBytes)
+	p.SnapshotKey = snapKey
 	p.PDFKey = key
 	p.PDFHash = fmt.Sprintf("%x", sum[:])
 	p.ShortCode = code
 	p.Status = store.PkgSent
-	p.ExpiresAt = time.Now().UTC().Add(time.Duration(p.ExpiryDays) * 24 * time.Hour)
-	p.UpdatedAt = time.Now().UTC()
+	p.ExpiresAt = now.Add(time.Duration(p.ExpiryDays) * 24 * time.Hour)
+	p.UpdatedAt = now
 	if err := s.Store.PutPackage(ctx, p); err != nil {
 		return store.Package{}, err
 	}
@@ -213,7 +302,7 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	return p, nil
 }
 
-func (s *Service) PublicOpen(ctx context.Context, code, pin, ip, ua string) (store.Package, error) {
+func (s *Service) openPublicPackage(ctx context.Context, code, pin string, requireEditable bool) (store.Package, error) {
 	p, err := s.Store.GetPackageByCode(ctx, code)
 	if err != nil {
 		return store.Package{}, fmt.Errorf("this signing link is not valid")
@@ -229,11 +318,47 @@ func (s *Service) PublicOpen(ctx context.Context, code, pin, ip, ua string) (sto
 			return store.Package{}, fmt.Errorf("enter the PIN to open this document")
 		}
 	}
+	if requireEditable {
+		if p.Status == store.PkgSigned || p.Status == store.PkgPendingReview || p.Status == store.PkgDeclined || p.ClientCompletedAt != nil {
+			return store.Package{}, fmt.Errorf("this document has already been completed")
+		}
+	}
+	return p, nil
+}
+
+func (s *Service) PublicOpen(ctx context.Context, code, pin, ip, ua string) (store.Package, store.PackageSnapshot, error) {
+	p, err := s.openPublicPackage(ctx, code, pin, false)
+	if err != nil {
+		return store.Package{}, store.PackageSnapshot{}, err
+	}
+	snap, err := s.LoadSnapshot(ctx, p)
+	if err != nil {
+		return store.Package{}, store.PackageSnapshot{}, err
+	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
 		PackageID: p.ID, BusinessID: p.BusinessID, Action: "viewed", State: p.Status,
 		ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
 	})
-	return p, nil
+	return p, snap, nil
+}
+
+func (s *Service) PublicDocumentPDF(ctx context.Context, code, pin, ip, ua string) ([]byte, error) {
+	p, err := s.openPublicPackage(ctx, code, pin, false)
+	if err != nil {
+		return nil, err
+	}
+	if p.PDFKey == "" {
+		return nil, fmt.Errorf("document PDF is not ready")
+	}
+	blob, err := s.Store.GetBlob(ctx, p.PDFKey)
+	if err != nil {
+		return nil, fmt.Errorf("document PDF not found")
+	}
+	_, _ = s.Audit.Append(ctx, audit.Entry{
+		PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_sent_pdf", State: p.Status,
+		ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
+	})
+	return blob.Bytes, nil
 }
 
 func clientName(p store.Package) string {
@@ -243,8 +368,8 @@ func clientName(p store.Package) string {
 	return "Client"
 }
 
-func (s *Service) Consent(ctx context.Context, code, ip, ua string) error {
-	p, err := s.Store.GetPackageByCode(ctx, code)
+func (s *Service) Consent(ctx context.Context, code, pin, ip, ua string) error {
+	p, err := s.openPublicPackage(ctx, code, pin, true)
 	if err != nil {
 		return err
 	}
@@ -260,8 +385,23 @@ func (s *Service) Consent(ctx context.Context, code, ip, ua string) error {
 	return nil
 }
 
-func (s *Service) FillField(ctx context.Context, code, fieldID, value, ip, ua string) error {
-	p, err := s.Store.GetPackageByCode(ctx, code)
+func fieldDefFromSnapshot(snap store.PackageSnapshot, fieldID string) (store.Field, error) {
+	for _, d := range snap.Documents {
+		for _, f := range d.Fields {
+			if f.ID == fieldID {
+				return f, nil
+			}
+		}
+	}
+	return store.Field{}, fmt.Errorf("unknown field")
+}
+
+func (s *Service) FillField(ctx context.Context, code, pin, fieldID, value, ip, ua string) error {
+	p, err := s.openPublicPackage(ctx, code, pin, true)
+	if err != nil {
+		return err
+	}
+	snap, err := s.LoadSnapshot(ctx, p)
 	if err != nil {
 		return err
 	}
@@ -271,9 +411,15 @@ func (s *Service) FillField(ctx context.Context, code, fieldID, value, ip, ua st
 	if p.Fields[fieldID].Locked {
 		return fmt.Errorf("this field is locked")
 	}
-	f, err := s.fieldDef(ctx, p, fieldID)
+	f, err := fieldDefFromSnapshot(snap, fieldID)
 	if err != nil {
 		return err
+	}
+	if strings.EqualFold(f.Party, "company") {
+		return fmt.Errorf("this field is for the company only")
+	}
+	if f.Type == store.FieldSignature || f.Type == store.FieldInitials {
+		return fmt.Errorf("use the marks endpoint for signature and initials fields")
 	}
 	if f.MaxLength > 0 && len([]rune(value)) > f.MaxLength {
 		return fmt.Errorf("this field is limited to %d characters", f.MaxLength)
@@ -290,46 +436,74 @@ func (s *Service) FillField(ctx context.Context, code, fieldID, value, ip, ua st
 	return nil
 }
 
-func (s *Service) fieldDef(ctx context.Context, p store.Package, fieldID string) (store.Field, error) {
-	for _, tid := range p.TemplateIDs {
-		t, err := s.Store.GetTemplate(ctx, p.BusinessID, tid)
-		if err != nil {
-			continue
-		}
-		for _, f := range t.Fields {
-			if f.ID == fieldID {
-				return f, nil
-			}
+func upsertMark(marks []store.AppliedMark, next store.AppliedMark) []store.AppliedMark {
+	for i := range marks {
+		if marks[i].FieldID == next.FieldID {
+			marks[i] = next
+			return marks
 		}
 	}
-	return store.Field{}, fmt.Errorf("unknown field")
+	return append(marks, next)
 }
 
-func (s *Service) ApplyMark(ctx context.Context, code, fieldID, kind, method, imageKey, ip, ua string, bulk bool) error {
-	p, err := s.Store.GetPackageByCode(ctx, code)
+func (s *Service) ApplyMark(ctx context.Context, code, pin, fieldID, kind, method, imagePNG, ip, ua string, bulk bool) error {
+	p, err := s.openPublicPackage(ctx, code, pin, true)
+	if err != nil {
+		return err
+	}
+	snap, err := s.LoadSnapshot(ctx, p)
 	if err != nil {
 		return err
 	}
 	if kind != store.FieldInitials && kind != store.FieldSignature {
 		return fmt.Errorf("initials and signature are separate actions")
 	}
-	f, err := s.fieldDef(ctx, p, fieldID)
-	if err != nil {
-		return err
-	}
-	if f.Type != kind {
-		return fmt.Errorf("this box only accepts %s", f.Type)
-	}
 	if method != "draw" && method != "upload" && method != "typed" {
 		return fmt.Errorf("draw, upload or choose a typed style")
 	}
-	p.Marks = append(p.Marks, store.AppliedMark{
-		FieldID: fieldID, Kind: kind, Method: method, ImageKey: imageKey, AppliedAt: time.Now().UTC(), Bulk: bulk,
+	if fieldID == "page-initials" && kind == store.FieldInitials {
+		needsPageInit := false
+		for _, d := range snap.Documents {
+			if d.RequireInitialsEveryPage {
+				needsPageInit = true
+				break
+			}
+		}
+		if !needsPageInit {
+			return fmt.Errorf("unknown field")
+		}
+	} else {
+		f, err := fieldDefFromSnapshot(snap, fieldID)
+		if err != nil {
+			return err
+		}
+		if strings.EqualFold(f.Party, "company") {
+			return fmt.Errorf("this box is for the company signer")
+		}
+		if f.Type != kind {
+			return fmt.Errorf("this box only accepts %s", f.Type)
+		}
+	}
+	pngBytes, _, _, err := pdf.DecodePNGDataURL(imagePNG)
+	if err != nil {
+		return err
+	}
+	randSuffix, err := crypto.RandomHex(6)
+	if err != nil {
+		return err
+	}
+	imageKey := fmt.Sprintf("packages/%s/%s/marks/%s-%s.png", p.BusinessID, p.ID, fieldID, randSuffix)
+	if err := s.Store.PutBlob(ctx, store.Blob{Key: imageKey, ContentType: "image/png", Bytes: pngBytes}); err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	p.Marks = upsertMark(p.Marks, store.AppliedMark{
+		FieldID: fieldID, Kind: kind, Method: method, ImageKey: imageKey, AppliedAt: now, Bulk: bulk,
 	})
 	if p.Status == store.PkgSent {
 		p.Status = store.PkgHalfSigned
 	}
-	p.UpdatedAt = time.Now().UTC()
+	p.UpdatedAt = now
 	if err := s.Store.PutPackage(ctx, p); err != nil {
 		return err
 	}
@@ -347,10 +521,20 @@ func (s *Service) ApplyMark(ctx context.Context, code, fieldID, kind, method, im
 	return nil
 }
 
-func (s *Service) ApplyAll(ctx context.Context, code, kind, method, imageKey, ip, ua string) error {
-	p, err := s.Store.GetPackageByCode(ctx, code)
+func (s *Service) ApplyAll(ctx context.Context, code, pin, kind, method, imagePNG, ip, ua string) error {
+	p, err := s.openPublicPackage(ctx, code, pin, true)
 	if err != nil {
 		return err
+	}
+	snap, err := s.LoadSnapshot(ctx, p)
+	if err != nil {
+		return err
+	}
+	if kind != store.FieldInitials && kind != store.FieldSignature {
+		return fmt.Errorf("initials and signature are separate actions")
+	}
+	if method != "draw" && method != "upload" && method != "typed" {
+		return fmt.Errorf("draw, upload or choose a typed style")
 	}
 	applied := map[string]bool{}
 	first := false
@@ -363,103 +547,199 @@ func (s *Service) ApplyAll(ctx context.Context, code, kind, method, imageKey, ip
 	if !first {
 		return fmt.Errorf("place the first %s before applying to the rest", kind)
 	}
-	for _, tid := range p.TemplateIDs {
-		t, err := s.Store.GetTemplate(ctx, p.BusinessID, tid)
-		if err != nil {
-			return err
-		}
-		for _, f := range t.Fields {
+	pngBytes, _, _, err := pdf.DecodePNGDataURL(imagePNG)
+	if err != nil {
+		return err
+	}
+	randSuffix, err := crypto.RandomHex(6)
+	if err != nil {
+		return err
+	}
+	imageKey := fmt.Sprintf("packages/%s/%s/marks/bulk-%s-%s.png", p.BusinessID, p.ID, kind, randSuffix)
+	if err := s.Store.PutBlob(ctx, store.Blob{Key: imageKey, ContentType: "image/png", Bytes: pngBytes}); err != nil {
+		return err
+	}
+
+	now := time.Now().UTC()
+	var appliedIDs []string
+	for _, d := range snap.Documents {
+		for _, f := range d.Fields {
+			if strings.EqualFold(f.Party, "company") {
+				continue
+			}
 			if f.Type != kind || applied[f.ID] {
 				continue
 			}
-			if err := s.ApplyMark(ctx, code, f.ID, kind, method, imageKey, ip, ua, true); err != nil {
-				return err
-			}
+			p.Marks = upsertMark(p.Marks, store.AppliedMark{
+				FieldID: f.ID, Kind: kind, Method: method, ImageKey: imageKey, AppliedAt: now, Bulk: true,
+			})
+			applied[f.ID] = true
+			appliedIDs = append(appliedIDs, f.ID)
 		}
+	}
+	if len(appliedIDs) == 0 {
+		return nil
+	}
+	if p.Status == store.PkgSent {
+		p.Status = store.PkgHalfSigned
+	}
+	p.UpdatedAt = now
+	if err := s.Store.PutPackage(ctx, p); err != nil {
+		return err
+	}
+	action := "signed_box_bulk"
+	if kind == store.FieldInitials {
+		action = "initialled_box_bulk"
+	}
+	for _, fid := range appliedIDs {
+		_, _ = s.Audit.Append(ctx, audit.Entry{
+			PackageID: p.ID, BusinessID: p.BusinessID, Action: action, State: p.Status,
+			ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua, Detail: fid,
+		})
 	}
 	return nil
 }
 
-func (s *Service) CompleteClient(ctx context.Context, code, ip, ua string) (store.Package, error) {
-	p, err := s.Store.GetPackageByCode(ctx, code)
+func fieldDisplayLabel(f store.Field) string {
+	if strings.TrimSpace(f.Label) != "" {
+		return f.Label
+	}
+	return f.ID
+}
+
+func isCheckboxChecked(val string) bool {
+	switch strings.ToLower(strings.TrimSpace(val)) {
+	case "true", "yes", "1", "checked", "on":
+		return true
+	}
+	return false
+}
+
+func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) (store.Package, error) {
+	p, err := s.openPublicPackage(ctx, code, pin, false)
+	if err != nil {
+		return store.Package{}, err
+	}
+	if p.Status == store.PkgSigned || p.Status == store.PkgPendingReview || p.Status == store.PkgDeclined {
+		return store.Package{}, fmt.Errorf("this document has already been completed")
+	}
+	snap, err := s.LoadSnapshot(ctx, p)
 	if err != nil {
 		return store.Package{}, err
 	}
 	if !p.Consented {
 		return store.Package{}, fmt.Errorf("confirm that you agree to sign electronically")
 	}
-	neededSig, neededInit := 0, 0
-	for _, tid := range p.TemplateIDs {
-		t, _ := s.Store.GetTemplate(ctx, p.BusinessID, tid)
-		for _, f := range t.Fields {
-			if f.Party == "company" || f.Party == "Company" {
-				continue
-			}
-			if f.Type == store.FieldSignature {
-				neededSig++
-			}
-			if f.Type == store.FieldInitials {
-				neededInit++
-			}
-		}
-		if t.RequireInitialsEveryPage {
-			neededInit++
-		}
-	}
-	gotSig, gotInit := 0, 0
+
+	marksByField := map[string]store.AppliedMark{}
+	hasAnyInitials := false
 	for _, m := range p.Marks {
-		if m.Kind == store.FieldSignature {
-			gotSig++
-		}
-		if m.Kind == store.FieldInitials {
-			gotInit++
+		marksByField[m.FieldID] = m
+		if m.Kind == store.FieldInitials && m.ImageKey != "" {
+			hasAnyInitials = true
 		}
 	}
-	if neededSig > 0 && gotSig < neededSig {
-		return store.Package{}, fmt.Errorf("apply every signature")
+
+	now := time.Now().UTC()
+	if p.Fields == nil {
+		p.Fields = map[string]store.FieldValue{}
 	}
-	if neededInit > 0 && gotInit < 1 {
-		return store.Package{}, fmt.Errorf("apply your initials")
-	}
-	_, _ = s.Audit.Append(ctx, audit.Entry{
-		PackageID: p.ID, BusinessID: p.BusinessID, Action: "client_completed", State: p.Status,
-		ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
-	})
-	if p.AutoSign {
-		return s.autoSignAndSeal(ctx, p)
-	}
+	needsPageInitials := false
 	needsCompany := false
-	for _, tid := range p.TemplateIDs {
-		t, _ := s.Store.GetTemplate(ctx, p.BusinessID, tid)
-		if len(t.SigningTitles) > 0 || t.CompanySignerID != "" {
+	for _, d := range snap.Documents {
+		if d.RequireInitialsEveryPage {
+			needsPageInitials = true
+		}
+		if len(d.SigningTitles) > 0 || d.CompanySignerID != "" {
 			needsCompany = true
 		}
+		for _, f := range d.Fields {
+			if strings.EqualFold(f.Party, "company") {
+				continue
+			}
+			switch f.Type {
+			case store.FieldSignature:
+				m, ok := marksByField[f.ID]
+				if !ok || m.Kind != store.FieldSignature || m.ImageKey == "" {
+					return store.Package{}, fmt.Errorf("apply your signature to %s", fieldDisplayLabel(f))
+				}
+			case store.FieldInitials:
+				m, ok := marksByField[f.ID]
+				if !ok || m.Kind != store.FieldInitials || m.ImageKey == "" {
+					return store.Package{}, fmt.Errorf("apply your initials to %s", fieldDisplayLabel(f))
+				}
+			default:
+				if f.Type == "date" && f.AutoFillSigningDate && strings.TrimSpace(p.Fields[f.ID].Value) == "" {
+					p.Fields[f.ID] = store.FieldValue{Value: now.Format("2006-01-02"), FilledBy: "system"}
+				}
+				if f.Required {
+					val := strings.TrimSpace(p.Fields[f.ID].Value)
+					if f.Type == "checkbox" {
+						if !isCheckboxChecked(val) {
+							return store.Package{}, fmt.Errorf("complete required field %s", fieldDisplayLabel(f))
+						}
+					} else if val == "" {
+						return store.Package{}, fmt.Errorf("complete required field %s", fieldDisplayLabel(f))
+					}
+				}
+			}
+		}
+	}
+	if needsPageInitials && !hasAnyInitials {
+		return store.Package{}, fmt.Errorf("apply your initials (required on every page)")
+	}
+
+	firstCompletion := p.ClientCompletedAt == nil
+	if firstCompletion {
+		p.ClientCompletedAt = &now
+	}
+	p.UpdatedAt = now
+	if err := s.Store.PutPackage(ctx, p); err != nil {
+		return store.Package{}, err
+	}
+	if firstCompletion {
+		_, _ = s.Audit.Append(ctx, audit.Entry{
+			PackageID: p.ID, BusinessID: p.BusinessID, Action: "client_completed", State: p.Status,
+			ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
+		})
+	}
+	if p.AutoSign {
+		return s.autoSignAndSeal(ctx, p, snap)
 	}
 	if needsCompany {
 		p.Status = store.PkgPendingReview
 		p.UpdatedAt = time.Now().UTC()
-		_ = s.Store.PutPackage(ctx, p)
+		if err := s.Store.PutPackage(ctx, p); err != nil {
+			return store.Package{}, err
+		}
 		_, _ = s.Audit.Append(ctx, audit.Entry{
 			PackageID: p.ID, BusinessID: p.BusinessID, Action: "pending_review", State: p.Status,
-			ActorType: "system", Name: "signing.co.za",
+			ActorType: "system", Name: "Signing.co.za",
 		})
 		return p, nil
 	}
-	return s.seal(ctx, p)
+	return s.seal(ctx, p, snap)
 }
 
-func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package) (store.Package, error) {
+func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap store.PackageSnapshot) (store.Package, error) {
 	members, _ := s.Store.ListMembers(ctx, p.BusinessID)
 	var signer *store.Member
 	var titles []string
-	for _, tid := range p.TemplateIDs {
-		t, _ := s.Store.GetTemplate(ctx, p.BusinessID, tid)
-		titles = append(titles, t.SigningTitles...)
+	var explicitID string
+	for _, d := range snap.Documents {
+		titles = append(titles, d.SigningTitles...)
+		if d.CompanySignerID != "" {
+			explicitID = d.CompanySignerID
+		}
 	}
 	for i := range members {
 		m := members[i]
 		if m.Status != store.MemberActive || !m.SpecimenEnabled {
 			continue
+		}
+		if explicitID != "" && m.UserID == explicitID {
+			signer = &m
+			break
 		}
 		for _, title := range titles {
 			if m.Title == title {
@@ -467,26 +747,39 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package) (store.P
 				break
 			}
 		}
+		if signer != nil {
+			break
+		}
 	}
 	if signer == nil {
 		p.Status = store.PkgPendingReview
+		p.UpdatedAt = time.Now().UTC()
 		_ = s.Store.PutPackage(ctx, p)
 		return p, nil
 	}
 	spec, err := s.Store.GetSpecimen(ctx, p.BusinessID, signer.UserID)
 	if err != nil || spec.ActiveVersion == 0 {
 		p.Status = store.PkgPendingReview
+		p.UpdatedAt = time.Now().UTC()
 		_ = s.Store.PutPackage(ctx, p)
 		return p, nil
 	}
+	alreadyRecorded := p.CompanySignedBy == signer.UserID && p.CompanySpecimenVer == spec.ActiveVersion
 	p.CompanySignedBy = signer.UserID
 	p.CompanySpecimenVer = spec.ActiveVersion
-	_, _ = s.Audit.Append(ctx, audit.Entry{
-		PackageID: p.ID, BusinessID: p.BusinessID, Action: "auto_signed", State: p.Status,
-		ActorType: "member", UserID: signer.UserID, Name: signer.Name, Title: signer.Title, Role: signer.Role,
-		Detail: fmt.Sprintf("specimen v%d", spec.ActiveVersion),
-	})
-	return s.seal(ctx, p)
+	p.UpdatedAt = time.Now().UTC()
+	// Persist company signer selection before sealing (status stays non-signed until seal succeeds).
+	if err := s.Store.PutPackage(ctx, p); err != nil {
+		return store.Package{}, err
+	}
+	if !alreadyRecorded {
+		_, _ = s.Audit.Append(ctx, audit.Entry{
+			PackageID: p.ID, BusinessID: p.BusinessID, Action: "auto_signed", State: p.Status,
+			ActorType: "member", UserID: signer.UserID, Name: signer.Name, Title: signer.Title, Role: signer.Role,
+			Detail: fmt.Sprintf("specimen v%d", spec.ActiveVersion),
+		})
+	}
+	return s.seal(ctx, p, snap)
 }
 
 func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.User, pkgID string) (store.Package, error) {
@@ -500,15 +793,18 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	if p.Status != store.PkgPendingReview && p.Status != store.PkgHalfSigned {
 		return store.Package{}, fmt.Errorf("this package is not waiting for a company signature")
 	}
+	snap, err := s.LoadSnapshot(ctx, p)
+	if err != nil {
+		return store.Package{}, err
+	}
 	ok := false
-	for _, tid := range p.TemplateIDs {
-		t, _ := s.Store.GetTemplate(ctx, p.BusinessID, tid)
-		for _, title := range t.SigningTitles {
+	for _, d := range snap.Documents {
+		for _, title := range d.SigningTitles {
 			if title == actor.Title {
 				ok = true
 			}
 		}
-		if t.CompanySignerID == actor.UserID {
+		if d.CompanySignerID == actor.UserID {
 			ok = true
 		}
 	}
@@ -519,14 +815,22 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	if err != nil || spec.ActiveVersion == 0 {
 		return store.Package{}, fmt.Errorf("register your Specimen signature first")
 	}
+	alreadyRecorded := p.CompanySignedBy == actor.UserID && p.CompanySpecimenVer == spec.ActiveVersion
 	p.CompanySignedBy = actor.UserID
 	p.CompanySpecimenVer = spec.ActiveVersion
-	_, _ = s.Audit.Append(ctx, audit.Entry{
-		PackageID: p.ID, BusinessID: p.BusinessID, Action: "countersigned", State: p.Status,
-		ActorType: "member", UserID: actor.UserID, Name: actor.Name, Title: actor.Title, Role: actor.Role,
-		Detail: fmt.Sprintf("specimen v%d", spec.ActiveVersion),
-	})
-	return s.seal(ctx, p)
+	p.UpdatedAt = time.Now().UTC()
+	// Persist before sealing, leaving Status unchanged until seal succeeds so retry works cleanly.
+	if err := s.Store.PutPackage(ctx, p); err != nil {
+		return store.Package{}, err
+	}
+	if !alreadyRecorded {
+		_, _ = s.Audit.Append(ctx, audit.Entry{
+			PackageID: p.ID, BusinessID: p.BusinessID, Action: "countersigned", State: p.Status,
+			ActorType: "member", UserID: actor.UserID, Name: actor.Name, Title: actor.Title, Role: actor.Role,
+			Detail: fmt.Sprintf("specimen v%d", spec.ActiveVersion),
+		})
+	}
+	return s.seal(ctx, p, snap)
 }
 
 func (s *Service) Decline(ctx context.Context, actor store.Member, pkgID, reason string) error {
@@ -547,39 +851,154 @@ func (s *Service) Decline(ctx context.Context, actor store.Member, pkgID, reason
 	return nil
 }
 
-func (s *Service) seal(ctx context.Context, p store.Package) (store.Package, error) {
+func (s *Service) resolveCompanySpecimen(ctx context.Context, p store.Package, events []store.AuditEvent) (*pdf.CompanySignAsset, error) {
+	if p.CompanySignedBy == "" {
+		return nil, nil
+	}
+	member, err := s.Store.GetMember(ctx, p.BusinessID, p.CompanySignedBy)
+	if err != nil {
+		return nil, fmt.Errorf("could not load company signer: %w", err)
+	}
+	var sigKey, iniKey string
+	vers, _ := s.Store.ListSpecimenVersions(ctx, p.BusinessID, p.CompanySignedBy)
+	for _, v := range vers {
+		if v.Version == p.CompanySpecimenVer {
+			sigKey = v.SignatureKey
+			iniKey = v.InitialsKey
+			break
+		}
+	}
+	if sigKey == "" {
+		spec, err := s.Store.GetSpecimen(ctx, p.BusinessID, p.CompanySignedBy)
+		if err != nil {
+			return nil, fmt.Errorf("could not load company specimen: %w", err)
+		}
+		sigKey = spec.SignatureKey
+		iniKey = spec.InitialsKey
+	}
+	if sigKey == "" {
+		return nil, fmt.Errorf("company specimen signature image key is missing")
+	}
+	sigBlob, err := s.Store.GetBlob(ctx, sigKey)
+	if err != nil {
+		return nil, fmt.Errorf("company specimen signature image could not be loaded: %w", err)
+	}
+	var iniBytes []byte
+	if iniKey != "" {
+		if ib, err := s.Store.GetBlob(ctx, iniKey); err == nil {
+			iniBytes = ib.Bytes
+		}
+	}
+	action := "countersigned"
+	signedAt := time.Now().UTC()
+	for _, e := range events {
+		if e.Action == "auto_signed" || e.Action == "countersigned" {
+			action = e.Action
+			signedAt = e.CreatedAt
+		}
+	}
+	return &pdf.CompanySignAsset{
+		SignerName:      member.Name,
+		SignerTitle:     member.Title,
+		Action:          action,
+		SpecimenVersion: p.CompanySpecimenVer,
+		SignatureBytes:  sigBlob.Bytes,
+		InitialsBytes:   iniBytes,
+		SignedAt:        signedAt,
+	}, nil
+}
+
+func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageSnapshot) (store.Package, error) {
+	// Verify frozen.pdf remains intact and matches the recorded sent hash.
 	src, err := s.Store.GetBlob(ctx, p.PDFKey)
 	if err != nil {
-		return store.Package{}, err
+		return store.Package{}, fmt.Errorf("cannot seal package: sent document (frozen.pdf) is missing: %w", err)
 	}
+	if p.PDFHash != "" {
+		actual := fmt.Sprintf("%x", signing.Digest(src.Bytes))
+		if actual != p.PDFHash {
+			return store.Package{}, fmt.Errorf("cannot seal package: sent document (frozen.pdf) hash mismatch")
+		}
+	}
+
+	// Resolve every applied mark image; fail closed if any image is missing or unreadable.
+	markAssets := map[string]pdf.MarkAsset{}
+	var pageInitials *pdf.MarkAsset
+	for _, m := range p.Marks {
+		if m.ImageKey == "" {
+			return store.Package{}, fmt.Errorf("cannot seal package: mark image is missing for field %q", m.FieldID)
+		}
+		blob, err := s.Store.GetBlob(ctx, m.ImageKey)
+		if err != nil {
+			return store.Package{}, fmt.Errorf("cannot seal package: mark image for field %q could not be loaded: %w", m.FieldID, err)
+		}
+		asset := pdf.MarkAsset{
+			FieldID:    m.FieldID,
+			Kind:       m.Kind,
+			Method:     m.Method,
+			ImageBytes: blob.Bytes,
+			AppliedAt:  m.AppliedAt,
+			SignerName: clientName(p),
+		}
+		markAssets[m.FieldID] = asset
+		if m.Kind == store.FieldInitials && pageInitials == nil {
+			cp := asset
+			pageInitials = &cp
+		}
+	}
+
 	events, _ := s.Store.ListAudit(ctx, p.ID)
 	biz, _ := s.Store.GetBusiness(ctx, p.BusinessID)
-	last, err := pdf.AppendLastPage(src.Bytes, pdf.LastPageInput{
-		BusinessName: biz.Name, PackageName: p.Name, PackageID: p.ID, PDFHash: p.PDFHash,
-		PageCount: 1, Events: events, SignedAt: time.Now().UTC(),
+
+	compAsset, err := s.resolveCompanySpecimen(ctx, p, events)
+	if err != nil {
+		return store.Package{}, fmt.Errorf("cannot seal package: %w", err)
+	}
+
+	now := time.Now().UTC()
+	signedPDF, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
+		Title:        p.Name,
+		BusinessName: biz.Name,
+		ClientName:   clientName(p),
+		Documents:    renderDocsFromSnapshot(snap),
+		Values:       p.Fields,
+		Marks:        markAssets,
+		PageInitials: pageInitials,
+		CompanySign:  compAsset,
+		SigningDate:  now,
+		IncludeRecord: &pdf.LastPageInput{
+			BusinessName: biz.Name,
+			PackageName:  p.Name,
+			PackageID:    p.ID,
+			PDFHash:      p.PDFHash,
+			Events:       events,
+			SignedAt:     now,
+			CompanySign:  compAsset,
+		},
 	})
 	if err != nil {
-		return store.Package{}, err
+		return store.Package{}, fmt.Errorf("cannot seal package: %w", err)
 	}
-	digest := signing.Digest(last)
+
+	digest := signing.Digest(signedPDF)
 	sig, err := s.Signer.SignHash(ctx, digest)
 	if err != nil {
 		return store.Package{}, err
 	}
-	sealed := pdf.AttachSignatureMarker(last, sig)
+	sealed := pdf.AttachSignatureMarker(signedPDF, sig)
 	key := fmt.Sprintf("packages/%s/%s/signed.pdf", p.BusinessID, p.ID)
 	if err := s.Store.PutBlob(ctx, store.Blob{Key: key, ContentType: "application/pdf", Bytes: sealed}); err != nil {
 		return store.Package{}, err
 	}
 	p.SignedPDFKey = key
 	p.Status = store.PkgSigned
-	p.UpdatedAt = time.Now().UTC()
+	p.UpdatedAt = now
 	if err := s.Store.PutPackage(ctx, p); err != nil {
 		return store.Package{}, err
 	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
 		PackageID: p.ID, BusinessID: p.BusinessID, Action: "sealed", State: p.Status,
-		ActorType: "system", Name: "signing.co.za", Detail: fmt.Sprintf("%x", digest[:]),
+		ActorType: "system", Name: "Signing.co.za", Detail: fmt.Sprintf("%x", digest[:]),
 	})
 	return p, nil
 }
