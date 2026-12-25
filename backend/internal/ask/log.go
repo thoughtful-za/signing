@@ -15,8 +15,8 @@ import (
 // Private usage records for the answers box. One small JSON object per
 // question, stored under ask-log/YYYY/MM/DD/ in the private documents bucket.
 // A record never holds an IP address, cookie, user, business, email, API key,
-// signing code or the raw question: the question and answer are saved only
-// after Redact.
+// signing code, typed password or the raw question: the question and answer
+// are saved only after Redact and MaskTypedSecrets.
 
 const LogPrefix = "ask-log/"
 
@@ -92,8 +92,13 @@ func (l *Log) Save(ctx context.Context, rec LogRecord) (string, error) {
 	now := l.Now()
 	rec.ID = NewLogID(now)
 	rec.Time = now.In(SAST).Format(time.RFC3339)
-	rec.Question = Redact(rec.Question)
-	rec.Answer = Redact(rec.Answer)
+	// MaskTypedSecrets runs only here, on the saved copy, so the answer the
+	// visitor sees is never changed.
+	q, qValues := maskTypedSecrets(Redact(rec.Question))
+	a, aValues := maskTypedSecrets(Redact(rec.Answer))
+	// A value typed in the question may be repeated in the answer, and back.
+	rec.Question = MaskRepeated(q, aValues)
+	rec.Answer = MaskRepeated(a, qValues)
 	rec.Page = CleanPage(rec.Page)
 	key, err := LogKey(rec.ID)
 	if err != nil {
