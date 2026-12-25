@@ -15,7 +15,7 @@ import {
   isCompanyParty,
   validateSignField,
 } from "../signing/fieldValidation";
-import { PreparedSlot, prepareDocumentHtml, renderStaticDocumentHtml } from "../signing/sanitizeHtml";
+import { PreparedSlot, prepareDocumentHtml, renderStaticDocumentHtml, renderScreenFooterHtml } from "../signing/sanitizeHtml";
 import {
   LinkFailureKind,
   MarkKind,
@@ -142,6 +142,7 @@ export function SignPage() {
   const [forceShowErrors, setForceShowErrors] = useState(false);
   const [submitBanner, setSubmitBanner] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submitErrorRef = useRef<HTMLDivElement | null>(null);
   const submitLockRef = useRef(false);
   const [justCompleted, setJustCompleted] = useState(false);
 
@@ -545,8 +546,8 @@ export function SignPage() {
       const more = missing.length > 3 ? " and " + (missing.length - 3) + " more" : "";
       setSubmitBanner(
         missing.length === 1
-          ? "One item still needs your attention before submitting: " + previewList + "."
-          : missing.length + " items still need your attention before submitting: " + previewList + more + ".",
+          ? "Complete this item first, then click Submit signed agreement again: " + previewList + "."
+          : "Complete these " + missing.length + " items first, then click Submit signed agreement again: " + previewList + more + ".",
       );
       jumpToItem(missing[0].domId);
       return;
@@ -603,11 +604,22 @@ export function SignPage() {
         );
       }
     } catch (e) {
-      setSubmitBanner(
-        e instanceof Error
-          ? e.message
-          : "We could not submit your signed agreement right now. Please check your connection and try again.",
-      );
+      const msg = e instanceof Error && e.message.trim() ? e.message.trim() : "";
+      if (msg) {
+        const clean = msg.replace(/\u2014/g, ", ");
+        setSubmitBanner(
+          /try again|refresh|reload/i.test(clean)
+            ? clean
+            : clean.replace(/\.?$/, ".") + " Please check your details and click Submit signed agreement again.",
+        );
+      } else {
+        setSubmitBanner(
+          "We could not submit your signed agreement right now. Please check your connection and click Submit signed agreement again.",
+        );
+      }
+      window.setTimeout(() => {
+        submitErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }, 40);
     } finally {
       submitLockRef.current = false;
       setSubmitting(false);
@@ -986,12 +998,6 @@ export function SignPage() {
         </div>
       ) : null}
 
-      {submitBanner && (
-        <div className="sp-alert-banner" role="alert">
-          {submitBanner}
-        </div>
-      )}
-
       {/* White A4 Document Pages */}
       <div className="sp-docs-stack">
         {payload.documents.map((doc, docIndex) => (
@@ -1055,6 +1061,19 @@ export function SignPage() {
           </div>
         )}
 
+        {submitBanner && (
+          <div
+            ref={submitErrorRef}
+            id="sp-submit-err"
+            className="sp-alert-banner"
+            role="alert"
+            aria-live="assertive"
+            style={{ marginBottom: 12 }}
+          >
+            {submitBanner}
+          </div>
+        )}
+
         <div className="sp-submit-row">
           <div className="sp-submit-summary">
             {doneCount === totalCount
@@ -1064,6 +1083,7 @@ export function SignPage() {
           <button
             type="button"
             className="sa-btn sa-btn-primary sp-submit-btn"
+            aria-describedby={submitBanner ? "sp-submit-err" : undefined}
             onClick={handleSubmitAgreement}
             disabled={submitting}
           >
@@ -1147,7 +1167,7 @@ function DocumentPaper({
     [doc.headerHtml, knownFieldIds, values, marks],
   );
   const cleanFooter = useMemo(
-    () => renderStaticDocumentHtml(doc.footerHtml, knownFieldIds, values, marks),
+    () => renderScreenFooterHtml(doc.footerHtml, knownFieldIds, values, marks),
     [doc.footerHtml, knownFieldIds, values, marks],
   );
 

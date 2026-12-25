@@ -8,7 +8,8 @@ import {
   validateSignField,
 } from "./fieldValidation";
 import { deriveInitials } from "./markRender";
-import { prepareDocumentHtml, renderStaticDocumentHtml, sanitizeDocumentHtml } from "./sanitizeHtml";
+import { prepareDocumentHtml, renderStaticDocumentHtml,
+  renderScreenFooterHtml, sanitizeDocumentHtml } from "./sanitizeHtml";
 import { SignDocument, SignField, normalizeSignPayload } from "./types";
 
 describe("normalizeSignPayload", () => {
@@ -316,5 +317,16 @@ describe("legacy package classification and mark method normalisation", () => {
       ],
     });
     expect(norm.marks.map((m) => m.method)).toEqual(["draw", "upload", "typed"]);
+  });
+});
+
+describe("renderScreenFooterHtml", () => {
+  it("omits literal Page X of Y on screen while keeping other footer text", () => {
+    const known = new Set(["company"]);
+    expect(renderScreenFooterHtml("Page X of Y", known, {})).toBe("");
+    expect(renderScreenFooterHtml("<p>Page X of Y</p>", known, {})).toBe("");
+    expect(renderScreenFooterHtml("<p>{{company}} | Page X of Y</p>", known, { company: { value: "Thought (Pty) Ltd" } }))
+      .toBe("<p>Thought (Pty) Ltd</p>");
+    expect(renderScreenFooterHtml("<p>Confidential</p>", known, {})).toBe("<p>Confidential</p>");
   });
 });
