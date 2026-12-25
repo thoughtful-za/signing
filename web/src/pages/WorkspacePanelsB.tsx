@@ -6,12 +6,16 @@ import { StructureGuideCard } from "./CreateBusinessPage";
 import { Link } from "react-router-dom";
 import { asList, normalizeMatcherView } from "../lists";
 import { Business, Member, Pack, ROLE_DESCRIPTIONS, Template } from "../types";
+import { collapseSpace, validateTitle } from "../validate";
+import { normalizeTemplates } from "../lists";
+import { alertCase, alertHolders, joinNames, templateTitles, TitleAlertInfo } from "../titleAlerts";
 
 export { SpecimenPanel } from "./SpecimenPanel";
 
 export { KeysPanel } from "./KeysPanel";
 
-export function TeamPanel({ businessId }: { businessId: string }) {
+export function TeamPanel({ businessId, actorRole }: { businessId: string; actorRole?: string }) {
+  const isAdmin = actorRole === "Admin";
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
@@ -24,10 +28,28 @@ export function TeamPanel({ businessId }: { businessId: string }) {
   const [pauseTarget, setPauseTarget] = useState<Member | null>(null);
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  const [editTarget, setEditTarget] = useState<Member | null>(null);
+  const [knownTitles, setKnownTitles] = useState<string[]>([]);
+  const editButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   async function reload() {
     const r = await api<{ members: Member[] }>(`/api/v1/businesses/${businessId}/members`);
     setMembers(asList(r.members));
+  }
+
+  async function loadKnownTitles() {
+    try {
+      const r = await api<{ templates: Template[] | null }>(`/api/v1/businesses/${businessId}/templates`);
+      setKnownTitles(templateTitles(normalizeTemplates(r.templates)));
+    } catch {
+      setKnownTitles([]);
+    }
+  }
+
+  function closeEdit() {
+    const id = editTarget?.userId;
+    setEditTarget(null);
+    if (id) focusSoon(() => editButtonRefs.current[id]);
   }
 
   useEffect(() => {
@@ -36,6 +58,11 @@ export function TeamPanel({ businessId }: { businessId: string }) {
       .catch((e) => setError((e as Error).message || "Could not load team members."))
       .finally(() => setLoading(false));
   }, [businessId]);
+
+  useEffect(() => {
+    if (isAdmin) loadKnownTitles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [businessId, isAdmin]);
 
   async function invite(e: FormEvent) {
     e.preventDefault();
@@ -180,12 +207,12 @@ export function TeamPanel({ businessId }: { businessId: string }) {
           </button>
         </form>
 
-        {notice && (
+        {notice && !notice.startsWith("Job title saved") && (
           <div className="sa-notice sa-notice-ok" role="status" style={{ marginTop: 14 }}>
             <span>{notice}</span>
           </div>
         )}
-        {error && (
+        {error && !editTarget && (
           <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 14 }}>
             <span>{error}</span>
           </div>
@@ -194,6 +221,11 @@ export function TeamPanel({ businessId }: { businessId: string }) {
 
       <section className="sa-card">
         <h2 className="sa-card-title">Current team</h2>
+        {notice.startsWith("Job title saved") && (
+          <div className="sa-notice sa-notice-ok" role="status" style={{ marginBottom: 14 }}>
+            <span>{notice}</span>
+          </div>
+        )}
         {loading ? (
           <p className="sa-card-sub">Loading team members…</p>
         ) : members.length === 0 ? (
@@ -203,8 +235,8 @@ export function TeamPanel({ businessId }: { businessId: string }) {
             description="Use the invitation form above to add colleagues to this business."
           />
         ) : (
-          <div className="sa-table-wrap">
-            <table className="sa-table">
+          <div className="sa-table-wrap sa-team-wrap">
+            <table className="sa-table sa-team-table">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -217,17 +249,38 @@ export function TeamPanel({ businessId }: { businessId: string }) {
               <tbody>
                 {members.map((m) => (
                   <tr key={m.userId}>
-                    <td>
+                    <td data-label="Name">
                       <strong>{m.name}</strong>
                     </td>
-                    <td>{m.title}</td>
-                    <td>{m.role}</td>
-                    <td>
+                    <td data-label="Job title">
+                      <div className="sa-row" style={{ gap: 8 }}>
+                        <span>{m.title || <span style={{ color: "var(--signing-text-muted)" }}>No job title</span>}</span>
+                        {isAdmin && m.status !== "removed" && (
+                          <button
+                            ref={(el) => {
+                              editButtonRefs.current[m.userId] = el;
+                            }}
+                            className="sa-btn sa-btn-ghost sa-btn-sm"
+                            type="button"
+                            aria-label={`Edit job title for ${m.name}`}
+                            onClick={() => {
+                              setNotice("");
+                              setError("");
+                              setEditTarget(m);
+                            }}
+                          >
+                            Edit job title
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                    <td data-label="Role">{m.role}</td>
+                    <td data-label="Status">
                       <StatusBadge tone={m.status === "active" ? "active" : "paused"}>
                         {m.status}
                       </StatusBadge>
                     </td>
-                    <td>
+                    <td data-label="Actions">
                       <div className="sa-row">
                         <button
                           className="sa-btn sa-btn-ghost sa-btn-sm"
@@ -255,6 +308,25 @@ export function TeamPanel({ businessId }: { businessId: string }) {
         )}
       </section>
 
+      <EditTitleDialog
+        businessId={businessId}
+        member={editTarget}
+        suggestions={knownTitles}
+        onCancel={closeEdit}
+        onSaved={async (saved) => {
+          const id = saved.userId;
+          setEditTarget(null);
+          setError("");
+          try {
+            await reload();
+            setNotice(`Job title saved. ${saved.name} is now ${saved.title}.`);
+          } catch (e) {
+            setError((e as Error).message || "Job title saved, but the team list could not be refreshed.");
+          }
+          focusSoon(() => editButtonRefs.current[id]);
+        }}
+      />
+
       <ConfirmDialog
         open={Boolean(pauseTarget)}
         title={`Pause ${pauseTarget?.name || "this member"}?`}
@@ -271,7 +343,7 @@ export function TeamPanel({ businessId }: { businessId: string }) {
 type MatcherView = {
   people: Member[];
   templates: Template[];
-  alerts: { title: string; kind: string }[];
+  alerts: TitleAlertInfo[];
 };
 
 export function MatcherPanel({
@@ -290,7 +362,7 @@ export function MatcherPanel({
     setError("");
     api<Partial<MatcherView> | null>(`/api/v1/businesses/${businessId}/title-matcher`)
       .then((r) => {
-        if (!cancelled) setView(normalizeMatcherView<Member, { title: string; kind: string }>(r));
+        if (!cancelled) setView(normalizeMatcherView<Member, TitleAlertInfo>(r));
       })
       .catch((e) => {
         if (!cancelled) setError((e as Error).message || "Could not load Title Matcher.");
@@ -329,13 +401,7 @@ export function MatcherPanel({
       </section>
 
       {view.alerts.length > 0 && (
-        <div className="sa-notice sa-notice-warn" role="alert">
-          <span>
-            <strong>Title mismatches need attention.</strong> One or more templates require a job
-            title that no active team member holds. Update the template or assign the title to a
-            member.
-          </span>
-        </div>
+        <MatcherAlerts businessId={businessId} alerts={view.alerts} people={view.people} templates={view.templates} />
       )}
 
       {view.templates.length === 0 ? (
@@ -612,6 +678,255 @@ export function TrashPanel({ businessId }: { businessId: string }) {
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+function EditTitleDialog({
+  businessId,
+  member,
+  suggestions,
+  onCancel,
+  onSaved,
+}: {
+  businessId: string;
+  member: Member | null;
+  suggestions: string[];
+  onCancel: () => void;
+  onSaved: (saved: { userId: string; name: string; title: string }) => void;
+}) {
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const open = Boolean(member);
+
+  useEffect(() => {
+    if (!member) return;
+    setValue(member.title || "");
+    setError("");
+    setSaving(false);
+    const t = window.setTimeout(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }, 30);
+    return () => window.clearTimeout(t);
+  }, [member]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !saving) onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, saving, onCancel]);
+
+  if (!member) return null;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!member || saving) return;
+    const problem = validateTitle(value);
+    if (problem) {
+      setError(problem);
+      inputRef.current?.focus();
+      return;
+    }
+    const next = collapseSpace(value);
+    if (next === member.title) {
+      onCancel();
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await api(`/api/v1/businesses/${businessId}/members/${member.userId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title: next }),
+      });
+      onSaved({ userId: member.userId, name: member.name, title: next });
+    } catch (err) {
+      setError((err as Error).message || "Could not save the job title. Try again.");
+      setSaving(false);
+      inputRef.current?.focus();
+    }
+  }
+
+  const listId = `edit-title-suggestions-${member.userId}`;
+
+  return (
+    <div
+      className="sa-dialog-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sa-edit-title-heading"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) onCancel();
+      }}
+    >
+      <form className="sa-dialog" onSubmit={save} noValidate>
+        <h2 id="sa-edit-title-heading">Edit job title</h2>
+        <p>
+          Change the job title of <strong>{member.name}</strong> in this business.
+        </p>
+        <div className="sa-field" style={{ marginBottom: 14 }}>
+          <label className="sa-label" htmlFor="sa-edit-title-input">
+            Job title
+          </label>
+          <input
+            ref={inputRef}
+            id="sa-edit-title-input"
+            className="sa-input"
+            value={value}
+            list={suggestions.length > 0 ? listId : undefined}
+            maxLength={120}
+            autoComplete="off"
+            placeholder="e.g. Managing Director"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "sa-edit-title-error sa-edit-title-help" : "sa-edit-title-help"}
+            disabled={saving}
+            onChange={(e) => {
+              setValue(e.target.value);
+              if (error) setError("");
+            }}
+          />
+          {suggestions.length > 0 && (
+            <datalist id={listId}>
+              {suggestions.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+          )}
+          <span id="sa-edit-title-help" className="sa-hint sa-hint-below" style={{ display: "block" }}>
+            Use 2 to 60 characters: letters, spaces and punctuation such as - / &amp; . , ( ).
+            {suggestions.length > 0 ? " Start typing to pick a title your templates already use." : ""}
+          </span>
+        </div>
+        <p id="sa-edit-title-help2" className="sa-card-sub" style={{ fontSize: 13.5, marginBottom: 14 }}>
+          A job title decides which templates this person can view and which agreements they can sign
+          for the company. Changing it can add or remove that access.
+        </p>
+        {error && (
+          <div id="sa-edit-title-error" className="sa-notice sa-notice-error" role="alert" style={{ marginBottom: 14 }}>
+            <span>{error}</span>
+          </div>
+        )}
+        <div className="sa-dialog-actions">
+          <button className="sa-btn sa-btn-secondary" type="button" disabled={saving} onClick={onCancel}>
+            Cancel
+          </button>
+          <button className="sa-btn sa-btn-primary" type="submit" disabled={saving} aria-busy={saving}>
+            {saving ? "Saving…" : "Save job title"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function MatcherAlerts({
+  businessId,
+  alerts,
+  people,
+  templates,
+}: {
+  businessId: string;
+  alerts: TitleAlertInfo[];
+  people: Member[];
+  templates: Template[];
+}) {
+  const teamLink = `/app/b/${businessId}?tab=team`;
+  const templatesLink = `/app/b/${businessId}?tab=templates`;
+  const specimenLink = `/app/b/${businessId}?tab=specimen`;
+  const nameOf = (a: TitleAlertInfo) =>
+    a.templateName || templates.find((t) => t.id === a.templateId)?.name || "A template";
+  const cases = alerts.map((a) => alertCase(a, people));
+  const anySpecimenOff = cases.includes("specimen_off");
+  const anyMissing = cases.some((c) => c !== "specimen_off");
+
+  let heading = "Some templates need attention.";
+  if (anySpecimenOff && !anyMissing) heading = "A Specimen needs to be turned on.";
+  if (!anySpecimenOff && anyMissing) heading = "Some job titles need attention.";
+
+  return (
+    <section className="sa-card" aria-labelledby="sa-matcher-alerts-heading">
+      <h3 id="sa-matcher-alerts-heading" className="sa-card-title">
+        {heading}
+      </h3>
+      <p className="sa-card-sub">
+        Clients can still sign. Only the company signature waits until these are fixed.
+      </p>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
+        {alerts.map((a, i) => {
+          const c = cases[i];
+          const holders = alertHolders(a, people);
+          const names = joinNames(holders.length > 0 ? holders.map((h) => h.name) : (a.holders || []).map((h) => h.name));
+          const tmpl = nameOf(a);
+          return (
+            <li
+              key={`${a.kind}-${a.templateId || ""}-${a.title}-${i}`}
+              style={{
+                border: "1px solid var(--signing-border)",
+                borderRadius: 12,
+                padding: "14px 16px",
+                lineHeight: 1.6,
+                color: "var(--signing-text-secondary)",
+              }}
+            >
+              {c === "specimen_off" && (
+                <>
+                  <strong style={{ color: "var(--signing-text-primary)" }}>Specimen off.</strong>{" "}
+                  {names} {holders.length > 1 ? "hold" : "holds"} the job title <strong>{a.title}</strong>, which
+                  the template <strong>{tmpl}</strong> uses as its signing title, but{" "}
+                  {holders.length > 1 ? "none of their Specimens are" : "their Specimen is"} off. An Admin can
+                  open the{" "}
+                  <Link className="sa-help-link" to={teamLink}>
+                    Team tab
+                  </Link>{" "}
+                  and click <strong>Enable Specimen</strong> on {holders.length > 1 ? "one of their rows" : "their row"}.
+                  If their 2FA is off, they turn it on first. Then they save their signature and initials in the{" "}
+                  <Link className="sa-help-link" to={specimenLink}>
+                    Specimen tab
+                  </Link>
+                  .
+                </>
+              )}
+              {c === "no_holder" && (
+                <>
+                  <strong style={{ color: "var(--signing-text-primary)" }}>No one holds this title.</strong> The
+                  template <strong>{tmpl}</strong> needs the signing title <strong>{a.title}</strong>, but no
+                  active team member holds it. Open the{" "}
+                  <Link className="sa-help-link" to={teamLink}>
+                    Team tab
+                  </Link>{" "}
+                  and click <strong>Edit job title</strong> to give the right person this title, or change{" "}
+                  <strong>Signing job title(s)</strong> on the template in the{" "}
+                  <Link className="sa-help-link" to={templatesLink}>
+                    Templates tab
+                  </Link>
+                  .
+                </>
+              )}
+              {c === "viewer" && (
+                <>
+                  <strong style={{ color: "var(--signing-text-primary)" }}>No one can view by this title.</strong>{" "}
+                  The template <strong>{tmpl}</strong> lets people with the job title <strong>{a.title}</strong>{" "}
+                  view it, but no active team member holds that title. Change the job title of a member on the{" "}
+                  <Link className="sa-help-link" to={teamLink}>
+                    Team tab
+                  </Link>{" "}
+                  or change <strong>Viewable by job title(s)</strong> on the template in the{" "}
+                  <Link className="sa-help-link" to={templatesLink}>
+                    Templates tab
+                  </Link>
+                  .
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

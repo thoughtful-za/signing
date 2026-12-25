@@ -121,7 +121,7 @@ export function WorkspacePage() {
           <PackagesPanel businessId={id} onGoTemplates={() => selectTab("templates")} />
         )}
         {tab === "templates" && <TemplatesPanel businessId={id} />}
-        {tab === "team" && <TeamPanel businessId={id} />}
+        {tab === "team" && <TeamPanel businessId={id} actorRole={member.role} />}
         {tab === "specimen" && <SpecimenPanel businessId={id} />}
         {tab === "matcher" && <MatcherPanel businessId={id} onGoTemplates={() => selectTab("templates")} />}
         {tab === "settings" && <SettingsPanel business={business} />}

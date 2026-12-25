@@ -1561,3 +1561,55 @@ dialog.sa-key-dialog::backdrop {
     flex: 1 1 auto;
   }
 }
+
+/* Team table: stacked rows on phones so Edit job title and actions are visible without sideways scrolling */
+@media (max-width: 700px) {
+  .sa-team-wrap {
+    overflow-x: visible;
+    border: 0;
+  }
+  .sa-team-table,
+  .sa-team-table tbody,
+  .sa-team-table tr,
+  .sa-team-table td {
+    display: block;
+    width: 100%;
+  }
+  .sa-team-table thead {
+    display: none;
+  }
+  .sa-team-table tr {
+    border: 1px solid var(--signing-border);
+    border-radius: 12px;
+    padding: 6px 14px;
+    margin-bottom: 12px;
+  }
+  .sa-team-table tr:last-child {
+    margin-bottom: 0;
+  }
+  .sa-team-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--signing-border);
+  }
+  .sa-team-table td:last-child {
+    border-bottom: 0;
+  }
+  .sa-team-table td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--signing-text-muted);
+  }
+  .sa-team-table td > .sa-row {
+    justify-content: flex-end;
+  }
+}
+
+.sa-team-table .sa-btn {
+  white-space: nowrap;
+}
