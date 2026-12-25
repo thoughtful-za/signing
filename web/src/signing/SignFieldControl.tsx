@@ -72,7 +72,7 @@ function AutoWrapField({
   const resize = () => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = "auto";
+    el.style.height = "0px";
     el.style.height = Math.max(44, el.scrollHeight + 2) + "px";
   };
 
@@ -82,12 +82,18 @@ function AutoWrapField({
     return () => window.removeEventListener("resize", resize);
   }, []);
 
+  const chCount = Math.max((value || "").length, (placeholder || "").length, 14) + 3;
+  const inlineWidthStyle = multiline
+    ? undefined
+    : { width: `min(max(150px, ${chCount}ch), 100%)` };
+
   return (
     <textarea
       ref={ref}
       id={id}
       rows={multiline ? 3 : 1}
       wrap="soft"
+      style={inlineWidthStyle}
       className={className}
       aria-label={ariaLabel}
       placeholder={placeholder}
@@ -409,13 +415,22 @@ export function SignFieldControl({
       field.type === "idpassport"
     ) {
       const isMulti = field.type === "multiline";
+      const fullLineInProse = isMulti || field.type === "location";
       return (
-        <span className={"sp-inline-wrap sp-inline-wrap-grow" + (activeErr ? " is-error" : "")} id={domId}>
+        <span
+          className={
+            "sp-inline-wrap" +
+            (fullLineInProse ? " sp-inline-wrap-grow" : "") +
+            (activeErr ? " is-error" : "")
+          }
+          id={domId}
+        >
           <AutoWrapField
             id={domId + "-input"}
             className={
               "sp-inline-input sp-inline-textarea" +
               (isMulti ? "" : " sp-inline-single-wrap") +
+              (fullLineInProse ? " sp-inline-full-width" : " sp-inline-compact-wrap") +
               (isSaved ? " is-saved" : "")
             }
             ariaLabel={ariaLabel}
