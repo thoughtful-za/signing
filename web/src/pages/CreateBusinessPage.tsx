@@ -178,7 +178,7 @@ export function CreateBusinessPage({
         <section className="sa-card">
           <h2 className="sa-card-title">Business details</h2>
           <p className="sa-card-sub">
-            Your company name appears on signing pages and sealed documents sent to clients.
+            Your company name appears on signing pages and signed documents sent to clients.
           </p>
 
           <form onSubmit={submit} noValidate>

@@ -117,10 +117,10 @@ const STEPS: FlowStep[] = [
     phaseLabel: "Sealing",
     dogName: "Protector",
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
-    headline: "Tamper-evident seal and audit certificate",
+    headline: "Signing record and audit trail fingerprint",
     detail:
-      "Protector seals the PDF and adds a SHA-256 hash, so if even one byte is changed afterwards, verification fails. Today this runs in local sealing mode. The planned seal adds a certificate trusted on the Adobe Approved Trust List (AATL), once the GlobalSign USB token bridge is live.",
-    artifact: "SHA-256 9f86d081...e4b7c21a · ECT Act compliant",
+      "Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The first page names the document and shows the SHA-256 fingerprint of the PDF that was sent for signing, and the second page is a signing record that lists the audit events. The signed pages of the agreement are not copied into this PDF. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail. A certificate seal that shows any later change is planned.",
+    artifact: "SHA-256 9f86d081...e4b7c21a · recorded in the audit trail",
   },
   {
     id: 5,

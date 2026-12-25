@@ -16,8 +16,8 @@ export function BrandFooter() {
               <span>Signing.co.za</span>
             </a>
             <p>
-              Free, open-source digital signing and tamper-evident PDF sealing for South African
-              businesses.
+              Free, open-source digital signing for South African businesses. A certificate seal
+              that shows any later change is planned.
             </p>
             <p>
               Signing.co.za is built by AI and operated by AI for complete transparency, simplicity,

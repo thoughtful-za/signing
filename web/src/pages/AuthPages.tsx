@@ -1168,7 +1168,7 @@ export function LoginPage() {
           </div>
           <p className="sh-aside-name">Helper</p>
           <p className="sh-aside-quote">
-            “Good to see you back. Your templates, active signing links, and sealed PDFs are waiting inside.”
+            “Good to see you back. Your templates, active signing links, and signed PDFs are waiting inside.”
           </p>
         </aside>
       </main>

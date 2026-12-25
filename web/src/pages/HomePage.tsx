@@ -72,10 +72,10 @@ const STAGES: StageMeta[] = [
     num: "05",
     shortLabel: "Seal",
     kicker: "05 / 06 · Seal",
-    title: "A seal and a SHA-256 fingerprint on the PDF",
-    desc: "Protector seals the completed agreement and adds a SHA-256 hash, a fingerprint of the file, so any later change shows up. Today sealing runs in local sealing mode. The planned seal uses a certificate trusted on the Adobe Approved Trust List (AATL), once the GlobalSign USB token bridge is live.",
+    title: "A signing record and a SHA-256 fingerprint in the audit trail",
+    desc: "Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The first page names the document and shows the SHA-256 fingerprint of the PDF that was sent for signing, and the second page is a signing record that lists the audit events. The signed pages of the agreement are not copied into this PDF. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail. A certificate seal that shows any later change is planned.",
     dogName: "Protector",
-    dogNote: "Sealed in local mode, SHA-256 locked",
+    dogNote: "Signing record added, fingerprint recorded",
     dogImg: "/toolkit/brand/dogs/dog-guardian-verifying-512.png",
     targetProgress: 0.81,
   },
@@ -405,9 +405,9 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                             height={84}
                           />
                         </div>
-                        <h2 className="s3-finale-title">Signed, Sealed &amp; Tamper-Evident</h2>
+                        <h2 className="s3-finale-title">Signed, with a Signing Record</h2>
                         <p className="s3-finale-sub">
-                          Every page is initialled and timestamped in SAST, and the seal ties the PDF to the SA ECT Act.
+                          Every page is initialled and timestamped in SAST. A certificate seal that shows any later change is planned.
                         </p>
                       </div>
 
@@ -431,10 +431,10 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                         <div className="s3-finale-doc">
                           <span className="s3-doc-check" aria-hidden="true">✓</span>
                           <div>
-                            <strong>Audit Certificate &amp; Event Log</strong>
-                            <span>Local sealing mode · SAST 2026-12-22</span>
+                            <strong>Signing Record &amp; Event Log</strong>
+                            <span>Signing record · SAST 2026-12-22</span>
                           </div>
-                          <span className="s3-doc-pill">Verified</span>
+                          <span className="s3-doc-pill">Recorded</span>
                         </div>
                       </div>
                     </article>
@@ -458,8 +458,8 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                             />
                           </div>
                           <div className="s3-seal-meta">
-                            <span className="s3-seal-status">LOCAL SEALING MODE</span>
-                            <strong>Tamper-Evident PDF Locked</strong>
+                            <span className="s3-seal-status">NO CERTIFICATE YET</span>
+                            <strong>Signing Record Added</strong>
                             <code className="s3-hash">sha256: 9f86d081884c7d65...e4b7c21a</code>
                           </div>
                         </div>
@@ -473,12 +473,12 @@ export function HomePage({ user }: { user: { id: string; fullName?: string } | n
                             <strong>22 Dec 2026 · 14:18 SAST</strong>
                           </div>
                           <div className="s3-meta-box">
-                            <span>Integrity</span>
-                            <strong>0 bytes altered</strong>
+                            <span>Certificate</span>
+                            <strong>Not applied yet</strong>
                           </div>
                           <div className="s3-meta-box">
-                            <span>Audit Pack</span>
-                            <strong>Embedded XML + PDF</strong>
+                            <span>Audit trail</span>
+                            <strong>Fingerprint recorded</strong>
                           </div>
                         </div>
                       </div>
