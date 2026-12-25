@@ -77,21 +77,21 @@ type apiKeyView struct {
 // API keys screen can. For older keys switched off before this was recorded,
 // it is allowed only when the account that created the key has never been
 // disabled, because otherwise the key may have been stopped by that disable.
-func (s *Server) canReactivate(r *http.Request, k store.APIKey) bool {
+func (s *Server) canReactivate(r *http.Request, k store.APIKey) (bool, error) {
 	if !k.Revoked || k.Deleted || k.StoppedByDisable {
-		return false
+		return false, nil
 	}
 	if k.DeactivatedByAdmin {
-		return true
+		return true, nil
 	}
 	if k.UserID == "" || s.Account == nil {
-		return false
+		return false, nil
 	}
 	st, err := s.Account.State(r.Context(), k.UserID)
 	if err != nil {
-		return false
+		return false, err
 	}
-	return !st.Disabled && st.DisabledAt.IsZero()
+	return !st.Disabled && st.DisabledAt.IsZero(), nil
 }
 
 func (s *Server) viewKey(r *http.Request, k store.APIKey) apiKeyView {
@@ -99,10 +99,13 @@ func (s *Server) viewKey(r *http.Request, k store.APIKey) apiKeyView {
 	if k.Revoked {
 		status = "deactivated"
 	}
+	// If the owner's account state cannot be read, the key is shown as not
+	// reactivatable; turning it on again checks storage again and answers 503.
+	canAgain, _ := s.canReactivate(r, k)
 	return apiKeyView{
 		ID: k.ID, BusinessID: k.BusinessID, Name: k.Name, Prefix: k.Prefix, Role: k.Role,
 		Title: k.Title, UserID: k.UserID, Scopes: k.Scopes, Revoked: k.Revoked, CreatedAt: k.CreatedAt,
-		Status: status, CanReactivate: s.canReactivate(r, k),
+		Status: status, CanReactivate: canAgain,
 	}
 }
 
@@ -226,6 +229,10 @@ func (s *Server) changeKey(w http.ResponseWriter, r *http.Request, change store.
 			writeErrCode(w, 409, refused.code, refused.msg)
 			return u, m, key, store.APIKey{}, false
 		}
+		if store.IsUnavailable(err) {
+			writeStorageErr(w, err)
+			return u, m, key, store.APIKey{}, false
+		}
 		writeErr(w, 500, "could not change API key, please try again")
 		return u, m, key, store.APIKey{}, false
 	}
@@ -263,12 +270,18 @@ func (s *Server) handleReactivateKey(w http.ResponseWriter, r *http.Request) {
 		if !cur.Revoked {
 			return cur, false, nil
 		}
-		if !s.canReactivate(r, cur) {
+		if canAgain, cerr := s.canReactivate(r, cur); cerr != nil {
+			return cur, false, store.StorageFault(cerr)
+		} else if !canAgain {
 			return cur, false, errKeyRefused{"key_stopped_by_disable", "this key was stopped when its owner's account was disabled, so it stays off. Create a new key instead."}
 		}
 		// The owner's account must not be disabled right now either.
 		if cur.UserID != "" && s.Account != nil {
-			if blocked, err := s.Account.IsDisabled(r.Context(), cur.UserID); err != nil || blocked {
+			blocked, err := s.Account.IsDisabled(r.Context(), cur.UserID)
+			if err != nil {
+				return cur, false, store.StorageFault(err)
+			}
+			if blocked {
 				return cur, false, errKeyRefused{"key_owner_disabled", "the account that created this key is disabled, so the key stays off"}
 			}
 		}

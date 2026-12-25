@@ -1,6 +1,7 @@
 package ask
 
 import (
+	"github.com/thoughtful-za/signing/internal/store"
 	"bytes"
 	"context"
 	_ "embed"
@@ -227,7 +228,12 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 		return Result{}, ErrBadQuestion
 	}
 	if _, err := s.Rates.IncrRate(ctx, "ask-ip:"+ip, s.Cfg.IPWindow, s.Cfg.IPLimit); err != nil {
-		return Result{Question: Redact(q), Page: CleanPage(in.Page)}, ErrRateLimited
+		// Only a passed limit is "too many questions". A storage failure is
+		// returned as it is, so the handler can answer 503.
+		if errors.Is(err, store.ErrConflict) {
+			return Result{Question: Redact(q), Page: CleanPage(in.Page)}, ErrRateLimited
+		}
+		return Result{Question: Redact(q), Page: CleanPage(in.Page)}, err
 	}
 	worst := s.worstCaseUnits()
 	before, err := s.spentToday(ctx)

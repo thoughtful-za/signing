@@ -405,10 +405,16 @@ func (s *Service) loadLink(ctx context.Context, raw string) (store.ReenableLink,
 		return store.ReenableLink{}, store.User{}, ErrLinkInvalid
 	}
 	l, err := as.GetReenableLink(ctx, crypto.SHA256Hex(raw))
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return store.ReenableLink{}, store.User{}, store.StorageFault(err)
+	}
 	if err != nil || l.Used || time.Now().UTC().After(l.ExpiresAt) {
 		return store.ReenableLink{}, store.User{}, ErrLinkInvalid
 	}
 	u, err := s.Store.GetUser(ctx, l.UserID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return store.ReenableLink{}, store.User{}, store.StorageFault(err)
+	}
 	if err != nil {
 		return store.ReenableLink{}, store.User{}, ErrLinkInvalid
 	}

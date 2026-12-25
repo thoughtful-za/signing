@@ -74,30 +74,41 @@ func (s *Server) specimenSessionMember(w http.ResponseWriter, r *http.Request, b
 // sourceSpecimenPart returns the stored key and bytes of one part of the
 // person's own Specimen in a source business, or ok=false when there is
 // nothing that may be copied.
-func (s *Server) sourceSpecimenPart(ctx context.Context, businessID, userID, part string) (key string, raw []byte, savedAt time.Time, ok bool) {
+func (s *Server) sourceSpecimenPart(ctx context.Context, businessID, userID, part string) (key string, raw []byte, savedAt time.Time, ok bool, ferr error) {
 	spec, err := s.Store.GetSpecimen(ctx, businessID, userID)
 	if err != nil {
-		return "", nil, time.Time{}, false
+		if !errors.Is(err, store.ErrNotFound) {
+			return "", nil, time.Time{}, false, err
+		}
+		return "", nil, time.Time{}, false, nil
 	}
 	key = spec.SignatureKey
 	if part == business.SpecimenPartInitials {
 		key = spec.InitialsKey
 	}
 	if key == "" {
-		return "", nil, time.Time{}, false
+		return "", nil, time.Time{}, false, nil
 	}
 	b, err := s.Store.GetBlob(ctx, key)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return "", nil, time.Time{}, false, err
+	}
 	if err != nil || len(b.Bytes) == 0 || pdf.IsBlankMark(b.Bytes) {
-		return "", nil, time.Time{}, false
+		return "", nil, time.Time{}, false, nil
 	}
 	if part == business.SpecimenPartInitials && spec.SignatureKey != "" {
-		if sb, err := s.Store.GetBlob(ctx, spec.SignatureKey); err == nil && pdf.SpecimenImagesSame(sb.Bytes, b.Bytes) {
+		sb, serr := s.Store.GetBlob(ctx, spec.SignatureKey)
+		if serr != nil && !errors.Is(serr, store.ErrNotFound) {
+			return "", nil, time.Time{}, false, serr
+		}
+		if serr == nil && pdf.SpecimenImagesSame(sb.Bytes, b.Bytes) {
 			// Older Specimen: the initials are the signature drawn once.
-			return "", nil, time.Time{}, false
+			return "", nil, time.Time{}, false, nil
 		}
 	}
 	savedAt = spec.UpdatedAt
-	if vers, err := s.Store.ListSpecimenVersions(ctx, businessID, userID); err == nil {
+	vers, verr := s.Store.ListSpecimenVersions(ctx, businessID, userID)
+	if verr == nil {
 		var latest time.Time
 		for _, v := range vers {
 			vk := v.SignatureKey
@@ -111,17 +122,19 @@ func (s *Server) sourceSpecimenPart(ctx context.Context, businessID, userID, par
 		if !latest.IsZero() {
 			savedAt = latest
 		}
+	} else if verr != nil {
+		return "", nil, time.Time{}, false, verr
 	}
-	return key, b.Bytes, savedAt, true
+	return key, b.Bytes, savedAt, true, nil
 }
 
 // listSpecimenCopySources returns the person's other businesses that have the
 // requested part saved and that the person may open.
-func (s *Server) listSpecimenCopySources(ctx context.Context, u store.User, targetID, part string) []specimenCopySource {
+func (s *Server) listSpecimenCopySources(ctx context.Context, u store.User, targetID, part string) ([]specimenCopySource, error) {
 	out := []specimenCopySource{}
 	mems, err := s.Store.ListMemberships(ctx, u.ID)
 	if err != nil {
-		return out
+		return nil, err
 	}
 	for _, m := range mems {
 		if m.BusinessID == targetID || m.UserID != u.ID || m.Status != store.MemberActive {
@@ -129,12 +142,18 @@ func (s *Server) listSpecimenCopySources(ctx context.Context, u store.User, targ
 		}
 		b, err := s.Store.GetBusiness(ctx, m.BusinessID)
 		if err != nil {
-			continue
+			if errors.Is(err, store.ErrNotFound) {
+				continue
+			}
+			return nil, err
 		}
 		if business.Needs2FA(m.Role, m.SpecimenEnabled, b.Require2FAAll) && !u.TOTPEnabled {
 			continue
 		}
-		_, raw, savedAt, ok := s.sourceSpecimenPart(ctx, m.BusinessID, u.ID, part)
+		_, raw, savedAt, ok, ferr := s.sourceSpecimenPart(ctx, m.BusinessID, u.ID, part)
+		if ferr != nil {
+			return nil, ferr
+		}
 		if !ok {
 			continue
 		}
@@ -151,7 +170,7 @@ func (s *Server) listSpecimenCopySources(ctx context.Context, u store.User, targ
 		}
 		return strings.ToLower(out[i].BusinessName) < strings.ToLower(out[j].BusinessName)
 	})
-	return out
+	return out, nil
 }
 
 func readCopyPart(w http.ResponseWriter, part string) (string, bool) {
@@ -175,7 +194,12 @@ func (s *Server) handleSpecimenCopySources(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	writeJSON(w, 200, map[string]any{"part": part, "sources": s.listSpecimenCopySources(r.Context(), u, targetID, part)})
+	sources, err := s.listSpecimenCopySources(r.Context(), u, targetID, part)
+	if err != nil {
+		writeStorageErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"part": part, "sources": sources})
 }
 
 // handleCopySpecimen copies the caller's own saved signature or initials from
@@ -209,7 +233,12 @@ func (s *Server) handleCopySpecimen(w http.ResponseWriter, r *http.Request) {
 	}
 	// The source must be one the list would offer, checked again now.
 	allowed := false
-	for _, c := range s.listSpecimenCopySources(r.Context(), u, targetID, part) {
+	sources, lerr := s.listSpecimenCopySources(r.Context(), u, targetID, part)
+	if lerr != nil {
+		writeStorageErr(w, lerr)
+		return
+	}
+	for _, c := range sources {
 		if c.BusinessID == src {
 			allowed = true
 			break
@@ -219,7 +248,11 @@ func (s *Server) handleCopySpecimen(w http.ResponseWriter, r *http.Request) {
 		writeErrCode(w, 404, "copy_source_unavailable", "that business has no saved "+copyPartName(part)+" you can copy, or you can no longer open it")
 		return
 	}
-	_, raw, _, ok := s.sourceSpecimenPart(r.Context(), src, u.ID, part)
+	_, raw, _, ok, ferr := s.sourceSpecimenPart(r.Context(), src, u.ID, part)
+	if ferr != nil {
+		writeStorageErr(w, ferr)
+		return
+	}
 	if !ok {
 		writeErrCode(w, 404, "copy_source_unavailable", "that business has no saved "+copyPartName(part)+" you can copy")
 		return

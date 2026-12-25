@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"github.com/thoughtful-za/signing/internal/store"
 	"errors"
 	"net/http"
 	"os"
@@ -87,6 +88,10 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ask.ErrBadQuestion):
 		writeErr(w, 400, err.Error())
+		return
+	case store.IsUnavailable(err):
+		s.saveAskRecord(r.Context(), res, ask.LogError, started)
+		writeStorageErr(w, err)
 		return
 	case errors.Is(err, ask.ErrRateLimited):
 		s.saveAskRecord(r.Context(), res, ask.LogError, started)

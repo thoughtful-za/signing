@@ -62,7 +62,7 @@ func New(cfg config.Config, st store.Store, n notify.Notifier, signer signing.Ha
 
 func (s *Server) Handler() http.Handler {
 	// CloudFront sends /api/... from signing.co.za; s.thought.bz sends /v1/... and /health.
-	return stripAPIPrefix(s.withSecurity(s.withActivity(s.withSessionRenewal(s.Mux))))
+	return stripAPIPrefix(s.withSecurity(s.withActivity(s.withRequestCache(s.withSessionRenewal(s.Mux)))))
 }
 
 func stripAPIPrefix(next http.Handler) http.Handler {
@@ -249,6 +249,14 @@ const (
 	ctxAPIKey
 )
 
+// withRequestCache lets repeated DynamoDB reads of the same item within one
+// request share the first read. Any write in the request clears it.
+func (s *Server) withRequestCache(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(store.WithRequestCache(r.Context())))
+	})
+}
+
 // withSessionRenewal keeps a signed-in browser signed in. On every request
 // that carries the refresh cookie it checks the session and, when the
 // session is still valid, writes the refresh cookie again with a fresh
@@ -327,6 +335,48 @@ func writeStorageErr(w http.ResponseWriter, err error) {
 	writeErr(w, 503, "temporary storage error; please try again")
 }
 
+// writeOpErr answers a failed operation: 503 with Retry-After when storage
+// failed, otherwise the given client error status.
+func writeOpErr(w http.ResponseWriter, status int, err error) {
+	if store.IsUnavailable(err) {
+		writeStorageErr(w, err)
+		return
+	}
+	writeErr(w, status, err.Error())
+}
+
+// writeLookupErr answers a failed record lookup: the given status only when
+// the record is missing, 503 when storage failed.
+func writeLookupErr(w http.ResponseWriter, err error, status int, msg string) {
+	if errors.Is(err, store.ErrNotFound) {
+		writeErr(w, status, msg)
+		return
+	}
+	writeStorageErr(w, err)
+}
+
+// rateLimited answers a failed rate counter: 429 when the limit is passed,
+// 503 when the counter could not be read or written.
+func rateLimited(w http.ResponseWriter, err error, retryAfter, msg string) {
+	if !errors.Is(err, store.ErrConflict) {
+		writeStorageErr(w, err)
+		return
+	}
+	if retryAfter != "" {
+		w.Header().Set("Retry-After", retryAfter)
+	}
+	writeErr(w, 429, msg)
+}
+
+// authFailure marks a storage failure from session checks so it is answered
+// with 503 instead of 401.
+func authFailure(err error) error {
+	if store.IsUnavailable(err) {
+		return storageErr{err: err}
+	}
+	return err
+}
+
 func (s *Server) current(r *http.Request) (store.User, store.Session, *store.APIKey, error) {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		raw := strings.TrimPrefix(h, "Bearer ")
@@ -362,15 +412,15 @@ func (s *Server) current(r *http.Request) (store.User, store.Session, *store.API
 	u, sess, err := s.Auth.UserFromAccess(r.Context(), access)
 	if err != nil {
 		refresh := auth.CookieValue(r, auth.CookieRefresh, s.Cfg.CookieSecure)
-		if refresh == "" {
-			return store.User{}, store.Session{}, nil, err
+		if refresh == "" || store.IsUnavailable(err) {
+			return store.User{}, store.Session{}, nil, authFailure(err)
 		}
 		// Renew without replacing the refresh token, so a repeat can never
 		// look like token theft. The renewal middleware normally does this
 		// first and writes the new access cookie.
 		rs, _, _, _, rerr := s.Auth.Renew(r.Context(), refresh, "")
 		if rerr != nil {
-			return store.User{}, store.Session{}, nil, rerr
+			return store.User{}, store.Session{}, nil, authFailure(rerr)
 		}
 		u, err = s.Store.GetUser(r.Context(), rs.UserID)
 		if err != nil {
@@ -512,6 +562,10 @@ func writeErrCode(w http.ResponseWriter, status int, code, msg string) {
 }
 
 func writeBizErr(w http.ResponseWriter, status int, err error) {
+	if store.IsUnavailable(err) {
+		writeStorageErr(w, err)
+		return
+	}
 	if errors.Is(err, business.Err2FARequired) {
 		writeErrCode(w, status, "2fa_required", err.Error())
 		return
@@ -560,7 +614,7 @@ func (s *Server) handleSignupGate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Auth.CheckSignupCode(r.Context(), clientIP(r), in.Code); err != nil {
-		writeErr(w, 403, err.Error())
+		writeOpErr(w, 403, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -582,10 +636,13 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 	in = auth.SignupInput{FullName: raw.FullName, Email: raw.Email, CountryCode: raw.CountryCode, LocalNumber: raw.LocalNumber, Password: raw.Password}
 	u, err := s.Auth.StartSignup(r.Context(), in)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
-	if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil || blocked {
+	if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil {
+		writeStorageErr(w, berr)
+		return
+	} else if blocked {
 		writeErr(w, 400, "an account with this email already exists")
 		return
 	}
@@ -636,7 +693,7 @@ func (s *Server) handleVerifyEmailOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Auth.VerifyOTP(r.Context(), "email", u.Email, in.Code); err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
 	u, err := s.Auth.MarkEmailVerified(r.Context(), u.ID)
@@ -697,7 +754,7 @@ func (s *Server) handleVerifyWhatsAppOTP(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err := s.Auth.VerifyOTP(r.Context(), "whatsapp", u.Phone, in.Code); err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
 	u, err := s.Auth.MarkPhoneVerified(r.Context(), u.ID, u.Phone)
@@ -719,10 +776,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := s.Auth.LoginPassword(r.Context(), in.Email, in.Password)
 	if err != nil {
-		writeErr(w, 401, err.Error())
+		writeOpErr(w, 401, err)
 		return
 	}
-	if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil || blocked {
+	if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil {
+		writeStorageErr(w, berr)
+		return
+	} else if blocked {
 		s.disabledLoginResponse(w, r, u)
 		return
 	}
@@ -738,8 +798,18 @@ func (s *Server) handleMagic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if email, err := validate.Email(in.Email); err == nil {
-		if u, err := s.Store.GetUserByEmail(r.Context(), email); err == nil {
-			if blocked, _ := s.Account.IsDisabled(r.Context(), u.ID); blocked {
+		u, err := s.Store.GetUserByEmail(r.Context(), email)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeStorageErr(w, err)
+			return
+		}
+		if err == nil {
+			blocked, berr := s.Account.IsDisabled(r.Context(), u.ID)
+			if berr != nil {
+				writeStorageErr(w, berr)
+				return
+			}
+			if blocked {
 				// Same response as always. The owner gets a re-enable link instead of a sign-in link.
 				s.Account.SendReenableLink(r.Context(), email)
 				writeJSON(w, 200, map[string]bool{"ok": true})
@@ -747,7 +817,10 @@ func (s *Server) handleMagic(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	_ = s.Auth.IssueMagicLink(r.Context(), in.Email, s.Cfg.PublicOrigin)
+	if err := s.Auth.IssueMagicLink(r.Context(), in.Email, s.Cfg.PublicOrigin); store.IsUnavailable(err) {
+		writeStorageErr(w, err)
+		return
+	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
@@ -761,10 +834,13 @@ func (s *Server) handleMagicConsume(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := s.Auth.ConsumeMagic(r.Context(), in.Token)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
-	if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil || blocked {
+	if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil {
+		writeStorageErr(w, berr)
+		return
+	} else if blocked {
 		// Opening the emailed sign-in link proves control of the inbox, so hand
 		// back a re-enable token for the re-enable screen.
 		tok, terr := s.Account.IssueReenableToken(r.Context(), u)
@@ -793,7 +869,10 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid request")
 		return
 	}
-	if blocked, berr := s.Account.SessionBlocked(r.Context(), u.ID, sess); berr != nil || blocked {
+	if blocked, berr := s.Account.SessionBlocked(r.Context(), u.ID, sess); berr != nil {
+		writeStorageErr(w, berr)
+		return
+	} else if blocked {
 		writeErr(w, 401, "sign in to continue")
 		return
 	}
@@ -817,8 +896,18 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	refresh := auth.CookieValue(r, auth.CookieRefresh, s.Cfg.CookieSecure)
 	if refresh != "" {
-		if sess, serr := s.Store.GetSessionByRefreshHash(r.Context(), crypto.SHA256Hex(refresh)); serr == nil {
-			if blocked, berr := s.Account.SessionBlocked(r.Context(), sess.UserID, sess); berr != nil || blocked {
+		sess, serr := s.Store.GetSessionByRefreshHash(r.Context(), crypto.SHA256Hex(refresh))
+		if serr != nil && !errors.Is(serr, store.ErrNotFound) {
+			writeStorageErr(w, serr)
+			return
+		}
+		if serr == nil {
+			blocked, berr := s.Account.SessionBlocked(r.Context(), sess.UserID, sess)
+			if berr != nil {
+				writeStorageErr(w, berr)
+				return
+			}
+			if blocked {
 				auth.ClearAuthCookies(w, s.Cfg.CookieSecure)
 				writeErr(w, 401, "session expired")
 				return
@@ -826,6 +915,11 @@ func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	tok, err := s.Auth.Refresh(r.Context(), refresh)
+	if store.IsUnavailable(err) {
+		// Keep the cookies: the session may be fine once storage answers again.
+		writeStorageErr(w, err)
+		return
+	}
 	if err != nil {
 		auth.ClearAuthCookies(w, s.Cfg.CookieSecure)
 		writeErr(w, 401, err.Error())
@@ -865,7 +959,12 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	}
 	var memberships []store.Member
 	if !sess.Pending2FA {
-		memberships, _ = s.Store.ListMemberships(r.Context(), u.ID)
+		var merr error
+		memberships, merr = s.Store.ListMemberships(r.Context(), u.ID)
+		if merr != nil {
+			writeStorageErr(w, merr)
+			return
+		}
 	}
 	out := map[string]any{
 		"user": publicUser(u), "pending2fa": sess.Pending2FA, "needsVerification": !u.FullyVerified(),
@@ -900,6 +999,10 @@ func (s *Server) handleRevokeSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sess, err := s.Store.GetSession(r.Context(), r.PathValue("id"))
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		writeStorageErr(w, err)
+		return
+	}
 	if err != nil || sess.UserID != u.ID {
 		writeErr(w, 404, "session not found")
 		return
@@ -1068,6 +1171,10 @@ func (s *Server) handleListBusinesses(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		b, err := s.Store.GetBusiness(r.Context(), key.BusinessID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeStorageErr(w, err)
+			return
+		}
 		if err != nil {
 			writeErr(w, 403, "this API key's business is not available")
 			return
@@ -1147,7 +1254,11 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, specs, _ := s.Store.ListMembersWithSpecimens(r.Context(), r.PathValue("id"))
+	list, specs, lerr := s.Store.ListMembersWithSpecimens(r.Context(), r.PathValue("id"))
+	if lerr != nil {
+		writeStorageErr(w, lerr)
+		return
+	}
 	var out []memberListItem
 	if list != nil {
 		out = make([]memberListItem, 0, len(list))
@@ -1161,6 +1272,9 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 		}
 		if usr, err := s.Store.GetUser(r.Context(), m.UserID); err == nil {
 			item.TwoFactorEnabled = usr.TOTPEnabled
+		} else if !errors.Is(err, store.ErrNotFound) {
+			writeStorageErr(w, err)
+			return
 		}
 		out = append(out, item)
 	}
@@ -1211,7 +1325,7 @@ func (s *Server) targetMember(w http.ResponseWriter, r *http.Request) (store.Mem
 	}
 	target, err := s.Store.GetMember(r.Context(), r.PathValue("id"), r.PathValue("uid"))
 	if err != nil {
-		writeErr(w, 404, "member not found")
+		writeLookupErr(w, err, 404, "member not found")
 		return store.Member{}, store.Member{}, false
 	}
 	return actor, target, true
@@ -1248,7 +1362,7 @@ func (s *Server) handlePatchMember(w http.ResponseWriter, r *http.Request) {
 	}
 	target, err := s.Store.GetMember(r.Context(), r.PathValue("id"), r.PathValue("uid"))
 	if err != nil {
-		writeErr(w, 404, "member not found")
+		writeLookupErr(w, err, 404, "member not found")
 		return
 	}
 	var in struct {
@@ -1261,8 +1375,15 @@ func (s *Server) handlePatchMember(w http.ResponseWriter, r *http.Request) {
 		// the key and the owner's own role in the business must be Admin, so a key
 		// made by someone who was later moved out of the Admin role cannot change roles.
 		ownerRole := actor.Role
-		if owner, err := s.Store.GetMember(r.Context(), r.PathValue("id"), u.ID); err == nil {
+		owner, err := s.Store.GetMember(r.Context(), r.PathValue("id"), u.ID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeStorageErr(w, err)
+			return
+		}
+		if err == nil {
 			ownerRole = owner.Role
+		} else {
+			ownerRole = ""
 		}
 		if actor.Role != store.RoleAdmin || ownerRole != store.RoleAdmin {
 			writeErr(w, 403, "only an Admin can change roles")
@@ -1281,8 +1402,15 @@ func (s *Server) handlePatchMember(w http.ResponseWriter, r *http.Request) {
 		// Only an Admin may change a job title. For an API key this is the
 		// owner's own role in the business, not the role stored on the key.
 		ownerRole := actor.Role
-		if owner, err := s.Store.GetMember(r.Context(), r.PathValue("id"), u.ID); err == nil {
+		owner, err := s.Store.GetMember(r.Context(), r.PathValue("id"), u.ID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeStorageErr(w, err)
+			return
+		}
+		if err == nil {
 			ownerRole = owner.Role
+		} else {
+			ownerRole = ""
 		}
 		if ownerRole != store.RoleAdmin {
 			writeErr(w, 403, "only an Admin can change a job title")
@@ -1430,21 +1558,27 @@ func (s *Server) handleCaptureSpecimenPart(w http.ResponseWriter, r *http.Reques
 }
 
 // specimenImages loads the signature and initials images for stored keys.
-func (s *Server) specimenImages(r *http.Request, sigKey, iniKey string) (sig, ini string, copied bool) {
+// specimenImages loads the signature and initials images for stored keys. A
+// missing image is left empty; any other storage failure is returned.
+func (s *Server) specimenImages(r *http.Request, sigKey, iniKey string) (sig, ini string, copied bool, err error) {
 	var sigRaw, iniRaw []byte
 	if sigKey != "" {
-		if b, err := s.Store.GetBlob(r.Context(), sigKey); err == nil {
+		if b, berr := s.Store.GetBlob(r.Context(), sigKey); berr == nil {
 			sigRaw = b.Bytes
 			sig = pdf.SpecimenImageDataURL(b.Bytes)
+		} else if !errors.Is(berr, store.ErrNotFound) {
+			return "", "", false, berr
 		}
 	}
 	if iniKey != "" {
-		if b, err := s.Store.GetBlob(r.Context(), iniKey); err == nil {
+		if b, berr := s.Store.GetBlob(r.Context(), iniKey); berr == nil {
 			iniRaw = b.Bytes
 			ini = pdf.SpecimenImageDataURL(b.Bytes)
+		} else if !errors.Is(berr, store.ErrNotFound) {
+			return "", "", false, berr
 		}
 	}
-	return sig, ini, pdf.SpecimenImagesSame(sigRaw, iniRaw)
+	return sig, ini, pdf.SpecimenImagesSame(sigRaw, iniRaw), nil
 }
 
 // handleGetSpecimen returns the caller's own current Specimen with both images.
@@ -1469,12 +1603,19 @@ func (s *Server) handleGetSpecimen(w http.ResponseWriter, r *http.Request) {
 		"initialsCopiedFromSignature": false,
 	}
 	if spec, err := s.Store.GetSpecimen(r.Context(), m.BusinessID, m.UserID); err == nil {
-		sig, ini, copied := s.specimenImages(r, spec.SignatureKey, spec.InitialsKey)
+		sig, ini, copied, ierr := s.specimenImages(r, spec.SignatureKey, spec.InitialsKey)
+		if ierr != nil {
+			writeStorageErr(w, ierr)
+			return
+		}
 		out["activeVersion"] = spec.ActiveVersion
 		out["signaturePng"] = sig
 		out["initialsPng"] = ini
 		out["initialsCopiedFromSignature"] = copied
 		out["updatedAt"] = spec.UpdatedAt
+	} else if !errors.Is(err, store.ErrNotFound) {
+		writeStorageErr(w, err)
+		return
 	}
 	writeJSON(w, 200, out)
 }
@@ -1484,15 +1625,26 @@ func (s *Server) handleSpecimenHistory(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	vers, _ := s.Store.ListSpecimenVersions(r.Context(), m.BusinessID, m.UserID)
+	vers, verr := s.Store.ListSpecimenVersions(r.Context(), m.BusinessID, m.UserID)
+	if verr != nil {
+		writeStorageErr(w, verr)
+		return
+	}
 	active := 0
 	if spec, err := s.Store.GetSpecimen(r.Context(), m.BusinessID, m.UserID); err == nil {
 		active = spec.ActiveVersion
+	} else if !errors.Is(err, store.ErrNotFound) {
+		writeStorageErr(w, err)
+		return
 	}
 	// Each entry keeps every stored field and adds both images for display.
 	rows := make([]map[string]any, 0, len(vers))
 	for _, v := range vers {
-		sig, ini, copied := s.specimenImages(r, v.SignatureKey, v.InitialsKey)
+		sig, ini, copied, ierr := s.specimenImages(r, v.SignatureKey, v.InitialsKey)
+		if ierr != nil {
+			writeStorageErr(w, ierr)
+			return
+		}
 		rows = append(rows, map[string]any{
 			"businessId":                  v.BusinessID,
 			"userId":                      v.UserID,
@@ -1626,7 +1778,7 @@ func (s *Server) handleGetTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := s.Store.GetTemplate(r.Context(), m.BusinessID, r.PathValue("tid"))
 	if err != nil {
-		writeErr(w, 404, "template not found")
+		writeLookupErr(w, err, 404, "template not found")
 		return
 	}
 	writeJSON(w, 200, map[string]any{"template": t})
@@ -1651,7 +1803,7 @@ func (s *Server) handlePreviewTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := s.Store.GetTemplate(r.Context(), m.BusinessID, r.PathValue("tid"))
 	if err != nil {
-		writeErr(w, 404, "template not found")
+		writeLookupErr(w, err, 404, "template not found")
 		return
 	}
 	pdfBytes, err := s.Templates.Preview(r.Context(), t)
@@ -1695,7 +1847,7 @@ func (s *Server) handleDraftPackage(w http.ResponseWriter, r *http.Request) {
 	}
 	p, auto, err := s.Packages.Draft(r.Context(), m, b, in)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"package": p, "autoSign": auto})
@@ -1708,10 +1860,18 @@ func (s *Server) loadVisiblePackage(w http.ResponseWriter, r *http.Request) (sto
 	}
 	p, err := s.Store.GetPackage(r.Context(), m.BusinessID, r.PathValue("pid"))
 	if err != nil {
-		writeErr(w, 404, "document not found")
+		writeLookupErr(w, err, 404, "document not found")
 		return store.Member{}, store.Package{}, false
 	}
-	tmpls, _ := s.Store.ListTemplates(r.Context(), m.BusinessID)
+	var tmpls []store.Template
+	if business.PackageViewNeedsTemplates(m, p) {
+		var terr error
+		tmpls, terr = s.Store.ListTemplates(r.Context(), m.BusinessID)
+		if terr != nil {
+			writeStorageErr(w, terr)
+			return store.Member{}, store.Package{}, false
+		}
+	}
 	check := p
 	if p.DeletedAt != nil {
 		check.DeletedAt = nil
@@ -1741,7 +1901,7 @@ func (s *Server) handleSendPackage(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := s.Packages.Send(r.Context(), m, b, r.PathValue("pid"))
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"package": p, "link": "https://signing.co.za/s/" + p.ShortCode})
@@ -1754,7 +1914,7 @@ func (s *Server) handleCountersign(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := s.Packages.Countersign(r.Context(), m, u, r.PathValue("pid"))
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"package": p})
@@ -1772,7 +1932,7 @@ func (s *Server) handleDecline(w http.ResponseWriter, r *http.Request) {
 	// Decline follows the send rules: the creator, an Admin or a Manager.
 	// Packages.Decline checks that, so a Manager can decline any package they may send.
 	if err := s.Packages.Decline(r.Context(), m, r.PathValue("pid"), in.Reason); err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -1790,7 +1950,7 @@ func (s *Server) handleDownloadPDF(w http.ResponseWriter, r *http.Request) {
 	}
 	blob, err := s.Store.GetBlob(r.Context(), key)
 	if err != nil {
-		writeErr(w, 404, "pdf not ready")
+		writeLookupErr(w, err, 404, "pdf not ready")
 		return
 	}
 	w.Header().Set("Content-Type", "application/pdf")
@@ -1819,7 +1979,7 @@ func (s *Server) handleDeletePackage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Packages.SoftDelete(r.Context(), m, r.PathValue("pid")); err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -1831,7 +1991,7 @@ func (s *Server) handleRestorePackage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Packages.Restore(r.Context(), m, r.PathValue("pid")); err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -1864,6 +2024,10 @@ func signingPIN(r *http.Request, bodyPIN string) string {
 }
 
 func writePublicSignErr(w http.ResponseWriter, err error) {
+	if store.IsUnavailable(err) {
+		writeStorageErr(w, err)
+		return
+	}
 	if errors.Is(err, packages.ErrLegacyPackage) {
 		writeJSON(w, 410, map[string]string{
 			"error": "This signing link was made with an older version of Signing.co.za. Please ask the sender to send you a new link.",
@@ -1940,7 +2104,7 @@ func publicPackage(p store.Package) publicPackageView {
 
 func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.Store.IncrRate(r.Context(), "sign:"+clientIP(r), time.Minute, s.Cfg.RateSignLimit); err != nil {
-		writeErr(w, 429, "too many requests")
+		rateLimited(w, err, "", "too many requests")
 		return
 	}
 	pin := signingPIN(r, "")
@@ -1993,6 +2157,9 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 		if m.ImageKey != "" {
 			if blob, berr := s.Store.GetBlob(r.Context(), m.ImageKey); berr == nil && len(blob.Bytes) > 0 {
 				imgPNG = "data:image/png;base64," + base64.StdEncoding.EncodeToString(blob.Bytes)
+			} else if berr != nil && !errors.Is(berr, store.ErrNotFound) {
+				writeStorageErr(w, berr)
+				return
 			}
 		}
 		marks = append(marks, publicMarkView{
@@ -2004,7 +2171,11 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 			Bulk:      m.Bulk,
 		})
 	}
-	biz, _ := s.Store.GetBusiness(r.Context(), p.BusinessID)
+	biz, berr := s.Store.GetBusiness(r.Context(), p.BusinessID)
+	if berr != nil && !errors.Is(berr, store.ErrNotFound) {
+		writeStorageErr(w, berr)
+		return
+	}
 	writeJSON(w, 200, map[string]any{
 		"package":   publicPackage(p),
 		"templates": tmpls,
@@ -2017,13 +2188,13 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handlePublicDocumentPDF(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.Store.IncrRate(r.Context(), "sign:"+clientIP(r), time.Minute, s.Cfg.RateSignLimit); err != nil {
-		writeErr(w, 429, "too many requests")
+		rateLimited(w, err, "", "too many requests")
 		return
 	}
 	pin := signingPIN(r, "")
 	pdfBytes, signed, err := s.Packages.PublicDocumentPDFKind(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent())
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/pdf")
@@ -2119,10 +2290,14 @@ func (s *Server) handlePublicComplete(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleOGPreview(w http.ResponseWriter, r *http.Request) {
 	p, err := s.Store.GetPackageByCode(r.Context(), r.PathValue("code"))
 	if err != nil {
-		writeErr(w, 404, "not found")
+		writeLookupErr(w, err, 404, "not found")
 		return
 	}
-	biz, _ := s.Store.GetBusiness(r.Context(), p.BusinessID)
+	biz, berr := s.Store.GetBusiness(r.Context(), p.BusinessID)
+	if berr != nil && !errors.Is(berr, store.ErrNotFound) {
+		writeStorageErr(w, berr)
+		return
+	}
 	writeJSON(w, 200, map[string]string{
 		"title":       biz.Name + ": Document ready to sign on Signing.co.za",
 		"description": "A document is ready for you to read and sign.",
@@ -2172,7 +2347,7 @@ func (s *Server) handleCreateWebhook(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSealHash(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.Store.IncrRate(r.Context(), "seal:"+clientIP(r), time.Minute, s.Cfg.RateSealLimit); err != nil {
-		writeErr(w, 429, "too many requests")
+		rateLimited(w, err, "", "too many requests")
 		return
 	}
 	var in struct {

@@ -33,7 +33,7 @@ type APIKeyManager interface {
 }
 
 func (d *Dynamo) GetAPIKey(ctx context.Context, businessID, keyID string) (APIKey, error) {
-	it, err := d.getItem(ctx, "BIZ#"+businessID, "APIKEY#"+keyID)
+	it, err := d.getItemFresh(ctx, "BIZ#"+businessID, "APIKEY#"+keyID)
 	if err != nil {
 		return APIKey{}, err
 	}
@@ -42,7 +42,7 @@ func (d *Dynamo) GetAPIKey(ctx context.Context, businessID, keyID string) (APIKe
 
 func (d *Dynamo) MutateAPIKey(ctx context.Context, businessID, keyID string, change APIKeyChange) (APIKey, error) {
 	for attempt := 0; attempt < 6; attempt++ {
-		it, err := d.getItem(ctx, "BIZ#"+businessID, "APIKEY#"+keyID)
+		it, err := d.getItemFresh(ctx, "BIZ#"+businessID, "APIKEY#"+keyID)
 		if err != nil {
 			return APIKey{}, err
 		}

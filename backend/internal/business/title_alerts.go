@@ -48,7 +48,10 @@ func (s *Service) RefreshTitleAlerts(ctx context.Context, businessID string) err
 			specimenHeld[m.Title] = true
 		}
 	}
-	b, _ := s.Store.GetBusiness(ctx, businessID)
+	b, err := s.Store.GetBusiness(ctx, businessID)
+	if err != nil {
+		return err
+	}
 
 	var next []store.TitleAlert
 	now := time.Now().UTC()

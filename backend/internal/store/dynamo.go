@@ -50,7 +50,55 @@ func NewDynamo(client *dynamodb.Client, table string) *Dynamo {
 }
 
 func NewDynamoWithClient(client dynamoAPI, table string) *Dynamo {
-	return &Dynamo{client: client, table: table, blobs: NewMemory()}
+	return &Dynamo{client: faultMarkingClient{client}, table: table, blobs: NewMemory()}
+}
+
+// UnwrapClient returns the client underneath the storage-fault marking, so
+// tests can reach a FakeDynamoClient.
+func (d *Dynamo) UnwrapClient() dynamoAPI {
+	if f, ok := d.client.(faultMarkingClient); ok {
+		return f.dynamoAPI
+	}
+	return d.client
+}
+
+// faultMarkingClient marks every DynamoDB failure as a storage failure
+// (UnavailableError), so a handler that turns an error into a 4xx can still
+// tell a throttled or failed call apart from a missing record and answer 503.
+// Conditional check failures pass through unchanged: they mean "changed".
+type faultMarkingClient struct{ dynamoAPI }
+
+func markFault(err error) error {
+	if err == nil {
+		return nil
+	}
+	var ccf *types.ConditionalCheckFailedException
+	if errors.As(err, &ccf) {
+		return err
+	}
+	return StorageFault(err)
+}
+
+func (c faultMarkingClient) PutItem(ctx context.Context, in *dynamodb.PutItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error) {
+	cacheClear(ctx)
+	out, err := c.dynamoAPI.PutItem(ctx, in, optFns...)
+	return out, markFault(err)
+}
+
+func (c faultMarkingClient) GetItem(ctx context.Context, in *dynamodb.GetItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error) {
+	out, err := c.dynamoAPI.GetItem(ctx, in, optFns...)
+	return out, markFault(err)
+}
+
+func (c faultMarkingClient) DeleteItem(ctx context.Context, in *dynamodb.DeleteItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.DeleteItemOutput, error) {
+	cacheClear(ctx)
+	out, err := c.dynamoAPI.DeleteItem(ctx, in, optFns...)
+	return out, markFault(err)
+}
+
+func (c faultMarkingClient) Query(ctx context.Context, in *dynamodb.QueryInput, optFns ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
+	out, err := c.dynamoAPI.Query(ctx, in, optFns...)
+	return out, markFault(err)
 }
 
 func (d *Dynamo) WithBlobs(put func(context.Context, Blob) error, get func(context.Context, string) (Blob, error), del func(context.Context, string) error) {
@@ -63,6 +111,12 @@ func (d *Dynamo) put(ctx context.Context, it item) error {
 		return err
 	}
 	_, err = d.client.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(d.table), Item: av})
+	if err == nil {
+		cp := it
+		cacheStore(ctx, it.PK, it.SK, &cp)
+	} else {
+		cacheDrop(ctx, it.PK, it.SK)
+	}
 	return err
 }
 
@@ -74,10 +128,33 @@ func (d *Dynamo) deleteKey(ctx context.Context, pk, sk string) error {
 			"SK": &types.AttributeValueMemberS{Value: sk},
 		},
 	})
+	if err == nil {
+		cacheStore(ctx, pk, sk, nil)
+	} else {
+		cacheDrop(ctx, pk, sk)
+	}
 	return err
 }
 
 func (d *Dynamo) getItem(ctx context.Context, pk, sk string) (item, error) {
+	if it, found, ok := cacheLookup(ctx, pk, sk); ok {
+		if !found {
+			return item{}, ErrNotFound
+		}
+		return it, nil
+	}
+	it, err := d.getItemFresh(ctx, pk, sk)
+	if err == nil {
+		cacheStore(ctx, pk, sk, &it)
+	} else if errors.Is(err, ErrNotFound) {
+		cacheStore(ctx, pk, sk, nil)
+	}
+	return it, err
+}
+
+// getItemFresh reads straight from DynamoDB, bypassing the per-request cache.
+// Compare-and-swap checks use it so they always compare against what is stored.
+func (d *Dynamo) getItemFresh(ctx context.Context, pk, sk string) (item, error) {
 	out, err := d.client.GetItem(ctx, &dynamodb.GetItemInput{
 		TableName: aws.String(d.table),
 		Key: map[string]types.AttributeValue{
@@ -210,11 +287,16 @@ func (d *Dynamo) GetUserByEmail(ctx context.Context, email string) (User, error)
 		return User{}, err
 	}
 	if u.ID != "" {
-		if fresh, err := d.GetUser(ctx, u.ID); err == nil {
+		fresh, err := d.GetUser(ctx, u.ID)
+		if err == nil {
 			if fresh.Email == email {
 				return fresh, nil
 			}
 			return User{}, ErrNotFound
+		}
+		if !errors.Is(err, ErrNotFound) {
+			// Do not fall back to the lookup copy when the profile could not be read.
+			return User{}, err
 		}
 	}
 	return u, nil
@@ -254,7 +336,7 @@ func (d *Dynamo) CompareAndSwapSession(ctx context.Context, prev, next Session) 
 	if prev.Revoked && !next.Revoked {
 		return false, nil
 	}
-	cur, err := d.getItem(ctx, "SESSION#"+prev.ID, "META")
+	cur, err := d.getItemFresh(ctx, "SESSION#"+prev.ID, "META")
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return false, nil
@@ -392,8 +474,13 @@ func (d *Dynamo) ListSessionsByUser(ctx context.Context, userID string) ([]Sessi
 			return nil, err
 		}
 		if s.ID != "" {
-			if fresh, err := d.GetSession(ctx, s.ID); err == nil {
+			fresh, err := d.GetSession(ctx, s.ID)
+			if err == nil {
 				s = fresh
+			} else if !errors.Is(err, ErrNotFound) {
+				// The index copy can be out of date (for example still show a
+				// signed-out session as active), so a failed read is an error.
+				return nil, err
 			}
 		}
 		if !s.Revoked {
@@ -414,8 +501,13 @@ func (d *Dynamo) RevokeSessionFamily(ctx context.Context, familyID string) error
 			return err
 		}
 		if s.ID != "" {
-			if fresh, err := d.GetSession(ctx, s.ID); err == nil {
+			fresh, err := d.GetSession(ctx, s.ID)
+			if err == nil {
 				s = fresh
+			} else if !errors.Is(err, ErrNotFound) {
+				// The index copy can be out of date (for example still show a
+				// signed-out session as active), so a failed read is an error.
+				return err
 			}
 		}
 		s.Revoked = true
@@ -766,7 +858,7 @@ func (d *Dynamo) CompareAndSwapSpecimen(ctx context.Context, next Specimen, prev
 	} else {
 		// Read the exact stored text and make sure it still decodes to prev, then
 		// only write if the stored text has not changed since that read.
-		cur, err := d.getItem(ctx, "BIZ#"+next.BusinessID, "SPECIMEN#"+next.UserID)
+		cur, err := d.getItemFresh(ctx, "BIZ#"+next.BusinessID, "SPECIMEN#"+next.UserID)
 		if errors.Is(err, ErrNotFound) {
 			return false, nil
 		}
@@ -903,8 +995,14 @@ func (d *Dynamo) GetPackageByCode(ctx context.Context, code string) (Package, er
 		return Package{}, err
 	}
 	if p.BusinessID != "" && p.ID != "" {
-		if fresh, err := d.GetPackage(ctx, p.BusinessID, p.ID); err == nil {
+		fresh, err := d.GetPackage(ctx, p.BusinessID, p.ID)
+		if err == nil {
 			return fresh, nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			// Do not fall back to the possibly stale link copy when the package
+			// could not be read.
+			return Package{}, err
 		}
 	}
 	return p, nil
@@ -946,8 +1044,13 @@ func (d *Dynamo) AppendAudit(ctx context.Context, e AuditEvent) error {
 		Item:                av,
 		ConditionExpression: aws.String("attribute_not_exists(PK) AND attribute_not_exists(SK)"),
 	})
-	if err != nil {
+	var ccf *types.ConditionalCheckFailedException
+	if errors.As(err, &ccf) {
 		return ErrAuditImmutable
+	}
+	if err != nil {
+		// A throttled or failed write is a storage error, not a duplicate event.
+		return err
 	}
 	return nil
 }
@@ -971,15 +1074,34 @@ func (d *Dynamo) ListAudit(ctx context.Context, packageID string) ([]AuditEvent,
 	return out, nil
 }
 
+// LastAudit reads only the newest audit event (one item), instead of the
+// whole history, so each appended event costs one small read.
 func (d *Dynamo) LastAudit(ctx context.Context, packageID string) (AuditEvent, error) {
-	list, err := d.ListAudit(ctx, packageID)
+	out, err := d.client.Query(ctx, &dynamodb.QueryInput{
+		TableName:              aws.String(d.table),
+		KeyConditionExpression: aws.String("PK = :pk"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk": &types.AttributeValueMemberS{Value: "PKG#" + packageID},
+		},
+		ConsistentRead:   aws.Bool(true),
+		ScanIndexForward: aws.Bool(false),
+		Limit:            aws.Int32(1),
+	})
 	if err != nil {
 		return AuditEvent{}, err
 	}
-	if len(list) == 0 {
+	if len(out.Items) == 0 {
 		return AuditEvent{}, ErrNotFound
 	}
-	return list[len(list)-1], nil
+	var it item
+	if err := attributevalue.UnmarshalMap(out.Items[0], &it); err != nil {
+		return AuditEvent{}, err
+	}
+	var e AuditEvent
+	if err := json.Unmarshal([]byte(it.Data), &e); err != nil {
+		return AuditEvent{}, err
+	}
+	return e, nil
 }
 
 func (d *Dynamo) PutAPIKey(ctx context.Context, k APIKey) error {
@@ -1134,9 +1256,19 @@ func (d *Dynamo) PutBlob(ctx context.Context, b Blob) error {
 	return d.blobs.PutBlob(ctx, b)
 }
 
+// blobNotFoundCodes are the S3 error codes for a missing object or bucket key.
+var blobNotFoundCodes = map[string]bool{"NoSuchKey": true, "NotFound": true}
+
 func (d *Dynamo) GetBlob(ctx context.Context, key string) (Blob, error) {
 	if d.s3get != nil {
-		return d.s3get(ctx, key)
+		b, err := d.s3get(ctx, key)
+		// Report a missing file as ErrNotFound, like the memory store, so callers
+		// can tell it apart from S3 being unavailable.
+		var apiErr interface{ ErrorCode() string }
+		if err != nil && errors.As(err, &apiErr) && blobNotFoundCodes[apiErr.ErrorCode()] {
+			return Blob{}, ErrNotFound
+		}
+		return b, err
 	}
 	return d.blobs.GetBlob(ctx, key)
 }

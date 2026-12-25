@@ -144,7 +144,12 @@ func (s *Server) handleReenableRequest(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid request")
 		return
 	}
-	if _, err := s.Store.IncrRate(r.Context(), "reenable:"+clientIP(r), 15*time.Minute, 20); err == nil {
+	_, rerr := s.Store.IncrRate(r.Context(), "reenable:"+clientIP(r), 15*time.Minute, 20)
+	if rerr != nil && !errors.Is(rerr, store.ErrConflict) {
+		writeStorageErr(w, rerr)
+		return
+	}
+	if rerr == nil {
 		if email, err := validate.Email(in.Email); err == nil {
 			s.Account.SendReenableLink(r.Context(), email)
 		}
@@ -154,6 +159,10 @@ func (s *Server) handleReenableRequest(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleReenableCheck(w http.ResponseWriter, r *http.Request) {
 	_, needs2fa, err := s.Account.CheckLink(r.Context(), r.PathValue("token"))
+	if store.IsUnavailable(err) {
+		writeStorageErr(w, err)
+		return
+	}
 	if err != nil {
 		writeErrCode(w, 400, "reenable_invalid", account.ErrLinkInvalid.Error())
 		return

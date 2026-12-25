@@ -2,11 +2,13 @@ package httpapi
 
 import (
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/thoughtful-za/signing/internal/business"
+	"github.com/thoughtful-za/signing/internal/packages"
 	"github.com/thoughtful-za/signing/internal/pdf"
 	"github.com/thoughtful-za/signing/internal/store"
 )
@@ -59,12 +61,18 @@ func imageDataURL(raw []byte) string {
 	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(img)
 }
 
-func (s *Server) blobDataURL(r *http.Request, key string) string {
+// blobDataURL returns the image as a data URL. A missing image gives "";
+// a storage failure is kept in blobErr so the review answers 503 instead of
+// showing a document with its signatures missing.
+func (s *Server) blobDataURL(r *http.Request, key string, blobErr *error) string {
 	if key == "" {
 		return ""
 	}
 	blob, err := s.Store.GetBlob(r.Context(), key)
 	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) && *blobErr == nil {
+			*blobErr = err
+		}
 		return ""
 	}
 	return imageDataURL(blob.Bytes)
@@ -97,20 +105,39 @@ func needsCompanySignature(snap store.PackageSnapshot) bool {
 
 // canSeePackage is the view rule plus the routed company signer, who must be
 // able to open a package sent to their Title even when their Specimen is off.
-func (s *Server) canSeePackage(r *http.Request, m store.Member, p store.Package) bool {
+func (s *Server) canSeePackage(r *http.Request, m store.Member, p store.Package) (bool, error) {
 	if p.DeletedAt != nil && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
-		return false
+		return false, nil
 	}
-	tmpls, _ := s.Store.ListTemplates(r.Context(), m.BusinessID)
+	var tmpls []store.Template
+	if business.PackageViewNeedsTemplates(m, p) {
+		var err error
+		tmpls, err = s.Store.ListTemplates(r.Context(), m.BusinessID)
+		if err != nil {
+			return false, store.StorageFault(err)
+		}
+	}
 	check := p
 	check.DeletedAt = nil
 	if business.CanViewPackage(m, check, tmpls) {
-		return true
+		return true, nil
 	}
-	if snap, err := s.Packages.LoadSnapshot(r.Context(), p); err == nil {
-		return routedToMember(snap, m)
+	if p.SnapshotKey == "" {
+		return false, nil
 	}
-	return false
+	snap, err := s.Packages.LoadSnapshot(r.Context(), p)
+	if err != nil {
+		if errors.Is(err, packages.ErrLegacyPackage) {
+			return false, nil
+		}
+		// A snapshot that cannot be read is not "you cannot view this document".
+		var blobErr error
+		if _, blobErr = s.Store.GetBlob(r.Context(), p.SnapshotKey); blobErr != nil && !errors.Is(blobErr, store.ErrNotFound) {
+			return false, store.StorageFault(blobErr)
+		}
+		return false, nil
+	}
+	return routedToMember(snap, m), nil
 }
 
 // canActOnPackage checks that the caller may see the package named in the
@@ -120,7 +147,8 @@ func (s *Server) canActOnPackage(r *http.Request, m store.Member) bool {
 	if err != nil {
 		return true
 	}
-	return s.canSeePackage(r, m, p)
+	seen, _ := s.canSeePackage(r, m, p)
+	return seen
 }
 
 func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
@@ -131,10 +159,15 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 	viaAPIKey := strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
 	p, err := s.Store.GetPackage(r.Context(), m.BusinessID, r.PathValue("pid"))
 	if err != nil {
-		writeErr(w, 404, "document not found")
+		writeLookupErr(w, err, 404, "document not found")
 		return
 	}
-	if !s.canSeePackage(r, m, p) {
+	seen, serr := s.canSeePackage(r, m, p)
+	if serr != nil {
+		writeStorageErr(w, serr)
+		return
+	}
+	if !seen {
 		writeErr(w, 403, "you cannot view this document")
 		return
 	}
@@ -154,6 +187,9 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 	if p.SnapshotKey != "" {
 		if sn, err := s.Packages.LoadSnapshot(r.Context(), p); err == nil {
 			snap, haveSnap = sn, true
+		} else if _, berr := s.Store.GetBlob(r.Context(), p.SnapshotKey); berr != nil && !errors.Is(berr, store.ErrNotFound) {
+			writeStorageErr(w, berr)
+			return
 		}
 	}
 	if p.Status != store.PkgDraft && !haveSnap {
@@ -181,11 +217,12 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 	}
 	resp["documents"] = docs
 
+	var blobErr error
 	marks := []reviewMark{}
 	for _, mk := range p.Marks {
 		marks = append(marks, reviewMark{
 			FieldID: mk.FieldID, Kind: mk.Kind, Method: mk.Method, AppliedAt: mk.AppliedAt, Bulk: mk.Bulk,
-			ImagePNG: s.blobDataURL(r, mk.ImageKey),
+			ImagePNG: s.blobDataURL(r, mk.ImageKey, &blobErr),
 		})
 	}
 	resp["marks"] = marks
@@ -217,7 +254,11 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 			signerIDs = append(signerIDs, d.CompanySignerID)
 		}
 	}
-	members, _ := s.Store.ListMembers(r.Context(), m.BusinessID)
+	members, err := s.Store.ListMembers(r.Context(), m.BusinessID)
+	if err != nil {
+		writeStorageErr(w, err)
+		return
+	}
 	eligible := []signer{}
 	for _, mm := range members {
 		if mm.Status != store.MemberActive {
@@ -240,17 +281,28 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		saved := false
 		if sp, err := s.Store.GetSpecimen(r.Context(), m.BusinessID, mm.UserID); err == nil && sp.ActiveVersion > 0 {
 			saved = true
+		} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeStorageErr(w, err)
+			return
 		}
 		eligible = append(eligible, signer{UserID: mm.UserID, Name: mm.Name, Title: mm.Title, SpecimenEnabled: mm.SpecimenEnabled, SpecimenSaved: saved})
 	}
 	signedSigKey, signedIniKey := "", ""
 	if p.Status == store.PkgSigned {
-		signedSigKey, signedIniKey = s.Packages.RecordedCompanySpecimenImages(r.Context(), p)
+		var ierr error
+		signedSigKey, signedIniKey, ierr = s.Packages.RecordedCompanySpecimenImages(r.Context(), p)
+		if ierr != nil {
+			writeStorageErr(w, ierr)
+			return
+		}
 	}
 	companySignedByName := ""
 	if p.CompanySignedBy != "" {
 		if cm, err := s.Store.GetMember(r.Context(), m.BusinessID, p.CompanySignedBy); err == nil {
 			companySignedByName = cm.Name
+		} else if !errors.Is(err, store.ErrNotFound) {
+			writeStorageErr(w, err)
+			return
 		}
 	}
 	resp["company"] = map[string]any{
@@ -263,8 +315,8 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		// After the company signed, the images recorded at that moment, so the
 		// screen shows the same signature as the finished PDF even if the
 		// signer saved a new Specimen later.
-		"signedSignaturePng": s.blobDataURL(r, signedSigKey),
-		"signedInitialsPng":  s.blobDataURL(r, signedIniKey),
+		"signedSignaturePng": s.blobDataURL(r, signedSigKey, &blobErr),
+		"signedInitialsPng":  s.blobDataURL(r, signedIniKey, &blobErr),
 		"autoSign":           p.AutoSign,
 		"waitingCompany":     waiting,
 	}
@@ -277,8 +329,16 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		// rows with the same version number, so the first matching row can be
 		// an older image.
 		sigKey, iniKey := spec.SignatureKey, spec.InitialsKey
-		sigImg = s.blobDataURL(r, sigKey)
-		iniImg = s.blobDataURL(r, iniKey)
+		sigImg = s.blobDataURL(r, sigKey, &blobErr)
+		iniImg = s.blobDataURL(r, iniKey, &blobErr)
+	}
+	if blobErr != nil {
+		writeStorageErr(w, blobErr)
+		return
+	}
+	if specErr != nil && !errors.Is(specErr, store.ErrNotFound) {
+		writeStorageErr(w, specErr)
+		return
 	}
 	resp["viewer"] = map[string]any{
 		"userId":          m.UserID,

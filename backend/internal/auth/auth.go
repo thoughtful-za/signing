@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"context"
 	"fmt"
 	"net/http"
@@ -57,6 +58,9 @@ type Tokens struct {
 
 func (s *Service) CheckSignupCode(ctx context.Context, ip, code string) error {
 	if _, err := s.Store.IncrRate(ctx, "signup:"+ip, 15*time.Minute, s.Cfg.RateSignupLimit); err != nil {
+		if !errors.Is(err, store.ErrConflict) {
+			return store.StorageFault(err)
+		}
 		return fmt.Errorf("too many attempts, try again later")
 	}
 	got := crypto.HashSignupCode(s.Cfg.SignupCodeSalt, code)
@@ -90,7 +94,12 @@ func (s *Service) StartSignup(ctx context.Context, in SignupInput) (store.User, 
 	if err := validate.Password(in.Password); err != nil {
 		return store.User{}, err
 	}
-	if existing, err := s.Store.GetUserByEmail(ctx, email); err == nil {
+	existing, err := s.Store.GetUserByEmail(ctx, email)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		// A storage failure must not look like "no account yet" and start a second account.
+		return store.User{}, store.StorageFault(err)
+	}
+	if err == nil {
 		if existing.FullyVerified() {
 			return store.User{}, fmt.Errorf("an account with this email already exists")
 		}
@@ -232,6 +241,9 @@ func (s *Service) VerifyOTP(ctx context.Context, purpose, target, code string) e
 	for i := 0; i < 8; i++ {
 		otp, err := s.Store.GetOTP(ctx, purpose, target)
 		if err != nil {
+			if !errors.Is(err, store.ErrNotFound) {
+				return store.StorageFault(err)
+			}
 			return fmt.Errorf("request a new code")
 		}
 		if time.Now().UTC().After(otp.ExpiresAt) {
@@ -306,6 +318,9 @@ func (s *Service) LoginPassword(ctx context.Context, email, password string) (st
 		return store.User{}, err
 	}
 	u, err := s.Store.GetUserByEmail(ctx, email)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return store.User{}, store.StorageFault(err)
+	}
 	if err != nil || u.PasswordHash == "" || !crypto.VerifyPassword(u.PasswordHash, password) {
 		return store.User{}, fmt.Errorf("email or password is not correct")
 	}
@@ -319,6 +334,9 @@ func (s *Service) IssueMagicLink(ctx context.Context, email, origin string) erro
 	}
 	u, err := s.Store.GetUserByEmail(ctx, email)
 	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			return store.StorageFault(err)
+		}
 		return nil
 	}
 	raw, err := crypto.RandomHex(24)
@@ -341,6 +359,9 @@ func (s *Service) IssueMagicLink(ctx context.Context, email, origin string) erro
 func (s *Service) ConsumeMagic(ctx context.Context, raw string) (store.User, error) {
 	ml, err := s.Store.GetMagic(ctx, crypto.SHA256Hex(raw))
 	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			return store.User{}, store.StorageFault(err)
+		}
 		return store.User{}, fmt.Errorf("that sign-in link is not valid")
 	}
 	if ml.Used || time.Now().UTC().After(ml.ExpiresAt) {
@@ -415,8 +436,15 @@ func (s *Service) CreateSessionWithMethod(ctx context.Context, u store.User, ip,
 func (s *Service) Refresh(ctx context.Context, refresh string) (Tokens, error) {
 	hash := crypto.SHA256Hex(refresh)
 	sess, err := s.Store.GetSessionByRefreshHash(ctx, hash)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return Tokens{}, store.StorageFault(err)
+	}
 	if err != nil {
-		if stolen, err2 := s.Store.GetSessionByPrevRefreshHash(ctx, hash); err2 == nil {
+		stolen, err2 := s.Store.GetSessionByPrevRefreshHash(ctx, hash)
+		if err2 != nil && !errors.Is(err2, store.ErrNotFound) {
+			return Tokens{}, store.StorageFault(err2)
+		}
+		if err2 == nil {
 			_ = s.Store.RevokeSessionFamily(ctx, stolen.FamilyID)
 			return Tokens{}, fmt.Errorf("session reuse detected")
 		}
@@ -500,8 +528,14 @@ func (s *Service) renewOnce(ctx context.Context, hash, refresh, access string) (
 	notIn := fmt.Errorf("not signed in")
 	prev := false
 	sess, err := s.Store.GetSessionByRefreshHash(ctx, hash)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return store.Session{}, "", "", false, store.StorageFault(err), false
+	}
 	if err != nil {
 		found, err2 := s.Store.GetSessionByPrevRefreshHash(ctx, hash)
+		if err2 != nil && !errors.Is(err2, store.ErrNotFound) {
+			return store.Session{}, "", "", false, store.StorageFault(err2), false
+		}
 		if err2 != nil || found.Revoked || found.PrevRefreshHash != hash {
 			return store.Session{}, "", "", false, notIn, false
 		}
@@ -582,6 +616,9 @@ func (s *Service) UserFromAccess(ctx context.Context, access string) (store.User
 		return store.User{}, store.Session{}, fmt.Errorf("not signed in")
 	}
 	sess, err := s.Store.GetSessionByAccessHash(ctx, crypto.SHA256Hex(access))
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return store.User{}, store.Session{}, store.StorageFault(err)
+	}
 	if err != nil || sess.Revoked {
 		return store.User{}, store.Session{}, fmt.Errorf("not signed in")
 	}
@@ -589,6 +626,9 @@ func (s *Service) UserFromAccess(ctx context.Context, access string) (store.User
 		return store.User{}, sess, fmt.Errorf("access expired")
 	}
 	u, err := s.Store.GetUser(ctx, sess.UserID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return store.User{}, sess, store.StorageFault(err)
+	}
 	return u, sess, err
 }
 

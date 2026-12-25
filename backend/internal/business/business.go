@@ -37,10 +37,15 @@ func Needs2FA(role string, specimen bool, requireAll bool) bool {
 func (s *Service) Accessible(ctx context.Context, u store.User, businessID string) (store.Member, store.Business, error) {
 	b, err := s.Store.GetBusiness(ctx, businessID)
 	if err != nil {
-		return store.Member{}, store.Business{}, err
+		// A storage failure is not a missing business.
+		return store.Member{}, store.Business{}, store.StorageFault(err)
 	}
 	m, err := s.Store.GetMember(ctx, businessID, u.ID)
 	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			// A storage failure is not "not a member".
+			return store.Member{}, b, store.StorageFault(err)
+		}
 		return store.Member{}, b, fmt.Errorf("you are not a member of this business")
 	}
 	if m.Status != store.MemberActive {
@@ -223,6 +228,9 @@ func (s *Service) Invite(ctx context.Context, actor store.Member, email, name, t
 func (s *Service) AcceptInvite(ctx context.Context, u store.User, raw, title string) (store.Member, error) {
 	inv, err := s.Store.GetInviteByTokenHash(ctx, crypto.SHA256Hex(raw))
 	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			return store.Member{}, store.StorageFault(err)
+		}
 		return store.Member{}, fmt.Errorf("that invitation is not valid")
 	}
 	if inv.Accepted || time.Now().UTC().After(inv.ExpiresAt) {
@@ -434,10 +442,15 @@ func (s *Service) CaptureSpecimen(ctx context.Context, u store.User, m store.Mem
 		if err == nil {
 			c := cur
 			prev = &c
-		} else {
+		} else if errors.Is(err, store.ErrNotFound) {
 			cur = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: m.SpecimenEnabled}
+		} else {
+			return store.Specimen{}, store.StorageFault(err)
 		}
-		next := s.nextSpecimenVersion(ctx, m.BusinessID, m.UserID, cur.ActiveVersion)
+		next, verr := s.nextSpecimenVersion(ctx, m.BusinessID, m.UserID, cur.ActiveVersion)
+		if verr != nil {
+			return store.Specimen{}, verr
+		}
 		now := time.Now().UTC()
 		spec := cur
 		spec.Enabled = m.SpecimenEnabled
@@ -477,18 +490,22 @@ func (s *Service) CaptureSpecimen(ctx context.Context, u store.User, m store.Mem
 // was then an older one and the next save reused a number that already
 // belonged to a different image. Numbers are never reused, so a document that
 // records a version can be matched to it.
-func (s *Service) nextSpecimenVersion(ctx context.Context, businessID, userID string, active int) int {
+func (s *Service) nextSpecimenVersion(ctx context.Context, businessID, userID string, active int) (int, error) {
 	highest := active
-	vers, _ := s.Store.ListSpecimenVersions(ctx, businessID, userID)
+	vers, err := s.Store.ListSpecimenVersions(ctx, businessID, userID)
+	if err != nil {
+		// Without the history a new version could reuse an old number.
+		return 0, store.StorageFault(err)
+	}
 	for _, v := range vers {
 		if v.Version > highest {
 			highest = v.Version
 		}
 	}
 	if highest == 0 {
-		return len(vers) + 1
+		return len(vers) + 1, nil
 	}
-	return highest + 1
+	return highest + 1, nil
 }
 
 // SpecimenPart names which image a partial Specimen save replaces.
@@ -537,10 +554,15 @@ func (s *Service) captureSpecimenPart(ctx context.Context, u store.User, m store
 		if err == nil {
 			c := cur
 			prev = &c
-		} else {
+		} else if errors.Is(err, store.ErrNotFound) {
 			cur = store.Specimen{BusinessID: m.BusinessID, UserID: m.UserID, Enabled: m.SpecimenEnabled}
+		} else {
+			return store.Specimen{}, store.StorageFault(err)
 		}
-		next := s.nextSpecimenVersion(ctx, m.BusinessID, m.UserID, cur.ActiveVersion)
+		next, verr := s.nextSpecimenVersion(ctx, m.BusinessID, m.UserID, cur.ActiveVersion)
+		if verr != nil {
+			return store.Specimen{}, verr
+		}
 		now := time.Now().UTC()
 		out := cur
 		out.Enabled = m.SpecimenEnabled
@@ -631,11 +653,17 @@ func (s *Service) SwapSpecimen(ctx context.Context, u store.User, m store.Member
 		}
 		cur, err := s.Store.GetSpecimen(ctx, m.BusinessID, m.UserID)
 		if err != nil {
+			if !errors.Is(err, store.ErrNotFound) {
+				return store.Specimen{}, store.StorageFault(err)
+			}
 			return store.Specimen{}, fmt.Errorf("that Specimen version was not found")
 		}
 		c := cur
 		prev := &c
-		next := s.nextSpecimenVersion(ctx, m.BusinessID, m.UserID, cur.ActiveVersion)
+		next, verr := s.nextSpecimenVersion(ctx, m.BusinessID, m.UserID, cur.ActiveVersion)
+		if verr != nil {
+			return store.Specimen{}, verr
+		}
 		now := time.Now().UTC()
 		out := cur
 		out.ActiveVersion = next
@@ -687,7 +715,10 @@ func (s *Service) Matcher(ctx context.Context, actor store.Member) (MatcherView,
 	if err != nil {
 		return MatcherView{}, err
 	}
-	alerts, _ := s.Store.ListTitleAlerts(ctx, actor.BusinessID)
+	alerts, err := s.Store.ListTitleAlerts(ctx, actor.BusinessID)
+	if err != nil {
+		return MatcherView{}, store.StorageFault(err)
+	}
 	return MatcherView{People: people, Templates: tmpls, Alerts: alerts}, nil
 }
 
@@ -732,6 +763,25 @@ func replaceTitle(list []string, title string) []string {
 	}
 	list[0] = title
 	return list
+}
+
+// PackageViewNeedsTemplates reports whether CanViewPackage can still depend on
+// the business templates for this member and package. When it cannot, the
+// caller may skip listing every template, which reads the whole business.
+func PackageViewNeedsTemplates(m store.Member, p store.Package) bool {
+	if p.DeletedAt != nil && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
+		return false
+	}
+	if m.Role == store.RoleAdmin || m.Role == store.RoleFiler {
+		return false
+	}
+	if p.CreatedBy == m.UserID {
+		return false
+	}
+	if p.CompanySignedBy == m.UserID {
+		return false
+	}
+	return true
 }
 
 func CanViewPackage(m store.Member, p store.Package, templates []store.Template) bool {
