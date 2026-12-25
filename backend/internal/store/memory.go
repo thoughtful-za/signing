@@ -369,6 +369,24 @@ func (m *Memory) ListMembers(_ context.Context, businessID string) ([]Member, er
 	return out, nil
 }
 
+func (m *Memory) ListMembersWithSpecimens(ctx context.Context, businessID string) ([]Member, map[string]Specimen, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var out []Member
+	for _, mem := range m.members {
+		if mem.BusinessID == businessID {
+			out = append(out, mem)
+		}
+	}
+	specs := map[string]Specimen{}
+	for _, mem := range out {
+		if sp, ok := m.specimens[specKey(businessID, mem.UserID)]; ok {
+			specs[mem.UserID] = sp
+		}
+	}
+	return out, specs, nil
+}
+
 func (m *Memory) ListMemberships(_ context.Context, userID string) ([]Member, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

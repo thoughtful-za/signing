@@ -10,6 +10,7 @@ import { RoleHelp } from "../components/RoleHelp";
 import { collapseSpace, validateTitle } from "../validate";
 import { normalizeTemplates } from "../lists";
 import { alertCase, alertHolders, joinNames, templateTitles, TitleAlertInfo } from "../titleAlerts";
+import { SPECIMEN_COLUMN_TEXT, SPECIMEN_READY_TEXT, specimenColumnState } from "../teamSpecimen";
 
 export { SpecimenPanel } from "./SpecimenPanel";
 
@@ -245,6 +246,7 @@ export function TeamPanel({ businessId, actorRole }: { businessId: string; actor
                   <th>Job title</th>
                   <th>Role</th>
                   <th>Status</th>
+                  <th>Specimen</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -281,6 +283,9 @@ export function TeamPanel({ businessId, actorRole }: { businessId: string; actor
                       <StatusBadge tone={m.status === "active" ? "active" : "paused"}>
                         {m.status}
                       </StatusBadge>
+                    </td>
+                    <td data-label="Specimen">
+                      <SpecimenCell member={m} />
                     </td>
                     <td data-label="Actions">
                       <div className="sa-row">
@@ -340,6 +345,28 @@ export function TeamPanel({ businessId, actorRole }: { businessId: string; actor
       />
     </>
   );
+}
+
+function SpecimenCell({ member }: { member: Member }) {
+  const state = specimenColumnState(member);
+  if (state === "ready") {
+    return (
+      <span className="sa-specimen-tick" title={SPECIMEN_READY_TEXT} role="img" aria-label={SPECIMEN_READY_TEXT}>
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+          <circle cx="10" cy="10" r="9" fill="currentColor" opacity="0.16" />
+          <path
+            d="M5.8 10.4l2.7 2.7 5.7-5.9"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </span>
+    );
+  }
+  return <span className="sa-specimen-muted">{SPECIMEN_COLUMN_TEXT[state]}</span>;
 }
 
 type MatcherView = {

@@ -1056,13 +1056,34 @@ func (s *Server) handlePatchBusiness(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"business": out})
 }
 
+// memberListItem is one row of the team list. It keeps every field a member
+// already had and adds two yes/no flags saying whether a signature and
+// initials are saved. Image keys, images and links are never included.
+type memberListItem struct {
+	store.Member
+	SpecimenSignatureSaved bool `json:"specimenSignatureSaved"`
+	SpecimenInitialsSaved  bool `json:"specimenInitialsSaved"`
+}
+
 func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 	_, _, _, ok := s.memberOf(w, r, r.PathValue("id"))
 	if !ok {
 		return
 	}
-	list, _ := s.Store.ListMembers(r.Context(), r.PathValue("id"))
-	writeJSON(w, 200, map[string]any{"members": list})
+	list, specs, _ := s.Store.ListMembersWithSpecimens(r.Context(), r.PathValue("id"))
+	var out []memberListItem
+	if list != nil {
+		out = make([]memberListItem, 0, len(list))
+	}
+	for _, m := range list {
+		sp := specs[m.UserID]
+		out = append(out, memberListItem{
+			Member:                 m,
+			SpecimenSignatureSaved: sp.SignatureKey != "",
+			SpecimenInitialsSaved:  sp.InitialsKey != "",
+		})
+	}
+	writeJSON(w, 200, map[string]any{"members": out})
 }
 
 func (s *Server) handleInvite(w http.ResponseWriter, r *http.Request) {
