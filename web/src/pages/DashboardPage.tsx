@@ -16,32 +16,47 @@ function isCount(n: number | undefined): n is number {
   return typeof n === "number" && Number.isFinite(n);
 }
 
+// The space glyph in the site font is very narrow (about 2px at this size), so
+// the number and its label looked joined. Keep a real space for screen readers
+// and copy/paste, and add a visible gap before the label.
+function CountText({ n, label }: { n: number; label: string }) {
+  return (
+    <>
+      <span className="sa-biz-count-num">{n}</span>{" "}
+      <span className="sa-biz-count-label">{label}</span>
+    </>
+  );
+}
+
 function SummaryLine({ stats, loaded, bizId }: { stats: BizSummary | undefined; loaded: boolean; bizId: string }) {
   const [hint, setHint] = useState<"" | "members" | "keys">("");
   if (!loaded) return <p className="sa-card-sub" style={{ marginBottom: 0 }}>Loading workspace summary…</p>;
   if (!stats) return null;
-  const items: { key: string; text: string; hint?: string; which?: "members" | "keys" }[] = [];
+  const items: { key: string; n: number; label: string; hint?: string; which?: "members" | "keys" }[] = [];
   if (isCount(stats.activeMembers)) {
     items.push({
       key: "members",
-      text: `${stats.activeMembers} ${stats.activeMembers === 1 ? "active team member" : "active team members"}`,
+      n: stats.activeMembers,
+      label: stats.activeMembers === 1 ? "active team member" : "active team members",
       hint: "Signed in during the past 30 days",
       which: "members",
     });
   }
   if (isCount(stats.templates)) {
-    items.push({ key: "templates", text: `${stats.templates} ${stats.templates === 1 ? "template" : "templates"}` });
+    items.push({ key: "templates", n: stats.templates, label: stats.templates === 1 ? "template" : "templates" });
   }
   if (isCount(stats.documentsSigned)) {
     items.push({
       key: "signed",
-      text: `${stats.documentsSigned} ${stats.documentsSigned === 1 ? "document signed" : "documents signed"}`,
+      n: stats.documentsSigned,
+      label: stats.documentsSigned === 1 ? "document signed" : "documents signed",
     });
   }
   if (isCount(stats.activeApiKeys)) {
     items.push({
       key: "keys",
-      text: `${stats.activeApiKeys} ${stats.activeApiKeys === 1 ? "active API key" : "active API keys"}`,
+      n: stats.activeApiKeys,
+      label: stats.activeApiKeys === 1 ? "active API key" : "active API keys",
       hint: "Used in the past 7 days",
       which: "keys",
     });
@@ -63,17 +78,19 @@ function SummaryLine({ stats, loaded, bizId }: { stats: BizSummary | undefined; 
                   if (e.key === "Escape") setHint("");
                 }}
               >
-                {it.text}
+                <CountText n={it.n} label={it.label} />
               </button>
             ) : (
-              <span>{it.text}</span>
+              <span>
+                <CountText n={it.n} label={it.label} />
+              </span>
             )}
           </li>
         ))}
       </ul>
       {open && (
         <p id={`${bizId}-${open.which}-hint`} className="sa-count-hint-text" role="note">
-          {open.text}: {open.hint}
+          <CountText n={open.n} label={open.label} />: {open.hint}
         </p>
       )}
     </>
