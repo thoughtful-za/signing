@@ -51,6 +51,12 @@ type DocumentInput struct {
 	RequireInitialsEveryPage  bool
 	InitialsCorner            string
 	ExcludeFinalSignaturePage bool
+	// CompanySignSet means this agreement uses its own company signature
+	// (CompanySign, which may be nil when this agreement gets none) instead of
+	// the package's CompanySign. It is set only when different agreements were
+	// signed for the company by different people.
+	CompanySignSet bool
+	CompanySign    *CompanySignAsset
 }
 
 type MarkAsset struct {
@@ -116,8 +122,8 @@ type PackageRenderInput struct {
 	PageInitials       *MarkAsset
 	ClientPageInitials []ClientInitialsAsset
 	CompanySign        *CompanySignAsset
-	SigningDate   time.Time
-	IncludeRecord *LastPageInput
+	SigningDate        time.Time
+	IncludeRecord      *LastPageInput
 	// WaitingNotice, when set, marks the PDF as a copy made while the package
 	// waits for the company signature: a notice box is drawn at the top of
 	// every document and a faint watermark on every page. Empty (the default)
@@ -448,6 +454,26 @@ func renderPackagePass(
 	if compInitImg != nil {
 		registerImg(*compInitImg)
 	}
+	perDocCompany := false
+	for _, d := range in.Documents {
+		if d.CompanySignSet {
+			perDocCompany = true
+		}
+	}
+	packageCompanySign, packageCompSigImg, packageCompInitImg := in.CompanySign, compSigImg, compInitImg
+	if perDocCompany {
+		for i, d := range in.Documents {
+			if d.CompanySignSet {
+				_, sg, ini := decodeCompanyImages(d.CompanySign, i)
+				if sg != nil {
+					registerImg(*sg)
+				}
+				if ini != nil {
+					registerImg(*ini)
+				}
+			}
+		}
+	}
 
 	// Track which document owns each page number cleanly.
 	// In fpdf, AddPage() calls FooterFunc() for the PREVIOUS page BEFORE incrementing PageNo()
@@ -483,7 +509,16 @@ func renderPackagePass(
 		return true, corner
 	}
 
-	drawCornerInitials := func(corner string) {
+	// compInitForDoc is the company initials image for one agreement's pages.
+	compInitForDoc := func(docIdx int) *decodedImage {
+		if perDocCompany && docIdx >= 0 && docIdx < len(in.Documents) && in.Documents[docIdx].CompanySignSet {
+			_, _, ini := decodeCompanyImages(in.Documents[docIdx].CompanySign, docIdx)
+			return ini
+		}
+		return compInitImg
+	}
+
+	drawCornerInitialsFor := func(corner string, compInitImg *decodedImage) {
 		if len(clientInitImgs) > 1 {
 			hasComp := compInitImg != nil
 			slots := len(clientInitImgs)
@@ -592,7 +627,7 @@ func renderPackagePass(
 		pageDocIdx[pno] = dIdx
 		stamp, corner := shouldStampInitials(dIdx, pno)
 		if stamp && (corner == "top-left" || corner == "top-right") {
-			drawCornerInitials(corner)
+			drawCornerInitialsFor(corner, compInitForDoc(dIdx))
 		}
 		if dIdx >= 0 && dIdx < len(docMeta) && len(docMeta[dIdx].headerLines) > 0 {
 			hx := pageMarginLeft
@@ -654,7 +689,7 @@ func renderPackagePass(
 
 		stamp, corner := shouldStampInitials(dIdx, pno)
 		if stamp && (corner == "bottom-left" || corner == "bottom-right") {
-			drawCornerInitials(corner)
+			drawCornerInitialsFor(corner, compInitForDoc(dIdx))
 		}
 
 		rawFooter := ""
@@ -694,6 +729,20 @@ func renderPackagePass(
 
 	for idx, d := range in.Documents {
 		nextDocIdx = idx
+		if perDocCompany {
+			companySigRendered = false
+			in.CompanySign, compSigImg, compInitImg = packageCompanySign, packageCompSigImg, packageCompInitImg
+			if d.CompanySignSet {
+				in.CompanySign, compSigImg, compInitImg = d.CompanySign, nil, nil
+				_, compSigImg, compInitImg = decodeCompanyImages(d.CompanySign, idx)
+				if compSigImg != nil {
+					registerImg(*compSigImg)
+				}
+				if compInitImg != nil {
+					registerImg(*compInitImg)
+				}
+			}
+		}
 		bodyBreak := planFor(idx).breakAt
 		doc.SetAutoPageBreak(true, pageHeightA4-bodyBreak)
 		doc.AddPage()
@@ -927,7 +976,7 @@ func renderPackagePass(
 		// On the final document, if company auto-signed or countersigned and no
 		// explicit company signature field already placed the specimen, draw the
 		// company countersignature block here.
-		if idx == len(in.Documents)-1 && in.CompanySign != nil && compSigImg != nil && !companySigRendered {
+		if (perDocCompany || idx == len(in.Documents)-1) && in.CompanySign != nil && compSigImg != nil && !companySigRendered {
 			drawCompanyCountersignBlock(doc, in.BusinessName, *in.CompanySign, *compSigImg, bodyBreak)
 			companySigRendered = true
 		}
@@ -1498,7 +1547,14 @@ func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
 		} else if len(in.Clients) > 1 {
 			metaRows = append(metaRows, [2]string{"Clients", strings.Join(in.Clients, "; ")})
 		}
-		if in.CompanySign != nil {
+		if len(in.Signers) > 0 {
+			// Several company signers signed different agreements.
+			for _, sg := range in.Signers {
+				if strings.HasPrefix(sg.Role, "Company:") {
+					metaRows = append(metaRows, [2]string{"Company signer", strings.TrimSpace(sg.Name) + " (" + strings.TrimPrefix(sg.Role, "Company: ") + ")"})
+				}
+			}
+		} else if in.CompanySign != nil {
 			act := "Countersigned"
 			if in.CompanySign.Action == "auto_signed" {
 				act = "Auto-signed"
@@ -1712,4 +1768,25 @@ func drawWaitingWatermark(doc *fpdf.Fpdf) {
 	doc.TransformEnd()
 	doc.SetAlpha(1, "Normal")
 	doc.SetTextColor(17, 32, 52)
+}
+
+// decodeCompanyImages decodes one agreement's company Specimen images. A bad
+// image gives nil, and the agreement then shows an empty company box, the same
+// way a missing company signature is shown.
+func decodeCompanyImages(c *CompanySignAsset, idx int) (*CompanySignAsset, *decodedImage, *decodedImage) {
+	if c == nil {
+		return nil, nil, nil
+	}
+	var sig, ini *decodedImage
+	imgBytes, format, w, h, err := DecodeStoredImage(c.SignatureBytes)
+	if err != nil {
+		return c, nil, nil
+	}
+	sig = &decodedImage{name: fmt.Sprintf("company_sig_doc_%d", idx), bytes: imgBytes, format: format, w: w, h: h}
+	if len(c.InitialsBytes) > 0 {
+		if ib, ifmt, iw, ih, err := DecodeStoredImage(c.InitialsBytes); err == nil {
+			ini = &decodedImage{name: fmt.Sprintf("company_ini_doc_%d", idx), bytes: ib, format: ifmt, w: iw, h: ih}
+		}
+	}
+	return c, sig, ini
 }

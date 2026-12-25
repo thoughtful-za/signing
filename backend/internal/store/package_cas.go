@@ -63,6 +63,10 @@ func (p Package) Clone() Package {
 		out.DocumentPDFs = make([]DocumentPDF, len(p.DocumentPDFs))
 		copy(out.DocumentPDFs, p.DocumentPDFs)
 	}
+	if p.CompanyDocSigns != nil {
+		out.CompanyDocSigns = make([]CompanyDocSign, len(p.CompanyDocSigns))
+		copy(out.CompanyDocSigns, p.CompanyDocSigns)
+	}
 	if p.ClientCompletedAt != nil {
 		t := *p.ClientCompletedAt
 		out.ClientCompletedAt = &t

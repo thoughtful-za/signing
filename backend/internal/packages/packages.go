@@ -1816,78 +1816,7 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 	return s.seal(ctx, p, snap)
 }
 
-func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.User, pkgID string) (store.Package, error) {
-	p, err := s.Store.GetPackage(ctx, actor.BusinessID, pkgID)
-	if err != nil {
-		return store.Package{}, err
-	}
-	if !actor.SpecimenEnabled || !u.TOTPEnabled {
-		return store.Package{}, fmt.Errorf("an enabled Specimen and 2FA are required to countersign")
-	}
-	if p.DeletedAt != nil {
-		return store.Package{}, fmt.Errorf("this package is in the Trash, so it cannot be signed for the company")
-	}
-	if p.Status != store.PkgPendingReview && p.Status != store.PkgHalfSigned {
-		return store.Package{}, fmt.Errorf("this package is not waiting for a company signature")
-	}
-	// half-signed is also set as soon as the client places a first mark, so it
-	// does not mean the client has finished. Only a recorded client completion
-	// allows the company signature.
-	if p.ClientCompletedAt == nil {
-		return store.Package{}, fmt.Errorf("the client has not finished signing yet")
-	}
-	snap, err := s.LoadSnapshot(ctx, p)
-	if err != nil {
-		return store.Package{}, err
-	}
-	ok := false
-	for _, d := range snap.Documents {
-		for _, title := range d.SigningTitles {
-			if title == actor.Title {
-				ok = true
-			}
-		}
-		if d.CompanySignerID == actor.UserID {
-			ok = true
-		}
-	}
-	if !ok {
-		return store.Package{}, fmt.Errorf("this package is not routed to your Title")
-	}
-	spec, err := s.Store.GetSpecimen(ctx, actor.BusinessID, actor.UserID)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return store.Package{}, store.StorageFault(err)
-	}
-	if err != nil || spec.ActiveVersion == 0 {
-		return store.Package{}, fmt.Errorf("register your Specimen signature first")
-	}
-	alreadyRecorded := p.CompanySignedBy == actor.UserID && p.CompanySpecimenVer == spec.ActiveVersion
-	recordSpecimenImages(&p, actor.UserID, spec)
-	p.CompanySignedBy = actor.UserID
-	p.CompanySpecimenVer = spec.ActiveVersion
-	p.UpdatedAt = time.Now().UTC()
-	// Persist before sealing, leaving Status unchanged until seal succeeds so retry works cleanly.
-	signerID, signerVer := p.CompanySignedBy, p.CompanySpecimenVer
-	sigKey, iniKey := p.CompanySpecimenSigKey, p.CompanySpecimenIniKey
-	p, err = s.saveProgress(ctx, p, func(cur *store.Package) {
-		cur.CompanySignedBy = signerID
-		cur.CompanySpecimenVer = signerVer
-		cur.CompanySpecimenSigKey = sigKey
-		cur.CompanySpecimenIniKey = iniKey
-		cur.UpdatedAt = time.Now().UTC()
-	})
-	if err != nil {
-		return store.Package{}, err
-	}
-	if !alreadyRecorded {
-		_, _ = s.Audit.Append(ctx, audit.Entry{
-			PackageID: p.ID, BusinessID: p.BusinessID, Action: "countersigned", State: p.Status,
-			ActorType: "member", UserID: actor.UserID, Name: actor.Name, Title: actor.Title, Role: actor.Role,
-			Detail: fmt.Sprintf("specimen v%d", spec.ActiveVersion),
-		})
-	}
-	return s.seal(ctx, p, snap)
-}
+// Countersign is in company_countersign.go.
 
 // Decline lets the company close a package that was sent and is not finished.
 // Only the person who created it, an Admin or a Manager may decline, the same
@@ -2195,6 +2124,12 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 	if err != nil {
 		return store.Package{}, fmt.Errorf("cannot seal package: %w", err)
 	}
+	// When different agreements were signed for the company by different
+	// people, each agreement gets its own company signature.
+	docAssets, err := s.docCompanyAssets(ctx, p, snap)
+	if err != nil {
+		return store.Package{}, fmt.Errorf("cannot seal package: %w", err)
+	}
 
 	// Each sealing attempt writes to its own unique blob keys so concurrent
 	// submissions or retries after a mid-way storage failure can never
@@ -2244,6 +2179,9 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 			var docComp *pdf.CompanySignAsset
 			if docHasCompanySign(d) {
 				docComp = compAsset
+			}
+			if docAssets != nil {
+				docComp = docAssets[i]
 			}
 			docSigners := buildSignerSummaries(p, docComp)
 			docSignedPDF, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
@@ -2297,7 +2235,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		ClientName:                clientName(p),
 		ClientNames:               packageClientNames(p),
 		ClientRoles:               snap.ClientRoles,
-		Documents:                 renderDocsFromSnapshot(snap),
+		Documents:                 docsForSeal(snap, docAssets),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:                    p.Fields,
 		Marks:                     markAssets,
@@ -2316,6 +2254,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 			Events:       events,
 			SignedAt:     now,
 			CompanySign:  compAsset,
+			Signers:      companyRecordSigners(p, docAssets),
 			Clients:      packageClientSummaries(p),
 		},
 	})

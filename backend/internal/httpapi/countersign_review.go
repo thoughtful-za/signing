@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"encoding/base64"
 	"errors"
 	"net/http"
@@ -406,6 +407,84 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 	canSign := waiting && routed && u.TOTPEnabled && m.SpecimenEnabled && specSaved
 	if canSign {
 		blockers = []reviewBlocker{}
+	}
+	// Per-agreement company signing: each agreement that needs the company
+	// shows whether it is signed, and if not, who is still needed.
+	if haveSnap {
+		viewerReady := u.TOTPEnabled && m.SpecimenEnabled && specSaved && (m.Status == "" || m.Status == store.MemberActive)
+		if viaAPIKey {
+			if owner, err := s.Store.GetMember(r.Context(), m.BusinessID, m.UserID); err == nil {
+				m.Title = owner.Title
+				viewerReady = u.TOTPEnabled && owner.SpecimenEnabled && specSaved && owner.Status == store.MemberActive
+			}
+		}
+		states, aerr := s.Packages.CompanyAgreementStates(r.Context(), p, snap, m, viewerReady)
+		if aerr != nil {
+			writeStorageErr(w, aerr)
+			return
+		}
+		resp["companyAgreements"] = states
+		perDoc := len(p.CompanyDocSigns) > 0
+		for _, st := range states {
+			if st.NeedsCompany && st.Signed && p.Status != store.PkgSigned {
+				perDoc = true
+			}
+		}
+		resp["companyPerAgreement"] = perDoc || len(states) > 1
+		if waiting {
+			mine := false
+			var still []string
+			var stuck []string
+			viewerSignedSome := false
+			for _, st := range states {
+				if !st.NeedsCompany || st.Signed {
+					if st.ViewerSigned {
+						viewerSignedSome = true
+					}
+					continue
+				}
+				if st.CanSign {
+					mine = true
+				}
+				label := fmt.Sprintf("Agreement %d, \"%s\", still needs %s", st.Index, st.Name, st.Needed)
+				if !st.SomeoneCanSign {
+					label += ", but nobody on the team can sign it yet (they must be an active member with an enabled, saved Specimen)"
+					stuck = append(stuck, label)
+				}
+				still = append(still, label)
+			}
+			if len(still) > 0 {
+				resp["companyStillNeeded"] = strings.Join(still, ". ") + "."
+			}
+			if len(stuck) > 0 {
+				resp["companyStuck"] = strings.Join(stuck, ". ") + "."
+			}
+			if viewerReady {
+				canSign = mine
+				if mine {
+					blockers = []reviewBlocker{}
+				} else if viewerSignedSome {
+					kept := []reviewBlocker{}
+					for _, b := range blockers {
+						if b.Code != "wrong_title" {
+							kept = append(kept, b)
+						}
+					}
+					blockers = append([]reviewBlocker{{Code: "already_signed_yours", Message: "You have signed the agreements you can sign for the company. " + strings.Join(still, ". ") + "."}}, kept...)
+				} else if !routed || len(p.CompanyDocSigns) > 0 {
+					for i := range blockers {
+						if blockers[i].Code == "wrong_title" {
+							blockers[i].Message = "You cannot sign the agreements still waiting for the company. " + strings.Join(still, ". ") + ". Your job title is " + m.Title + "."
+						}
+					}
+					if routed {
+						blockers = append(blockers, reviewBlocker{Code: "not_allowed_remaining", Message: "You cannot sign the agreements still waiting for the company. " + strings.Join(still, ". ") + "."})
+					}
+				}
+			} else {
+				canSign = false
+			}
+		}
 	}
 	resp["countersign"] = map[string]any{
 		"canSign":  canSign,

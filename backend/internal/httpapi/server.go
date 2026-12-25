@@ -1996,6 +1996,16 @@ func (s *Server) handleCountersign(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// An API key signs as its owner is today: the owner's current job title,
+	// role and Specimen setting, not the title stored on the key.
+	if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+		owner, err := s.Store.GetMember(r.Context(), m.BusinessID, m.UserID)
+		if err != nil {
+			writeLookupErr(w, err, 403, "the owner of this API key is not a member of this business")
+			return
+		}
+		m.Title, m.Role, m.SpecimenEnabled, m.Status = owner.Title, owner.Role, owner.SpecimenEnabled, owner.Status
+	}
 	p, err := s.Packages.Countersign(r.Context(), m, u, r.PathValue("pid"))
 	if err != nil {
 		writeOpErr(w, 400, err)
