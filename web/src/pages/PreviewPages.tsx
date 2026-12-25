@@ -72,6 +72,11 @@ function partyWord(p: string | undefined) {
   return (p || "").toLowerCase() === "company" ? "Company" : "Client";
 }
 
+/** True for the "Awaiting ..." line of a signature or initials box outside a table. */
+export function isStandaloneBoxAwaiting(text: string | undefined): boolean {
+  return /^Awaiting [^:]+:\s*_{6,}\s*$/.test((text || "").trim());
+}
+
 /** Finds the yellow input blocks: [Label] placeholders, blank lines and signature boxes. */
 function markItems(items: LayoutItem[], fields: PreviewFieldInfo[]) {
   const marks = new Map<number, Mark>();
@@ -86,7 +91,11 @@ function markItems(items: LayoutItem[], fields: PreviewFieldInfo[]) {
           t.y >= it.y &&
           t.y <= it.y + (it.h || 0) + 2,
       );
-      if (inside.some((t) => /^Awaiting /.test(t.text || ""))) {
+      // A signature or initials box outside a table says "Awaiting signature:"
+      // followed by a blank line. Inside a table cell the mark is drawn as
+      // "Awaiting initials" with no blank line, so a table cell that holds a
+      // mark is not mistaken for a signature box.
+      if (inside.some((t) => isStandaloneBoxAwaiting(t.text))) {
         boxRects.add(i);
         const label = inside.find((t) => !/^Awaiting /.test(t.text || ""));
         marks.set(i, { kind: "box", field: label ? fieldFor(label.text || "", fields) : undefined });

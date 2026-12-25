@@ -122,6 +122,7 @@ export function ReviewPaper({
   doc,
   docNumber,
   totalDocs,
+  hideDocTag = false,
   values,
   marks,
   company,
@@ -129,6 +130,7 @@ export function ReviewPaper({
   doc: ReviewDocumentData;
   docNumber: number;
   totalDocs: number;
+  hideDocTag?: boolean;
   values: Record<string, SignFieldValue>;
   marks: ReviewMark[];
   company: { signed: boolean; signaturePng?: string; initialsPng?: string; signerName?: string };
@@ -164,7 +166,7 @@ export function ReviewPaper({
 
   return (
     <article className="sp-paper cs-paper" aria-label={doc.name}>
-      {totalDocs > 1 && (
+      {totalDocs > 1 && !hideDocTag && (
         <div className="sp-paper-doc-tag">
           Document {docNumber} of {totalDocs}: {doc.name}
         </div>
