@@ -412,6 +412,7 @@
 }
 
 .tp-np-line {
+  white-space: pre-wrap;
   margin: 0 0 0.55em;
   line-height: 1.5;
   color: #1f2a3a;
@@ -454,6 +455,7 @@
 }
 
 .tp-np-box {
+  white-space: pre-wrap;
   margin: 6px 0 12px;
   padding: 10px 12px;
   min-height: 64px;
@@ -476,6 +478,7 @@
 }
 
 .tp-np-table td {
+  white-space: pre-wrap;
   border: 1px solid #cbd5e1;
   padding: 6px 8px;
   vertical-align: top;

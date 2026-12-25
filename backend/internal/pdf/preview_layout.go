@@ -37,6 +37,10 @@ type LayoutItem struct {
 	Fill   string  `json:"fill,omitempty"`
 	Stroke string  `json:"stroke,omitempty"`
 	LineW  float64 `json:"lineWidth,omitempty"`
+	// Brk is set on the last text piece of a line that ends at a real break
+	// from the template (a <br>, or the end of a paragraph, list item or
+	// cell). It is false when the line only ended because the column was full.
+	Brk bool `json:"brk,omitempty"`
 }
 
 // LayoutPage is one A4 page of the preview.
@@ -54,11 +58,118 @@ type PreviewLayout struct {
 // RenderTemplatePreviewLayout renders the template exactly as the template
 // PDF preview does and returns the layout of every page of that PDF.
 func RenderTemplatePreviewLayout(in RenderInput) (*PreviewLayout, error) {
-	b, err := RenderA4(in)
+	rec := &breakRecorder{hard: map[*textRun]bool{}}
+	b, err := renderPackageRecorded(in, rec)
 	if err != nil {
 		return nil, err
 	}
-	return ExtractLayout(b)
+	l, err := ExtractLayout(b)
+	if err != nil {
+		return nil, err
+	}
+	markLineBreaks(l, rec)
+	return l, nil
+}
+
+func renderPackageRecorded(in RenderInput, rec *breakRecorder) ([]byte, error) {
+	b, _, err := RenderPackage(PackageRenderInput{
+		Title:        in.Title,
+		BusinessName: in.BrandName,
+		Documents: []DocumentInput{{
+			Title:                     in.Title,
+			HeaderHTML:                in.HeaderHTML,
+			BodyHTML:                  in.BodyHTML,
+			FooterHTML:                in.FooterHTML,
+			Fields:                    in.Fields,
+			RequireInitialsEveryPage:  in.RequireInitialsEveryPage,
+			InitialsCorner:            in.InitialsCorner,
+			ExcludeFinalSignaturePage: in.ExcludeFinalSignaturePage,
+		}},
+		Values: in.Values,
+		breaks: rec,
+	})
+	return b, err
+}
+
+// markLineBreaks matches the recorded drawn lines to the text pieces read back
+// from the PDF, and marks the last piece of each line that ends at a real break.
+// Both lists follow drawing order, so they are walked together.
+func markLineBreaks(l *PreviewLayout, rec *breakRecorder) {
+	// The renderer draws the document twice (a measuring pass, then the final
+	// pass). Keep only the final pass.
+	drawn := rec.drawn
+	for i := 1; i < len(drawn); i++ {
+		if drawn[i].page < drawn[i-1].page {
+			drawn = drawn[i:]
+		}
+	}
+	type ref struct{ page, idx int }
+	var items []ref
+	for pi, p := range l.Pages {
+		for ii, it := range p.Items {
+			if it.Kind == "text" {
+				items = append(items, ref{pi, ii})
+			}
+		}
+	}
+	text := func(k int) string { return l.Pages[items[k].page].Items[items[k].idx].Text }
+	page := func(k int) int { return items[k].page + 1 }
+	matchesAt := func(d drawnLine, k int) bool {
+		if k+len(d.texts) > len(items) {
+			return false
+		}
+		for j, t := range d.texts {
+			if page(k+j) != d.page || text(k+j) != t {
+				return false
+			}
+		}
+		return true
+	}
+	matched := make([]bool, len(items))
+	hardEnd := map[int]bool{}
+	k := 0
+	for _, d := range drawn {
+		if len(d.texts) == 0 {
+			continue
+		}
+		found := -1
+		for kk := k; kk < len(items) && kk < k+30; kk++ {
+			if page(kk) > d.page {
+				break
+			}
+			if matchesAt(d, kk) {
+				found = kk
+				break
+			}
+		}
+		if found < 0 {
+			continue
+		}
+		for j := range d.texts {
+			matched[found+j] = true
+		}
+		hardEnd[found+len(d.texts)-1] = d.hard
+		k = found + len(d.texts)
+	}
+	// Pieces that were not drawn as wrapped lines (title, header, footer,
+	// signature boxes) each end their own line.
+	for k := range items {
+		if !matched[k] {
+			hardEnd[k] = true
+		}
+	}
+	for k, hard := range hardEnd {
+		if hard {
+			l.Pages[items[k].page].Items[items[k].idx].Brk = true
+		}
+	}
+}
+
+func absf(v float64) float64 {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 type pdfObj struct {
@@ -222,14 +333,14 @@ func ExtractLayout(b []byte) (*PreviewLayout, error) {
 	for _, pn := range pageNums {
 		p := objs[pn]
 		fonts := map[string]string{}
-			if rn, ok := dictRef(p.dict, "/Resources"); ok {
+		if rn, ok := dictRef(p.dict, "/Resources"); ok {
 			res := objs[rn].dict
-					if fi := strings.Index(res, "/Font"); fi >= 0 {
+			if fi := strings.Index(res, "/Font"); fi >= 0 {
 				rest := res[fi:]
 				a := strings.Index(rest, "<<")
 				z := strings.Index(rest, ">>")
 				if a >= 0 && z > a {
-									fields := strings.Fields(strings.NewReplacer("<<", " ", ">>", " ").Replace(rest[a : z+2]))
+					fields := strings.Fields(strings.NewReplacer("<<", " ", ">>", " ").Replace(rest[a : z+2]))
 					for i := 0; i+3 < len(fields); i++ {
 						if strings.HasPrefix(fields[i], "/F") && fields[i+3] == "R" {
 							on, _ := strconv.Atoi(fields[i+1])
@@ -240,7 +351,7 @@ func ExtractLayout(b []byte) (*PreviewLayout, error) {
 								base = strings.TrimRight(base, "/>")
 							}
 							fonts[fields[i][1:]] = fontKind(base)
-												}
+						}
 					}
 				}
 			}

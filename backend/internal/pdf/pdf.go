@@ -98,6 +98,9 @@ type PackageRenderInput struct {
 	// every document and a faint watermark on every page. Empty (the default)
 	// leaves the sent and finished PDFs exactly as before.
 	WaitingNotice []string
+
+	// breaks, when set, records line breaks for the shared template preview.
+	breaks *breakRecorder
 }
 
 type decodedImage struct {
@@ -566,6 +569,7 @@ func renderPackagePass(
 		}
 
 		hr := &htmlRenderer{
+			breaks:         in.breaks,
 			doc:            doc,
 			docTitle:       docTitle,
 			fieldsByID:     fieldsByID,

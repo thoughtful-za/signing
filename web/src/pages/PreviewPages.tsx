@@ -24,6 +24,8 @@ export type LayoutItem = {
   fill?: string;
   stroke?: string;
   lineWidth?: number;
+  /** True when this piece ends a line at a real break from the template. */
+  brk?: boolean;
 };
 
 export type PreviewLayout = {
@@ -245,6 +247,58 @@ function groupLines(items: LayoutItem[]) {
   return lines;
 }
 
+
+type Part = { t: LayoutItem; i: number };
+
+/** Splits pieces of one cell or paragraph into the lines the PDF drew. */
+function splitLines(parts: Part[]): Part[][] {
+  const lines: Part[][] = [];
+  for (const p of parts) {
+    const last = lines[lines.length - 1];
+    if (last && Math.abs(last[0].t.y - p.t.y) < 2.5) last.push(p);
+    else lines.push([p]);
+  }
+  for (const l of lines) l.sort((a, b) => a.t.x - b.t.x);
+  return lines;
+}
+
+/** True when the PDF line ended at a real break from the template. */
+function endsAtRealBreak(line: Part[]): boolean {
+  return !!line[line.length - 1].t.brk;
+}
+
+function endsWithSpace(line: Part[]): boolean {
+  return /\s$/.test(line[line.length - 1].t.text || "");
+}
+
+function startsWithSpace(line: Part[]): boolean {
+  return /^\s/.test(line[0].t.text || "");
+}
+
+
+/**
+ * Text of one table cell on a narrow screen. Lines that only wrapped because the
+ * PDF column was full are joined with one space, so the text can wrap to the
+ * screen. Lines that ended at a real break in the template (a <br>, or the end
+ * of a paragraph in the cell) stay on separate lines.
+ */
+function cellContent(
+  parts: Part[],
+  span: (t: LayoutItem, i: number, key: string) => React.ReactNode,
+): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  const lines = splitLines(parts);
+  lines.forEach((line, li) => {
+    if (li > 0) {
+      const prev = lines[li - 1];
+      if (endsAtRealBreak(prev)) out.push(<br key={"br" + li} />);
+      else if (!endsWithSpace(prev) && !startsWithSpace(line)) out.push(<span key={"sp" + li} className="tp-np-text" style={fontCss(prev[prev.length - 1].t.font)}>{" "}</span>);
+    }
+    line.forEach((p, pi) => out.push(span(p.t, p.i, "c" + li + "-" + pi)));
+  });
+  return out;
+}
+
 function NarrowPage({
   items,
   fields,
@@ -258,6 +312,7 @@ function NarrowPage({
 }) {
   const { marks, boxRects } = useMemo(() => markItems(items, fields), [items, fields]);
   const lines = useMemo(() => groupLines(items), [items]);
+  const knowsBreaks = useMemo(() => items.some((it) => it.kind === "text" && it.brk), [items]);
   const rects = items.map((it, i) => ({ it, i })).filter((r) => r.it.kind === "rect" && (r.it.h || 0) > 5);
 
   // Underlines: thin filled rects just under a text baseline.
@@ -390,12 +445,7 @@ function NarrowPage({
                       (c.parts.map((p) => (p.t.text || "").trim()).join(" ").length <= 14 ? "tp-np-nowrap" : "")
                     }
                   >
-                    {c.parts.map((p, pi) => (
-                      <span key={pi}>
-                        {pi > 0 ? " " : ""}
-                        {span(p.t, p.i, "c" + pi)}
-                      </span>
-                    ))}
+                    {cellContent(c.parts, span)}
                   </td>
                 ))}
               </tr>
@@ -408,6 +458,8 @@ function NarrowPage({
     usedLines.add(li);
     // Join the lines of one paragraph, so the text can wrap to the screen width.
     const group: Line[] = [line];
+    // hardBefore[gi] is true when the line starts after a real break in the template.
+    const hardBefore: boolean[] = [false];
     const sameStyle = (a: LayoutItem, b: LayoutItem) => a.font === b.font && Math.abs((a.size || 10.5) - (b.size || 10.5)) < 0.1;
     const isBulletStart = (l: Line) => {
       const t = (l.texts[0]?.text || "").trim();
@@ -419,18 +471,43 @@ function NarrowPage({
       const next = lines[lj];
       const size = prev.texts[0].size || 10.5;
       const gap = next.y - prev.y;
-      if (
+      const blocked =
         usedLines.has(lj) ||
         next.texts.some((t) => cellOf(t) || boxOf(t)) ||
         next.y > 770 ||
         prev.y < 60 !== next.y < 60 ||
-        gap > size * 1.45 ||
-        !sameStyle(prev.texts[0], next.texts[0]) ||
-        isBulletStart(next) ||
-        Math.abs(next.texts[0].x - group[0].texts[0].x) > 3
-      )
+        gap > size * 1.9;
+      // When the layout says where the real breaks are, join the next line only
+      // if the previous line ended because the column was full.
+      const stop = knowsBreaks
+        ? blocked || !!prev.texts[prev.texts.length - 1].brk
+        : blocked ||
+          gap > size * 1.45 ||
+          !sameStyle(prev.texts[0], next.texts[0]) ||
+          isBulletStart(next) ||
+          Math.abs(next.texts[0].x - group[0].texts[0].x) > 3;
+      if (stop) {
+        // A real break inside the same paragraph or list item (a <br>) keeps the
+        // lines close together, so show it as a line break inside one block.
+        const nextBullet = ["•", '"'].includes((next.texts[0]?.text || "").trim()) || /^\d+\.$/.test((next.texts[0]?.text || "").trim());
+        if (
+          knowsBreaks &&
+          !blocked &&
+          !!prev.texts[prev.texts.length - 1].brk &&
+          gap <= size * 1.45 &&
+          !nextBullet &&
+          !(prev.y > 770 || next.y > 770 || prev.y < 60 || next.y < 60)
+        ) {
+          group.push(next);
+          hardBefore.push(true);
+          usedLines.add(lj);
+          lj++;
+          continue;
+        }
         break;
+      }
       group.push(next);
+      hardBefore.push(false);
       usedLines.add(lj);
       lj++;
     }
@@ -451,13 +528,12 @@ function NarrowPage({
       >
         {group.map((g, gi) => (
           <span key={"g" + gi}>
-            {gi > 0 ? " " : ""}
-            {g.texts.map((t, k) => (
-              <span key={k}>
-                {k > 0 ? " " : ""}
-                {span(t, g.idx[k], "s" + k)}
-              </span>
-            ))}
+            {gi > 0 && hardBefore[gi] ? (
+              <br />
+            ) : gi > 0 && !/\s$/.test(group[gi - 1].texts[group[gi - 1].texts.length - 1].text || "") && !/^\s/.test(g.texts[0].text || "") ? (
+              <span className="tp-np-text" style={fontCss(g.texts[0].font)}>{" "}</span>
+            ) : null}
+            {g.texts.map((t, k) => span(t, g.idx[k], "s" + k))}
           </span>
         ))}
       </p>,

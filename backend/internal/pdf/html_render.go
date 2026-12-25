@@ -42,19 +42,63 @@ type inlineItem struct {
 }
 
 type htmlRenderer struct {
-	doc            *fpdf.Fpdf
-	docTitle       string
-	fieldsByID     map[string]store.Field
-	fieldLabels    map[string]string
-	fieldValues    map[string]string
-	renderedInline map[string]bool
+	doc                   *fpdf.Fpdf
+	docTitle              string
+	fieldsByID            map[string]store.Field
+	fieldLabels           map[string]string
+	fieldValues           map[string]string
+	renderedInline        map[string]bool
 	drawInlineMark        func(fieldID string)
 	estimateMarkBoxHeight func(fieldID string) float64
-	drawCellMark   func(fieldID string, x, y, w, h float64)
-	leftMargin     float64
-	rightMargin    float64
-	contentWidth   float64
-	breakTrigger   float64
+	drawCellMark          func(fieldID string, x, y, w, h float64)
+	leftMargin            float64
+	rightMargin           float64
+	contentWidth          float64
+	breakTrigger          float64
+	wrapLines             *[][]textRun
+	wrapCur               *[]textRun
+	wrapW                 *float64
+
+	// breaks, when set (shared template preview only), notes for each drawn
+	// line whether the line ended at a real break from the template (a <br>,
+	// the end of a paragraph, list item or cell) or only because the column
+	// was full. It never changes what is drawn.
+	breaks *breakRecorder
+}
+
+// breakRecorder collects the line breaks decided while the PDF is drawn.
+type breakRecorder struct {
+	hard  map[*textRun]bool // keyed by the first run of a wrapped line
+	drawn []drawnLine
+}
+
+// drawnLine is one line of text as drawn, in drawing order.
+type drawnLine struct {
+	page  int
+	texts []string
+	hard  bool
+	known bool
+}
+
+func (r *htmlRenderer) noteDrawn(line []textRun, known bool) {
+	if r.breaks == nil {
+		return
+	}
+	d := drawnLine{page: r.doc.PageNo(), known: known, hard: true}
+	for _, run := range line {
+		if run.text != "" {
+			d.texts = append(d.texts, run.text)
+		}
+	}
+	if len(d.texts) == 0 {
+		return
+	}
+	if known {
+		if h, ok := r.breaks.hard[&line[0]]; ok {
+			d.hard = h
+		}
+	}
+	r.breaks.drawn = append(r.breaks.drawn, d)
 }
 
 func validateHTMLNodes(nodes []*html.Node, docTitle string) error {
@@ -1050,6 +1094,21 @@ func (r *htmlRenderer) runWidth(text string, s textStyle) float64 {
 	return r.doc.GetStringWidth(text)
 }
 
+// flushLineAs ends the current wrapped line. hard is true when the line ends
+// at a real break from the template, false when it ends because the column is full.
+func (r *htmlRenderer) flushLineAs(hard bool) {
+	curLine := *r.wrapCur
+	for len(curLine) > 0 && strings.TrimSpace(curLine[len(curLine)-1].text) == "" {
+		curLine = curLine[:len(curLine)-1]
+	}
+	if r.breaks != nil && len(curLine) > 0 {
+		r.breaks.hard[&curLine[0]] = hard
+	}
+	*r.wrapLines = append(*r.wrapLines, curLine)
+	*r.wrapCur = nil
+	*r.wrapW = 0
+}
+
 func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 	if maxWidth < 5 {
 		maxWidth = 5
@@ -1093,14 +1152,10 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 	var curLine []textRun
 	curW := 0.0
 
-	flushLine := func() {
-		for len(curLine) > 0 && strings.TrimSpace(curLine[len(curLine)-1].text) == "" {
-			curLine = curLine[:len(curLine)-1]
-		}
-		lines = append(lines, curLine)
-		curLine = nil
-		curW = 0
-	}
+	flushLine := func() { r.flushLineAs(false) }
+	flushHard := func() { r.flushLineAs(true) }
+	r.wrapLines, r.wrapCur, r.wrapW = &lines, &curLine, &curW
+	_ = flushLine
 
 	appendToLine := func(txt string, st textStyle, w float64) {
 		if len(curLine) > 0 && curLine[len(curLine)-1].style == st {
@@ -1113,7 +1168,7 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 
 	for _, tok := range tokens {
 		if tok.newline {
-			flushLine()
+			flushHard()
 			continue
 		}
 		if tok.space && len(curLine) == 0 {
@@ -1152,7 +1207,7 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 		}
 	}
 	if len(curLine) > 0 {
-		flushLine()
+		flushHard()
 	}
 	return lines
 }
@@ -1193,6 +1248,7 @@ func (r *htmlRenderer) drawLineRunsAligned(line []textRun, x, y, width, lineH fl
 			}
 		}
 	}
+	r.noteDrawn(line, true)
 	for _, run := range line {
 		if run.text == "" {
 			continue
