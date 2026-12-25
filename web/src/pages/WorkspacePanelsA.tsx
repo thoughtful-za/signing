@@ -1,17 +1,17 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { asList, normalizeTemplate, normalizeTemplates } from "../lists";
-import { EmptyState, StatusBadge } from "../components/AppUI";
+import { EmptyState } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
 import { FIELD_TYPES, Pack, Template } from "../types";
-
-function packBadgeTone(status: string): "signed" | "pending" | "expired" | "draft" {
-  const s = (status || "").toLowerCase();
-  if (s === "completed" || s === "signed" || s === "sealed") return "signed";
-  if (s === "sent" || s === "pending") return "pending";
-  if (s === "expired" || s === "voided" || s === "cancelled") return "expired";
-  return "draft";
-}
+import {
+  PackageNameLink,
+  PackageOpenAction,
+  PackageStatusCell,
+  WaitingForCompanyBanner,
+  packageRowClass,
+  sortPackagesForList,
+} from "./PackageListBits";
 
 export function PackagesPanel({
   businessId,
@@ -240,6 +240,7 @@ export function PackagesPanel({
           Press &ldquo;Create signing link&rdquo; on a draft when you are ready to share it.
         </p>
 
+        {!loading && <WaitingForCompanyBanner businessId={businessId} packages={packages} />}
         {!loading && packages.length === 0 ? (
           <EmptyState
             role="rescue-nudging"
@@ -247,7 +248,7 @@ export function PackagesPanel({
             description="Draft your first package above to generate a short signing link for a client or employee."
           />
         ) : (
-          <div className="sa-table-wrap">
+          <div className="sa-table-wrap cs-pkg-table">
             <table className="sa-table">
               <thead>
                 <tr>
@@ -257,15 +258,15 @@ export function PackagesPanel({
                 </tr>
               </thead>
               <tbody>
-                {packages.map((p) => {
+                {sortPackagesForList(packages).map((p) => {
                   const fullUrl = p.shortCode ? `https://signing.co.za/s/${p.shortCode}` : "";
                   return (
-                    <tr key={p.id}>
+                    <tr key={p.id} className={packageRowClass(p)}>
                       <td>
-                        <strong>{p.name}</strong>
+                        <PackageNameLink businessId={businessId} pkg={p} />
                       </td>
                       <td>
-                        <StatusBadge tone={packBadgeTone(p.status)}>{p.status}</StatusBadge>
+                        <PackageStatusCell pkg={p} />
                         {p.status !== "draft" && !p.snapshotKey && (
                           <div className="sa-hint" style={{ marginTop: 6, color: "var(--signing-warning-text, #92400e)" }}>
                             Sent with an older version. Create and send a new package if the client still needs to sign.
@@ -274,6 +275,7 @@ export function PackagesPanel({
                       </td>
                       <td>
                         <div className="sa-row">
+                          <PackageOpenAction businessId={businessId} pkg={p} />
                           {p.status === "draft" && (
                             <button
                               className="sa-btn sa-btn-primary sa-btn-sm"

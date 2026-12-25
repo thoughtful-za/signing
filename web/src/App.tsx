@@ -14,6 +14,7 @@ import { SecurityPage } from "./pages/SecurityPage";
 import { SignPage } from "./pages/SignPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
+import { PackageDetailPage } from "./pages/PackageDetailPage";
 import { Business, User } from "./types";
 
 function MagicConsume({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
@@ -244,6 +245,10 @@ export default function App() {
               <Navigate to="/login" />
             )
           }
+        />
+        <Route
+          path="/app/b/:id/packages/:pid"
+          element={user ? <PackageDetailPage /> : <Navigate to="/login" />}
         />
         <Route
           path="/app/sessions"

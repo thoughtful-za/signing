@@ -1,0 +1,113 @@
+/* Company review and countersign page, and the package list additions. */
+
+.cs-page { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.cs-back { display: inline-block; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+.cs-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.cs-head-main { min-width: 0; flex: 1 1 260px; }
+.cs-title { overflow-wrap: anywhere; margin-bottom: 6px; }
+.cs-sub { margin-bottom: 0; }
+.cs-head .sa-badge { white-space: normal; text-align: left; }
+
+.cs-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 10px; padding: 0; margin: 18px 0 0; }
+.cs-step { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; border: 1px solid var(--signing-border); font-size: 13.5px; color: var(--signing-text-muted); }
+.cs-step-num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,0.08); font-size: 12.5px; font-weight: 700; }
+.cs-step-done { color: var(--signing-text-primary); border-color: rgba(1, 125, 71, 0.6); }
+.cs-step-done .cs-step-num { background: #017D47; color: #fff; }
+.cs-step-now { color: var(--signing-text-primary); border-color: #f0b429; }
+.cs-step-now .cs-step-num { background: #f0b429; color: #112034; }
+.cs-head .sa-notice { margin-top: 16px; }
+
+.cs-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.cs-main, .cs-side { min-width: 0; display: flex; flex-direction: column; }
+.cs-side { position: sticky; top: 16px; }
+.cs-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.cs-full { width: 100%; margin-top: 14px; }
+
+.cs-papers { display: flex; flex-direction: column; gap: 20px; }
+.cs-paper { padding: 36px 40px; }
+.cs-paper-empty p { margin-top: 0; }
+.cs-doc-note { margin-bottom: 14px; }
+
+.cs-fld { display: inline-flex; flex-direction: column; gap: 2px; vertical-align: baseline; max-width: 100%; }
+.cs-fld-inline.cs-fld-value { flex-direction: row; align-items: baseline; gap: 6px; margin: 0 2px; }
+.cs-fld-inline.cs-fld-mark { display: inline-flex; vertical-align: middle; }
+.cs-fld-block { display: flex; margin: 8px 0; }
+.cs-fld-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; color: #475569; text-transform: uppercase; }
+.cs-fld-text { color: #112034; font-weight: 600; border-bottom: 1px solid #94a3b8; padding: 0 4px 1px; min-width: 60px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.cs-fld-empty { color: #64748b; font-style: italic; font-weight: 500; }
+.cs-fld-mark { border: 1px dashed #94a3b8; border-radius: 8px; padding: 6px 10px; margin: 4px 2px; background: #f8fafc; min-width: 120px; }
+.cs-fld-mark.is-done { border-style: solid; border-color: #cbd5e1; }
+.cs-fld-mark.is-missing { border-color: #d97706; background: #fffbeb; }
+.cs-fld-mark.is-company-open { border-color: #017D47; background: #f0fdf4; }
+.cs-mark-img { display: block; max-height: 64px; max-width: 220px; width: auto; height: auto; object-fit: contain; }
+.cs-fld-by { font-size: 12px; color: #475569; }
+.cs-unplaced { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+.cs-unplaced-title { font-size: 15px; margin: 0 0 10px; color: #112034; }
+.cs-unplaced-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.cs-page-initials { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 8px 12px; border: 1px dashed #cbd5e1; border-radius: 8px; }
+
+.cs-who { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.cs-who li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 12px; border: 1px solid var(--signing-border); border-radius: 10px; align-items: center; }
+.cs-who-name { font-weight: 700; overflow-wrap: anywhere; }
+.cs-who-role { grid-column: 1; font-size: 12.5px; color: var(--signing-text-muted); }
+.cs-who li .sa-badge { grid-column: 2; grid-row: 1 / span 2; white-space: normal; }
+.cs-eligible { margin-top: 10px; }
+
+.cs-specimen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.cs-specimen-box { margin: 0; }
+.cs-specimen-img { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; min-height: 84px; display: flex; align-items: center; justify-content: center; padding: 8px; }
+.cs-specimen-img img { max-width: 100%; max-height: 80px; object-fit: contain; }
+.cs-specimen-box figcaption { font-size: 12.5px; margin-top: 4px; color: var(--signing-text-muted); text-align: center; }
+
+.cs-confirm { margin-top: 14px; padding: 14px; border: 1px solid var(--signing-border); border-radius: 12px; background: rgba(255,255,255,0.03); }
+.cs-confirm .sa-checkbox-row { align-items: flex-start; }
+.cs-inline-error { color: #fca5a5; font-size: 13.5px; margin: 8px 0 0; }
+.cs-progress { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; font-size: 14px; }
+.cs-spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); border-top-color: #fff; animation: cs-spin 0.8s linear infinite; flex: none; }
+@keyframes cs-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cs-spinner { animation: none; } }
+
+.cs-blockers { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.cs-blocker { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border: 1px solid var(--signing-border); border-left: 3px solid #f0b429; border-radius: 10px; }
+.cs-blocker-help { font-size: 13.5px; color: var(--signing-text-muted); }
+.cs-decline { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--signing-border); }
+.cs-textarea { width: 100%; resize: vertical; min-height: 80px; }
+
+.cs-audit { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.cs-audit-item { padding: 10px 0 10px 18px; border-left: 2px solid var(--signing-border); position: relative; }
+.cs-audit-item::before { content: ""; position: absolute; left: -6px; top: 16px; width: 10px; height: 10px; border-radius: 50%; background: #017D47; }
+.cs-audit-what { font-weight: 600; }
+.cs-audit-who { font-size: 13px; color: var(--signing-text-muted); overflow-wrap: anywhere; }
+
+/* Package list */
+.cs-waiting-banner { margin-bottom: 16px; }
+.cs-row-waiting td { background: rgba(240, 180, 41, 0.08); }
+.cs-row-waiting td:first-child { box-shadow: inset 3px 0 0 #f0b429; }
+.cs-pkg-link { color: inherit; text-decoration: none; }
+.cs-pkg-link:hover strong, .cs-pkg-link:focus-visible strong { text-decoration: underline; }
+.cs-list-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+@media (max-width: 980px) {
+  .cs-layout { grid-template-columns: minmax(0, 1fr); }
+  .cs-side { position: static; }
+}
+@media (max-width: 640px) {
+  .cs-paper { padding: 22px 16px; }
+  .cs-specimen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cs-actions .sa-btn { flex: 1 1 auto; }
+  .cs-unplaced-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.cs-waiting-list { margin: 8px 0 0; padding-left: 18px; }
+
+/* Phone: package rows stack so the Open / Review and sign button is visible without scrolling sideways. */
+@media (max-width: 640px) {
+  .cs-pkg-table .sa-table, .cs-pkg-table .sa-table tbody, .cs-pkg-table .sa-table tr, .cs-pkg-table .sa-table td { display: block; width: 100%; }
+  .cs-pkg-table .sa-table thead { display: none; }
+  .cs-pkg-table .sa-table tr { padding: 12px 14px; border-bottom: 1px solid var(--signing-border); }
+  .cs-pkg-table .sa-table tr:last-child { border-bottom: 0; }
+  .cs-pkg-table .sa-table td { padding: 4px 0; border-bottom: 0; }
+  .cs-pkg-table .sa-table td .sa-row { flex-wrap: wrap; }
+  .cs-pkg-table .sa-table td code.sa-mono { overflow-wrap: anywhere; white-space: normal; }
+  .cs-pkg-table .sa-table tr.cs-row-waiting { box-shadow: inset 3px 0 0 #f0b429; }
+  .cs-pkg-table .sa-table tr.cs-row-waiting td:first-child { box-shadow: none; }
+}

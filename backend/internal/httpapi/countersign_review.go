@@ -1,0 +1,353 @@
+package httpapi
+
+import (
+	"encoding/base64"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/thoughtful-za/signing/internal/business"
+	"github.com/thoughtful-za/signing/internal/pdf"
+	"github.com/thoughtful-za/signing/internal/store"
+)
+
+// Package review for the company signer.
+//
+// GET /v1/businesses/{id}/packages/{pid}/review returns everything the
+// "Review and sign" page needs in one call: the package, the frozen document
+// text as sent, the client's completed values and marks (with images), who
+// still has to sign, and whether the signed-in member can sign for the
+// company. When they cannot, it says exactly why.
+
+type reviewBlocker struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+type reviewDocument struct {
+	TemplateID               string        `json:"templateId"`
+	Name                     string        `json:"name"`
+	Kind                     string        `json:"kind,omitempty"`
+	HeaderHTML               string        `json:"headerHtml"`
+	BodyHTML                 string        `json:"bodyHtml"`
+	FooterHTML               string        `json:"footerHtml"`
+	Fields                   []store.Field `json:"fields"`
+	RequireInitialsEveryPage bool          `json:"requireInitialsEveryPage"`
+	InitialsCorner           string        `json:"initialsCorner"`
+	SigningTitles            []string      `json:"signingTitles"`
+	CompanySignerID          string        `json:"companySignerId,omitempty"`
+}
+
+type reviewMark struct {
+	FieldID   string    `json:"fieldId"`
+	Kind      string    `json:"kind"`
+	Method    string    `json:"method"`
+	AppliedAt time.Time `json:"appliedAt"`
+	Bulk      bool      `json:"bulk"`
+	ImagePNG  string    `json:"imagePng,omitempty"`
+}
+
+func imageDataURL(raw []byte) string {
+	img, format, _, _, err := pdf.DecodeStoredImage(raw)
+	if err != nil {
+		return ""
+	}
+	mime := "image/png"
+	if strings.EqualFold(format, "JPG") || strings.EqualFold(format, "JPEG") {
+		mime = "image/jpeg"
+	}
+	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(img)
+}
+
+func (s *Server) blobDataURL(r *http.Request, key string) string {
+	if key == "" {
+		return ""
+	}
+	blob, err := s.Store.GetBlob(r.Context(), key)
+	if err != nil {
+		return ""
+	}
+	return imageDataURL(blob.Bytes)
+}
+
+// routedToMember reports whether the frozen documents name this member's Title
+// or this member as the company signer.
+func routedToMember(snap store.PackageSnapshot, m store.Member) bool {
+	for _, d := range snap.Documents {
+		for _, title := range d.SigningTitles {
+			if title == m.Title {
+				return true
+			}
+		}
+		if d.CompanySignerID != "" && d.CompanySignerID == m.UserID {
+			return true
+		}
+	}
+	return false
+}
+
+func needsCompanySignature(snap store.PackageSnapshot) bool {
+	for _, d := range snap.Documents {
+		if len(d.SigningTitles) > 0 || d.CompanySignerID != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// canSeePackage is the view rule plus the routed company signer, who must be
+// able to open a package sent to their Title even when their Specimen is off.
+func (s *Server) canSeePackage(r *http.Request, m store.Member, p store.Package) bool {
+	if p.DeletedAt != nil && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
+		return false
+	}
+	tmpls, _ := s.Store.ListTemplates(r.Context(), m.BusinessID)
+	check := p
+	check.DeletedAt = nil
+	if business.CanViewPackage(m, check, tmpls) {
+		return true
+	}
+	if snap, err := s.Packages.LoadSnapshot(r.Context(), p); err == nil {
+		return routedToMember(snap, m)
+	}
+	return false
+}
+
+// canActOnPackage checks that the caller may see the package named in the
+// route before changing it. A missing package is left to the service.
+func (s *Server) canActOnPackage(r *http.Request, m store.Member) bool {
+	p, err := s.Store.GetPackage(r.Context(), m.BusinessID, r.PathValue("pid"))
+	if err != nil {
+		return true
+	}
+	return s.canSeePackage(r, m, p)
+}
+
+func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
+	u, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	viaAPIKey := strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
+	p, err := s.Store.GetPackage(r.Context(), m.BusinessID, r.PathValue("pid"))
+	if err != nil {
+		writeErr(w, 404, "document not found")
+		return
+	}
+	if !s.canSeePackage(r, m, p) {
+		writeErr(w, 403, "you cannot view this document")
+		return
+	}
+	s.Packages.RecordView(r.Context(), m, p, "viewed", clientIP(r), r.UserAgent())
+
+	resp := map[string]any{
+		"package":      p,
+		"businessName": b.Name,
+		"documents":    []reviewDocument{},
+		"legacy":       false,
+	}
+
+	var snap store.PackageSnapshot
+	haveSnap := false
+	if p.SnapshotKey != "" {
+		if sn, err := s.Packages.LoadSnapshot(r.Context(), p); err == nil {
+			snap, haveSnap = sn, true
+		}
+	}
+	if p.Status != store.PkgDraft && !haveSnap {
+		resp["legacy"] = true
+	}
+
+	docs := []reviewDocument{}
+	if haveSnap {
+		for _, d := range snap.Documents {
+			fields := d.Fields
+			if fields == nil {
+				fields = []store.Field{}
+			}
+			titles := d.SigningTitles
+			if titles == nil {
+				titles = []string{}
+			}
+			docs = append(docs, reviewDocument{
+				TemplateID: d.TemplateID, Name: d.Name, Kind: d.Kind,
+				HeaderHTML: pdf.SanitizeHTML(d.HeaderHTML), BodyHTML: pdf.SanitizeHTML(d.BodyHTML), FooterHTML: pdf.SanitizeHTML(d.FooterHTML),
+				Fields: fields, RequireInitialsEveryPage: d.RequireInitialsEveryPage, InitialsCorner: d.InitialsCorner,
+				SigningTitles: titles, CompanySignerID: d.CompanySignerID,
+			})
+		}
+	}
+	resp["documents"] = docs
+
+	marks := []reviewMark{}
+	for _, mk := range p.Marks {
+		marks = append(marks, reviewMark{
+			FieldID: mk.FieldID, Kind: mk.Kind, Method: mk.Method, AppliedAt: mk.AppliedAt, Bulk: mk.Bulk,
+			ImagePNG: s.blobDataURL(r, mk.ImageKey),
+		})
+	}
+	resp["marks"] = marks
+
+	clientDone := p.ClientCompletedAt != nil
+	needsCompany := haveSnap && needsCompanySignature(snap)
+	routed := haveSnap && routedToMember(snap, m)
+	waiting := p.DeletedAt == nil && needsCompany && clientDone &&
+		(p.Status == store.PkgPendingReview || p.Status == store.PkgHalfSigned)
+
+	type signer struct {
+		UserID          string `json:"userId"`
+		Name            string `json:"name"`
+		Title           string `json:"title"`
+		SpecimenEnabled bool   `json:"specimenEnabled"`
+		SpecimenSaved   bool   `json:"specimenSaved"`
+	}
+	titles := []string{}
+	seenTitle := map[string]bool{}
+	signerIDs := []string{}
+	for _, d := range snap.Documents {
+		for _, t := range d.SigningTitles {
+			if !seenTitle[t] {
+				seenTitle[t] = true
+				titles = append(titles, t)
+			}
+		}
+		if d.CompanySignerID != "" {
+			signerIDs = append(signerIDs, d.CompanySignerID)
+		}
+	}
+	members, _ := s.Store.ListMembers(r.Context(), m.BusinessID)
+	eligible := []signer{}
+	for _, mm := range members {
+		if mm.Status != store.MemberActive {
+			continue
+		}
+		match := false
+		for _, t := range titles {
+			if mm.Title == t {
+				match = true
+			}
+		}
+		for _, id := range signerIDs {
+			if mm.UserID == id {
+				match = true
+			}
+		}
+		if !match {
+			continue
+		}
+		saved := false
+		if sp, err := s.Store.GetSpecimen(r.Context(), m.BusinessID, mm.UserID); err == nil && sp.ActiveVersion > 0 {
+			saved = true
+		}
+		eligible = append(eligible, signer{UserID: mm.UserID, Name: mm.Name, Title: mm.Title, SpecimenEnabled: mm.SpecimenEnabled, SpecimenSaved: saved})
+	}
+	companySignedByName := ""
+	if p.CompanySignedBy != "" {
+		if cm, err := s.Store.GetMember(r.Context(), m.BusinessID, p.CompanySignedBy); err == nil {
+			companySignedByName = cm.Name
+		}
+	}
+	resp["company"] = map[string]any{
+		"needsCompany":   needsCompany,
+		"signingTitles":  titles,
+		"eligible":       eligible,
+		"signedBy":       p.CompanySignedBy,
+		"signedByName":   companySignedByName,
+		"specimenVer":    p.CompanySpecimenVer,
+		"autoSign":       p.AutoSign,
+		"waitingCompany": waiting,
+	}
+
+	spec, specErr := s.Store.GetSpecimen(r.Context(), m.BusinessID, m.UserID)
+	specSaved := specErr == nil && spec.ActiveVersion > 0
+	sigImg, iniImg := "", ""
+	if specSaved {
+		sigKey, iniKey := spec.SignatureKey, spec.InitialsKey
+		if vers, err := s.Store.ListSpecimenVersions(r.Context(), m.BusinessID, m.UserID); err == nil {
+			for _, v := range vers {
+				if v.Version == spec.ActiveVersion {
+					sigKey, iniKey = v.SignatureKey, v.InitialsKey
+					break
+				}
+			}
+		}
+		sigImg = s.blobDataURL(r, sigKey)
+		iniImg = s.blobDataURL(r, iniKey)
+	}
+	resp["viewer"] = map[string]any{
+		"userId":          m.UserID,
+		"name":            m.Name,
+		"title":           m.Title,
+		"role":            m.Role,
+		"totpEnabled":     u.TOTPEnabled,
+		"specimenEnabled": m.SpecimenEnabled,
+		"specimenSaved":   specSaved,
+		"specimenVersion": spec.ActiveVersion,
+		"signaturePng":    sigImg,
+		"initialsPng":     iniImg,
+		"routed":          routed,
+		"viaApiKey":       viaAPIKey,
+		"canManageTeam":   m.Role == store.RoleAdmin,
+	}
+
+	blockers := []reviewBlocker{}
+	add := func(code, msg string) { blockers = append(blockers, reviewBlocker{Code: code, Message: msg}) }
+	if p.DeletedAt != nil {
+		add("deleted", "This package is in the Trash, so it cannot be signed.")
+	}
+	switch p.Status {
+	case store.PkgSigned:
+		add("already_signed", "This package is already signed by everyone.")
+	case store.PkgDeclined:
+		add("declined", "This package was declined.")
+	case store.PkgCancelled:
+		add("cancelled", "This package was cancelled.")
+	case store.PkgDraft:
+		add("draft", "This package has not been sent to the client yet.")
+	}
+	if p.Status != store.PkgDraft && !haveSnap && p.DeletedAt == nil {
+		add("legacy", "This package was sent with an older version of Signing.co.za and cannot be signed here.")
+	}
+	if haveSnap && !needsCompany && p.Status != store.PkgSigned {
+		add("no_company_signature", "This package does not need a company signature.")
+	}
+	if p.Status != store.PkgDraft && haveSnap && !clientDone && p.Status != store.PkgSigned && p.Status != store.PkgDeclined {
+		add("client_not_finished", "The client has not finished signing yet.")
+	}
+	companyOpen := haveSnap && needsCompany && p.DeletedAt == nil && p.Status != store.PkgSigned && p.Status != store.PkgDeclined && p.Status != store.PkgCancelled && p.Status != store.PkgDraft
+	if companyOpen {
+		if !routed {
+			who := strings.Join(titles, ", ")
+			if who == "" {
+				who = "the chosen company signer"
+			}
+			add("wrong_title", "This package is routed to "+who+", and your Title is "+m.Title+".")
+		}
+		if !u.TOTPEnabled {
+			add("no_2fa", "Two-factor authentication (2FA) is not turned on for your account.")
+		}
+		// A Specimen that is not enabled is never used, even if it is saved.
+		switch {
+		case !m.SpecimenEnabled && !specSaved:
+			add("specimen_not_enabled_not_saved", "Your Specimen is not enabled for this business, and you have not saved your signature and initials yet.")
+		case !m.SpecimenEnabled:
+			add("specimen_not_enabled", "Your Specimen is saved, but it is not enabled for this business, so it cannot be used to sign yet.")
+		case !specSaved:
+			add("specimen_not_saved", "Your Specimen is enabled, but you have not saved your signature and initials yet.")
+		}
+	}
+	canSign := waiting && routed && u.TOTPEnabled && m.SpecimenEnabled && specSaved
+	if canSign {
+		blockers = []reviewBlocker{}
+	}
+	resp["countersign"] = map[string]any{
+		"canSign":  canSign,
+		"waiting":  waiting,
+		"blockers": blockers,
+	}
+
+	canDecline := p.DeletedAt == nil && (p.Status == store.PkgSent || p.Status == store.PkgHalfSigned || p.Status == store.PkgPendingReview)
+	resp["canDecline"] = canDecline
+
+	writeJSON(w, 200, resp)
+}

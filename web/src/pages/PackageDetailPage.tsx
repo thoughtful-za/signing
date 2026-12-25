@@ -1,0 +1,700 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ApiError, api, resolveApiUrl } from "../api";
+import { StatusBadge } from "../components/AppUI";
+import { focusSoon } from "../formFocus";
+import { SignFieldValue } from "../signing/types";
+import { ReviewDocumentData, ReviewMark, ReviewPaper } from "./ReviewPaper";
+import {
+  Blocker,
+  auditLabel,
+  blockerHelp,
+  formatWhen,
+  packageStatus,
+} from "./packageStatus";
+import "../components/AppShell.css";
+import "./SignPage.css";
+import "./PackageDetail.css";
+
+type ReviewPackage = {
+  id: string;
+  name: string;
+  status: string;
+  shortCode: string;
+  snapshotKey?: string;
+  clientName?: string;
+  clientEmail?: string;
+  clientPhone?: string;
+  message?: string;
+  expiresAt?: string;
+  createdAt?: string;
+  createdByName?: string;
+  clientCompletedAt?: string | null;
+  companySignedBy?: string;
+  declineReason?: string;
+  deletedAt?: string | null;
+  fields?: Record<string, SignFieldValue>;
+  autoSign?: boolean;
+};
+
+type Eligible = { userId: string; name: string; title: string; specimenEnabled: boolean; specimenSaved: boolean };
+
+type ReviewResponse = {
+  package: ReviewPackage;
+  businessName: string;
+  documents: ReviewDocumentData[];
+  marks: ReviewMark[];
+  legacy: boolean;
+  company: {
+    needsCompany: boolean;
+    signingTitles: string[];
+    eligible: Eligible[];
+    signedBy: string;
+    signedByName: string;
+    specimenVer: number;
+    autoSign: boolean;
+    waitingCompany: boolean;
+  };
+  viewer: {
+    userId: string;
+    name: string;
+    title: string;
+    role: string;
+    totpEnabled: boolean;
+    specimenEnabled: boolean;
+    specimenSaved: boolean;
+    specimenVersion: number;
+    signaturePng: string;
+    initialsPng: string;
+    routed: boolean;
+    viaApiKey: boolean;
+    canManageTeam: boolean;
+  };
+  countersign: { canSign: boolean; waiting: boolean; blockers: Blocker[] };
+  canDecline: boolean;
+};
+
+type AuditEvent = {
+  id: string;
+  action: string;
+  name: string;
+  title?: string;
+  actorType: string;
+  detail?: string;
+  createdAt: string;
+};
+
+type SignPhase = "idle" | "confirm" | "signing" | "done" | "failed";
+
+export function PackageDetailPage() {
+  const { id = "", pid = "" } = useParams();
+  const [data, setData] = useState<ReviewResponse | null>(null);
+  const [audit, setAudit] = useState<AuditEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [phase, setPhase] = useState<SignPhase>("idle");
+  const [signError, setSignError] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [confirmError, setConfirmError] = useState("");
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const [declineOpen, setDeclineOpen] = useState(false);
+  const [declineReason, setDeclineReason] = useState("");
+  const [declineError, setDeclineError] = useState("");
+  const [declining, setDeclining] = useState(false);
+  const busyRef = useRef(false);
+  const confirmBoxRef = useRef<HTMLInputElement>(null);
+  const signPanelRef = useRef<HTMLDivElement>(null);
+  const declineRef = useRef<HTMLTextAreaElement>(null);
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const r = await api<ReviewResponse>(
+        "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/review",
+      );
+      setData(r);
+      try {
+        const a = await api<{ events: AuditEvent[] }>(
+          "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/audit",
+        );
+        setAudit(a.events || []);
+      } catch {
+        setAudit([]);
+      }
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.status === 404) setError("This package could not be found. It may have been removed.");
+      else if (err.status === 403) setError("You do not have access to this package. Ask an Admin of this business if you think you should.");
+      else setError(err.message || "Could not load this package.");
+    } finally {
+      setLoading(false);
+    }
+  }, [id, pid]);
+
+  useEffect(() => {
+    setLoading(true);
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (phase === "confirm") focusSoon(() => confirmBoxRef.current);
+  }, [phase]);
+
+  useEffect(() => {
+    if (declineOpen) focusSoon(() => declineRef.current);
+  }, [declineOpen]);
+
+  async function countersign() {
+    if (busyRef.current) return;
+    if (!confirmed) {
+      setConfirmError("Tick the box to confirm you have read the document and want to sign it for the company.");
+      focusSoon(() => confirmBoxRef.current);
+      return;
+    }
+    busyRef.current = true;
+    setPhase("signing");
+    setSignError("");
+    try {
+      await api("/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/countersign", {
+        method: "POST",
+        body: "{}",
+      });
+      setPhase("done");
+      await load();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      const err = e as ApiError;
+      const raw = err.message || "";
+      setSignError(
+        raw.startsWith("cannot seal")
+          ? "The finished PDF could not be created. Please try again, and contact sterling@thoughtful.co.za if it keeps failing."
+          : raw || "The company signature could not be added.",
+      );
+      setPhase("failed");
+      await load();
+    } finally {
+      busyRef.current = false;
+    }
+  }
+
+  async function downloadPdf(name: string) {
+    if (downloading) return;
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      const res = await fetch(
+        resolveApiUrl("/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/pdf"),
+        { credentials: "include" },
+      );
+      if (!res.ok) throw new Error("The PDF is not ready yet.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = (name || "document").replace(/[\\/:*?"<>|]+/g, "-") + ".pdf";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch (e) {
+      setDownloadError((e as Error).message || "Could not download the PDF.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  async function decline() {
+    if (declining) return;
+    const reason = declineReason.trim();
+    if (!reason) {
+      setDeclineError("Write a short reason so the team knows why this package was declined.");
+      focusSoon(() => declineRef.current);
+      return;
+    }
+    setDeclining(true);
+    setDeclineError("");
+    try {
+      await api("/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/decline", {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      });
+      setDeclineOpen(false);
+      setDeclineReason("");
+      await load();
+    } catch (e) {
+      setDeclineError((e as Error).message || "Could not decline this package.");
+    } finally {
+      setDeclining(false);
+    }
+  }
+
+  const backLink = (
+    <Link className="cs-back" to={"/app/b/" + encodeURIComponent(id)}>
+      &larr; Back to Packages
+    </Link>
+  );
+
+  if (loading) {
+    return (
+      <section className="sa-card">
+        <p className="sa-card-sub" style={{ marginBottom: 0 }} aria-live="polite">
+          Loading package…
+        </p>
+      </section>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <section className="sa-card">
+        {backLink}
+        <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 14 }}>
+          <div>
+            <strong>Could not open this package.</strong> {error}
+            <div style={{ marginTop: 10 }}>
+              <button className="sa-btn sa-btn-secondary sa-btn-sm" type="button" onClick={() => { setLoading(true); void load(); }}>
+                Try again
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const p = data.package;
+  const st = packageStatus(p);
+  const signed = p.status === "signed";
+  const values = p.fields || {};
+  const companySigned = signed && Boolean(p.companySignedBy);
+  const companyView = {
+    signed: companySigned,
+    signaturePng: companySigned && p.companySignedBy === data.viewer.userId ? data.viewer.signaturePng : undefined,
+    initialsPng: companySigned && p.companySignedBy === data.viewer.userId ? data.viewer.initialsPng : undefined,
+    signerName: companySigned ? data.company.signedByName : undefined,
+  };
+  const clientName = p.clientName || "the client";
+  const canSign = data.countersign.canSign && phase !== "done";
+  const blockers = data.countersign.blockers || [];
+
+  let steps: { label: string; state: "done" | "now" | "todo" }[] = [];
+  if (p.status !== "draft" && p.status !== "declined") {
+    steps = [
+      { label: "Sent to the client", state: "done" },
+      {
+        label: p.clientCompletedAt ? "Client finished" : "Client signs",
+        state: p.clientCompletedAt ? "done" : "now",
+      },
+    ];
+    if (data.company.needsCompany || companySigned) {
+      steps.push({
+        label: "Company signs",
+        state: signed ? "done" : p.clientCompletedAt ? "now" : "todo",
+      });
+    }
+    steps.push({ label: "Finished PDF", state: signed ? "done" : "todo" });
+  }
+
+  return (
+    <div className="cs-page">
+      <section className="sa-card cs-head">
+        {backLink}
+        <div className="cs-head-row">
+          <div className="cs-head-main">
+            <h1 className="sa-card-title cs-title">{p.name}</h1>
+            <p className="sa-card-sub cs-sub">
+              {data.businessName}
+              {p.clientName ? " · Client: " + p.clientName : ""}
+              {p.createdByName ? " · Sent by " + p.createdByName : ""}
+            </p>
+          </div>
+          <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+        </div>
+
+        {steps.length > 0 && (
+          <ol className="cs-steps" aria-label="Signing progress">
+            {steps.map((s, i) => (
+              <li key={s.label} className={"cs-step cs-step-" + s.state}>
+                <span className="cs-step-num" aria-hidden="true">
+                  {s.state === "done" ? "✓" : i + 1}
+                </span>
+                <span>{s.label}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {phase === "done" || (signed && data.company.waitingCompany === false && companySigned) ? (
+          signed && (
+            <div className="sa-notice sa-notice-ok" role="status">
+              <div>
+                <strong>{phase === "done" ? "Signed for the company." : "This package is signed by everyone."}</strong>{" "}
+                The finished PDF has the client's details and marks
+                {companySigned ? " and the company signature" : ""}.
+                <div className="cs-actions">
+                  <button
+                    className="sa-btn sa-btn-primary"
+                    type="button"
+                    disabled={downloading}
+                    aria-busy={downloading}
+                    onClick={() => downloadPdf(p.name)}
+                  >
+                    {downloading ? "Preparing PDF…" : "Download finished PDF"}
+                  </button>
+                </div>
+                {downloadError && (
+                  <p className="cs-inline-error" role="alert">
+                    {downloadError}
+                  </p>
+                )}
+              </div>
+            </div>
+          )
+        ) : null}
+
+        {signed && !companySigned && phase !== "done" && (
+          <div className="sa-notice sa-notice-ok" role="status">
+            <div>
+              <strong>This package is signed.</strong> The finished PDF is ready.
+              <div className="cs-actions">
+                <button className="sa-btn sa-btn-primary" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
+                  {downloading ? "Preparing PDF…" : "Download finished PDF"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {p.status === "declined" && (
+          <div className="sa-notice sa-notice-warn" role="status">
+            <div>
+              <strong>This package was declined.</strong>
+              {p.declineReason ? " Reason: " + p.declineReason : ""}
+            </div>
+          </div>
+        )}
+        {p.deletedAt && (
+          <div className="sa-notice sa-notice-warn" role="status">
+            <span>This package is in the Trash.</span>
+          </div>
+        )}
+        {data.legacy && (
+          <div className="sa-notice sa-notice-warn" role="status">
+            <span>This package was sent with an older version of Signing.co.za, so it cannot be reviewed here.</span>
+          </div>
+        )}
+      </section>
+
+      <div className="cs-layout">
+        <div className="cs-main">
+          <section className="sa-card cs-doc-card" aria-labelledby="cs-doc-heading">
+            <h2 id="cs-doc-heading" className="sa-card-title">
+              The document
+            </h2>
+            <p className="sa-card-sub">
+              {p.clientCompletedAt
+                ? "This is what " + clientName + " completed and signed, shown on the page as it will appear in the PDF."
+                : p.status === "draft"
+                  ? "This package has not been sent yet."
+                  : "This is the document as it stands now. " + clientName + " has not finished yet, so some boxes may still be empty."}
+            </p>
+            {signed && companySigned && p.companySignedBy !== data.viewer.userId && (
+              <div className="sa-notice sa-notice-info cs-doc-note">
+                <span>
+                  The company signature from {data.company.signedByName || "the company signer"} is placed in the finished
+                  PDF. Download it to see the final page.
+                </span>
+              </div>
+            )}
+            <div className="cs-papers">
+              {data.documents.length === 0 ? (
+                <div className="sa-paper cs-paper-empty">
+                  <p>The document text is not available for this package.</p>
+                  {p.status !== "draft" && (
+                    <button className="sa-btn sa-btn-secondary" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
+                      {downloading ? "Preparing PDF…" : signed ? "Download finished PDF" : "Download PDF as sent"}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                data.documents.map((d, i) => (
+                  <ReviewPaper
+                    key={d.templateId + "-" + i}
+                    doc={d}
+                    docNumber={i + 1}
+                    totalDocs={data.documents.length}
+                    values={values}
+                    marks={data.marks || []}
+                    company={companyView}
+                  />
+                ))
+              )}
+            </div>
+            {p.status !== "draft" && data.documents.length > 0 && !signed && (
+              <div className="cs-actions">
+                <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
+                  {downloading ? "Preparing PDF…" : "Download PDF as sent"}
+                </button>
+              </div>
+            )}
+          </section>
+
+          <section className="sa-card" aria-labelledby="cs-audit-heading">
+            <h2 id="cs-audit-heading" className="sa-card-title">
+              Audit trail
+            </h2>
+            <p className="sa-card-sub">Every step on this package, oldest first. Times are South African time.</p>
+            {audit.length === 0 ? (
+              <p className="sa-hint">No audit events yet.</p>
+            ) : (
+              <ol className="cs-audit">
+                {audit.map((e) => (
+                  <li key={e.id} className="cs-audit-item">
+                    <div className="cs-audit-what">{auditLabel(e.action)}</div>
+                    <div className="cs-audit-who">
+                      {e.name}
+                      {e.title ? " (" + e.title + ")" : ""} · {formatWhen(e.createdAt)}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+
+        <aside className="cs-side">
+          <section className="sa-card" aria-labelledby="cs-who-heading">
+            <h2 id="cs-who-heading" className="sa-card-title">
+              Who still has to sign
+            </h2>
+            <ul className="cs-who">
+              <li>
+                <span className="cs-who-name">{p.clientName || "Client"}</span>
+                <span className="cs-who-role">Client</span>
+                <StatusBadge tone={p.clientCompletedAt || signed ? "signed" : "pending"}>
+                  {p.clientCompletedAt || signed ? "Finished" : p.status === "draft" ? "Not sent yet" : "Not finished yet"}
+                </StatusBadge>
+              </li>
+              {(data.company.needsCompany || companySigned) && (
+                <li>
+                  <span className="cs-who-name">
+                    {companySigned
+                      ? data.company.signedByName || "Company signer"
+                      : data.company.signingTitles.length > 0
+                        ? data.company.signingTitles.join(", ")
+                        : "Chosen company signer"}
+                  </span>
+                  <span className="cs-who-role">Company</span>
+                  <StatusBadge tone={signed ? "signed" : data.company.waitingCompany ? "required" : "draft"}>
+                    {signed ? "Signed" : p.status === "declined" ? "Declined" : data.company.waitingCompany ? "Waiting to sign" : "After the client finishes"}
+                  </StatusBadge>
+                </li>
+              )}
+            </ul>
+            {!companySigned && data.company.needsCompany && data.company.eligible.length > 0 && (
+              <p className="sa-hint cs-eligible">
+                Can sign for the company:{" "}
+                {data.company.eligible.map((m) => m.name + " (" + m.title + ")").join(", ")}
+              </p>
+            )}
+            {p.expiresAt && !signed && formatWhen(p.expiresAt) && (
+              <p className="sa-hint">Client link expires {formatWhen(p.expiresAt)}.</p>
+            )}
+          </section>
+
+          {!signed && p.status !== "declined" && (
+            <section className="sa-card cs-sign-card" aria-labelledby="cs-sign-heading" ref={signPanelRef}>
+              <h2 id="cs-sign-heading" className="sa-card-title">
+                Sign for the company
+              </h2>
+
+              {canSign ? (
+                <>
+                  <p className="sa-card-sub">
+                    Read the document first. When you sign, your saved company signature and initials below
+                    are placed on it.
+                  </p>
+                  <div className="cs-specimen" aria-label="Your saved company signature and initials">
+                    <figure className="cs-specimen-box">
+                      <div className="cs-specimen-img">
+                        {data.viewer.signaturePng ? (
+                          <img src={data.viewer.signaturePng} alt="Your saved company signature" />
+                        ) : (
+                          <span className="cs-fld-empty">Signature image not available</span>
+                        )}
+                      </div>
+                      <figcaption>Signature</figcaption>
+                    </figure>
+                    <figure className="cs-specimen-box">
+                      <div className="cs-specimen-img">
+                        {data.viewer.initialsPng ? (
+                          <img src={data.viewer.initialsPng} alt="Your saved company initials" />
+                        ) : (
+                          <span className="cs-fld-empty">No separate initials saved</span>
+                        )}
+                      </div>
+                      <figcaption>Initials</figcaption>
+                    </figure>
+                  </div>
+                  <p className="sa-hint">
+                    Saved Specimen version {data.viewer.specimenVersion}, for {data.viewer.name} ({data.viewer.title}).{" "}
+                    <Link to={"/app/b/" + encodeURIComponent(id) + "?tab=specimen"}>Change your Specimen</Link>
+                  </p>
+
+                  {phase !== "confirm" && phase !== "signing" && (
+                    <button
+                      className="sa-btn sa-btn-primary cs-full"
+                      type="button"
+                      onClick={() => {
+                        setPhase("confirm");
+                        setConfirmError("");
+                      }}
+                    >
+                      Sign for the company
+                    </button>
+                  )}
+
+                  {(phase === "confirm" || phase === "signing" || phase === "failed") && (
+                    <div className="cs-confirm">
+                      <label className="sa-checkbox-row">
+                        <input
+                          ref={confirmBoxRef}
+                          type="checkbox"
+                          checked={confirmed}
+                          disabled={phase === "signing"}
+                          onChange={(e) => {
+                            setConfirmed(e.target.checked);
+                            if (e.target.checked) setConfirmError("");
+                          }}
+                        />
+                        <span className="sa-checkbox-text">
+                          I have read this document and what {clientName} completed, and I sign it for {data.businessName}.
+                        </span>
+                      </label>
+                      {confirmError && (
+                        <p className="cs-inline-error" role="alert">
+                          {confirmError}
+                        </p>
+                      )}
+                      {phase === "signing" && (
+                        <p className="cs-progress" role="status" aria-live="polite">
+                          <span className="cs-spinner" aria-hidden="true" /> Adding the company signature and preparing the
+                          finished PDF…
+                        </p>
+                      )}
+                      {phase === "failed" && (
+                        <div className="sa-notice sa-notice-error" role="alert">
+                          <div>
+                            <strong>The company signature was not added.</strong> {signError} Nothing was lost. You can try
+                            again.
+                          </div>
+                        </div>
+                      )}
+                      <div className="cs-actions">
+                        <button
+                          className="sa-btn sa-btn-primary"
+                          type="button"
+                          disabled={phase === "signing"}
+                          aria-busy={phase === "signing"}
+                          onClick={() => void countersign()}
+                        >
+                          {phase === "signing" ? "Signing…" : phase === "failed" ? "Try signing again" : "Confirm and sign"}
+                        </button>
+                        <button
+                          className="sa-btn sa-btn-secondary"
+                          type="button"
+                          disabled={phase === "signing"}
+                          onClick={() => {
+                            setPhase("idle");
+                            setConfirmed(false);
+                            setConfirmError("");
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="sa-card-sub">
+                    {data.company.waitingCompany
+                      ? "You cannot sign this package yet. Here is why:"
+                      : "There is nothing for the company to sign right now. Here is where it stands:"}
+                  </p>
+                  <ul className="cs-blockers">
+                    {blockers.map((b) => {
+                      const help = blockerHelp(b, id, data.viewer);
+                      return (
+                        <li key={b.code} className="cs-blocker">
+                          <strong>{b.message}</strong>
+                          {help.text && <span className="cs-blocker-help">{help.text}</span>}
+                          {help.href && help.linkLabel && (
+                            <Link className="sa-btn sa-btn-secondary sa-btn-sm" to={help.href}>
+                              {help.linkLabel}
+                            </Link>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+
+              {data.canDecline && !p.deletedAt && (
+                <div className="cs-decline">
+                  {!declineOpen ? (
+                    <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" onClick={() => setDeclineOpen(true)}>
+                      Decline this package
+                    </button>
+                  ) : (
+                    <div>
+                      <div className="sa-field">
+                        <label className="sa-label" htmlFor="cs-decline-reason">
+                          Why are you declining?
+                        </label>
+                        <span className="sa-hint">The client will not be able to sign after this. The reason is saved in the audit trail.</span>
+                        <textarea
+                          ref={declineRef}
+                          id="cs-decline-reason"
+                          className="sa-input cs-textarea"
+                          rows={3}
+                          maxLength={500}
+                          value={declineReason}
+                          onChange={(e) => setDeclineReason(e.target.value)}
+                        />
+                      </div>
+                      {declineError && (
+                        <p className="cs-inline-error" role="alert">
+                          {declineError}
+                        </p>
+                      )}
+                      <div className="cs-actions">
+                        <button className="sa-btn sa-btn-danger" type="button" disabled={declining} aria-busy={declining} onClick={() => void decline()}>
+                          {declining ? "Declining…" : "Decline package"}
+                        </button>
+                        <button
+                          className="sa-btn sa-btn-secondary"
+                          type="button"
+                          disabled={declining}
+                          onClick={() => {
+                            setDeclineOpen(false);
+                            setDeclineError("");
+                          }}
+                        >
+                          Keep package
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

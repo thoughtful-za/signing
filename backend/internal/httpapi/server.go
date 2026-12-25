@@ -149,6 +149,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/decline", s.handleDecline)
 	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/pdf", s.handleDownloadPDF)
 	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/audit", s.handlePackageAudit)
+	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/review", s.handlePackageReview)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/delete", s.handleDeletePackage)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/restore", s.handleRestorePackage)
 	m.HandleFunc("GET /v1/businesses/{id}/trash", s.handleTrash)
@@ -1634,6 +1635,10 @@ func (s *Server) handleDecline(w http.ResponseWriter, r *http.Request) {
 		Reason string `json:"reason"`
 	}
 	_ = readJSON(r, &in)
+	if !s.canActOnPackage(r, m) {
+		writeErr(w, 403, "you cannot decline this document")
+		return
+	}
 	if err := s.Packages.Decline(r.Context(), m, r.PathValue("pid"), in.Reason); err != nil {
 		writeErr(w, 400, err.Error())
 		return
