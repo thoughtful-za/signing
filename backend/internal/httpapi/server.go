@@ -1551,6 +1551,10 @@ func (s *Server) handleDraftPackage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if key := r.Header.Get("Idempotency-Key"); key != "" {
+		s.idempotentDraft(w, r, m, b, key)
+		return
+	}
 	var in packages.DraftInput
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")
@@ -1734,12 +1738,55 @@ type publicDocumentView struct {
 	ExcludeFinalSignaturePage bool          `json:"excludeFinalSignaturePage"`
 }
 
+// publicTemplateView is the legacy "templates" entry. It carries the same
+// document content as "documents" and no business, storage or routing details.
+type publicTemplateView struct {
+	ID                        string        `json:"id"`
+	Name                      string        `json:"name"`
+	Kind                      string        `json:"kind"`
+	HeaderHTML                string        `json:"headerHtml"`
+	BodyHTML                  string        `json:"bodyHtml"`
+	FooterHTML                string        `json:"footerHtml"`
+	Fields                    []store.Field `json:"fields"`
+	RequireInitialsEveryPage  bool          `json:"requireInitialsEveryPage"`
+	InitialsCorner            string        `json:"initialsCorner"`
+	ExcludeFinalSignaturePage bool          `json:"excludeFinalSignaturePage"`
+}
+
 type publicMarkView struct {
 	FieldID   string    `json:"fieldId"`
 	Kind      string    `json:"kind"`
 	Method    string    `json:"method"`
 	AppliedAt time.Time `json:"appliedAt"`
 	Bulk      bool      `json:"bulk"`
+}
+
+// publicPackageView is the only package information a signer sees through their
+// link. It leaves out the client's email and phone, who created the package,
+// internal storage keys, and company signing details.
+type publicPackageView struct {
+	ID            string     `json:"id"`
+	Name          string     `json:"name"`
+	Status        string     `json:"status"`
+	ShortCode     string     `json:"shortCode"`
+	ExpiresAt     time.Time  `json:"expiresAt"`
+	ClientName    string     `json:"clientName"`
+	PINProtected  bool       `json:"pinProtected,omitempty"`
+	Consented     bool       `json:"consented"`
+	RedirectURL   string     `json:"redirectUrl"`
+	Message       string     `json:"message"`
+	DeclineReason string     `json:"declineReason,omitempty"`
+	DeletedAt     *time.Time `json:"deletedAt,omitempty"`
+	SignedPDF     bool       `json:"signedPdfAvailable,omitempty"`
+}
+
+func publicPackage(p store.Package) publicPackageView {
+	return publicPackageView{
+		ID: p.ID, Name: p.Name, Status: p.Status, ShortCode: p.ShortCode, ExpiresAt: p.ExpiresAt,
+		ClientName: p.ClientName, PINProtected: p.PINProtected || p.PINHash != "", Consented: p.Consented,
+		RedirectURL: p.RedirectURL, Message: p.Message, DeclineReason: p.DeclineReason, DeletedAt: p.DeletedAt,
+		SignedPDF: p.Status == store.PkgSigned && p.SignedPDFKey != "",
+	}
 }
 
 func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
@@ -1754,7 +1801,7 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	docs := make([]publicDocumentView, 0, len(snap.Documents))
-	tmpls := make([]store.Template, 0, len(snap.Documents))
+	tmpls := make([]publicTemplateView, 0, len(snap.Documents))
 	for _, d := range snap.Documents {
 		cleanHeader := pdf.SanitizeHTML(d.HeaderHTML)
 		cleanBody := pdf.SanitizeHTML(d.BodyHTML)
@@ -1774,9 +1821,8 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 			InitialsCorner:            d.InitialsCorner,
 			ExcludeFinalSignaturePage: d.ExcludeFinalSignaturePage,
 		})
-		tmpls = append(tmpls, store.Template{
+		tmpls = append(tmpls, publicTemplateView{
 			ID:                        d.TemplateID,
-			BusinessID:                p.BusinessID,
 			Name:                      d.Name,
 			Kind:                      d.Kind,
 			HeaderHTML:                cleanHeader,
@@ -1804,7 +1850,7 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 	}
 	biz, _ := s.Store.GetBusiness(r.Context(), p.BusinessID)
 	writeJSON(w, 200, map[string]any{
-		"package":   p,
+		"package":   publicPackage(p),
 		"templates": tmpls,
 		"documents": docs,
 		"values":    values,
@@ -1819,13 +1865,18 @@ func (s *Server) handlePublicDocumentPDF(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	pin := signingPIN(r, "")
-	pdfBytes, err := s.Packages.PublicDocumentPDF(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent())
+	pdfBytes, signed, err := s.Packages.PublicDocumentPDFKind(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent())
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
 	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", `inline; filename="document.pdf"`)
+	if signed {
+		w.Header().Set("Content-Disposition", `inline; filename="signed-document.pdf"`)
+	} else {
+		w.Header().Set("Content-Disposition", `inline; filename="document.pdf"`)
+	}
+	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(pdfBytes)
 }
 
@@ -1906,7 +1957,7 @@ func (s *Server) handlePublicComplete(w http.ResponseWriter, r *http.Request) {
 		writePublicSignErr(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"package": p, "message": "Signed. Thank you"})
+	writeJSON(w, 200, map[string]any{"package": publicPackage(p), "message": "Signed. Thank you"})
 }
 
 func (s *Server) handleOGPreview(w http.ResponseWriter, r *http.Request) {

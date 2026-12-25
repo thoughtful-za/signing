@@ -34,6 +34,8 @@ type Memory struct {
 	packages  map[string]Package
 	codeIndex map[string]string
 
+	idempotency map[string]IdempotencyRecord
+
 	audit map[string][]AuditEvent
 
 	apiKeys     map[string]APIKey

@@ -60,6 +60,8 @@ type DraftInput struct {
 	PIN         string
 	RedirectURL string
 	Message     string
+	// PresetID, when set by the server, is used as the new package id (Idempotency-Key).
+	PresetID string `json:"-"`
 }
 
 type AutoSignResult struct {
@@ -141,6 +143,9 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	id, err := crypto.RandomHex(10)
 	if err != nil {
 		return store.Package{}, auto, err
+	}
+	if in.PresetID != "" {
+		id = in.PresetID
 	}
 	now := time.Now().UTC()
 	p := store.Package{
@@ -263,9 +268,16 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	if err != nil {
 		return store.Package{}, err
 	}
-	if p.CreatedBy != actor.UserID && actor.Role != store.RoleAdmin && actor.Role != store.RoleManager {
+	if !canManagePackage(actor, p) {
 		return store.Package{}, fmt.Errorf("you cannot send this package")
 	}
+	if p.DeletedAt != nil {
+		return store.Package{}, fmt.Errorf("this package is in the Trash; restore it before sending")
+	}
+	if p.Status != store.PkgDraft {
+		return s.resendExisting(ctx, actor, p)
+	}
+	original := p
 	var tmpls []store.Template
 	for _, id := range p.TemplateIDs {
 		t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
@@ -301,11 +313,17 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	if err != nil {
 		return store.Package{}, err
 	}
-	snapKey := fmt.Sprintf("packages/%s/%s/snapshot.json", p.BusinessID, p.ID)
+	// Each send attempt writes its own snapshot and PDF files, so a send that
+	// loses a race can never overwrite the files of the send that won.
+	attempt, err := crypto.RandomHex(6)
+	if err != nil {
+		return store.Package{}, err
+	}
+	snapKey := fmt.Sprintf("packages/%s/%s/snapshot-%s.json", p.BusinessID, p.ID, attempt)
 	if err := s.Store.PutBlob(ctx, store.Blob{Key: snapKey, ContentType: "application/json", Bytes: snapBytes}); err != nil {
 		return store.Package{}, err
 	}
-	key := fmt.Sprintf("packages/%s/%s/frozen.pdf", p.BusinessID, p.ID)
+	key := fmt.Sprintf("packages/%s/%s/frozen-%s.pdf", p.BusinessID, p.ID, attempt)
 	if err := s.Store.PutBlob(ctx, store.Blob{Key: key, ContentType: "application/pdf", Bytes: pdfBytes}); err != nil {
 		return store.Package{}, err
 	}
@@ -317,8 +335,20 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	p.Status = store.PkgSent
 	p.ExpiresAt = now.Add(time.Duration(p.ExpiryDays) * 24 * time.Hour)
 	p.UpdatedAt = now
-	if err := s.Store.PutPackage(ctx, p); err != nil {
+	ok, err := s.savePackage(ctx, original, p)
+	if err != nil {
 		return store.Package{}, err
+	}
+	if !ok {
+		// Another request changed the package first, for example a second send.
+		cur, err := s.Store.GetPackage(ctx, actor.BusinessID, pkgID)
+		if err != nil {
+			return store.Package{}, err
+		}
+		if cur.Status == store.PkgDraft {
+			return store.Package{}, ErrPackageChanged
+		}
+		return s.resendExisting(ctx, actor, cur)
 	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
 		PackageID: p.ID, BusinessID: p.BusinessID, Action: "sent", State: p.Status,
@@ -368,23 +398,43 @@ func (s *Service) PublicOpen(ctx context.Context, code, pin, ip, ua string) (sto
 	return p, snap, nil
 }
 
+// PublicDocumentPDF returns the PDF the signer may download through their link:
+// the finished signed PDF once the package is signed, otherwise the as-sent PDF.
+// The same PIN check applies to both.
 func (s *Service) PublicDocumentPDF(ctx context.Context, code, pin, ip, ua string) ([]byte, error) {
+	data, _, err := s.PublicDocumentPDFKind(ctx, code, pin, ip, ua)
+	return data, err
+}
+
+// PublicDocumentPDFKind also reports whether the returned PDF is the signed one.
+func (s *Service) PublicDocumentPDFKind(ctx context.Context, code, pin, ip, ua string) ([]byte, bool, error) {
 	p, err := s.openPublicPackage(ctx, code, pin, false)
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	if p.Status == store.PkgSigned && p.SignedPDFKey != "" {
+		blob, err := s.Store.GetBlob(ctx, p.SignedPDFKey)
+		if err != nil {
+			return nil, false, fmt.Errorf("signed PDF not found")
+		}
+		_, _ = s.Audit.Append(ctx, audit.Entry{
+			PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_signed_pdf", State: p.Status,
+			ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
+		})
+		return blob.Bytes, true, nil
 	}
 	if p.PDFKey == "" {
-		return nil, fmt.Errorf("document PDF is not ready")
+		return nil, false, fmt.Errorf("document PDF is not ready")
 	}
 	blob, err := s.Store.GetBlob(ctx, p.PDFKey)
 	if err != nil {
-		return nil, fmt.Errorf("document PDF not found")
+		return nil, false, fmt.Errorf("document PDF not found")
 	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
 		PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_sent_pdf", State: p.Status,
 		ActorType: "client", Name: clientName(p), IP: ip, UserAgent: ua,
 	})
-	return blob.Bytes, nil
+	return blob.Bytes, false, nil
 }
 
 func clientName(p store.Package) string {
@@ -399,9 +449,10 @@ func (s *Service) Consent(ctx context.Context, code, pin, ip, ua string) error {
 	if err != nil {
 		return err
 	}
-	p.Consented = true
-	p.UpdatedAt = time.Now().UTC()
-	if err := s.Store.PutPackage(ctx, p); err != nil {
+	if _, err := s.saveClientEdit(ctx, p, func(cur *store.Package) error {
+		cur.Consented = true
+		return nil
+	}); err != nil {
 		return err
 	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
@@ -450,9 +501,16 @@ func (s *Service) FillField(ctx context.Context, code, pin, fieldID, value, ip, 
 	if f.MaxLength > 0 && len([]rune(value)) > f.MaxLength {
 		return fmt.Errorf("this field is limited to %d characters", f.MaxLength)
 	}
-	p.Fields[fieldID] = store.FieldValue{Value: value, FilledBy: "client"}
-	p.UpdatedAt = time.Now().UTC()
-	if err := s.Store.PutPackage(ctx, p); err != nil {
+	if _, err := s.saveClientEdit(ctx, p, func(cur *store.Package) error {
+		if cur.Fields == nil {
+			cur.Fields = map[string]store.FieldValue{}
+		}
+		if cur.Fields[fieldID].Locked {
+			return fmt.Errorf("this field is locked")
+		}
+		cur.Fields[fieldID] = store.FieldValue{Value: value, FilledBy: "client"}
+		return nil
+	}); err != nil {
 		return err
 	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
@@ -525,14 +583,16 @@ func (s *Service) ApplyMark(ctx context.Context, code, pin, fieldID, kind, metho
 		return err
 	}
 	now := time.Now().UTC()
-	p.Marks = upsertMark(p.Marks, store.AppliedMark{
+	mark := store.AppliedMark{
 		FieldID: fieldID, Kind: kind, Method: method, ImageKey: imageKey, AppliedAt: now, Bulk: bulk,
-	})
-	if p.Status == store.PkgSent {
-		p.Status = store.PkgHalfSigned
 	}
-	p.UpdatedAt = now
-	if err := s.Store.PutPackage(ctx, p); err != nil {
+	if _, err := s.saveClientEdit(ctx, p, func(cur *store.Package) error {
+		cur.Marks = upsertMark(cur.Marks, mark)
+		if cur.Status == store.PkgSent {
+			cur.Status = store.PkgHalfSigned
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
 	action := "signed_box"
@@ -592,30 +652,36 @@ func (s *Service) ApplyAll(ctx context.Context, code, pin, kind, method, imagePN
 
 	now := time.Now().UTC()
 	var appliedIDs []string
-	for _, d := range snap.Documents {
-		for _, f := range d.Fields {
-			if strings.EqualFold(f.Party, "company") {
-				continue
-			}
-			if f.Type != kind || applied[f.ID] {
-				continue
-			}
-			p.Marks = upsertMark(p.Marks, store.AppliedMark{
-				FieldID: f.ID, Kind: kind, Method: method, ImageKey: imageKey, AppliedAt: now, Bulk: true,
-			})
-			applied[f.ID] = true
-			appliedIDs = append(appliedIDs, f.ID)
+	if _, err := s.saveClientEdit(ctx, p, func(cur *store.Package) error {
+		appliedNow := map[string]bool{}
+		for _, m := range cur.Marks {
+			appliedNow[m.FieldID] = true
 		}
+		appliedIDs = nil
+		for _, d := range snap.Documents {
+			for _, f := range d.Fields {
+				if strings.EqualFold(f.Party, "company") {
+					continue
+				}
+				if f.Type != kind || appliedNow[f.ID] {
+					continue
+				}
+				cur.Marks = upsertMark(cur.Marks, store.AppliedMark{
+					FieldID: f.ID, Kind: kind, Method: method, ImageKey: imageKey, AppliedAt: now, Bulk: true,
+				})
+				appliedNow[f.ID] = true
+				appliedIDs = append(appliedIDs, f.ID)
+			}
+		}
+		if cur.Status == store.PkgSent {
+			cur.Status = store.PkgHalfSigned
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	if len(appliedIDs) == 0 {
 		return nil
-	}
-	if p.Status == store.PkgSent {
-		p.Status = store.PkgHalfSigned
-	}
-	p.UpdatedAt = now
-	if err := s.Store.PutPackage(ctx, p); err != nil {
-		return err
 	}
 	action := "signed_box_bulk"
 	if kind == store.FieldInitials {
@@ -719,12 +785,37 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 		return store.Package{}, fmt.Errorf("apply your initials (required on every page)")
 	}
 
-	firstCompletion := p.ClientCompletedAt == nil
-	if firstCompletion {
-		p.ClientCompletedAt = &now
-	}
-	p.UpdatedAt = now
-	if err := s.Store.PutPackage(ctx, p); err != nil {
+	firstCompletion := false
+	completedFields := p.Fields
+	p, err = s.updatePackage(ctx, p.BusinessID, p.ID, func(cur *store.Package) (bool, error) {
+		if cur.DeletedAt != nil {
+			return false, fmt.Errorf("this document is no longer available")
+		}
+		if cur.Status == store.PkgDeclined {
+			return false, fmt.Errorf("this agreement was declined")
+		}
+		if cur.Status == store.PkgSigned || cur.Status == store.PkgPendingReview {
+			return false, errCompleted()
+		}
+		firstCompletion = cur.ClientCompletedAt == nil
+		if firstCompletion {
+			t := now
+			cur.ClientCompletedAt = &t
+		}
+		// Keep anything saved by another request meanwhile, and keep the values
+		// this completion checked (including auto-filled signing dates).
+		merged := map[string]store.FieldValue{}
+		for k, v := range cur.Fields {
+			merged[k] = v
+		}
+		for k, v := range completedFields {
+			merged[k] = v
+		}
+		cur.Fields = merged
+		cur.UpdatedAt = now
+		return true, nil
+	})
+	if err != nil {
 		return store.Package{}, err
 	}
 	if firstCompletion {
@@ -737,9 +828,11 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 		return s.autoSignAndSeal(ctx, p, snap)
 	}
 	if needsCompany {
-		p.Status = store.PkgPendingReview
-		p.UpdatedAt = time.Now().UTC()
-		if err := s.Store.PutPackage(ctx, p); err != nil {
+		p, err := s.saveProgress(ctx, p, func(cur *store.Package) {
+			cur.Status = store.PkgPendingReview
+			cur.UpdatedAt = time.Now().UTC()
+		})
+		if err != nil {
 			return store.Package{}, err
 		}
 		_, _ = s.Audit.Append(ctx, audit.Entry{
@@ -782,16 +875,22 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 		}
 	}
 	if signer == nil {
-		p.Status = store.PkgPendingReview
-		p.UpdatedAt = time.Now().UTC()
-		_ = s.Store.PutPackage(ctx, p)
+		if saved, err := s.saveProgress(ctx, p, func(cur *store.Package) {
+			cur.Status = store.PkgPendingReview
+			cur.UpdatedAt = time.Now().UTC()
+		}); err == nil {
+			p = saved
+		}
 		return p, nil
 	}
 	spec, err := s.Store.GetSpecimen(ctx, p.BusinessID, signer.UserID)
 	if err != nil || spec.ActiveVersion == 0 {
-		p.Status = store.PkgPendingReview
-		p.UpdatedAt = time.Now().UTC()
-		_ = s.Store.PutPackage(ctx, p)
+		if saved, err := s.saveProgress(ctx, p, func(cur *store.Package) {
+			cur.Status = store.PkgPendingReview
+			cur.UpdatedAt = time.Now().UTC()
+		}); err == nil {
+			p = saved
+		}
 		return p, nil
 	}
 	alreadyRecorded := p.CompanySignedBy == signer.UserID && p.CompanySpecimenVer == spec.ActiveVersion
@@ -800,7 +899,13 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 	p.CompanySpecimenVer = spec.ActiveVersion
 	p.UpdatedAt = time.Now().UTC()
 	// Persist company signer selection before sealing (status stays non-signed until seal succeeds).
-	if err := s.Store.PutPackage(ctx, p); err != nil {
+	signerID, signerVer := p.CompanySignedBy, p.CompanySpecimenVer
+	p, err = s.saveProgress(ctx, p, func(cur *store.Package) {
+		cur.CompanySignedBy = signerID
+		cur.CompanySpecimenVer = signerVer
+		cur.UpdatedAt = time.Now().UTC()
+	})
+	if err != nil {
 		return store.Package{}, err
 	}
 	if !alreadyRecorded {
@@ -852,7 +957,13 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	p.CompanySpecimenVer = spec.ActiveVersion
 	p.UpdatedAt = time.Now().UTC()
 	// Persist before sealing, leaving Status unchanged until seal succeeds so retry works cleanly.
-	if err := s.Store.PutPackage(ctx, p); err != nil {
+	signerID, signerVer := p.CompanySignedBy, p.CompanySpecimenVer
+	p, err = s.saveProgress(ctx, p, func(cur *store.Package) {
+		cur.CompanySignedBy = signerID
+		cur.CompanySpecimenVer = signerVer
+		cur.UpdatedAt = time.Now().UTC()
+	})
+	if err != nil {
 		return store.Package{}, err
 	}
 	if !alreadyRecorded {
@@ -865,22 +976,53 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	return s.seal(ctx, p, snap)
 }
 
+// Decline lets the company close a package that was sent and is not finished.
+// Only the person who created it, an Admin or a Manager may decline, the same
+// people who may send it. A signed package can never be declined.
 func (s *Service) Decline(ctx context.Context, actor store.Member, pkgID, reason string) error {
 	p, err := s.Store.GetPackage(ctx, actor.BusinessID, pkgID)
 	if err != nil {
 		return err
 	}
-	p.Status = store.PkgDeclined
-	p.DeclineReason = reason
-	p.UpdatedAt = time.Now().UTC()
-	if err := s.Store.PutPackage(ctx, p); err != nil {
-		return err
+	if !canManagePackage(actor, p) {
+		return fmt.Errorf("only the person who created this package, an Admin or a Manager can decline it")
 	}
-	_, _ = s.Audit.Append(ctx, audit.Entry{
-		PackageID: p.ID, BusinessID: p.BusinessID, Action: "declined", State: p.Status,
-		ActorType: "member", UserID: actor.UserID, Name: actor.Name, Title: actor.Title, Role: actor.Role, Detail: reason,
-	})
-	return nil
+	for attempt := 0; attempt < 5; attempt++ {
+		if p.DeletedAt != nil {
+			return fmt.Errorf("this package is in the Trash, so it cannot be declined")
+		}
+		switch p.Status {
+		case store.PkgSent, store.PkgHalfSigned, store.PkgPendingReview:
+		case store.PkgSigned:
+			return fmt.Errorf("this package is already signed, so it cannot be declined")
+		case store.PkgDeclined:
+			return fmt.Errorf("this package was already declined")
+		case store.PkgDraft:
+			return fmt.Errorf("this package has not been sent yet, so there is nothing to decline; move it to the Trash instead")
+		default:
+			return fmt.Errorf("this package cannot be declined in its current state")
+		}
+		next := p
+		next.Status = store.PkgDeclined
+		next.DeclineReason = reason
+		next.UpdatedAt = time.Now().UTC()
+		ok, err := s.savePackage(ctx, p, next)
+		if err != nil {
+			return err
+		}
+		if ok {
+			_, _ = s.Audit.Append(ctx, audit.Entry{
+				PackageID: p.ID, BusinessID: p.BusinessID, Action: "declined", State: next.Status,
+				ActorType: "member", UserID: actor.UserID, Name: actor.Name, Title: actor.Title, Role: actor.Role, Detail: reason,
+			})
+			return nil
+		}
+		p, err = s.Store.GetPackage(ctx, actor.BusinessID, pkgID)
+		if err != nil {
+			return err
+		}
+	}
+	return ErrPackageChanged
 }
 
 // recordSpecimenImages stores the exact Specimen images active when the company
@@ -1088,11 +1230,28 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 	if err := s.Store.PutBlob(ctx, store.Blob{Key: key, ContentType: "application/pdf", Bytes: sealed}); err != nil {
 		return store.Package{}, err
 	}
-	p.SignedPDFKey = key
-	p.Status = store.PkgSigned
-	p.UpdatedAt = now
-	if err := s.Store.PutPackage(ctx, p); err != nil {
+	// Save the signed result only if the package was not declined (or signed)
+	// while the PDF was being built, so a decline is never overwritten.
+	alreadySigned := false
+	p, err = s.updatePackage(ctx, p.BusinessID, p.ID, func(cur *store.Package) (bool, error) {
+		alreadySigned = false
+		if cur.Status == store.PkgDeclined {
+			return false, fmt.Errorf("this agreement was declined")
+		}
+		if cur.Status == store.PkgSigned {
+			alreadySigned = true
+			return false, nil
+		}
+		cur.SignedPDFKey = key
+		cur.Status = store.PkgSigned
+		cur.UpdatedAt = now
+		return true, nil
+	})
+	if err != nil {
 		return store.Package{}, err
+	}
+	if alreadySigned {
+		return p, nil
 	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
 		PackageID: p.ID, BusinessID: p.BusinessID, Action: "sealed", State: p.Status,

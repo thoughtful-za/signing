@@ -6,7 +6,6 @@ import { cleanOTP, focusField, focusSoon, isDesktopPointer } from "../formFocus"
 
 export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> | void }) {
   const { token } = useParams();
-  const [title, setTitle] = useState("");
   const [country, setCountry] = useState("+27");
   const [local, setLocal] = useState("");
   const [code, setCode] = useState("");
@@ -16,7 +15,6 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
   const [joining, setJoining] = useState(false);
   const otpRef = useRef<HTMLInputElement>(null);
   const localRef = useRef<HTMLInputElement>(null);
-  const titleRef = useRef<HTMLInputElement>(null);
   const nav = useNavigate();
 
   // Desktop: start in the first empty field.
@@ -57,11 +55,6 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
     e.preventDefault();
     if (joining) return;
     setError("");
-    if (!title.trim()) {
-      setError("Enter your job title so templates match your role.");
-      focusSoon(() => titleRef.current);
-      return;
-    }
     setJoining(true);
     try {
       if (code) {
@@ -72,7 +65,7 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
       }
       await api(`/api/v1/invites/${token}/accept`, {
         method: "POST",
-        body: JSON.stringify({ title }),
+        body: JSON.stringify({}),
       });
       await onJoined?.();
       nav("/app");
@@ -81,7 +74,6 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
       setError(msg);
       const lower = msg.toLowerCase();
       if (lower.includes("code")) focusSoon(() => otpRef.current, true);
-      else if (lower.includes("title")) focusSoon(() => titleRef.current, true);
     } finally {
       setJoining(false);
     }
@@ -91,7 +83,7 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
     <>
       <GuideBanner
         title="Join this business"
-        description="Opening your invitation email confirmed your email address. Verify your WhatsApp number and confirm your job title to join the team."
+        description="Opening your invitation email confirmed your email address. Verify your WhatsApp number to join the team."
         role="concierge"
       />
 
@@ -154,9 +146,9 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
         </section>
 
         <section className="sa-card">
-          <h2 className="sa-card-title">Step 2: Enter code and job title</h2>
+          <h2 className="sa-card-title">Step 2: Enter your WhatsApp code</h2>
           <p className="sa-card-sub">
-            Type the 6-digit code from WhatsApp and the job title you use at this company.
+            Type the 6-digit code from WhatsApp, then join. Your job title is the one set by an Admin. If none was set, an Admin will add it after you join.
           </p>
           <form onSubmit={accept} noValidate>
             <div className="sa-field">
@@ -178,28 +170,6 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
                 aria-invalid={error && error.toLowerCase().includes("code") ? true : undefined}
                 aria-describedby={error ? "inv-error" : undefined}
                 onChange={(e) => setCode(cleanOTP(e.target.value))}
-              />
-            </div>
-
-            <div className="sa-field">
-              <label className="sa-label" htmlFor="join-title">
-                Your job title
-              </label>
-              <span className="sa-hint">
-                Example: Sales Representative, HR Manager, or Operations Clerk.
-              </span>
-              <input
-                ref={titleRef}
-                id="join-title"
-                className="sa-input"
-                autoComplete="organization-title"
-                enterKeyHint="done"
-                placeholder="e.g. HR Manager"
-                value={title}
-                aria-invalid={error && error.toLowerCase().includes("title") ? true : undefined}
-                aria-describedby={error ? "inv-error" : undefined}
-                onChange={(e) => setTitle(e.target.value)}
-                required
               />
             </div>
 
