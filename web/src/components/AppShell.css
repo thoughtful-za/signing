@@ -1767,6 +1767,16 @@ ul.sa-biz-counts .sa-biz-count::before {
 .sa-biz-count-num {
   font-variant-numeric: tabular-nums;
 }
+/* Plus Jakarta Sans draws its space only 0.17em wide (about 2px at 14.5px), so
+   the words ran together. Widen the spaces on the card counts and hint text.
+   Browsers set word-spacing: normal on buttons, so the hint buttons need it too.
+   The real space characters stay, so the text still reads "1 active team member". */
+ul.sa-biz-counts .sa-biz-count,
+ul.sa-biz-counts .sa-count-hint-btn,
+p.sa-count-hint-text {
+  word-spacing: 0.18em;
+}
 .sa-biz-count-label {
-  margin-inline-start: 0.3em;
+  /* Space plus word-spacing is about 0.32em; this keeps the gap after the number slightly wider. */
+  margin-inline-start: 0.12em;
 }
