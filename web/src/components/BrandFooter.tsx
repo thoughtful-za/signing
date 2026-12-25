@@ -41,8 +41,8 @@ export function BrandFooter() {
               <li><a href="/signup">Create account</a></li>
             </ul>
           </nav>
-          <nav className="sf-footer-col" aria-label="For Developer">
-            <h2>For Developer</h2>
+          <nav className="sf-footer-col" aria-label="For Developers">
+            <h2>For Developers</h2>
             <ul>
               <li><a href="/docs">API Docs</a></li>
               <li><a href="/openapi.json">OpenAPI Spec</a></li>
