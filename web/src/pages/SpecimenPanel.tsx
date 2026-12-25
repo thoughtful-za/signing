@@ -836,15 +836,11 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
                         <span className="sp-saved-empty">None</span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="What changed">
                       {v.action === "swap" && v.restoredVersion
                         ? `Swapped back to v${v.restoredVersion}`
                         : actionLabel(v.action)}
                     </td>
-                    <td>{v.actorName}</td>
-                    <td>{formatWhen(v.createdAt)}</td>
-                    <td style={{ textAlign: "right" }}>
-                    <td data-label="What changed">{actionLabel(v.action)}</td>
                     <td data-label="Saved by">{v.actorName}</td>
                     <td data-label="When">{formatWhen(v.createdAt)}</td>
                     <td data-label="Use again" style={{ textAlign: "right" }}>
