@@ -245,6 +245,8 @@ export default function App() {
               <Navigate to="/login" />
             )
           }
+        />
+        <Route
           path="/app/b/:id/packages/:pid"
           element={user ? <PackageDetailPage /> : <Navigate to="/login" />}
         />
