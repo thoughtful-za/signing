@@ -1667,10 +1667,8 @@ func (s *Server) handleDecline(w http.ResponseWriter, r *http.Request) {
 		Reason string `json:"reason"`
 	}
 	_ = readJSON(r, &in)
-	if !s.canActOnPackage(r, m) {
-		writeErr(w, 403, "you cannot decline this document")
-		return
-	}
+	// Decline follows the send rules: the creator, an Admin or a Manager.
+	// Packages.Decline checks that, so a Manager can decline any package they may send.
 	if err := s.Packages.Decline(r.Context(), m, r.PathValue("pid"), in.Reason); err != nil {
 		writeErr(w, 400, err.Error())
 		return

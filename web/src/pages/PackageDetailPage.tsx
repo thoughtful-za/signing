@@ -54,6 +54,8 @@ type ReviewResponse = {
     specimenVer: number;
     autoSign: boolean;
     waitingCompany: boolean;
+    signedSignaturePng?: string;
+    signedInitialsPng?: string;
   };
   viewer: {
     userId: string;
@@ -270,8 +272,9 @@ export function PackageDetailPage() {
   const companySigned = signed && Boolean(p.companySignedBy);
   const companyView = {
     signed: companySigned,
-    signaturePng: companySigned && p.companySignedBy === data.viewer.userId ? data.viewer.signaturePng : undefined,
-    initialsPng: companySigned && p.companySignedBy === data.viewer.userId ? data.viewer.initialsPng : undefined,
+    // The images recorded when the company signed, so this matches the finished PDF.
+    signaturePng: companySigned ? data.company.signedSignaturePng || (p.companySignedBy === data.viewer.userId ? data.viewer.signaturePng : undefined) : undefined,
+    initialsPng: companySigned ? data.company.signedInitialsPng || (p.companySignedBy === data.viewer.userId ? data.viewer.initialsPng : undefined) : undefined,
     signerName: companySigned ? data.company.signedByName : undefined,
   };
   const clientName = p.clientName || "the client";

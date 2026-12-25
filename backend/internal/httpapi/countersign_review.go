@@ -241,6 +241,10 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		}
 		eligible = append(eligible, signer{UserID: mm.UserID, Name: mm.Name, Title: mm.Title, SpecimenEnabled: mm.SpecimenEnabled, SpecimenSaved: saved})
 	}
+	signedSigKey, signedIniKey := "", ""
+	if p.Status == store.PkgSigned {
+		signedSigKey, signedIniKey = s.Packages.RecordedCompanySpecimenImages(r.Context(), p)
+	}
 	companySignedByName := ""
 	if p.CompanySignedBy != "" {
 		if cm, err := s.Store.GetMember(r.Context(), m.BusinessID, p.CompanySignedBy); err == nil {
@@ -248,29 +252,29 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	resp["company"] = map[string]any{
-		"needsCompany":   needsCompany,
-		"signingTitles":  titles,
-		"eligible":       eligible,
-		"signedBy":       p.CompanySignedBy,
-		"signedByName":   companySignedByName,
-		"specimenVer":    p.CompanySpecimenVer,
-		"autoSign":       p.AutoSign,
-		"waitingCompany": waiting,
+		"needsCompany":  needsCompany,
+		"signingTitles": titles,
+		"eligible":      eligible,
+		"signedBy":      p.CompanySignedBy,
+		"signedByName":  companySignedByName,
+		"specimenVer":   p.CompanySpecimenVer,
+		// After the company signed, the images recorded at that moment, so the
+		// screen shows the same signature as the finished PDF even if the
+		// signer saved a new Specimen later.
+		"signedSignaturePng": s.blobDataURL(r, signedSigKey),
+		"signedInitialsPng":  s.blobDataURL(r, signedIniKey),
+		"autoSign":           p.AutoSign,
+		"waitingCompany":     waiting,
 	}
 
 	spec, specErr := s.Store.GetSpecimen(r.Context(), m.BusinessID, m.UserID)
 	specSaved := specErr == nil && spec.ActiveVersion > 0
 	sigImg, iniImg := "", ""
 	if specSaved {
+		// Use the active Specimen's own image keys. Older history can hold two
+		// rows with the same version number, so the first matching row can be
+		// an older image.
 		sigKey, iniKey := spec.SignatureKey, spec.InitialsKey
-		if vers, err := s.Store.ListSpecimenVersions(r.Context(), m.BusinessID, m.UserID); err == nil {
-			for _, v := range vers {
-				if v.Version == spec.ActiveVersion {
-					sigKey, iniKey = v.SignatureKey, v.InitialsKey
-					break
-				}
-			}
-		}
 		sigImg = s.blobDataURL(r, sigKey)
 		iniImg = s.blobDataURL(r, iniKey)
 	}
@@ -346,7 +350,9 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		"blockers": blockers,
 	}
 
-	canDecline := p.DeletedAt == nil && (p.Status == store.PkgSent || p.Status == store.PkgHalfSigned || p.Status == store.PkgPendingReview)
+	// Same people who may send: the creator, an Admin or a Manager.
+	mayDecline := p.CreatedBy == m.UserID || m.Role == store.RoleAdmin || m.Role == store.RoleManager
+	canDecline := mayDecline && p.DeletedAt == nil && (p.Status == store.PkgSent || p.Status == store.PkgHalfSigned || p.Status == store.PkgPendingReview)
 	resp["canDecline"] = canDecline
 
 	writeJSON(w, 200, resp)

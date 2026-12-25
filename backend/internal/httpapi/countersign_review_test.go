@@ -272,7 +272,8 @@ func TestDeclinePermissionChecks(t *testing.T) {
 		t.Fatalf("clerk should not view, got %d", st)
 	}
 	st, b, _ := h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkgID+"/decline", map[string]any{"reason": "clerk declined"})
-	if st != 403 {
+	// Refused by the send rules (400) or by an earlier visibility check (403).
+	if st != 403 && st != 400 {
 		t.Fatalf("clerk who cannot view must not decline, got %d %v", st, b)
 	}
 	h.cookie = adminCookies

@@ -916,9 +916,12 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 	p.UpdatedAt = time.Now().UTC()
 	// Persist company signer selection before sealing (status stays non-signed until seal succeeds).
 	signerID, signerVer := p.CompanySignedBy, p.CompanySpecimenVer
+	sigKey, iniKey := p.CompanySpecimenSigKey, p.CompanySpecimenIniKey
 	p, err = s.saveProgress(ctx, p, func(cur *store.Package) {
 		cur.CompanySignedBy = signerID
 		cur.CompanySpecimenVer = signerVer
+		cur.CompanySpecimenSigKey = sigKey
+		cur.CompanySpecimenIniKey = iniKey
 		cur.UpdatedAt = time.Now().UTC()
 	})
 	if err != nil {
@@ -942,8 +945,17 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	if !actor.SpecimenEnabled || !u.TOTPEnabled {
 		return store.Package{}, fmt.Errorf("an enabled Specimen and 2FA are required to countersign")
 	}
+	if p.DeletedAt != nil {
+		return store.Package{}, fmt.Errorf("this package is in the Trash, so it cannot be signed for the company")
+	}
 	if p.Status != store.PkgPendingReview && p.Status != store.PkgHalfSigned {
 		return store.Package{}, fmt.Errorf("this package is not waiting for a company signature")
+	}
+	// half-signed is also set as soon as the client places a first mark, so it
+	// does not mean the client has finished. Only a recorded client completion
+	// allows the company signature.
+	if p.ClientCompletedAt == nil {
+		return store.Package{}, fmt.Errorf("the client has not finished signing yet")
 	}
 	snap, err := s.LoadSnapshot(ctx, p)
 	if err != nil {
@@ -974,9 +986,12 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	p.UpdatedAt = time.Now().UTC()
 	// Persist before sealing, leaving Status unchanged until seal succeeds so retry works cleanly.
 	signerID, signerVer := p.CompanySignedBy, p.CompanySpecimenVer
+	sigKey, iniKey := p.CompanySpecimenSigKey, p.CompanySpecimenIniKey
 	p, err = s.saveProgress(ctx, p, func(cur *store.Package) {
 		cur.CompanySignedBy = signerID
 		cur.CompanySpecimenVer = signerVer
+		cur.CompanySpecimenSigKey = sigKey
+		cur.CompanySpecimenIniKey = iniKey
 		cur.UpdatedAt = time.Now().UTC()
 	})
 	if err != nil {
@@ -1350,9 +1365,48 @@ func (s *Service) VisiblePackages(ctx context.Context, actor store.Member, inclu
 		if includeTrash {
 			check.DeletedAt = nil
 		}
-		if business.CanViewPackage(actor, check, tmpls) {
+		if business.CanViewPackage(actor, check, tmpls) || s.routedCompanySigner(ctx, actor, p) {
 			out = append(out, p)
 		}
 	}
 	return out, nil
+}
+
+// routedCompanySigner lets the company signer a package is routed to (by Title
+// or by member id, as frozen when it was sent) see it in their list, even when
+// their Specimen is switched off. Without this they could not find a package
+// that is waiting for them, or learn why they cannot sign it yet.
+func (s *Service) routedCompanySigner(ctx context.Context, actor store.Member, p store.Package) bool {
+	if p.SnapshotKey == "" || p.Status == store.PkgDraft {
+		return false
+	}
+	snap, err := s.LoadSnapshot(ctx, p)
+	if err != nil {
+		return false
+	}
+	for _, d := range snap.Documents {
+		for _, title := range d.SigningTitles {
+			if title == actor.Title {
+				return true
+			}
+		}
+		if d.CompanySignerID != "" && d.CompanySignerID == actor.UserID {
+			return true
+		}
+	}
+	return false
+}
+
+// RecordedCompanySpecimenImages returns the company Specimen images a signed
+// package shows: the keys recorded when the company signed, or for older
+// packages the history row that was active at the signing time.
+func (s *Service) RecordedCompanySpecimenImages(ctx context.Context, p store.Package) (string, string) {
+	if p.CompanySignedBy == "" {
+		return "", ""
+	}
+	if p.CompanySpecimenSigKey != "" {
+		return p.CompanySpecimenSigKey, p.CompanySpecimenIniKey
+	}
+	events, _ := s.Store.ListAudit(ctx, p.ID)
+	return s.legacySpecimenKeys(ctx, p, events)
 }
