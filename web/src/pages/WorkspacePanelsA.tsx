@@ -412,6 +412,22 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [current, setCurrent] = useState<Template>(defaultTemplate);
   const [panel, setPanel] = useState(true);
+  const hideSettingsRef = useRef<HTMLButtonElement>(null);
+  const showSettingsRef = useRef<HTMLButtonElement>(null);
+  const settingsTogglePending = useRef(false);
+
+  function toggleSettings() {
+    settingsTogglePending.current = true;
+    setPanel((v) => !v);
+  }
+
+  // After Hide settings or Show settings, move keyboard focus to the button that replaced it.
+  useEffect(() => {
+    if (!settingsTogglePending.current) return;
+    settingsTogglePending.current = false;
+    const target = panel ? hideSettingsRef.current : showSettingsRef.current;
+    target?.focus({ preventScroll: true });
+  }, [panel]);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const [error, setError] = useState("");
@@ -497,13 +513,6 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
             >
               + New template
             </button>
-            <button
-              className="sa-btn sa-btn-ghost sa-btn-sm"
-              type="button"
-              onClick={() => setPanel((v) => !v)}
-            >
-              {panel ? "Hide settings" : "Show settings"}
-            </button>
           </div>
         </div>
 
@@ -527,6 +536,21 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
         )}
         <TemplateSharePreview businessId={businessId} templates={templates} current={current} />
       </section>
+
+      {!panel && (
+        <div className="sa-tpl-show-settings">
+          <button
+            ref={showSettingsRef}
+            className="sa-btn sa-btn-ghost sa-btn-sm"
+            type="button"
+            aria-expanded={false}
+            aria-controls="template-settings-panel"
+            onClick={toggleSettings}
+          >
+            Show settings
+          </button>
+        </div>
+      )}
 
       <div className={panel ? "sa-grid-main-aside" : ""}>
         <article className="sa-paper" aria-label="A4 document template editor">
@@ -571,9 +595,20 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
           </p>
         </article>
 
-        {panel && (
-          <aside className="sa-card">
-            <h2 className="sa-card-title">Template settings</h2>
+        <aside className="sa-card" id="template-settings-panel" hidden={!panel}>
+            <div className="sa-tpl-settings-head">
+              <h2 className="sa-card-title">Template settings</h2>
+              <button
+                ref={hideSettingsRef}
+                className="sa-btn sa-btn-ghost sa-btn-sm"
+                type="button"
+                aria-expanded={true}
+                aria-controls="template-settings-panel"
+                onClick={toggleSettings}
+              >
+                Hide settings
+              </button>
+            </div>
 
             <div className="sa-field">
               <label className="sa-label" htmlFor="tpl-name">
@@ -810,8 +845,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
             >
               {saving ? "Saving template…" : "Save template"}
             </button>
-          </aside>
-        )}
+        </aside>
       </div>
     </>
   );

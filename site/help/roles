@@ -26,6 +26,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script>(function(){document.documentElement.setAttribute('data-theme','dark');try{localStorage.removeItem('signing-toolkit-theme');}catch(e){}})();</script>
+<script>
+/* Signed-in hint (no secret, only "1"): show Dashboard in the top bar from the first paint when this browser was signed in at the last check. */
+(function(){try{if(localStorage.getItem('signing-signed-in')==='1'){document.documentElement.classList.add('signing-signed-in');}}catch(e){}})();
+</script>
+<style>
+/* Top bar for a signed-in browser: one Dashboard button replaces Sign in and Get started. */
+.sh-header-actions .sh-dash-btn,.sh-mobile-menu .sh-dash-link{display:none}
+html.signing-signed-in .sh-header-actions .sh-guest-btn,html.signing-signed-in .sh-mobile-menu .sh-guest-link{display:none!important}
+html.signing-signed-in .sh-header-actions .sh-dash-btn{display:inline-flex}
+html.signing-signed-in .sh-mobile-menu .sh-dash-link{display:block}
+</style>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://signing.co.za/"}, {"@type": "ListItem", "position": 2, "name": "Roles: Admin, Manager, Filer and Clerk", "item": "https://signing.co.za/help/roles"}]}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Do the people who sign my documents need a role?", "acceptedAnswer": {"@type": "Answer", "text": "No. People who receive a signing link open it, read the document and sign. They do not need an account. Roles are only for people who are members of a business on Signing.co.za."}}, {"@type": "Question", "name": "Can a Manager add people to the team?", "acceptedAnswer": {"@type": "Answer", "text": "No. Only an Admin can invite, pause or remove members, or change roles and job titles."}}, {"@type": "Question", "name": "Why can a Filer move packages to Trash but not restore them?", "acceptedAnswer": {"@type": "Answer", "text": "A Filer can tidy the lists by moving packages to Trash. Bringing a package back from Trash is kept for an Admin."}}, {"@type": "Question", "name": "Does a Clerk need 2FA?", "acceptedAnswer": {"@type": "Answer", "text": "Only if the business requires 2FA for everyone, or if an Admin has enabled their Specimen. Admin, Manager and Filer always need 2FA."}}, {"@type": "Question", "name": "What role does an API key have?", "acceptedAnswer": {"@type": "Answer", "text": "An Admin chooses a role when creating an API key. The key can do what that role can do in that one business, and it acts as the Admin who created it. API keys cannot manage other API keys."}}, {"@type": "Question", "name": "Can I have a different role in each business?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Each business keeps its own role, job title and Specimen for you."}}]}]}</script>
 <style>
 
@@ -810,6 +821,21 @@ code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow
 }
 
 .r-cell{display:inline-flex;gap:6px;align-items:baseline}
+
+/* Word spacing (Signing.co.za site-wide text spacing). Plus Jakarta Sans draws its
+   space only 0.17em wide, so words looked stuck together. Buttons, inputs, selects
+   and textareas get their own word-spacing from the browser, so they inherit it.
+   Monospaced text keeps normal spacing. */
+body {
+  word-spacing: 0.18em;
+}
+body :is(button, input, select, textarea) {
+  word-spacing: inherit;
+}
+body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-input, .fx-num, [font-family*="Mono"], [font-family*="mono"]),
+body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-input) * {
+  word-spacing: normal;
+}
 </style>
 </head>
 <body class="sh-surface">
@@ -833,8 +859,9 @@ code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow
     </nav>
 
     <div class="sh-header-actions">
-      <a class="sh-btn sh-btn-outline" href="/login">Sign in</a>
-      <a class="sh-btn sh-btn-primary" href="/signup">Get started</a>
+      <a class="sh-btn sh-btn-outline sh-guest-btn" href="/login">Sign in</a>
+      <a class="sh-btn sh-btn-primary sh-guest-btn" href="/signup">Get started</a>
+      <a class="sh-btn sh-btn-primary sh-dash-btn" href="/app">Dashboard</a>
       <button type="button" class="sh-menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     </div>
   </div>
@@ -844,7 +871,8 @@ code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow
     <a href="/docs">API Docs</a>
     <a href="/whitepaper">Whitepaper</a>
     <a href="/toolkit/ui">UI Toolkit</a>
-    <a href="/login">Sign in</a>
+    <a class="sh-guest-link" href="/login">Sign in</a>
+    <a class="sh-dash-link" href="/app">Dashboard</a>
   </nav>
 </header>
 
@@ -1254,5 +1282,7 @@ code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow
   if(mb&&mm){mb.addEventListener('click',function(){var o=mm.classList.toggle('is-open');mb.setAttribute('aria-expanded',o?'true':'false');});}
 })();
 </script>
+    <script src="/site-session.js" defer></script>
+    <script src="/ask.js" defer></script>
 </body>
 </html>

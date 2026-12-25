@@ -26,6 +26,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script>(function(){document.documentElement.setAttribute('data-theme','dark');try{localStorage.removeItem('signing-toolkit-theme');}catch(e){}})();</script>
+<script>
+/* Signed-in hint (no secret, only "1"): show Dashboard in the top bar from the first paint when this browser was signed in at the last check. */
+(function(){try{if(localStorage.getItem('signing-signed-in')==='1'){document.documentElement.classList.add('signing-signed-in');}}catch(e){}})();
+</script>
+<style>
+/* Top bar for a signed-in browser: one Dashboard button replaces Sign in and Get started. */
+.sh-header-actions .sh-dash-btn,.sh-mobile-menu .sh-dash-link{display:none}
+html.signing-signed-in .sh-header-actions .sh-guest-btn,html.signing-signed-in .sh-mobile-menu .sh-guest-link{display:none!important}
+html.signing-signed-in .sh-header-actions .sh-dash-btn{display:inline-flex}
+html.signing-signed-in .sh-mobile-menu .sh-dash-link{display:block}
+</style>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://signing.co.za/"}, {"@type": "ListItem", "position": 2, "name": "How to turn on 2FA", "item": "https://signing.co.za/help/enable-2fa"}]}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does the authenticator app cost anything?", "acceptedAnswer": {"@type": "Answer", "text": "Google Authenticator and Microsoft Authenticator are free to download from the App Store and Google Play."}}, {"@type": "Question", "name": "Does the app need internet or signal?", "acceptedAnswer": {"@type": "Answer", "text": "No. The app works out the code from the time, so it works with no mobile data and no Wi-Fi."}}, {"@type": "Question", "name": "Is 2FA the same as the code sent by email or WhatsApp when I signed up?", "acceptedAnswer": {"@type": "Answer", "text": "No. The email and WhatsApp codes at sign-up confirm that your email address and phone number belong to you. 2FA is a separate check, done with the authenticator app, each time you sign in, whether you use your password or an email link."}}, {"@type": "Question", "name": "Do the people who sign my documents need 2FA?", "acceptedAnswer": {"@type": "Answer", "text": "No. People who receive a signing link open it, read the document and sign. They do not need an account or 2FA. 2FA is for people who sign in to manage a business on Signing.co.za."}}, {"@type": "Question", "name": "Can I turn 2FA off later?", "acceptedAnswer": {"@type": "Answer", "text": "You need 2FA to create a business and to hold Admin, Manager, Filer or specimen access, so keep it on while you use those."}}]}]}</script>
 <style>
 
@@ -741,6 +752,21 @@ html[data-theme="light"] code{border-color:#CBD5E1}
 /* shared container gutter on small screens */
 @media (max-width:640px){.sh-header-inner{padding:0 16px}.fx-wrap{padding-inline:16px}.sf-footer-inner{padding-left:16px;padding-right:16px}}
 
+
+/* Word spacing (Signing.co.za site-wide text spacing). Plus Jakarta Sans draws its
+   space only 0.17em wide, so words looked stuck together. Buttons, inputs, selects
+   and textareas get their own word-spacing from the browser, so they inherit it.
+   Monospaced text keeps normal spacing. */
+body {
+  word-spacing: 0.18em;
+}
+body :is(button, input, select, textarea) {
+  word-spacing: inherit;
+}
+body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-input, .fx-num, [font-family*="Mono"], [font-family*="mono"]),
+body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-input) * {
+  word-spacing: normal;
+}
 </style>
 </head>
 <body class="sh-surface">
@@ -764,8 +790,9 @@ html[data-theme="light"] code{border-color:#CBD5E1}
     </nav>
 
     <div class="sh-header-actions">
-      <a class="sh-btn sh-btn-outline" href="/login">Sign in</a>
-      <a class="sh-btn sh-btn-primary" href="/signup">Get started</a>
+      <a class="sh-btn sh-btn-outline sh-guest-btn" href="/login">Sign in</a>
+      <a class="sh-btn sh-btn-primary sh-guest-btn" href="/signup">Get started</a>
+      <a class="sh-btn sh-btn-primary sh-dash-btn" href="/app">Dashboard</a>
       <button type="button" class="sh-menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     </div>
   </div>
@@ -775,7 +802,8 @@ html[data-theme="light"] code{border-color:#CBD5E1}
     <a href="/docs">API Docs</a>
     <a href="/whitepaper">Whitepaper</a>
     <a href="/toolkit/ui">UI Toolkit</a>
-    <a href="/login">Sign in</a>
+    <a class="sh-guest-link" href="/login">Sign in</a>
+    <a class="sh-dash-link" href="/app">Dashboard</a>
   </nav>
 </header>
 
@@ -1304,5 +1332,7 @@ html[data-theme="light"] code{border-color:#CBD5E1}
   if(mb&&mm){mb.addEventListener('click',function(){var o=mm.classList.toggle('is-open');mb.setAttribute('aria-expanded',o?'true':'false');});}
 })();
 </script>
+    <script src="/site-session.js" defer></script>
+    <script src="/ask.js" defer></script>
 </body>
 </html>
