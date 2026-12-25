@@ -32,6 +32,7 @@ import {
   clearPendingDate,
   dateReadyToSave,
   readPendingDate,
+  takeDateKeyboardEdit,
   writePendingDate,
 } from "../signing/dateSave";
 import "../components/AppShell.css";
@@ -393,7 +394,16 @@ export function SignPage() {
       } else if (code && savedValuesRef.current[fieldId] === val) {
         clearPendingDate(code, fieldId);
       }
-      scheduleDateSave(field);
+      // Only keyboard typing uses the short timer. A change made with the
+      // calendar or a phone picker can be a month arrow or a wheel still
+      // moving, so it waits until the signer leaves the box, submits, or the
+      // page is closed or hidden. The complete value is already kept in this
+      // tab above, so none of those can lose it.
+      if (takeDateKeyboardEdit(fieldId)) {
+        scheduleDateSave(field);
+      } else {
+        cancelDateTimer(fieldId);
+      }
     }
   }
 

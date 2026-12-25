@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { normalizePhone } from "../validate";
 import { isCompanyParty, isMarkType, validateSignField } from "./fieldValidation";
 import { SlotDisplay } from "./sanitizeHtml";
+import { forgetDateKeyboardEdit, noteDateKeyDown } from "./dateSave";
 import { MarkKind, SignAppliedMark, SignField, SignFieldValue } from "./types";
 
 export type FieldSaveState = "idle" | "saving" | "saved" | "error";
@@ -514,10 +515,20 @@ export function SignFieldControl({
           onChange={(e) => {
             const next = e.target.value;
             onChangeValue(field.id, next);
-            // Dates are saved by the signing page once the signer leaves the box
-            // or stops typing, so a half-typed date is never saved.
+            // Dates are saved by the signing page: typed dates after typing
+            // stops, and dates chosen with the picker once the signer leaves
+            // the box, so a half-typed date or a month still being browsed is
+            // never saved.
           }}
-          onBlur={(e) => handleInlineBlur(e.target.value)}
+          onKeyDown={
+            field.type === "date"
+              ? (e) => noteDateKeyDown(field.id, e)
+              : undefined
+          }
+          onBlur={(e) => {
+            if (field.type === "date") forgetDateKeyboardEdit(field.id);
+            handleInlineBlur(e.target.value);
+          }}
         />
         {inlineStatusEl}
         {activeErr && (
@@ -917,7 +928,15 @@ export function SignFieldControl({
           aria-invalid={activeErr ? "true" : undefined}
           aria-describedby={describedBy}
           onChange={(e) => onChangeValue(field.id, e.target.value)}
-          onBlur={(e) => handleBlur(e.target.value)}
+          onKeyDown={
+            field.type === "date"
+              ? (e) => noteDateKeyDown(field.id, e)
+              : undefined
+          }
+          onBlur={(e) => {
+            if (field.type === "date") forgetDateKeyboardEdit(field.id);
+            handleBlur(e.target.value);
+          }}
         />
       )}
 
