@@ -446,14 +446,6 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	}
 	auto := EvaluateAutoSign(tmpls, p.Fields)
 
-	codeDocs := make([]pdf.PackageCodeDocument, 0, len(tmpls))
-	for _, t := range tmpls {
-		codeDocs = append(codeDocs, pdf.PackageCodeDocument{Name: t.Name, HeaderHTML: t.HeaderHTML, BodyHTML: t.BodyHTML, FooterHTML: t.FooterHTML, Fields: t.Fields})
-	}
-	if err := pdf.CheckPackageBlockCodes(codeDocs, p.Fields); err != nil {
-		return store.Package{}, err
-	}
-
 	now := time.Now().UTC()
 	var snap store.PackageSnapshot
 	if heldOriginal {
@@ -490,6 +482,15 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	}
 	p.AutoSign = auto.Enabled
 	p.AutoSignWarning = auto.Warning
+	// Refuse to send when an agreement has a block code that would print raw.
+	codeDocs := make([]pdf.PackageCodeDocument, 0, len(snap.Documents))
+	for _, d := range snap.Documents {
+		codeDocs = append(codeDocs, pdf.PackageCodeDocument{Name: d.Name, HeaderHTML: d.HeaderHTML, BodyHTML: d.BodyHTML, FooterHTML: d.FooterHTML, Fields: d.Fields})
+	}
+	if err := pdf.CheckPackageBlockCodes(codeDocs, p.Fields, pdf.PackageHeaderFooterFor(snap.RendererVersion)); err != nil {
+		return store.Package{}, err
+	}
+
 	pdfBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
 		Title:        p.Name,
 		BusinessName: biz.Name,

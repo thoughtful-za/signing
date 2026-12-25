@@ -171,7 +171,7 @@ type PackageCodeDocument struct {
 // agreement. A header or footer code may also match a block in another
 // agreement of the package, or a stored value with that name, because the
 // header and footer lookup covers the whole package.
-func CheckPackageBlockCodes(docs []PackageCodeDocument, values map[string]store.FieldValue) error {
+func CheckPackageBlockCodes(docs []PackageCodeDocument, values map[string]store.FieldValue, packageLookup bool) error {
 	pkg := map[string]bool{}
 	textAnywhere := map[string]bool{}
 	for _, d := range docs {
@@ -196,17 +196,31 @@ func CheckPackageBlockCodes(docs []PackageCodeDocument, values map[string]store.
 		for k := range own {
 			bodyKnown[k] = true
 		}
-		for k := range textAnywhere {
-			bodyKnown[k] = true
+		if packageLookup {
+			for k := range textAnywhere {
+				bodyKnown[k] = true
+			}
 		}
 		var body []string
 		for _, m := range missingIn("body", d.BodyHTML, bodyKnown) {
 			body = append(body, m.Text)
 		}
+		hfKnown := pkg
+		if !packageLookup {
+			// Without package-wide lookup, a header or footer code only resolves
+			// from this agreement's own blocks or a stored value with that name.
+			hfKnown = map[string]bool{}
+			for k := range own {
+				hfKnown[k] = true
+			}
+			for k := range values {
+				hfKnown[k] = true
+			}
+		}
 		var hf []string
 		seen := map[string]bool{}
 		for _, part := range []struct{ name, raw string }{{"header", d.HeaderHTML}, {"footer", d.FooterHTML}} {
-			for _, m := range missingIn(part.name, part.raw, pkg) {
+			for _, m := range missingIn(part.name, part.raw, hfKnown) {
 				if !seen[m.Text] {
 					seen[m.Text] = true
 					hf = append(hf, m.Text)
