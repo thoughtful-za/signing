@@ -1,4 +1,5 @@
 import { FormEvent, Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { asList, normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState } from "../components/AppUI";
@@ -514,6 +515,13 @@ export function PackagesPanel({
                               {sendingId === p.id ? "Creating link…" : "Create signing link"}
                             </button>
                           )}
+                          <Link
+                            className="sa-btn sa-btn-secondary sa-btn-sm dup-list-btn"
+                            to={"/app/b/" + encodeURIComponent(businessId) + "/packages/" + encodeURIComponent(p.id) + "/duplicate"}
+                            aria-label={"Duplicate " + p.name + " for a different client"}
+                          >
+                            Duplicate
+                          </Link>
                           {p.clients && p.clients.length > 1 ? (
                             <span className="sa-hint">
                               {p.clients.filter((c: PackageClient) => !!c.completedAt).length} of {p.clients.length} clients signed

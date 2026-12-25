@@ -36,7 +36,7 @@ func TestReproOldLinkOnDynamo(t *testing.T) {
 		"fields": []map[string]any{{"id": "sig", "type": "signature", "party": "client", "label": "Signature"}},
 	})
 	tmplID := body["template"].(map[string]any)["id"].(string)
-	_, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages", map[string]any{"name": "D", "templateIds": []string{tmplID}})
+	_, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages", map[string]any{"name": "D", "templateIds": []string{tmplID}, "clientName": "Test Client"})
 	pkgID := body["package"].(map[string]any)["id"].(string)
 	base := "/api/v1/businesses/" + bizID + "/packages/" + pkgID
 	_, body, _ = h.do("POST", base+"/send", map[string]any{})

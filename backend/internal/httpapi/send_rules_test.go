@@ -142,7 +142,7 @@ func TestSendRulesAfterSigningAndOtherStates(t *testing.T) {
 		"fields":        []map[string]any{{"id": "sig", "type": "signature", "party": "client", "label": "Signature"}},
 	})
 	t2 := body["template"].(map[string]any)["id"].(string)
-	_, body, _ = h.do("POST", "/api/v1/businesses/"+e.biz+"/packages", map[string]any{"name": "pr", "templateIds": []string{t2}})
+	_, body, _ = h.do("POST", "/api/v1/businesses/"+e.biz+"/packages", map[string]any{"name": "pr", "templateIds": []string{t2}, "clientName": "Test Client"})
 	pid := body["package"].(map[string]any)["id"].(string)
 	_, body = e.send(t, pid)
 	pcode := body["package"].(map[string]any)["shortCode"].(string)

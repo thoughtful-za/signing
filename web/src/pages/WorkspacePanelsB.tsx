@@ -784,6 +784,7 @@ export function TrashPanel({ businessId }: { businessId: string }) {
                     <strong>{p.name}</strong>
                   </td>
                   <td style={{ textAlign: "right" }}>
+                    <div className="sa-row dup-trash-actions" style={{ justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
                     <button
                       className="sa-btn sa-btn-secondary sa-btn-sm"
                       type="button"
@@ -793,6 +794,14 @@ export function TrashPanel({ businessId }: { businessId: string }) {
                     >
                       {restoringId === p.id ? "Restoring…" : "Restore"}
                     </button>
+                    <Link
+                      className="sa-btn sa-btn-ghost sa-btn-sm dup-list-btn"
+                                            to={"/app/b/" + encodeURIComponent(businessId) + "/packages/" + encodeURIComponent(p.id) + "/duplicate"}
+                      aria-label={"Duplicate " + p.name + " for a different client"}
+                    >
+                      Duplicate
+                    </Link>
+                    </div>
                   </td>
                 </tr>
               ))}

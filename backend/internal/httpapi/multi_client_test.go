@@ -16,6 +16,12 @@ import (
 	"testing"
 	"time"
 
+	"net/http/httptest"
+
+	"github.com/thoughtful-za/signing/internal/config"
+	"github.com/thoughtful-za/signing/internal/crypto"
+	"github.com/thoughtful-za/signing/internal/notify"
+	"github.com/thoughtful-za/signing/internal/signing"
 	"github.com/thoughtful-za/signing/internal/store"
 )
 
@@ -710,5 +716,80 @@ func TestMultiClientNamesRequiredBeforeSendAndLegacyNoNameStillWorks(t *testing.
 		if c, _, raw := mcDo(t, h, "POST", "/api/v1/sign/"+code+call.path, call.body, nil); c != 200 {
 			t.Fatalf("sign already-sent nameless package %s failed: %d %s", call.path, c, raw)
 		}
+	}
+}
+
+func TestMultiClientDynamoRoundTrip(t *testing.T) {
+	st := store.NewFakeDynamo()
+	n := notify.NewMemory()
+	signer, err := signing.NewLocalSigner()
+	if err != nil {
+		t.Fatalf("local signer: %v", err)
+	}
+	cfg := config.Config{
+		PublicOrigin: "http://signing.test", SignupCodeSalt: "test-salt",
+		SignupCodeHash: crypto.HashSignupCode("test-salt", testCode),
+		SessionSecret:  "test-session", OTPPepper: "test-pepper", TOTPKey: "test-totp-key",
+		LocalMode: true, RateSignupLimit: 20, RateSignLimit: 100, RateSealLimit: 30,
+	}
+	h := &harness{t: t, notify: n, client: httptest.NewServer(nil).Client()}
+	h.app = New(cfg, st, n, signer)
+	h.srv = httptest.NewServer(h.app.Handler())
+	t.Cleanup(h.srv.Close)
+	h.refreshCSRF()
+	bizID, _ := h.readyAdmin()
+
+	status, body, _ := h.do("POST", "/api/v1/businesses/"+bizID+"/templates", map[string]any{
+		"name":        "2-Client Dynamo Agreement",
+		"kind":        "html",
+		"bodyHtml":    "<p>Lease between {{c1_sig}} and {{c2_sig}}</p>",
+		"clientCount": 2,
+		"clientRoles": []string{"Tenant", "Guarantor"},
+		"fields": []map[string]any{
+			{"id": "c1_sig", "type": "signature", "party": "client", "label": "Tenant Signature", "required": true},
+			{"id": "c2_sig", "type": "signature", "party": "client:2", "label": "Guarantor Signature", "required": true},
+		},
+	})
+	if status != 200 {
+		t.Fatalf("create template: %d %v", status, body)
+	}
+	tmplID := body["template"].(map[string]any)["id"].(string)
+
+	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages", map[string]any{
+		"name":        "Dynamo Lease",
+		"templateIds": []string{tmplID},
+		"clients": []map[string]any{
+			{"index": 1, "name": "Alice Dynamo", "pin": "1111"},
+			{"index": 2, "name": "Bob Dynamo", "pin": "2222"},
+		},
+	})
+	if status != 200 {
+		t.Fatalf("draft package: %d %v", status, body)
+	}
+	pkgID := body["package"].(map[string]any)["id"].(string)
+
+	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages/"+pkgID+"/send", map[string]any{})
+	if status != 200 {
+		t.Fatalf("send package: %d %v", status, body)
+	}
+	links := body["links"].([]any)
+	code1 := links[0].(map[string]any)["shortCode"].(string)
+	code2 := links[1].(map[string]any)["shortCode"].(string)
+
+	// Verify PIN isolation persisted through DynamoDB (ClientPINHashes)
+	sWrong, _, _ := mcDo(t, h, "GET", "/api/v1/sign/"+code2, nil, map[string]string{"X-Signing-Pin": "1111"})
+	if sWrong != 400 && sWrong != 401 && sWrong != 403 {
+		t.Fatalf("expected PIN rejection when using Client 1 PIN on Client 2 link via DynamoDB, got %d", sWrong)
+	}
+	sOk, bOk, _ := mcDo(t, h, "GET", "/api/v1/sign/"+code2, nil, map[string]string{"X-Signing-Pin": "2222"})
+	if sOk != 200 {
+		t.Fatalf("expected 200 with Client 2 PIN via DynamoDB, got %d %v", sOk, bOk)
+	}
+	if cur := bOk["currentClient"].(map[string]any); cur["name"] != "Bob Dynamo" {
+		t.Fatalf("expected Bob Dynamo, got %v", cur)
+	}
+	s1Ok, b1Ok, _ := mcDo(t, h, "GET", "/api/v1/sign/"+code1, nil, map[string]string{"X-Signing-Pin": "1111"})
+	if s1Ok != 200 || b1Ok["currentClient"].(map[string]any)["name"] != "Alice Dynamo" {
+		t.Fatalf("expected Alice Dynamo via DynamoDB, got %d %v", s1Ok, b1Ok)
 	}
 }

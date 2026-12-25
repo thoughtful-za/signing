@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, us
 import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
 import { ApiError, api, resolveApiUrl } from "../api";
+import { AgreementDownloads } from "../components/AgreementDownloads";
 import { RoleIllustration, StatusBadge } from "../components/AppUI";
 import { BrandFooter } from "../components/BrandFooter";
 import { BrandHeader } from "../components/BrandHeader";
@@ -167,6 +168,7 @@ export function SignPage() {
 
   // PDF open state
   const [pdfOpening, setPdfOpening] = useState(false);
+  const [downloadingDocIdx, setDownloadingDocIdx] = useState<number | null>(null);
   const [pdfError, setPdfError] = useState("");
 
   // Submit & guidance state
@@ -405,6 +407,37 @@ export function SignPage() {
       setPdfError(err instanceof Error ? err.message : "Could not open the PDF.");
     } finally {
       setPdfOpening(false);
+    }
+  }
+
+  async function handleDownloadAgreementPdf(docIndex: number, docName: string) {
+    if (!code || downloadingDocIdx !== null) return;
+    setDownloadingDocIdx(docIndex);
+    setPdfError("");
+    try {
+      const res = await fetch(
+        resolveApiUrl("/api/v1/sign/" + encodeURIComponent(code) + "/documents/" + (docIndex + 1) + "/pdf?download=1"),
+        { method: "GET", headers: pinHeaders(), credentials: "include" },
+      );
+      if (!res.ok) {
+        throw new Error("We could not download this PDF right now. Please try again.");
+      }
+      const blob = await res.blob();
+      const cd = res.headers.get("Content-Disposition") || "";
+      const m = cd.match(/filename="([^"]+)"/i);
+      const fallback = (docName || "agreement-" + (docIndex + 1)).replace(/[^A-Za-z0-9._-]+/g, "-") + ".pdf";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = m && m[1] ? m[1] : fallback;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : "Could not download the PDF.");
+    } finally {
+      setDownloadingDocIdx(null);
     }
   }
 
@@ -1372,29 +1405,61 @@ export function SignPage() {
                   " to review and counter-sign."
                 : "All required signing steps are complete and recorded on Signing.co.za."}
           </p>
-          <AgreementNameList
-            documents={payload.documents}
-            heading={"You signed these " + payload.documents.length + " agreements:"}
-          />
-          <div className="sp-state-actions">
-            <button
-              type="button"
-              className="sa-btn sa-btn-ghost"
-              onClick={handleOpenPdf}
-              disabled={pdfOpening}
-            >
-              {pdfOpening ? "Opening PDF..." : waitingCompany ? "Open copy with your details" : "Open signed PDF"}
-            </button>
-            {payload.package.redirectUrl && (
-              <a
-                className="sa-btn sa-btn-primary"
-                href={payload.package.redirectUrl}
-                rel="noopener noreferrer"
-              >
-                Continue to {payload.business.name}
-              </a>
-            )}
-          </div>
+{payload.package.separateDocumentPdfs && payload.documents.length > 1 ? (
+            <>
+              <AgreementDownloads
+                agreements={payload.documents.map((d, i) => ({
+                  index: d.index || i + 1,
+                  name: d.name,
+                  filename: d.filename,
+                }))}
+                packageName={payload.package.name}
+                mode={waitingCompany ? "waiting" : "signed"}
+                documentPdfPath={(n) =>
+                  "/api/v1/sign/" + encodeURIComponent(code) + "/documents/" + n + "/pdf?download=1"
+                }
+                zipPath={() => "/api/v1/sign/" + encodeURIComponent(code) + "/documents.zip"}
+                headers={pinHeaders()}
+              />
+              {payload.package.redirectUrl && (
+                <div className="sp-state-actions" style={{ marginTop: 14 }}>
+                  <a
+                    className="sa-btn sa-btn-primary"
+                    href={payload.package.redirectUrl}
+                    rel="noopener noreferrer"
+                  >
+                    Continue to {payload.business.name}
+                  </a>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <AgreementNameList
+                documents={payload.documents}
+                heading={"You signed these " + payload.documents.length + " agreements:"}
+              />
+              <div className="sp-state-actions">
+                <button
+                  type="button"
+                  className="sa-btn sa-btn-ghost"
+                  onClick={handleOpenPdf}
+                  disabled={pdfOpening}
+                >
+                  {pdfOpening ? "Opening PDF..." : waitingCompany ? "Open copy with your details" : "Open signed PDF"}
+                </button>
+                {payload.package.redirectUrl && (
+                  <a
+                    className="sa-btn sa-btn-primary"
+                    href={payload.package.redirectUrl}
+                    rel="noopener noreferrer"
+                  >
+                    Continue to {payload.business.name}
+                  </a>
+                )}
+              </div>
+            </>
+          )}
           {waitingCompany && (
             <p className="sp-state-desc sp-pdf-note" style={{ marginTop: 12 }}>
               The PDF shows what you filled in and signed. {payload.business.name} has not signed yet, so it is
@@ -1937,8 +2002,20 @@ export function SignPage() {
                       {st.state === "not_opened" && st.total === 0 ? ", nothing to fill in, just read it" : ""}
                     </span>
                   </div>
-                  {/* Reserved for a per-agreement download button, added separately. */}
-                  <div className="sp-agree-download" data-agreement-download={st.index} />
+                  <div className="sp-agree-download" data-agreement-download={st.index}>
+                    {payload.package.separateDocumentPdfs && (
+                      <button
+                        type="button"
+                        className="sa-btn sa-btn-ghost sa-btn-sm"
+                        disabled={downloadingDocIdx !== null}
+                        aria-busy={downloadingDocIdx === st.index}
+                        aria-describedby={"sp-agree-name-" + st.index}
+                        onClick={() => void handleDownloadAgreementPdf(st.index, st.name)}
+                      >
+                        {downloadingDocIdx === st.index ? "Preparing..." : "Download PDF"}
+                      </button>
+                    )}
+                  </div>
                   <button
                     type="button"
                     className={"sa-btn " + (isNext ? "sa-btn-primary" : "sa-btn-ghost") + " sp-agree-open"}

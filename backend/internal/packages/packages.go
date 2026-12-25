@@ -79,23 +79,110 @@ type AutoSignResult struct {
 	Open    []string `json:"open,omitempty"`
 }
 
-func EvaluateAutoSign(tmpls []store.Template, values map[string]store.FieldValue) AutoSignResult {
-	want := false
-	title := "assigned"
-	for _, t := range tmpls {
-		if t.AutoSign {
-			want = true
-		}
-		if len(t.SigningTitles) > 0 {
-			title = t.SigningTitles[0]
+// agreementNeedsCompany reports whether an agreement needs the company to sign
+// or initial it: it lists company signing titles, names a company signer, or
+// has a company signature or initials box.
+func agreementNeedsCompany(titles []string, signerID string, fields []store.Field) bool {
+	if len(titles) > 0 || strings.TrimSpace(signerID) != "" {
+		return true
+	}
+	for _, f := range fields {
+		if isCompanyParty(f.Party) && (f.Type == store.FieldSignature || f.Type == store.FieldInitials) {
+			return true
 		}
 	}
-	if !want {
+	return false
+}
+
+func isCompanyParty(party string) bool {
+	return strings.EqualFold(strings.TrimSpace(party), "company")
+}
+
+// autoSignDoc is one agreement as far as Company Auto-Sign is concerned.
+type autoSignDoc struct {
+	Name            string
+	AutoSign        bool
+	SigningTitles   []string
+	CompanySignerID string
+	Fields          []store.Field
+}
+
+func autoSignDocsFromTemplates(tmpls []store.Template) []autoSignDoc {
+	docs := make([]autoSignDoc, 0, len(tmpls))
+	for _, t := range tmpls {
+		docs = append(docs, autoSignDoc{Name: t.Name, AutoSign: t.AutoSign, SigningTitles: t.SigningTitles, CompanySignerID: t.CompanySignerID, Fields: t.Fields})
+	}
+	return docs
+}
+
+func autoSignDocsFromSnapshot(snap store.PackageSnapshot) []autoSignDoc {
+	docs := make([]autoSignDoc, 0, len(snap.Documents))
+	for _, d := range snap.Documents {
+		docs = append(docs, autoSignDoc{Name: d.Name, AutoSign: d.AutoSign, SigningTitles: d.SigningTitles, CompanySignerID: d.CompanySignerID, Fields: d.Fields})
+	}
+	return docs
+}
+
+func quoteNames(names []string) string {
+	q := make([]string, 0, len(names))
+	for _, n := range names {
+		q = append(q, "\""+n+"\"")
+	}
+	switch len(q) {
+	case 0:
+		return ""
+	case 1:
+		return q[0]
+	}
+	return strings.Join(q[:len(q)-1], ", ") + " and " + q[len(q)-1]
+}
+
+func EvaluateAutoSign(tmpls []store.Template, values map[string]store.FieldValue) AutoSignResult {
+	return evaluateAutoSignDocs(autoSignDocsFromTemplates(tmpls), values)
+}
+
+func evaluateAutoSignDocs(docs []autoSignDoc, values map[string]store.FieldValue) AutoSignResult {
+	anyAuto := false
+	title := "assigned"
+	for _, d := range docs {
+		if d.AutoSign {
+			anyAuto = true
+		}
+		if len(d.SigningTitles) > 0 {
+			title = d.SigningTitles[0]
+		}
+	}
+	if !anyAuto {
 		return AutoSignResult{Enabled: false}
 	}
+	// Every agreement that needs the company must have Company Auto-Sign on.
+	// An agreement that needs nothing from the company does not block it.
+	var notAuto []string
+	for _, d := range docs {
+		if agreementNeedsCompany(d.SigningTitles, d.CompanySignerID, d.Fields) && !d.AutoSign {
+			notAuto = append(notAuto, d.Name)
+		}
+	}
+	if len(notAuto) > 0 {
+		verb := "is"
+		if len(notAuto) > 1 {
+			verb = "are"
+		}
+		return AutoSignResult{Enabled: false, Warning: "Company Auto-Sign is off for this package because " + quoteNames(notAuto) + " " + verb + " not set to Company Auto-Sign. A person will review and sign for the company after the client signs."}
+	}
+	// Different chosen company signers cannot all sign automatically.
+	chosen := map[string]bool{}
+	for _, d := range docs {
+		if agreementNeedsCompany(d.SigningTitles, d.CompanySignerID, d.Fields) && strings.TrimSpace(d.CompanySignerID) != "" {
+			chosen[d.CompanySignerID] = true
+		}
+	}
+	if len(chosen) > 1 {
+		return AutoSignResult{Enabled: false, Warning: "Company Auto-Sign is off for this package because its agreements choose different company signers. A person will review and sign for the company after the client signs."}
+	}
 	var open []string
-	for _, t := range tmpls {
-		for _, f := range t.Fields {
+	for _, d := range docs {
+		for _, f := range d.Fields {
 			if f.Type == store.FieldInitials || f.Type == store.FieldSignature {
 				continue
 			}
@@ -116,9 +203,59 @@ func EvaluateAutoSign(tmpls []store.Template, values map[string]store.FieldValue
 		msg := strings.ReplaceAll(AutoSignWarning, "[Title]", title)
 		return AutoSignResult{Enabled: false, Warning: msg, Open: open}
 	}
+	// A company box that needs content must already have a value. The client
+	// cannot fill company boxes. Optional company boxes may stay empty, and a
+	// company date that fills in the signing date gets its value when signed.
+	var emptyCompany []string
+	for _, d := range docs {
+		for _, f := range d.Fields {
+			if !isCompanyParty(f.Party) || f.Type == store.FieldInitials || f.Type == store.FieldSignature {
+				continue
+			}
+			if !f.Required {
+				continue
+			}
+			if f.Type == "date" && f.AutoFillSigningDate {
+				continue
+			}
+			v := strings.TrimSpace(values[f.ID].Value)
+			if f.Type == "checkbox" {
+				if isCheckboxChecked(v) {
+					continue
+				}
+			} else if v != "" {
+				continue
+			}
+			label := strings.TrimSpace(f.Label)
+			if label == "" {
+				label = f.ID
+			}
+			emptyCompany = append(emptyCompany, "\""+label+"\" in \""+d.Name+"\"")
+			open = append(open, f.ID)
+		}
+	}
+	if len(emptyCompany) > 0 {
+		verb := "is"
+		if len(emptyCompany) > 1 {
+			verb = "are"
+		}
+		return AutoSignResult{Enabled: false, Warning: "Company Auto-Sign is off for this package because the company box " + strings.Join(emptyCompany, ", ") + " " + verb + " empty. Fill it before sending, or a person will review and sign for the company after the client signs.", Open: open}
+	}
 	return AutoSignResult{Enabled: true}
 }
 
+// snapshotLacksPerDocAutoSign is true for a snapshot that does not record
+// Company Auto-Sign per agreement while the package itself is auto-sign. Every
+// snapshot written since snapshots were introduced records it, so this only
+// guards against an unexpected older snapshot, which keeps its old behaviour.
+func snapshotLacksPerDocAutoSign(snap store.PackageSnapshot) bool {
+	for _, d := range snap.Documents {
+		if d.AutoSign {
+			return false
+		}
+	}
+	return true
+}
 func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Business, in DraftInput) (store.Package, AutoSignResult, error) {
 	if actor.Role != store.RoleAdmin && actor.Role != store.RoleManager && actor.Role != store.RoleFiler && actor.Role != store.RoleClerk {
 		return store.Package{}, AutoSignResult{}, fmt.Errorf("you cannot create packages")
@@ -416,12 +553,13 @@ func snapshotFromTemplates(tmpls []store.Template, prefilled map[string]store.Fi
 		pf[k] = v
 	}
 	return store.PackageSnapshot{
-		Documents:       docs,
-		ClientCount:     maxClients,
-		ClientRoles:     mergedRoles,
-		PrefilledFields: pf,
-		SentAt:          now,
-		RendererVersion: pdf.CurrentRendererVersion,
+		Documents:            docs,
+		ClientCount:          maxClients,
+		ClientRoles:          mergedRoles,
+		PrefilledFields:      pf,
+		SentAt:               now,
+		RendererVersion:      pdf.CurrentRendererVersion,
+		SeparateDocumentPDFs: len(tmpls) >= 2,
 	}
 }
 
@@ -483,24 +621,70 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 	if p.Status != store.PkgDraft {
 		return s.resendExisting(ctx, actor, p, clientIndex)
 	}
+	if p.DuplicateNeedsCheck {
+		return store.Package{}, fmt.Errorf("check the copied details of this duplicate before creating its signing link")
+	}
+	if p.DuplicatePINNeeded {
+		return store.Package{}, fmt.Errorf("the original package used a PIN; choose a new PIN for this duplicate before sending")
+	}
+	if p.DuplicatedFrom != "" {
+		if miss := missingClientNames(p); len(miss) > 0 {
+			return store.Package{}, fmt.Errorf("missing %s; enter it before creating the signing link", strings.Join(miss, ", "))
+		}
+	}
 	original := p.Clone()
 	var tmpls []store.Template
-	for _, id := range p.TemplateIDs {
-		t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
-		if err != nil {
-			return store.Package{}, err
+	heldOriginal := p.DuplicateWordingKey != ""
+	if !heldOriginal {
+		for _, id := range p.TemplateIDs {
+			t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
+			if err != nil {
+				return store.Package{}, err
+			}
+			if err := validateTemplateForSending(t); err != nil {
+				return store.Package{}, err
+			}
+			tmpls = append(tmpls, t)
 		}
-		if err := validateTemplateForSending(t); err != nil {
-			return store.Package{}, err
-		}
-		tmpls = append(tmpls, t)
 	}
 	auto := EvaluateAutoSign(tmpls, p.Fields)
-	p.AutoSign = auto.Enabled
-	p.AutoSignWarning = auto.Warning
 
 	now := time.Now().UTC()
-	snap := snapshotFromTemplates(tmpls, p.Fields, now)
+	var snap store.PackageSnapshot
+	if heldOriginal {
+		// The duplicate keeps the wording saved when the original was sent,
+		// but it is a new package, so it uses the current PDF layout.
+		blob, err := s.Store.GetBlob(ctx, p.DuplicateWordingKey)
+		if err != nil {
+			return store.Package{}, fmt.Errorf("could not load the saved wording of this duplicate")
+		}
+		if err := json.Unmarshal(blob.Bytes, &snap); err != nil {
+			return store.Package{}, fmt.Errorf("the saved wording of this duplicate is corrupt")
+		}
+		snap.PrefilledFields = map[string]store.FieldValue{}
+		for k, v := range p.Fields {
+			snap.PrefilledFields[k] = v
+		}
+		snap.SentAt = now
+		snap.RendererVersion = pdf.CellBlocksRendererVersion
+		for _, d := range snap.Documents {
+			if strings.EqualFold(d.Kind, "pdf") || strings.TrimSpace(d.PDFKey) != "" {
+				return store.Package{}, fmt.Errorf("uploaded PDF template %q cannot be sent yet; create an HTML template instead", d.Name)
+			}
+			if err := pdf.ValidateTemplateHTML(d.Name, d.HeaderHTML, d.BodyHTML, d.FooterHTML); err != nil {
+				return store.Package{}, err
+			}
+		}
+		var heldTmpls []store.Template
+		for _, d := range snap.Documents {
+			heldTmpls = append(heldTmpls, store.Template{Name: d.Name, Fields: d.Fields, AutoSign: d.AutoSign, SigningTitles: d.SigningTitles, CompanySignerID: d.CompanySignerID})
+		}
+		auto = EvaluateAutoSign(heldTmpls, p.Fields)
+	} else {
+		snap = snapshotFromTemplates(tmpls, p.Fields, now)
+	}
+	p.AutoSign = auto.Enabled
+	p.AutoSignWarning = auto.Warning
 	pdfBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
 		Title:        p.Name,
 		BusinessName: biz.Name,
@@ -586,10 +770,41 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 	if err := s.Store.PutBlob(ctx, store.Blob{Key: key, ContentType: "application/pdf", Bytes: pdfBytes}); err != nil {
 		return store.Package{}, err
 	}
+	var docPDFs []store.DocumentPDF
+	if snap.SeparateDocumentPDFs {
+		docPDFs = make([]store.DocumentPDF, len(snap.Documents))
+		for i, d := range snap.Documents {
+			docBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
+				Title:                d.Name,
+				BusinessName:         biz.Name,
+				ClientName:           p.ClientName,
+				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				Values:               snap.PrefilledFields,
+				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+				CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
+			})
+			if err != nil {
+				return store.Package{}, err
+			}
+			docKey := fmt.Sprintf("packages/%s/%s/frozen-doc-%d-%s.pdf", p.BusinessID, p.ID, i+1, attempt)
+			if err := s.Store.PutBlob(ctx, store.Blob{Key: docKey, ContentType: "application/pdf", Bytes: docBytes}); err != nil {
+				return store.Package{}, err
+			}
+			docSum := signing.Digest(docBytes)
+			docPDFs[i] = store.DocumentPDF{
+				Index:      i,
+				TemplateID: d.TemplateID,
+				Name:       d.Name,
+				PDFKey:     docKey,
+				PDFHash:    fmt.Sprintf("%x", docSum[:]),
+			}
+		}
+	}
 	sum := signing.Digest(pdfBytes)
 	p.SnapshotKey = snapKey
 	p.PDFKey = key
 	p.PDFHash = fmt.Sprintf("%x", sum[:])
+	p.DocumentPDFs = docPDFs
 	p.Status = store.PkgSent
 	p.ExpiryDays = linkDays
 	p.ExpiresAt = expiresAt
@@ -1331,22 +1546,25 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 	if !becameAllDone {
 		return p, nil
 	}
+	legacy := snapshotLacksPerDocAutoSign(snap)
+	if p.AutoSign && !legacy {
+		// Check again against the frozen snapshot, so a package sent before
+		// this rule (for example a mixed package stored as auto-sign) waits
+		// for review instead of being signed automatically.
+		if again := evaluateAutoSignDocs(autoSignDocsFromSnapshot(snap), p.Fields); !again.Enabled {
+			p.AutoSign = false
+			for _, d := range snap.Documents {
+				if agreementNeedsCompany(d.SigningTitles, d.CompanySignerID, d.Fields) {
+					needsCompany = true
+				}
+			}
+		}
+	}
 	if p.AutoSign {
-		return s.autoSignAndSeal(ctx, p, snap)
+		return s.autoSignAndSeal(ctx, p, snap, legacy)
 	}
 	if needsCompany {
-		p, err := s.saveProgress(ctx, p, func(cur *store.Package) {
-			cur.Status = store.PkgPendingReview
-			cur.UpdatedAt = time.Now().UTC()
-		})
-		if err != nil {
-			return store.Package{}, err
-		}
-		_, _ = s.Audit.Append(ctx, audit.Entry{
-			PackageID: p.ID, BusinessID: p.BusinessID, Action: "pending_review", State: p.Status,
-			ActorType: "system", Name: "Signing.co.za",
-		})
-		return p, nil
+		return s.waitForCompanyReview(ctx, p)
 	}
 	return s.seal(ctx, p, snap)
 }
@@ -1399,7 +1617,48 @@ func (s *Service) ClientDecline(ctx context.Context, code, pin, reason, ip, ua s
 	return updated, nil
 }
 
-func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap store.PackageSnapshot) (store.Package, error) {
+// memberQualifiesForEveryCompanyAgreement reports whether m may sign for the
+// company on every agreement in the package that needs the company.
+func memberQualifiesForEveryCompanyAgreement(m store.Member, docs []autoSignDoc) bool {
+	for _, d := range docs {
+		if !agreementNeedsCompany(d.SigningTitles, d.CompanySignerID, d.Fields) {
+			continue
+		}
+		if id := strings.TrimSpace(d.CompanySignerID); id != "" {
+			if m.UserID != id {
+				return false
+			}
+			continue
+		}
+		ok := false
+		for _, title := range d.SigningTitles {
+			if title == m.Title {
+				ok = true
+			}
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Service) waitForCompanyReview(ctx context.Context, p store.Package) (store.Package, error) {
+	p, err := s.saveProgress(ctx, p, func(cur *store.Package) {
+		cur.Status = store.PkgPendingReview
+		cur.UpdatedAt = time.Now().UTC()
+	})
+	if err != nil {
+		return store.Package{}, err
+	}
+	_, _ = s.Audit.Append(ctx, audit.Entry{
+		PackageID: p.ID, BusinessID: p.BusinessID, Action: "pending_review", State: p.Status,
+		ActorType: "system", Name: "Signing.co.za",
+	})
+	return p, nil
+}
+
+func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap store.PackageSnapshot, legacy bool) (store.Package, error) {
 	members, err := s.Store.ListMembers(ctx, p.BusinessID)
 	if err != nil {
 		// A failed read must not send the package to review as if nobody could sign.
@@ -1414,33 +1673,44 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 			explicitID = d.CompanySignerID
 		}
 	}
-	for i := range members {
-		m := members[i]
-		if m.Status != store.MemberActive || !m.SpecimenEnabled {
-			continue
+	if legacy {
+		for i := range members {
+			m := members[i]
+			if m.Status != store.MemberActive || !m.SpecimenEnabled {
+				continue
+			}
+			if explicitID != "" && m.UserID == explicitID {
+				signer = &m
+				break
+			}
+			for _, title := range titles {
+				if m.Title == title {
+					signer = &m
+					break
+				}
+			}
+			if signer != nil {
+				break
+			}
 		}
-		if explicitID != "" && m.UserID == explicitID {
-			signer = &m
-			break
-		}
-		for _, title := range titles {
-			if m.Title == title {
+	} else {
+		// One person must be allowed to sign every agreement that needs the
+		// company: the chosen company signer, or a holder of one of that
+		// agreement's signing titles.
+		docs := autoSignDocsFromSnapshot(snap)
+		for i := range members {
+			m := members[i]
+			if m.Status != store.MemberActive || !m.SpecimenEnabled {
+				continue
+			}
+			if memberQualifiesForEveryCompanyAgreement(m, docs) {
 				signer = &m
 				break
 			}
 		}
-		if signer != nil {
-			break
-		}
 	}
 	if signer == nil {
-		if saved, err := s.saveProgress(ctx, p, func(cur *store.Package) {
-			cur.Status = store.PkgPendingReview
-			cur.UpdatedAt = time.Now().UTC()
-		}); err == nil {
-			p = saved
-		}
-		return p, nil
+		return s.waitForCompanyReview(ctx, p)
 	}
 	spec, err := s.Store.GetSpecimen(ctx, p.BusinessID, signer.UserID)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
@@ -1863,7 +2133,100 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		return store.Package{}, fmt.Errorf("cannot seal package: %w", err)
 	}
 
+	// Each sealing attempt writes to its own unique blob keys so concurrent
+	// submissions or retries after a mid-way storage failure can never
+	// overwrite a winning attempt's files.
+	attempt, err := crypto.RandomHex(6)
+	if err != nil {
+		return store.Package{}, err
+	}
+
 	now := time.Now().UTC()
+	splitDocs := snap.SeparateDocumentPDFs && len(p.DocumentPDFs) == len(snap.Documents) && len(snap.Documents) >= 2
+	var updatedDocPDFs []store.DocumentPDF
+	type pendingBlob struct {
+		key   string
+		bytes []byte
+	}
+	var blobsToWrite []pendingBlob
+
+	if splitDocs {
+		updatedDocPDFs = make([]store.DocumentPDF, len(p.DocumentPDFs))
+		copy(updatedDocPDFs, p.DocumentPDFs)
+		// Verify every agreement's sent PDF before sealing any of them.
+		for i, dp := range updatedDocPDFs {
+			if dp.PDFKey == "" {
+				return store.Package{}, fmt.Errorf("cannot seal package: sent agreement %d PDF is missing", i+1)
+			}
+			dSrc, err := s.Store.GetBlob(ctx, dp.PDFKey)
+			if err != nil {
+				return store.Package{}, fmt.Errorf("cannot seal package: sent agreement %d PDF is missing: %w", i+1, err)
+			}
+			if dp.PDFHash != "" {
+				actual := fmt.Sprintf("%x", signing.Digest(dSrc.Bytes))
+				if actual != dp.PDFHash {
+					return store.Package{}, fmt.Errorf("cannot seal package: sent agreement %d PDF hash mismatch", i+1)
+				}
+			}
+		}
+		allFieldLabels := map[string]string{}
+		for _, sd := range snap.Documents {
+			for _, f := range sd.Fields {
+				if lbl := strings.TrimSpace(f.Label); lbl != "" {
+					allFieldLabels[f.ID] = lbl
+				}
+			}
+		}
+		for i, d := range snap.Documents {
+			var docComp *pdf.CompanySignAsset
+			if docHasCompanySign(d) {
+				docComp = compAsset
+			}
+			docSigners := buildSignerSummaries(p, docComp)
+			docSignedPDF, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
+				Title:                d.Name,
+				BusinessName:         biz.Name,
+				ClientName:           clientName(p),
+				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				Values:               p.Fields,
+				Marks:                markAssets,
+				PageInitials:         pageInitials,
+				CompanySign:          docComp,
+				SigningDate:          now,
+				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+				CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
+				IncludeRecord: &pdf.LastPageInput{
+					BusinessName:   biz.Name,
+					AgreementName:  d.Name,
+					AgreementNum:   i + 1,
+					AgreementTotal: len(snap.Documents),
+					PackageName:    p.Name,
+					PackageID:      p.ID,
+					PDFHash:        updatedDocPDFs[i].PDFHash,
+					Signers:        docSigners,
+					Events:         events,
+					SignedAt:       now,
+					CompanySign:    docComp,
+					FieldLabels:    allFieldLabels,
+				},
+			})
+			if err != nil {
+				return store.Package{}, fmt.Errorf("cannot seal agreement %d: %w", i+1, err)
+			}
+			dDigest := signing.Digest(docSignedPDF)
+			dSig, err := s.Signer.SignHash(ctx, dDigest)
+			if err != nil {
+				return store.Package{}, err
+			}
+			dSealed := pdf.AttachSignatureMarker(docSignedPDF, dSig)
+			dSealedHash := signing.Digest(dSealed)
+			dKey := fmt.Sprintf("packages/%s/%s/signed-doc-%d-%s.pdf", p.BusinessID, p.ID, i+1, attempt)
+			blobsToWrite = append(blobsToWrite, pendingBlob{key: dKey, bytes: dSealed})
+			updatedDocPDFs[i].SignedPDFKey = dKey
+			updatedDocPDFs[i].SignedHash = fmt.Sprintf("%x", dSealedHash[:])
+		}
+	}
+
 	signedPDF, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
 		Title:              p.Name,
 		BusinessName:       biz.Name,
@@ -1901,12 +2264,18 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		return store.Package{}, err
 	}
 	sealed := pdf.AttachSignatureMarker(signedPDF, sig)
-	key := fmt.Sprintf("packages/%s/%s/signed.pdf", p.BusinessID, p.ID)
-	if err := s.Store.PutBlob(ctx, store.Blob{Key: key, ContentType: "application/pdf", Bytes: sealed}); err != nil {
-		return store.Package{}, err
+	key := fmt.Sprintf("packages/%s/%s/signed-%s.pdf", p.BusinessID, p.ID, attempt)
+	blobsToWrite = append(blobsToWrite, pendingBlob{key: key, bytes: sealed})
+
+	// All-or-nothing: every PDF must be stored before the package is marked signed.
+	for _, b := range blobsToWrite {
+		if err := s.Store.PutBlob(ctx, store.Blob{Key: b.key, ContentType: "application/pdf", Bytes: b.bytes}); err != nil {
+			return store.Package{}, err
+		}
 	}
 	// Save the signed result only if the package was not declined (or signed)
-	// while the PDF was being built, so a decline is never overwritten.
+	// while the PDFs were being built, so a decline is never overwritten and
+	// concurrent seals cannot leave conflicting copies.
 	alreadySigned := false
 	p, err = s.updatePackage(ctx, p.BusinessID, p.ID, func(cur *store.Package) (bool, error) {
 		alreadySigned = false
@@ -1918,6 +2287,11 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 			return false, nil
 		}
 		cur.SignedPDFKey = key
+		if splitDocs {
+			cp := make([]store.DocumentPDF, len(updatedDocPDFs))
+			copy(cp, updatedDocPDFs)
+			cur.DocumentPDFs = cp
+		}
 		cur.Status = store.PkgSigned
 		cur.UpdatedAt = now
 		return true, nil
