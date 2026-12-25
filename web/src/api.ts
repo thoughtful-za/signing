@@ -1,5 +1,27 @@
 let csrf = "";
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function is2FARequiredError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: string; message?: string };
+  if (typeof e.code === "string" && e.code.toLowerCase() === "2fa_required") {
+    return true;
+  }
+  const msg = typeof e.message === "string" ? e.message.toLowerCase() : "";
+  return msg.includes("enable 2fa before creating a business") || msg.includes("2fa_required");
+}
+
 export function apiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL;
   if (typeof configured === "string" && configured.trim() !== "") {
@@ -37,11 +59,20 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   const res = await fetch(resolveApiUrl(path), { ...init, headers, credentials: "include" });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
-  if (!res.ok) {
-    throw new Error(data.error || "Request failed");
+  let data: Record<string, unknown> = {};
+  if (text) {
+    try {
+      data = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      data = { error: text };
+    }
   }
-  if (data.csrf) csrf = data.csrf;
+  if (!res.ok) {
+    const message = typeof data.error === "string" && data.error ? data.error : "Request failed";
+    const code = typeof data.code === "string" ? data.code : undefined;
+    throw new ApiError(message, res.status, code);
+  }
+  if (typeof data.csrf === "string" && data.csrf) csrf = data.csrf;
   return data as T;
 }
 

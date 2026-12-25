@@ -1,0 +1,256 @@
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api, is2FARequiredError } from "../api";
+import {
+  GuideBanner,
+  RoleIllustration,
+  StatusBadge,
+  TwoFAHelpLink,
+} from "../components/AppUI";
+import { focusField, focusSoon, isDesktopPointer } from "../formFocus";
+import { Business, User } from "../types";
+import { collapseSpace, validateTitle } from "../validate";
+
+export function StructureGuideCard() {
+  return (
+    <aside className="sa-card">
+      <div className="sa-between" style={{ marginBottom: 10 }}>
+        <h2 className="sa-card-title" style={{ marginBottom: 0 }}>
+          How to structure your business
+        </h2>
+        <div style={{ width: 52, height: 52 }} aria-hidden="true">
+          <RoleIllustration role="concierge" size={52} />
+        </div>
+      </div>
+      <p className="sa-card-sub">
+        Pick the option that fits your team. You can always add more titles or businesses later.
+      </p>
+      <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, color: "var(--signing-text-secondary)", fontSize: 14.5 }}>
+        <li style={{ marginBottom: 10 }}>
+          <strong style={{ color: "var(--signing-text-primary)" }}>Simple setup:</strong> one
+          Business with 2 or 3 broad job titles, such as Director, HR, and Sales.
+        </li>
+        <li style={{ marginBottom: 10 }}>
+          <strong style={{ color: "var(--signing-text-primary)" }}>Branch or team control:</strong>{" "}
+          one Business with specific titles such as JHB Sales, matched to each template&apos;s
+          viewable titles.
+        </li>
+        <li>
+          <strong style={{ color: "var(--signing-text-primary)" }}>Separate companies:</strong>{" "}
+          create a separate Business for each legal entity or isolated division. One login switches
+          between them.
+        </li>
+      </ol>
+    </aside>
+  );
+}
+
+export function CreateBusinessPage({
+  user,
+  onCreated,
+}: {
+  user: User;
+  onCreated: () => Promise<void> | void;
+}) {
+  const nav = useNavigate();
+  const [name, setName] = useState("");
+  const [title, setTitle] = useState("Administrator");
+  const [error, setError] = useState("");
+  const [fieldError, setFieldError] = useState<"name" | "title" | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [serverRequires2FA, setServerRequires2FA] = useState(false);
+
+  const nameRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+
+  const blockedBy2FA = !user.totpEnabled || serverRequires2FA;
+
+  useEffect(() => {
+    if (blockedBy2FA) return;
+    if (!isDesktopPointer()) return;
+    const id = window.requestAnimationFrame(() => {
+      if (nameRef.current && !nameRef.current.value) focusField(nameRef.current);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [blockedBy2FA]);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (submitting) return;
+    setError("");
+    setFieldError(null);
+
+    const trimmedName = collapseSpace(name);
+    if (trimmedName.length < 2) {
+      setError("Enter your company or organisation name (at least 2 characters).");
+      setFieldError("name");
+      focusSoon(() => nameRef.current, true);
+      return;
+    }
+
+    const titleErr = validateTitle(title);
+    if (titleErr) {
+      setError(titleErr);
+      setFieldError("title");
+      focusSoon(() => titleRef.current, true);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await api<{ business: Business }>("/api/v1/businesses", {
+        method: "POST",
+        body: JSON.stringify({ name: trimmedName, title: collapseSpace(title) }),
+      });
+      await onCreated();
+      nav(`/app/b/${res.business.id}`);
+    } catch (err) {
+      if (is2FARequiredError(err)) {
+        setServerRequires2FA(true);
+        return;
+      }
+      setError((err as Error).message || "Could not create the business. Please try again.");
+      focusSoon(() => nameRef.current);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (blockedBy2FA) {
+    return (
+      <>
+        <GuideBanner
+          title="First, protect your account"
+          description="Turn on 2-step sign-in (2FA) before creating a business. As the business creator, you will have Admin access to invite staff and send legal documents."
+          role="guardian-verifying"
+          badge={<StatusBadge tone="required">Step required before creating a business</StatusBadge>}
+          actions={
+            <>
+              <Link
+                className="sa-btn sa-btn-primary"
+                to="/app/security?next=/app/businesses/new"
+              >
+                Set up 2FA now
+              </Link>
+              <Link className="sa-btn sa-btn-secondary" to="/app">
+                Back to Dashboard
+              </Link>
+            </>
+          }
+        />
+
+        <section className="sa-card">
+          <h2 className="sa-card-title">What happens next (takes under 2 minutes)</h2>
+          <p className="sa-card-sub">
+            Two-factor authentication (2FA) uses a free app on your phone to show a 6-digit code
+            when you sign in. Once it is on, we bring you straight back here to create your
+            business.
+          </p>
+          <ol style={{ margin: "0 0 20px", paddingLeft: 20, lineHeight: 1.75, color: "var(--signing-text-secondary)" }}>
+            <li>Open or install Google Authenticator or Microsoft Authenticator on your phone.</li>
+            <li>Scan the QR code on the Security screen and type the 6 numbers.</li>
+            <li>Save your recovery codes and return straight to Create Business.</li>
+          </ol>
+          <div className="sa-row">
+            <Link
+              className="sa-btn sa-btn-primary"
+              to="/app/security?next=/app/businesses/new"
+            >
+              Set up 2FA now
+            </Link>
+            <TwoFAHelpLink />
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <GuideBanner
+        title="Create a business"
+        description="Set up a workspace for your company or organisation. You will start as the business Admin and can invite teammates once it is created."
+        role="concierge"
+        badge={<StatusBadge tone="enabled">2FA verified</StatusBadge>}
+      />
+
+      <div className="sa-grid-main-aside">
+        <section className="sa-card">
+          <h2 className="sa-card-title">Business details</h2>
+          <p className="sa-card-sub">
+            Your company name appears on signing pages and sealed documents sent to clients.
+          </p>
+
+          <form onSubmit={submit} noValidate>
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="biz-name">
+                Company or organisation name
+              </label>
+              <span className="sa-hint">
+                Example: Mokoena Logistics (Pty) Ltd or Bright Smile Dental
+              </span>
+              <input
+                ref={nameRef}
+                id="biz-name"
+                className="sa-input"
+                autoComplete="organization"
+                enterKeyHint="next"
+                placeholder="e.g. Mokoena Logistics (Pty) Ltd"
+                value={name}
+                aria-invalid={fieldError === "name" ? true : undefined}
+                aria-describedby={fieldError === "name" ? "biz-form-error" : undefined}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="biz-title">
+                Your job title in this business
+              </label>
+              <span className="sa-hint">
+                Titles control which templates you can view or sign. Example: Director, HR Manager,
+                or Administrator.
+              </span>
+              <input
+                ref={titleRef}
+                id="biz-title"
+                className="sa-input"
+                autoComplete="organization-title"
+                enterKeyHint="done"
+                placeholder="Administrator"
+                value={title}
+                aria-invalid={fieldError === "title" ? true : undefined}
+                aria-describedby={fieldError === "title" ? "biz-form-error" : undefined}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+            </div>
+
+            {error && (
+              <p id="biz-form-error" className="sa-notice sa-notice-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <div className="sa-row">
+              <button
+                className="sa-btn sa-btn-primary"
+                type="submit"
+                disabled={submitting}
+                aria-busy={submitting}
+              >
+                {submitting ? "Creating business…" : "Create business"}
+              </button>
+              <Link className="sa-btn sa-btn-ghost" to="/app">
+                Cancel
+              </Link>
+            </div>
+          </form>
+        </section>
+
+        <StructureGuideCard />
+      </div>
+    </>
+  );
+}

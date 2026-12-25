@@ -1,10 +1,11 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { normalizePhone, validateFullName, validateOTP } from "../validate";
 import { BrandHeader } from "../components/BrandHeader";
 import { cleanOTP, focusField, focusSoon, isDesktopPointer } from "../formFocus";
 import { BrandFooter } from "../components/BrandFooter";
+import { TwoFAHelpLink } from "../components/AppUI";
 import "./AuthPages.css";
 
 type VerifyRowProps = {
@@ -858,32 +859,46 @@ export function SignupPage() {
 
 export function LoginPage() {
   const nav = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initial2fa = searchParams.get("step") === "2fa";
+  const after2fa = searchParams.get("next") === "/verify" ? "/verify" : "/app";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [totp, setTotp] = useState("");
-  const [need2fa, setNeed2fa] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [need2fa, setNeed2fa] = useState(initial2fa);
+  const [after2faDest, setAfter2faDest] = useState(after2fa);
   const [magicSent, setMagicSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [errorField, setErrorField] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (searchParams.get("step") === "2fa") {
+      setNeed2fa(true);
+      setAfter2faDest(searchParams.get("next") === "/verify" ? "/verify" : "/app");
+    }
+  }, [searchParams]);
+
   // Desktop: start in the email field.
   useEffect(() => {
-    if (!isDesktopPointer()) return;
+    if (need2fa || !isDesktopPointer()) return;
     const id = window.requestAnimationFrame(() => {
       const el = document.getElementById("login-email") as HTMLInputElement | null;
       if (el && !el.value) focusField(el);
     });
     return () => window.cancelAnimationFrame(id);
-  }, []);
+  }, [need2fa]);
 
-  // When the authenticator step opens, focus its code box.
+  // When the authenticator or recovery code step opens, focus its code box.
   useEffect(() => {
     if (!need2fa) return;
-    const id = window.requestAnimationFrame(() => focusField(document.getElementById("totp")));
+    const targetId = useRecovery ? "recovery-code" : "totp";
+    const id = window.requestAnimationFrame(() => focusField(document.getElementById(targetId)));
     return () => window.cancelAnimationFrame(id);
-  }, [need2fa]);
+  }, [need2fa, useRecovery]);
 
   // After a failed submit, focus the field the error belongs to.
   useEffect(() => {
@@ -911,6 +926,7 @@ export function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       if (res.pending2fa) {
+        setAfter2faDest(res.needsVerification ? "/verify" : "/app");
         setNeed2fa(true);
         return;
       }
@@ -928,12 +944,25 @@ export function LoginPage() {
     if (busy) return;
     setError("");
     setErrorField(null);
+    const submittedCode = useRecovery
+      ? recoveryCode.replace(/[^0-9a-zA-Z]/g, "").trim().toLowerCase()
+      : totp;
+    const targetField = useRecovery ? "recovery-code" : "totp";
+    if (!submittedCode) {
+      failLogin(
+        useRecovery
+          ? "Enter one of your 8-character recovery codes."
+          : "Enter the 6-digit code from your authenticator app.",
+        targetField,
+      );
+      return;
+    }
     setBusy(true);
     try {
-      await api("/api/v1/auth/2fa/login", { method: "POST", body: JSON.stringify({ code: totp }) });
-      nav("/app");
+      await api("/api/v1/auth/2fa/login", { method: "POST", body: JSON.stringify({ code: submittedCode }) });
+      nav(after2faDest);
     } catch (err) {
-      failLogin((err as Error).message, "totp");
+      failLogin((err as Error).message, targetField);
     } finally {
       setBusy(false);
     }
@@ -1030,30 +1059,78 @@ export function LoginPage() {
             </form>
           ) : (
             <form className="sh-form" onSubmit={finish2fa}>
-              <div className="sh-field">
-                <label className="sh-label" htmlFor="totp">Authenticator code</label>
-                <input
-                  id="totp"
-                  className="sh-input sh-otp-input"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  enterKeyHint="done"
-                  placeholder="000000"
-                  value={totp}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? "totp-error" : undefined}
-                  onChange={(e) => setTotp(cleanOTP(e.target.value))}
-                  required
-                />
-              </div>
+              {!useRecovery ? (
+                <div className="sh-field">
+                  <label className="sh-label" htmlFor="totp">Authenticator code</label>
+                  <input
+                    id="totp"
+                    className="sh-input sh-otp-input"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    enterKeyHint="done"
+                    placeholder="000000"
+                    value={totp}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? "totp-error" : undefined}
+                    onChange={(e) => setTotp(cleanOTP(e.target.value))}
+                    required
+                  />
+                </div>
+              ) : (
+                <div className="sh-field">
+                  <label className="sh-label" htmlFor="recovery-code">Recovery code</label>
+                  <p className="sh-hint">
+                    Enter one of the 8-character backup codes you saved when you turned on 2FA.
+                    Spaces are ignored.
+                  </p>
+                  <input
+                    id="recovery-code"
+                    type="text"
+                    className="sh-input sh-otp-input"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    enterKeyHint="done"
+                    placeholder="a1b2c3d4"
+                    value={recoveryCode}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? "totp-error" : undefined}
+                    onChange={(e) => setRecoveryCode(e.target.value.replace(/[^0-9a-zA-Z\s]/g, ""))}
+                    required
+                  />
+                </div>
+              )}
               {error && <div className="sh-alert sh-alert-error" role="alert" id="totp-error">{error}</div>}
               <div className="sh-form-actions">
                 <button className="sh-btn sh-btn-seal" type="submit" disabled={busy}>
-                  {busy ? "Verifying…" : "Confirm code"}
+                  {busy ? "Verifying…" : useRecovery ? "Use recovery code" : "Confirm code"}
                 </button>
-                <button className="sh-btn sh-btn-outline" type="button" onClick={() => setNeed2fa(false)}>
+                <button
+                  className="sh-btn sh-btn-outline"
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setErrorField(null);
+                    setUseRecovery((v) => !v);
+                  }}
+                >
+                  {useRecovery ? "Use 6-digit app code instead" : "Lost your phone? Use a recovery code"}
+                </button>
+                <button
+                  className="sh-btn sh-btn-outline"
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setErrorField(null);
+                    setUseRecovery(false);
+                    setNeed2fa(false);
+                  }}
+                >
                   Back
                 </button>
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <TwoFAHelpLink />
               </div>
             </form>
           )}

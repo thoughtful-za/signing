@@ -1,0 +1,702 @@
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { api } from "../api";
+import { EmptyState, StatusBadge } from "../components/AppUI";
+import { focusSoon } from "../formFocus";
+import { FIELD_TYPES, Pack, Template } from "../types";
+
+function packBadgeTone(status: string): "signed" | "pending" | "expired" | "draft" {
+  const s = (status || "").toLowerCase();
+  if (s === "completed" || s === "signed" || s === "sealed") return "signed";
+  if (s === "sent" || s === "pending") return "pending";
+  if (s === "expired" || s === "voided" || s === "cancelled") return "expired";
+  return "draft";
+}
+
+export function PackagesPanel({
+  businessId,
+  onGoTemplates,
+}: {
+  businessId: string;
+  onGoTemplates: () => void;
+}) {
+  const [packages, setPackages] = useState<Pack[]>([]);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [name, setName] = useState("");
+  const [warning, setWarning] = useState("");
+  const [error, setError] = useState("");
+  const [drafting, setDrafting] = useState(false);
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  const [lastLink, setLastLink] = useState("");
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  async function reload() {
+    setError("");
+    const [p, t] = await Promise.all([
+      api<{ packages: Pack[] }>(`/api/v1/businesses/${businessId}/packages`),
+      api<{ templates: Template[] }>(`/api/v1/businesses/${businessId}/templates`),
+    ]);
+    setPackages(p.packages || []);
+    setTemplates(t.templates || []);
+  }
+
+  useEffect(() => {
+    setLoading(true);
+    reload()
+      .catch((e) => setError((e as Error).message || "Could not load packages."))
+      .finally(() => setLoading(false));
+  }, [businessId]);
+
+  async function copyUrl(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(url);
+      window.setTimeout(() => setCopiedLink(null), 2500);
+    } catch {
+      setError("Could not copy automatically. Highlight the link and copy it manually.");
+    }
+  }
+
+  async function draft(e: FormEvent) {
+    e.preventDefault();
+    if (drafting) return;
+    setError("");
+    setWarning("");
+    if (!name.trim()) {
+      setError("Give this signing package a clear name, such as the client's name and document.");
+      focusSoon(() => nameRef.current);
+      return;
+    }
+    if (picked.length === 0) {
+      setError("Tick at least one template to include in this package.");
+      return;
+    }
+    setDrafting(true);
+    try {
+      const res = await api<{ package: Pack; autoSign: { warning?: string } }>(
+        `/api/v1/businesses/${businessId}/packages`,
+        {
+          method: "POST",
+          body: JSON.stringify({ name: name.trim(), templateIds: picked, fields: {} }),
+        },
+      );
+      setWarning(res.autoSign?.warning || "");
+      setName("");
+      setPicked([]);
+      await reload();
+    } catch (err) {
+      setError((err as Error).message || "Could not draft this package.");
+    } finally {
+      setDrafting(false);
+    }
+  }
+
+  async function send(id: string) {
+    if (sendingId) return;
+    setSendingId(id);
+    setError("");
+    try {
+      const res = await api<{ link: string }>(
+        `/api/v1/businesses/${businessId}/packages/${id}/send`,
+        { method: "POST", body: "{}" },
+      );
+      setLastLink(res.link);
+      await reload();
+    } catch (err) {
+      setError((err as Error).message || "Could not create a signing link.");
+    } finally {
+      setSendingId(null);
+    }
+  }
+
+  return (
+    <>
+      <section className="sa-card">
+        <h2 className="sa-card-title">Create a signing package</h2>
+        <p className="sa-card-sub">
+          A Package bundles one or more templates into a single short link you send to a client or
+          staff member. They open the link, read, sign, and finish without creating an account.
+        </p>
+
+        {loading ? (
+          <p className="sa-card-sub" aria-live="polite">
+            Loading templates and packages…
+          </p>
+        ) : templates.length === 0 ? (
+          <div className="sa-notice sa-notice-info">
+            <div>
+              <strong>You need at least one template first.</strong> Create a template with your
+              agreement text and signature fields, then come back here to send it.
+              <div style={{ marginTop: 10 }}>
+                <button
+                  className="sa-btn sa-btn-primary sa-btn-sm"
+                  type="button"
+                  onClick={onGoTemplates}
+                >
+                  Create your first template
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={draft} noValidate>
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="pkg-name">
+                Package name
+              </label>
+              <span className="sa-hint">
+                Helps you find this document later. Example: Lerato Dlamini Employment Contract 2027
+              </span>
+              <input
+                ref={nameRef}
+                id="pkg-name"
+                className="sa-input"
+                placeholder="e.g. Client Quote #1042"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
+
+            <fieldset
+              style={{
+                border: "1px solid var(--signing-border)",
+                borderRadius: 12,
+                padding: 14,
+                marginBottom: 16,
+              }}
+            >
+              <legend style={{ padding: "0 8px", fontWeight: 700, fontSize: 13.5, color: "var(--signing-text-primary)" }}>
+                Templates visible to your job title
+              </legend>
+              {templates.map((t) => (
+                <label className="sa-checkbox-row" key={t.id} style={{ marginBottom: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={picked.includes(t.id)}
+                    onChange={(e) =>
+                      setPicked(
+                        e.target.checked ? [...picked, t.id] : picked.filter((x) => x !== t.id),
+                      )
+                    }
+                  />
+                  <span className="sa-checkbox-text">
+                    {t.name}
+                    <span className="sa-checkbox-sub">
+                      Expires in {t.expiryDays} days · {t.fields?.length || 0} fields
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            <button
+              className="sa-btn sa-btn-primary"
+              type="submit"
+              disabled={drafting}
+              aria-busy={drafting}
+            >
+              {drafting ? "Creating draft…" : "Draft package"}
+            </button>
+          </form>
+        )}
+
+        {warning && (
+          <div className="sa-notice sa-notice-warn" role="status" style={{ marginTop: 14 }}>
+            <span>{warning}</span>
+          </div>
+        )}
+        {error && (
+          <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 14 }}>
+            <span>{error}</span>
+          </div>
+        )}
+        {lastLink && (
+          <div className="sa-notice sa-notice-ok" role="status" style={{ marginTop: 14 }}>
+            <div style={{ flex: 1 }}>
+              <strong>Signing link ready.</strong> Send this link to your signer over WhatsApp or
+              email:
+              <div className="sa-secret-box">
+                <code className="sa-mono">{lastLink}</code>
+                <button
+                  className="sa-btn sa-btn-secondary sa-btn-sm"
+                  type="button"
+                  onClick={() => copyUrl(lastLink)}
+                >
+                  {copiedLink === lastLink ? "Copied" : "Copy link"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="sa-card">
+        <h2 className="sa-card-title">Sent and drafted packages</h2>
+        <p className="sa-card-sub">
+          Press &ldquo;Create signing link&rdquo; on a draft when you are ready to share it.
+        </p>
+
+        {!loading && packages.length === 0 ? (
+          <EmptyState
+            role="rescue-nudging"
+            title="No packages yet"
+            description="Draft your first package above to generate a short signing link for a client or employee."
+          />
+        ) : (
+          <div className="sa-table-wrap">
+            <table className="sa-table">
+              <thead>
+                <tr>
+                  <th>Package name</th>
+                  <th>Status</th>
+                  <th>Signing link</th>
+                </tr>
+              </thead>
+              <tbody>
+                {packages.map((p) => {
+                  const fullUrl = p.shortCode ? `https://signing.co.za/s/${p.shortCode}` : "";
+                  return (
+                    <tr key={p.id}>
+                      <td>
+                        <strong>{p.name}</strong>
+                      </td>
+                      <td>
+                        <StatusBadge tone={packBadgeTone(p.status)}>{p.status}</StatusBadge>
+                      </td>
+                      <td>
+                        <div className="sa-row">
+                          {p.status === "draft" && (
+                            <button
+                              className="sa-btn sa-btn-primary sa-btn-sm"
+                              type="button"
+                              disabled={sendingId === p.id}
+                              aria-busy={sendingId === p.id}
+                              onClick={() => send(p.id)}
+                            >
+                              {sendingId === p.id ? "Creating link…" : "Create signing link"}
+                            </button>
+                          )}
+                          {fullUrl && (
+                            <>
+                              <code className="sa-mono">{fullUrl}</code>
+                              <button
+                                className="sa-btn sa-btn-ghost sa-btn-sm"
+                                type="button"
+                                onClick={() => copyUrl(fullUrl)}
+                              >
+                                {copiedLink === fullUrl ? "Copied" : "Copy"}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+function defaultTemplate(): Template {
+  return {
+    id: "",
+    name: "New template",
+    kind: "html",
+    headerHtml: "",
+    bodyHtml: "Agreement between the parties.",
+    footerHtml: "Page X of Y",
+    viewableByTitles: ["Administrator"],
+    signingTitles: ["Administrator"],
+    autoSign: true,
+    expiryDays: 30,
+    requireInitialsEveryPage: true,
+    initialsCorner: "bottom-right",
+    excludeFinalSignaturePage: true,
+    fields: [
+      { id: "sig", type: "signature", label: "Signature", party: "client", maxLength: 0, safeForAutoSign: false },
+      { id: "ini", type: "initials", label: "Initials", party: "client", maxLength: 0, safeForAutoSign: false },
+    ],
+  };
+}
+
+export function TemplatesPanel({ businessId }: { businessId: string }) {
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [current, setCurrent] = useState<Template>(defaultTemplate);
+  const [panel, setPanel] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState("");
+  const [error, setError] = useState("");
+
+  async function loadTemplates() {
+    const r = await api<{ templates: Template[] }>(`/api/v1/businesses/${businessId}/templates`);
+    setTemplates(r.templates || []);
+  }
+
+  useEffect(() => {
+    loadTemplates().catch((e) => setError((e as Error).message || "Could not load templates."));
+  }, [businessId]);
+
+  async function save() {
+    if (saving) return;
+    setError("");
+    setSavedMsg("");
+    if (!current.name.trim()) {
+      setError("Give this template a name before saving.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const path = current.id
+        ? `/api/v1/businesses/${businessId}/templates/${current.id}`
+        : `/api/v1/businesses/${businessId}/templates`;
+      const res = await api<{ template: Template }>(path, {
+        method: current.id ? "PUT" : "POST",
+        body: JSON.stringify(current),
+      });
+      setCurrent(res.template);
+      setSavedMsg("Template saved.");
+      await loadTemplates();
+    } catch (err) {
+      setError((err as Error).message || "Could not save this template.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function addField(type: string, label: string) {
+    setCurrent({
+      ...current,
+      fields: [
+        ...current.fields,
+        {
+          id: `${type}-${current.fields.length + 1}`,
+          type,
+          label,
+          party: "client",
+          maxLength: 80,
+          safeForAutoSign: type !== "multiline",
+        },
+      ],
+    });
+  }
+
+  return (
+    <>
+      <section className="sa-card">
+        <div className="sa-between" style={{ marginBottom: 12 }}>
+          <div>
+            <h2 className="sa-card-title" style={{ marginBottom: 4 }}>
+              Document templates
+            </h2>
+            <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+              A Template is a reusable document layout. Edit the white A4 document page on the left,
+              and set who can use it and which fields the signer fills in on the right.
+            </p>
+          </div>
+          <div className="sa-row">
+            <button
+              className="sa-btn sa-btn-secondary sa-btn-sm"
+              type="button"
+              onClick={() => {
+                setCurrent(defaultTemplate());
+                setSavedMsg("");
+                setError("");
+              }}
+            >
+              + New template
+            </button>
+            <button
+              className="sa-btn sa-btn-ghost sa-btn-sm"
+              type="button"
+              onClick={() => setPanel((v) => !v)}
+            >
+              {panel ? "Hide settings" : "Show settings"}
+            </button>
+          </div>
+        </div>
+
+        {templates.length > 0 && (
+          <div className="sa-row">
+            {templates.map((t) => (
+              <button
+                key={t.id}
+                className={`sa-btn sa-btn-sm ${current.id === t.id ? "sa-btn-primary" : "sa-btn-secondary"}`}
+                type="button"
+                onClick={() => {
+                  setCurrent(t);
+                  setSavedMsg("");
+                  setError("");
+                }}
+              >
+                {t.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className={panel ? "sa-grid-main-aside" : ""}>
+        <article className="sa-paper" aria-label="A4 document template editor">
+          <div className="sa-field">
+            <label className="sa-label" htmlFor="tpl-header" style={{ color: "#112034" }}>
+              Header HTML (optional)
+            </label>
+            <textarea
+              id="tpl-header"
+              className="sa-textarea"
+              rows={2}
+              value={current.headerHtml}
+              onChange={(e) => setCurrent({ ...current, headerHtml: e.target.value })}
+            />
+          </div>
+          <div className="sa-field">
+            <label className="sa-label" htmlFor="tpl-body" style={{ color: "#112034" }}>
+              Document body HTML
+            </label>
+            <textarea
+              id="tpl-body"
+              className="sa-textarea"
+              rows={12}
+              value={current.bodyHtml}
+              onChange={(e) => setCurrent({ ...current, bodyHtml: e.target.value })}
+            />
+          </div>
+          <div className="sa-field">
+            <label className="sa-label" htmlFor="tpl-footer" style={{ color: "#112034" }}>
+              Footer HTML
+            </label>
+            <textarea
+              id="tpl-footer"
+              className="sa-textarea"
+              rows={2}
+              value={current.footerHtml}
+              onChange={(e) => setCurrent({ ...current, footerHtml: e.target.value })}
+            />
+          </div>
+          <p style={{ margin: 0, fontSize: 13, color: "#475569" }}>
+            This white A4 surface matches the paginated PDF your signer will read and sign.
+          </p>
+        </article>
+
+        {panel && (
+          <aside className="sa-card">
+            <h2 className="sa-card-title">Template settings</h2>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="tpl-name">
+                Template name
+              </label>
+              <input
+                id="tpl-name"
+                className="sa-input"
+                value={current.name}
+                onChange={(e) => setCurrent({ ...current, name: e.target.value })}
+              />
+            </div>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="view-titles">
+                Viewable by job title(s)
+              </label>
+              <span className="sa-hint">
+                Comma-separated titles who can send this template. Example: Administrator, Sales
+              </span>
+              <input
+                id="view-titles"
+                className="sa-input"
+                value={current.viewableByTitles.join(", ")}
+                onChange={(e) =>
+                  setCurrent({
+                    ...current,
+                    viewableByTitles: e.target.value
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+            </div>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="sign-titles">
+                Signing job title(s)
+              </label>
+              <span className="sa-hint">
+                Titles authorised to sign on behalf of your company.
+              </span>
+              <input
+                id="sign-titles"
+                className="sa-input"
+                value={current.signingTitles.join(", ")}
+                onChange={(e) =>
+                  setCurrent({
+                    ...current,
+                    signingTitles: e.target.value
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+            </div>
+
+            <label className="sa-checkbox-row">
+              <input
+                type="checkbox"
+                checked={current.autoSign}
+                onChange={(e) => setCurrent({ ...current, autoSign: e.target.checked })}
+              />
+              <span className="sa-checkbox-text">
+                Company Auto-Sign
+                <span className="sa-checkbox-sub">
+                  Applies the company Specimen automatically once the client signs.
+                </span>
+              </span>
+            </label>
+
+            <label className="sa-checkbox-row">
+              <input
+                type="checkbox"
+                checked={current.requireInitialsEveryPage}
+                onChange={(e) =>
+                  setCurrent({ ...current, requireInitialsEveryPage: e.target.checked })
+                }
+              />
+              <span className="sa-checkbox-text">Require initials on every page</span>
+            </label>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="corner">
+                Initials corner
+              </label>
+              <select
+                id="corner"
+                className="sa-select"
+                value={current.initialsCorner}
+                onChange={(e) => setCurrent({ ...current, initialsCorner: e.target.value })}
+              >
+                <option value="bottom-right">Bottom right</option>
+                <option value="bottom-left">Bottom left</option>
+                <option value="top-right">Top right</option>
+                <option value="top-left">Top left</option>
+              </select>
+            </div>
+
+            <label className="sa-checkbox-row">
+              <input
+                type="checkbox"
+                checked={current.excludeFinalSignaturePage}
+                onChange={(e) =>
+                  setCurrent({ ...current, excludeFinalSignaturePage: e.target.checked })
+                }
+              />
+              <span className="sa-checkbox-text">Exclude initials on the final signature page</span>
+            </label>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="exp">
+                Signing-link expiry (days)
+              </label>
+              <span className="sa-hint">Between 1 and 90 days. Can only shorten the business default.</span>
+              <input
+                id="exp"
+                className="sa-input"
+                type="number"
+                min={1}
+                max={90}
+                value={current.expiryDays}
+                onChange={(e) => setCurrent({ ...current, expiryDays: Number(e.target.value) })}
+              />
+            </div>
+
+            <h3 className="sa-card-title" style={{ fontSize: 15, marginTop: 18 }}>
+              Add fillable input blocks
+            </h3>
+            <div className="sa-row" style={{ marginBottom: 14 }}>
+              {FIELD_TYPES.map(([id, label]) => (
+                <button
+                  key={id}
+                  className="sa-btn sa-btn-ghost sa-btn-sm"
+                  type="button"
+                  onClick={() => addField(id, label)}
+                >
+                  + {label}
+                </button>
+              ))}
+            </div>
+
+            {current.fields.map((f, i) => (
+              <div
+                key={f.id}
+                className="sa-card sa-card-elevated"
+                style={{ padding: 14, marginBottom: 10 }}
+              >
+                <div className="sa-between" style={{ marginBottom: 8 }}>
+                  <strong>{f.label}</strong>
+                  <span style={{ fontSize: 12, color: "var(--signing-text-muted)" }}>{f.type}</span>
+                </div>
+                <div className="sa-field" style={{ marginBottom: 10 }}>
+                  <label className="sa-label" style={{ fontSize: 12.5 }}>
+                    Max length
+                    <input
+                      className="sa-input"
+                      type="number"
+                      value={f.maxLength}
+                      onChange={(e) => {
+                        const fields = [...current.fields];
+                        fields[i] = { ...f, maxLength: Number(e.target.value) };
+                        setCurrent({ ...current, fields });
+                      }}
+                    />
+                  </label>
+                </div>
+                <label className="sa-checkbox-row" style={{ marginBottom: 0 }}>
+                  <input
+                    type="checkbox"
+                    checked={f.safeForAutoSign}
+                    onChange={(e) => {
+                      const fields = [...current.fields];
+                      fields[i] = { ...f, safeForAutoSign: e.target.checked };
+                      setCurrent({ ...current, fields });
+                    }}
+                  />
+                  <span className="sa-checkbox-text">Safe for Auto-Sign</span>
+                </label>
+              </div>
+            ))}
+
+            {savedMsg && (
+              <div className="sa-notice sa-notice-ok" role="status">
+                <span>{savedMsg}</span>
+              </div>
+            )}
+            {error && (
+              <div className="sa-notice sa-notice-error" role="alert">
+                <span>{error}</span>
+              </div>
+            )}
+
+            <button
+              className="sa-btn sa-btn-primary"
+              type="button"
+              style={{ width: "100%" }}
+              disabled={saving}
+              aria-busy={saving}
+              onClick={save}
+            >
+              {saving ? "Saving template…" : "Save template"}
+            </button>
+          </aside>
+        )}
+      </div>
+    </>
+  );
+}
