@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/thoughtful-za/signing/internal/config"
+	"github.com/thoughtful-za/signing/internal/crypto"
 	"github.com/thoughtful-za/signing/internal/notify"
 	"github.com/thoughtful-za/signing/internal/signing"
 	"github.com/thoughtful-za/signing/internal/store"
@@ -62,6 +63,21 @@ func TestLocalE2EServer(t *testing.T) {
 			PDFKey:     "packages/" + in.BusinessID + "/legacy/frozen.pdf",
 		}
 		_ = st.PutPackage(r.Context(), p)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	})
+	mux.HandleFunc("POST /__dev/seed-old-preview", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			BusinessID string `json:"businessId"`
+			TemplateID string `json:"templateId"`
+			Token      string `json:"token"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		now := time.Now().UTC()
+		_ = st.PutTemplatePreview(r.Context(), store.TemplatePreviewLink{
+			BusinessID: in.BusinessID, TemplateID: in.TemplateID, Token: in.Token, TokenHash: crypto.SHA256Hex(in.Token),
+			Active: true, CreatedBy: "seed", CreatedAt: now, UpdatedAt: now,
+		})
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	})
