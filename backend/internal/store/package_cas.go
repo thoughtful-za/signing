@@ -22,6 +22,35 @@ type PackageCAS interface {
 	CompareAndSwapPackage(ctx context.Context, prev, next Package) (bool, error)
 }
 
+// Clone returns a deep copy of p so mutating maps, slices or pointers on one
+// copy never alters another copy (for example prev and next in a compare-and-swap).
+func (p Package) Clone() Package {
+	out := p
+	if p.TemplateIDs != nil {
+		out.TemplateIDs = make([]string, len(p.TemplateIDs))
+		copy(out.TemplateIDs, p.TemplateIDs)
+	}
+	if p.Fields != nil {
+		out.Fields = make(map[string]FieldValue, len(p.Fields))
+		for k, v := range p.Fields {
+			out.Fields[k] = v
+		}
+	}
+	if p.Marks != nil {
+		out.Marks = make([]AppliedMark, len(p.Marks))
+		copy(out.Marks, p.Marks)
+	}
+	if p.ClientCompletedAt != nil {
+		t := *p.ClientCompletedAt
+		out.ClientCompletedAt = &t
+	}
+	if p.DeletedAt != nil {
+		t := *p.DeletedAt
+		out.DeletedAt = &t
+	}
+	return out
+}
+
 func samePackage(a, b Package) bool {
 	ea, err1 := encodePackage(a)
 	eb, err2 := encodePackage(b)
@@ -45,7 +74,7 @@ func (m *Memory) CompareAndSwapPackage(_ context.Context, prev, next Package) (b
 	if cur.ShortCode != "" && cur.ShortCode != next.ShortCode {
 		delete(m.codeIndex, cur.ShortCode)
 	}
-	m.packages[pkgKey(next.BusinessID, next.ID)] = next
+	m.packages[pkgKey(next.BusinessID, next.ID)] = next.Clone()
 	if next.ShortCode != "" {
 		m.codeIndex[next.ShortCode] = pkgKey(next.BusinessID, next.ID)
 	}

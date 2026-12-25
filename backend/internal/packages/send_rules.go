@@ -66,7 +66,7 @@ func (s *Service) resendExisting(ctx context.Context, actor store.Member, p stor
 		if !isExpired(p, now) {
 			return p, nil
 		}
-		next := p
+		next := p.Clone()
 		days := p.ExpiryDays
 		if days <= 0 {
 			days = 30
@@ -103,7 +103,7 @@ func (s *Service) updatePackage(ctx context.Context, businessID, pkgID string, c
 		if err != nil {
 			return store.Package{}, err
 		}
-		prev := cur
+		prev := cur.Clone()
 		write, err := change(&cur)
 		if err != nil {
 			return cur, err

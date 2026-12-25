@@ -531,7 +531,7 @@ func (m *Memory) PutPackage(_ context.Context, p Package) error {
 	if old, ok := m.packages[pkgKey(p.BusinessID, p.ID)]; ok && old.ShortCode != "" && old.ShortCode != p.ShortCode {
 		delete(m.codeIndex, old.ShortCode)
 	}
-	m.packages[pkgKey(p.BusinessID, p.ID)] = p
+	m.packages[pkgKey(p.BusinessID, p.ID)] = p.Clone()
 	if p.ShortCode != "" {
 		m.codeIndex[p.ShortCode] = pkgKey(p.BusinessID, p.ID)
 	}
@@ -545,7 +545,7 @@ func (m *Memory) GetPackage(_ context.Context, businessID, id string) (Package, 
 	if !ok {
 		return Package{}, ErrNotFound
 	}
-	return p, nil
+	return p.Clone(), nil
 }
 
 func (m *Memory) GetPackageByCode(_ context.Context, code string) (Package, error) {
@@ -555,7 +555,7 @@ func (m *Memory) GetPackageByCode(_ context.Context, code string) (Package, erro
 	if !ok {
 		return Package{}, ErrNotFound
 	}
-	return m.packages[k], nil
+	return m.packages[k].Clone(), nil
 }
 
 func (m *Memory) ListPackages(_ context.Context, businessID string) ([]Package, error) {
@@ -564,7 +564,7 @@ func (m *Memory) ListPackages(_ context.Context, businessID string) ([]Package, 
 	var out []Package
 	for _, p := range m.packages {
 		if p.BusinessID == businessID {
-			out = append(out, p)
+			out = append(out, p.Clone())
 		}
 	}
 	return out, nil
