@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1727,7 +1728,9 @@ func (s *Server) handleGetPackage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.Packages.RecordView(r.Context(), m, p, "viewed", clientIP(r), r.UserAgent())
+	if !audit.IsViaAPI(r.Context()) {
+		s.Packages.RecordView(r.Context(), m, p, "viewed_dashboard", clientIP(r), r.UserAgent())
+	}
 	writeJSON(w, 200, map[string]any{"package": p})
 }
 
@@ -1903,6 +1906,7 @@ type publicMarkView struct {
 	Kind      string    `json:"kind"`
 	Method    string    `json:"method"`
 	AppliedAt time.Time `json:"appliedAt"`
+	ImagePNG  string    `json:"imagePng,omitempty"`
 	Bulk      bool      `json:"bulk"`
 }
 
@@ -1985,11 +1989,18 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 	}
 	marks := make([]publicMarkView, 0, len(p.Marks))
 	for _, m := range p.Marks {
+		imgPNG := ""
+		if m.ImageKey != "" {
+			if blob, berr := s.Store.GetBlob(r.Context(), m.ImageKey); berr == nil && len(blob.Bytes) > 0 {
+				imgPNG = "data:image/png;base64," + base64.StdEncoding.EncodeToString(blob.Bytes)
+			}
+		}
 		marks = append(marks, publicMarkView{
 			FieldID:   m.FieldID,
 			Kind:      m.Kind,
 			Method:    m.Method,
 			AppliedAt: m.AppliedAt,
+			ImagePNG:  imgPNG,
 			Bulk:      m.Bulk,
 		})
 	}

@@ -237,6 +237,18 @@ export function SignFieldControl({
     const showValidationErr = Boolean((touched || forceShowError) && validationErr);
     const activeErr = saveError || (showValidationErr ? validationErr : null);
     const isSaved = saveState === "saved" && !activeErr && rawVal.trim() !== "";
+    const inlineStatusEl = (
+      <span
+        className={
+          "sp-inline-status" +
+          (saveState === "saving" ? " is-saving" : isSaved ? " is-saved" : "")
+        }
+        role="status"
+        aria-live="polite"
+      >
+        {saveState === "saving" ? "Saving..." : isSaved ? "Saved" : ""}
+      </span>
+    );
     const ariaLabel = field.label + (required ? " (required)" : " (optional)");
 
     function handleInlineBlur(val: string) {
@@ -455,6 +467,7 @@ export function SignFieldControl({
             onChange={(next) => onChangeValue(field.id, next)}
             onBlur={() => handleInlineBlur(rawVal)}
           />
+          {inlineStatusEl}
           {activeErr && (
             <span id={errId} className="sp-inline-field-err" role="alert">
               {activeErr}
@@ -498,9 +511,16 @@ export function SignFieldControl({
           maxLength={field.maxLength && field.maxLength > 0 ? field.maxLength : undefined}
           aria-invalid={activeErr ? "true" : undefined}
           aria-describedby={activeErr ? errId : undefined}
-          onChange={(e) => onChangeValue(field.id, e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            onChangeValue(field.id, next);
+            if (field.type === "date" && next && !validateSignField(field, next)) {
+              onCommitValue(field, next);
+            }
+          }}
           onBlur={(e) => handleInlineBlur(e.target.value)}
         />
+        {inlineStatusEl}
         {activeErr && (
           <span id={errId} className="sp-inline-field-err" role="alert">
             {activeErr}
@@ -623,18 +643,21 @@ export function SignFieldControl({
     onCommitValue(field, val);
   }
 
-  const statusChip =
-    saveState === "saving" ? (
-      <span className="sp-chip-saving">Saving...</span>
-    ) : saveState === "error" ? (
-      <span className="sp-chip-err">Not saved</span>
-    ) : saveState === "saved" && !activeErr && rawVal.trim() !== "" ? (
-      <span className="sp-chip-done">Saved</span>
-    ) : required ? (
-      <span className="sp-chip-todo">Required</span>
-    ) : (
-      <span className="sp-chip-readonly">Optional</span>
-    );
+  const statusChip = (
+    <span role="status" aria-live="polite">
+      {saveState === "saving" ? (
+        <span className="sp-chip-saving">Saving...</span>
+      ) : saveState === "error" ? (
+        <span className="sp-chip-err">Not saved</span>
+      ) : saveState === "saved" && !activeErr && rawVal.trim() !== "" ? (
+        <span className="sp-chip-done">Saved</span>
+      ) : required ? (
+        <span className="sp-chip-todo">Required</span>
+      ) : (
+        <span className="sp-chip-readonly">Optional</span>
+      )}
+    </span>
+  );
 
   // Checkbox field
   if (field.type === "checkbox") {
@@ -827,7 +850,13 @@ export function SignFieldControl({
           maxLength={field.maxLength && field.maxLength > 0 ? field.maxLength : undefined}
           aria-invalid={activeErr ? "true" : undefined}
           aria-describedby={describedBy}
-          onChange={(e) => onChangeValue(field.id, e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            onChangeValue(field.id, next);
+            if (field.type === "date" && next && !validateSignField(field, next)) {
+              onCommitValue(field, next);
+            }
+          }}
           onBlur={(e) => handleBlur(e.target.value)}
         />
       ) : field.type === "dropdown" ? (

@@ -658,3 +658,39 @@
     transition: none;
   }
 }
+
+/* Phones and tablets: the stage is 1020px wide on desktop and scrolled sideways on
+   narrower screens, which cut the Signing, Sealing and Paying cards off at the right edge.
+   On phones stack the three cards and let the step buttons wrap, so every step
+   is visible without sideways scrolling. */
+@media (max-width: 1060px) {
+  .fg-stage-scroll {
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+  .fg-stage {
+    min-width: 0;
+    padding: 0.9rem 0 1rem;
+  }
+  .fg-genes-svg {
+    display: none;
+  }
+  .fg-phases {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+  .fg-phase-card {
+    padding: 0.95rem 0.9rem 1rem;
+  }
+  .fg-steps-row {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .fg-step-slot {
+    flex: 1 1 calc(50% - 0.5rem);
+    min-width: 8.5rem;
+  }
+  .fg-step-arrow {
+    display: none;
+  }
+}

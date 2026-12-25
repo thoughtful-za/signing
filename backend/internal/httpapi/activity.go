@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/thoughtful-za/signing/internal/audit"
 	"github.com/thoughtful-za/signing/internal/store"
 )
 
@@ -35,6 +36,9 @@ func markSeen(r *http.Request, userID string) {
 }
 
 func markKeyUsed(r *http.Request, key *store.APIKey) {
+	if key != nil {
+		audit.MarkViaAPI(r.Context())
+	}
 	if m, ok := r.Context().Value(activityKey{}).(*activityMark); ok && key != nil {
 		k := *key
 		m.key = &k
@@ -98,7 +102,7 @@ func activityDue(id string, now time.Time) bool {
 func (s *Server) withActivity(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mark := &activityMark{}
-		r = r.WithContext(context.WithValue(r.Context(), activityKey{}, mark))
+		r = r.WithContext(audit.WithViaAPISlot(context.WithValue(r.Context(), activityKey{}, mark)))
 		sw := &statusWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
 		if sw.status < 200 || sw.status >= 300 {

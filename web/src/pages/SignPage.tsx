@@ -144,6 +144,7 @@ export function SignPage() {
   const [submitting, setSubmitting] = useState(false);
   const submitErrorRef = useRef<HTMLDivElement | null>(null);
   const submitLockRef = useRef(false);
+  const savedValuesRef = useRef<Record<string, string>>({});
   const [justCompleted, setJustCompleted] = useState(false);
 
   const pinHeaders = useCallback((): Record<string, string> => {
@@ -211,6 +212,17 @@ export function SignPage() {
         if (pinToUse) {
           activePinRef.current = pinToUse;
         }
+        const initialSaved: Record<string, string> = {};
+        const initialStates: Record<string, "idle" | "saving" | "saved" | "error"> = {};
+        for (const [fid, fv] of Object.entries(norm.values || {})) {
+          const v = fv?.value ?? "";
+          initialSaved[fid] = v;
+          if (v.trim() !== "") {
+            initialStates[fid] = "saved";
+          }
+        }
+        savedValuesRef.current = initialSaved;
+        setFieldSaveState(initialStates);
         setPayload(norm);
         setValues(mergedValues);
         setMarks(hydratedMarks);
@@ -305,15 +317,22 @@ export function SignPage() {
       ...prev,
       [fieldId]: { ...(prev[fieldId] || {}), value: val },
     }));
+    if (savedValuesRef.current[fieldId] !== val) {
+      setFieldSaveState((prev) => (prev[fieldId] && prev[fieldId] !== "idle" ? { ...prev, [fieldId]: "idle" } : prev));
+    }
     setFieldSaveError((prev) => (prev[fieldId] ? { ...prev, [fieldId]: "" } : prev));
     setSubmitBanner("");
   }
 
-  async function handleCommitValue(field: SignField, val: string) {
+  async function handleCommitValue(field: SignField, val: string): Promise<boolean> {
     const err = validateSignField(field, val);
     if (err) {
       setFieldSaveState((prev) => ({ ...prev, [field.id]: "idle" }));
-      return;
+      return false;
+    }
+    if (savedValuesRef.current[field.id] === val && val.trim() !== "") {
+      setFieldSaveState((prev) => ({ ...prev, [field.id]: "saved" }));
+      return true;
     }
     setFieldSaveState((prev) => ({ ...prev, [field.id]: "saving" }));
     setFieldSaveError((prev) => ({ ...prev, [field.id]: "" }));
@@ -323,7 +342,9 @@ export function SignPage() {
         headers: pinHeaders(),
         body: JSON.stringify({ fieldId: field.id, value: val }),
       });
+      savedValuesRef.current[field.id] = val;
       setFieldSaveState((prev) => ({ ...prev, [field.id]: "saved" }));
+      return true;
     } catch (e) {
       setFieldSaveState((prev) => ({ ...prev, [field.id]: "error" }));
       setFieldSaveError((prev) => ({
@@ -333,6 +354,7 @@ export function SignPage() {
             ? e.message + " Try editing the field again to save."
             : "Could not save this field. Check your connection and try again.",
       }));
+      return false;
     }
   }
 
@@ -553,24 +575,35 @@ export function SignPage() {
       return;
     }
 
-    // Flush any auto-filled date fields that haven't been explicitly saved yet
+    // Flush every unsaved client field (dates, text, etc.) before completing
     submitLockRef.current = true;
     setSubmitting(true);
     try {
+      const seenFieldIds = new Set<string>();
       for (const doc of payload.documents) {
         for (const f of doc.fields) {
-          if (
-            f.type === "date" &&
-            f.autoFillSigningDate &&
-            !isCompanyParty(f.party) &&
-            values[f.id]?.value &&
-            fieldSaveState[f.id] !== "saved"
-          ) {
-            await api("/api/v1/sign/" + encodeURIComponent(code) + "/fields", {
-              method: "POST",
-              headers: pinHeaders(),
-              body: JSON.stringify({ fieldId: f.id, value: values[f.id].value }),
-            });
+          if (seenFieldIds.has(f.id) || isCompanyParty(f.party) || (f.type === "signature" || f.type === "initials")) {
+            continue;
+          }
+          seenFieldIds.add(f.id);
+          const curVal = values[f.id]?.value ?? "";
+          const prevSaved = savedValuesRef.current[f.id];
+          const needsSave =
+            curVal !== (prevSaved ?? "") ||
+            (curVal.trim() !== "" && fieldSaveState[f.id] !== "saved");
+          if (needsSave) {
+            const ok = await handleCommitValue(f, curVal);
+            if (!ok) {
+              setSubmitBanner(
+                "Could not save " +
+                  f.label +
+                  ". Check your connection or the field above, then click Submit signed agreement again.",
+              );
+              window.setTimeout(() => {
+                submitErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }, 40);
+              return;
+            }
           }
         }
       }

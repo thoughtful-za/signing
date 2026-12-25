@@ -2006,15 +2006,8 @@ ul.sa-biz-counts .sa-biz-count::before {
 .sa-biz-count-num {
   font-variant-numeric: tabular-nums;
 }
-/* Plus Jakarta Sans draws its space only 0.17em wide (about 2px at 14.5px), so
-   the words ran together. Widen the spaces on the card counts and hint text.
-   Browsers set word-spacing: normal on buttons, so the hint buttons need it too.
-   The real space characters stay, so the text still reads "1 active team member". */
-ul.sa-biz-counts .sa-biz-count,
-ul.sa-biz-counts .sa-count-hint-btn,
-p.sa-count-hint-text {
-  word-spacing: 0.18em;
-}
+/* The card counts and hints get their wider word spaces from the site-wide
+   word-spacing rule in styles/toolkit.css. */
 .sa-biz-count-label {
   /* Space plus word-spacing is about 0.32em; this keeps the gap after the number slightly wider. */
   margin-inline-start: 0.12em;
@@ -2064,4 +2057,62 @@ p.sa-count-hint-text {
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+/* Specimen version history: stacked cards on tablets and phones, so every
+   column, including Swap back, is visible without sideways scrolling. */
+@media (max-width: 820px) {
+  .sa-table-wrap:has(> .sp-history) {
+    overflow-x: visible;
+    border: 0;
+  }
+  .sp-history,
+  .sp-history tbody,
+  .sp-history tr,
+  .sp-history td {
+    display: block;
+    width: 100%;
+  }
+  .sp-history thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .sp-history tr {
+    border: 1px solid var(--signing-border);
+    border-radius: 12px;
+    padding: 6px 14px;
+    margin-bottom: 12px;
+  }
+  .sp-history tr:last-child {
+    margin-bottom: 0;
+  }
+  .sp-history td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--signing-border);
+    text-align: right;
+  }
+  .sp-history td:last-child {
+    border-bottom: 0;
+  }
+  .sp-history td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--signing-text-muted);
+    text-align: left;
+  }
+  .sp-history td:empty::before {
+    content: attr(data-label);
+  }
+  .sp-history .sp-hist-img {
+    margin-left: auto;
+  }
 }

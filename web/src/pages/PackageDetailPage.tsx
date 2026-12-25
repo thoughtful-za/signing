@@ -79,6 +79,7 @@ type ReviewResponse = {
 type AuditEvent = {
   id: string;
   action: string;
+  viaApi?: boolean;
   name: string;
   title?: string;
   actorType: string;
@@ -454,10 +455,11 @@ export function PackageDetailPage() {
               <ol className="cs-audit">
                 {audit.map((e) => (
                   <li key={e.id} className="cs-audit-item">
-                    <div className="cs-audit-what">{auditLabel(e.action)}</div>
+                    <div className="cs-audit-what">{auditLabel(e.action, e.actorType)}</div>
                     <div className="cs-audit-who">
                       {e.name}
-                      {e.title ? " (" + e.title + ")" : ""} · {formatWhen(e.createdAt)}
+                      {e.title ? " (" + e.title + ")" : ""}
+                      {e.viaApi ? " (via API)" : ""} · {formatWhen(e.createdAt)}
                     </div>
                   </li>
                 ))}
