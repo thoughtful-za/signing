@@ -36,11 +36,12 @@ func canManagePackage(actor store.Member, p store.Package) bool {
 	return p.CreatedBy == actor.UserID || actor.Role == store.RoleAdmin || actor.Role == store.RoleManager
 }
 
-// resendExisting handles Send on a package that already has a link. The same
-// link and the same frozen document are kept, so a client who already opened
-// the link, or started signing, carries on where they were. If the link has
+// resendExisting handles Send on a package that already has links. The same
+// link(s) and the same frozen document are kept, so a client who already opened
+// the link, or started signing, carries on where they were. If a link has
 // expired, the same link is given a new expiry period.
-func (s *Service) resendExisting(ctx context.Context, actor store.Member, p store.Package) (store.Package, error) {
+// When clientIndex > 0, only that client's link is checked/refreshed.
+func (s *Service) resendExisting(ctx context.Context, actor store.Member, p store.Package, clientIndex int) (store.Package, error) {
 	for attempt := 0; attempt < 5; attempt++ {
 		if p.DeletedAt != nil {
 			return store.Package{}, fmt.Errorf("this package is in the Trash; restore it before sending")
@@ -59,29 +60,73 @@ func (s *Service) resendExisting(ctx context.Context, actor store.Member, p stor
 		default:
 			return store.Package{}, fmt.Errorf("this package cannot be sent again in its current state")
 		}
-		if p.SnapshotKey == "" || p.ShortCode == "" {
+		if p.SnapshotKey == "" || (p.ShortCode == "" && len(p.AllShortCodes()) == 0) {
 			return store.Package{}, fmt.Errorf("this package was made with an older version of Signing.co.za and cannot be sent again; create a new package instead")
 		}
-		now := time.Now().UTC()
-		if !isExpired(p, now) {
-			return p, nil
+		clients := p.EffectiveClients()
+		if clientIndex < 0 || clientIndex > len(clients) {
+			return store.Package{}, fmt.Errorf("client %d does not exist on this package", clientIndex)
 		}
-		next := p.Clone()
+		now := time.Now().UTC()
 		days := p.ExpiryDays
 		if days <= 0 {
 			days = 30
 		}
-		next.ExpiresAt = now.Add(time.Duration(days) * 24 * time.Hour)
+		newExp := now.Add(time.Duration(days) * 24 * time.Hour)
+
+		next := p.Clone()
+		if len(next.Clients) == 0 {
+			next.Clients = clients
+		}
+		var refreshed []string
+		if clientIndex > 0 {
+			c := &next.Clients[clientIndex-1]
+			if c.CompletedAt != nil {
+				return store.Package{}, fmt.Errorf("%s has already signed this package, so their link cannot be sent again", clientAuditName(*c, clientIndex, len(next.Clients)))
+			}
+			exp := c.ExpiresAt
+			if exp.IsZero() || (len(next.Clients) == 1 && !p.ExpiresAt.IsZero() && p.ExpiresAt.Before(exp)) {
+				exp = p.ExpiresAt
+			}
+			if exp.IsZero() || !now.After(exp) {
+				return p, nil
+			}
+			c.ExpiresAt = newExp
+			refreshed = append(refreshed, fmt.Sprintf("%s: https://signing.co.za/s/%s", clientAuditName(*c, clientIndex, len(next.Clients)), c.ShortCode))
+		} else {
+			for i := range next.Clients {
+				c := &next.Clients[i]
+				if c.CompletedAt != nil {
+					continue
+				}
+				exp := c.ExpiresAt
+				if exp.IsZero() || (len(next.Clients) == 1 && !p.ExpiresAt.IsZero() && p.ExpiresAt.Before(exp)) {
+					exp = p.ExpiresAt
+				}
+				if !exp.IsZero() && now.After(exp) {
+					c.ExpiresAt = newExp
+					refreshed = append(refreshed, fmt.Sprintf("https://signing.co.za/s/%s", c.ShortCode))
+				}
+			}
+			if len(refreshed) == 0 {
+				return p, nil
+			}
+		}
+		next.SyncLegacyClientFields()
 		next.UpdatedAt = now
 		ok, err := s.savePackage(ctx, p, next)
 		if err != nil {
 			return store.Package{}, err
 		}
 		if ok {
+			detail := "same link, new expiry " + refreshed[0]
+			if len(refreshed) > 1 {
+				detail = fmt.Sprintf("same links, new expiry (%d clients)", len(refreshed))
+			}
 			_, _ = s.Audit.Append(ctx, audit.Entry{
 				PackageID: p.ID, BusinessID: p.BusinessID, Action: "resent", State: next.Status,
 				ActorType: "member", UserID: actor.UserID, Name: actor.Name, Title: actor.Title, Role: actor.Role,
-				Detail: "same link, new expiry " + "https://signing.co.za/s/" + next.ShortCode,
+				Detail: detail,
 			})
 			return next, nil
 		}

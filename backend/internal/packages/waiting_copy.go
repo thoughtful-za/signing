@@ -46,32 +46,9 @@ func (s *Service) WaitingCopyPDF(ctx context.Context, p store.Package) ([]byte, 
 	if err != nil {
 		return nil, err
 	}
-	markAssets := map[string]pdf.MarkAsset{}
-	var pageInitials *pdf.MarkAsset
-	for _, m := range p.Marks {
-		if m.ImageKey == "" {
-			return nil, fmt.Errorf("could not make the copy of this document: mark image is missing for field %q", m.FieldID)
-		}
-		blob, err := s.Store.GetBlob(ctx, m.ImageKey)
-		if err != nil {
-			if !errors.Is(err, store.ErrNotFound) {
-				return nil, store.StorageFault(err)
-			}
-			return nil, fmt.Errorf("could not make the copy of this document: mark image for field %q is missing", m.FieldID)
-		}
-		asset := pdf.MarkAsset{
-			FieldID:    m.FieldID,
-			Kind:       m.Kind,
-			Method:     m.Method,
-			ImageBytes: blob.Bytes,
-			AppliedAt:  m.AppliedAt,
-			SignerName: clientName(p),
-		}
-		markAssets[m.FieldID] = asset
-		if m.Kind == store.FieldInitials && pageInitials == nil {
-			cp := asset
-			pageInitials = &cp
-		}
+	markAssets, pageInitials, clientPageInits, err := s.loadMarkAssets(ctx, p, snap, "could not make the copy of this document")
+	if err != nil {
+		return nil, err
 	}
 	bizName := ""
 	if biz, err := s.Store.GetBusiness(ctx, p.BusinessID); err == nil {
@@ -86,16 +63,19 @@ func (s *Service) WaitingCopyPDF(ctx context.Context, p store.Package) ([]byte, 
 		when = p.ClientCompletedAt.UTC()
 	}
 	out, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
-		Title:         p.Name,
-		BusinessName:  bizName,
-		ClientName:    clientName(p),
-		Documents:     renderDocsFromSnapshot(snap),
-		Values:        p.Fields,
-		Marks:         markAssets,
-		PageInitials:  pageInitials,
-		CompanySign:   nil,
-		SigningDate:   when,
-		WaitingNotice: pdf.WaitingNoticeLines,
+		Title:              p.Name,
+		BusinessName:       bizName,
+		ClientName:         clientName(p),
+		ClientNames:        packageClientNames(p),
+		ClientRoles:        snap.ClientRoles,
+		Documents:          renderDocsFromSnapshot(snap),
+		Values:             p.Fields,
+		Marks:              markAssets,
+		PageInitials:       pageInitials,
+		ClientPageInitials: clientPageInits,
+		CompanySign:        nil,
+		SigningDate:        when,
+		WaitingNotice:      pdf.WaitingNoticeLines,
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 	})

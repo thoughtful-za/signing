@@ -528,12 +528,20 @@ func (m *Memory) ListTemplates(_ context.Context, businessID string) ([]Template
 func (m *Memory) PutPackage(_ context.Context, p Package) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if old, ok := m.packages[pkgKey(p.BusinessID, p.ID)]; ok && old.ShortCode != "" && old.ShortCode != p.ShortCode {
-		delete(m.codeIndex, old.ShortCode)
+	nextCodes := map[string]bool{}
+	for _, c := range p.AllShortCodes() {
+		nextCodes[c] = true
+	}
+	if old, ok := m.packages[pkgKey(p.BusinessID, p.ID)]; ok {
+		for _, c := range old.AllShortCodes() {
+			if !nextCodes[c] {
+				delete(m.codeIndex, c)
+			}
+		}
 	}
 	m.packages[pkgKey(p.BusinessID, p.ID)] = p.Clone()
-	if p.ShortCode != "" {
-		m.codeIndex[p.ShortCode] = pkgKey(p.BusinessID, p.ID)
+	for _, c := range p.AllShortCodes() {
+		m.codeIndex[c] = pkgKey(p.BusinessID, p.ID)
 	}
 	return nil
 }

@@ -46,6 +46,8 @@ type DocumentInput struct {
 	BodyHTML                  string
 	FooterHTML                string
 	Fields                    []store.Field
+	ClientCount               int
+	ClientRoles               []string
 	RequireInitialsEveryPage  bool
 	InitialsCorner            string
 	ExcludeFinalSignaturePage bool
@@ -70,6 +72,12 @@ type CompanySignAsset struct {
 	SignedAt        time.Time
 }
 
+type ClientInitialsAsset struct {
+	ClientIndex int
+	Label       string
+	Mark        MarkAsset
+}
+
 type LastPageInput struct {
 	BusinessName string
 	PackageName  string
@@ -79,18 +87,22 @@ type LastPageInput struct {
 	Events       []store.AuditEvent
 	SignedAt     time.Time
 	CompanySign  *CompanySignAsset
+	Clients      []string
 	FieldLabels  map[string]string
 }
 
 type PackageRenderInput struct {
-	Title         string
-	BusinessName  string
-	ClientName    string
-	Documents     []DocumentInput
-	Values        map[string]store.FieldValue
-	Marks         map[string]MarkAsset
-	PageInitials  *MarkAsset
-	CompanySign   *CompanySignAsset
+	Title              string
+	BusinessName       string
+	ClientName         string
+	ClientNames        map[int]string
+	ClientRoles        []string
+	Documents          []DocumentInput
+	Values             map[string]store.FieldValue
+	Marks              map[string]MarkAsset
+	PageInitials       *MarkAsset
+	ClientPageInitials []ClientInitialsAsset
+	CompanySign        *CompanySignAsset
 	SigningDate   time.Time
 	IncludeRecord *LastPageInput
 	// WaitingNotice, when set, marks the PDF as a copy made while the package
@@ -131,6 +143,12 @@ type decodedImage struct {
 type docPageRange struct {
 	start int
 	end   int
+}
+
+type decodedClientInit struct {
+	clientIndex int
+	label       string
+	img         decodedImage
 }
 
 type docHeaderFooter struct {
@@ -220,23 +238,42 @@ func RenderPackage(in PackageRenderInput) ([]byte, int, error) {
 		}
 	}
 
+	var clientInitImgs []decodedClientInit
+	for i, ci := range in.ClientPageInitials {
+		if len(ci.Mark.ImageBytes) == 0 {
+			continue
+		}
+		if imgBytes, format, w, h, err := DecodeStoredImage(ci.Mark.ImageBytes); err == nil {
+			lbl := strings.TrimSpace(ci.Label)
+			if lbl == "" {
+				lbl = fmt.Sprintf("C%d", ci.ClientIndex)
+			}
+			clientInitImgs = append(clientInitImgs, decodedClientInit{
+				clientIndex: ci.ClientIndex,
+				label:       lbl,
+				img:         decodedImage{name: fmt.Sprintf("client_page_init_%d_%d", ci.ClientIndex, i), bytes: imgBytes, format: format, w: w, h: h},
+			})
+		}
+	}
+
 	// Check if any document requires page initials when sealing (IncludeRecord != nil).
 	if in.IncludeRecord != nil {
 		for _, d := range in.Documents {
-			if d.RequireInitialsEveryPage && pageInitImg == nil {
+			if d.RequireInitialsEveryPage && pageInitImg == nil && len(clientInitImgs) == 0 {
 				return nil, 0, fmt.Errorf("document %q requires initials on every page, but no initials image is available", d.Title)
 			}
 		}
 	}
 
 	// Pass 1: measure exact page ranges for each document and total agreement pages.
-	_, ranges, agreementPages, err := renderPackagePass(in, markImgs, pageInitImg, compSigImg, compInitImg, nil, 0)
+
+	_, ranges, agreementPages, err := renderPackagePass(in, markImgs, pageInitImg, clientInitImgs, compSigImg, compInitImg, nil, 0)
 	if err != nil {
 		return nil, 0, err
 	}
 
 	// Pass 2: final render with exact page ranges and agreement page count.
-	pdfBytes, _, agreementPages, err := renderPackagePass(in, markImgs, pageInitImg, compSigImg, compInitImg, ranges, agreementPages)
+	pdfBytes, _, agreementPages, err := renderPackagePass(in, markImgs, pageInitImg, clientInitImgs, compSigImg, compInitImg, ranges, agreementPages)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -247,6 +284,7 @@ func renderPackagePass(
 	in PackageRenderInput,
 	markImgs map[string]decodedImage,
 	pageInitImg *decodedImage,
+	clientInitImgs []decodedClientInit,
 	compSigImg *decodedImage,
 	compInitImg *decodedImage,
 	knownRanges []docPageRange,
@@ -332,6 +370,9 @@ func renderPackagePass(
 	if pageInitImg != nil {
 		registerImg(*pageInitImg)
 	}
+	for _, ci := range clientInitImgs {
+		registerImg(ci.img)
+	}
 	if compSigImg != nil {
 		registerImg(*compSigImg)
 	}
@@ -357,7 +398,7 @@ func renderPackagePass(
 			return false, ""
 		}
 		d := in.Documents[docIdx]
-		if !d.RequireInitialsEveryPage || pageInitImg == nil {
+		if !d.RequireInitialsEveryPage || (pageInitImg == nil && len(clientInitImgs) == 0) {
 			return false, ""
 		}
 		if d.ExcludeFinalSignaturePage && knownRanges != nil && docIdx < len(knownRanges) {
@@ -374,7 +415,62 @@ func renderPackagePass(
 	}
 
 	drawCornerInitials := func(corner string) {
-		if pageInitImg == nil {
+		if len(clientInitImgs) > 1 {
+			hasComp := compInitImg != nil
+			slots := len(clientInitImgs)
+			if hasComp {
+				slots++
+			}
+			slotW := 20.0
+			maxTotal := contentWidthA4 * 0.65
+			if float64(slots)*slotW > maxTotal {
+				slotW = maxTotal / float64(slots)
+				if slotW < 11.0 {
+					slotW = 11.0
+				}
+			}
+			boxW := float64(slots) * slotW
+			boxH := 11.0
+			var bx, by float64
+			switch corner {
+			case "top-left":
+				bx, by = pageMarginLeft, 7.0
+			case "top-right":
+				bx, by = pageWidthA4-pageMarginRight-boxW, 7.0
+			case "bottom-left":
+				bx, by = pageMarginLeft, pageHeightA4-18.0
+			default:
+				bx, by = pageWidthA4-pageMarginRight-boxW, pageHeightA4-18.0
+			}
+			doc.SetDrawColor(203, 213, 225)
+			doc.SetFillColor(248, 250, 252)
+			doc.SetLineWidth(0.2)
+			doc.Rect(bx, by, boxW, boxH, "DF")
+			doc.SetFont(fontFamilySans, "", 6.0)
+			doc.SetTextColor(100, 116, 139)
+			for i, ci := range clientInitImgs {
+				sx := bx + float64(i)*slotW
+				if i > 0 {
+					doc.Line(sx, by, sx, by+boxH)
+				}
+				doc.SetXY(sx+0.8, by+0.5)
+				doc.CellFormat(slotW-1.6, 2.8, ci.label, "", 0, "L", false, 0, "")
+				placeImageFit(doc, ci.img, sx+0.8, by+3.2, slotW-1.6, boxH-3.8)
+			}
+			if hasComp {
+				sx := bx + float64(len(clientInitImgs))*slotW
+				doc.Line(sx, by, sx, by+boxH)
+				doc.SetXY(sx+0.8, by+0.5)
+				doc.CellFormat(slotW-1.6, 2.8, "Company", "", 0, "L", false, 0, "")
+				placeImageFit(doc, *compInitImg, sx+0.8, by+3.2, slotW-1.6, boxH-3.8)
+			}
+			return
+		}
+		activeInit := pageInitImg
+		if activeInit == nil && len(clientInitImgs) == 1 {
+			activeInit = &clientInitImgs[0].img
+		}
+		if activeInit == nil {
 			return
 		}
 		hasComp := compInitImg != nil
@@ -406,7 +502,7 @@ func renderPackagePass(
 			doc.Line(bx+half, by, bx+half, by+boxH)
 			doc.SetXY(bx+1, by+0.5)
 			doc.CellFormat(half-2, 2.8, "Client initials", "", 0, "L", false, 0, "")
-			placeImageFit(doc, *pageInitImg, bx+1, by+3.2, half-2, boxH-3.8)
+			placeImageFit(doc, *activeInit, bx+1, by+3.2, half-2, boxH-3.8)
 
 			doc.SetXY(bx+half+1, by+0.5)
 			doc.CellFormat(half-2, 2.8, "Company initials", "", 0, "L", false, 0, "")
@@ -414,7 +510,7 @@ func renderPackagePass(
 		} else {
 			doc.SetXY(bx+1, by+0.5)
 			doc.CellFormat(boxW-2, 2.8, "Initials", "", 0, "L", false, 0, "")
-			placeImageFit(doc, *pageInitImg, bx+1, by+3.2, boxW-2, boxH-3.8)
+			placeImageFit(doc, *activeInit, bx+1, by+3.2, boxW-2, boxH-3.8)
 		}
 	}
 
@@ -567,6 +663,37 @@ func renderPackagePass(
 			}
 		}
 
+		docClientCount := store.EffectiveClientCount(d.ClientCount)
+		for _, ff := range d.Fields {
+			if ci := store.PartyClientIndex(ff.Party); ci > docClientCount {
+				docClientCount = ci
+			}
+		}
+		clientLabelForField := func(f store.Field) string {
+			cIdx := store.PartyClientIndex(f.Party)
+			if docClientCount <= 1 && cIdx <= 1 {
+				return "Client"
+			}
+			roles := d.ClientRoles
+			if len(roles) == 0 {
+				roles = in.ClientRoles
+			}
+			return store.ClientRoleLabel(cIdx, roles)
+		}
+		clientNameForField := func(f store.Field, m MarkAsset) string {
+			if strings.TrimSpace(m.SignerName) != "" {
+				return m.SignerName
+			}
+			cIdx := store.PartyClientIndex(f.Party)
+			if in.ClientNames != nil && strings.TrimSpace(in.ClientNames[cIdx]) != "" {
+				return in.ClientNames[cIdx]
+			}
+			if cIdx <= 1 && strings.TrimSpace(in.ClientName) != "" {
+				return in.ClientName
+			}
+			return clientLabelForField(f)
+		}
+
 		drawMarkForField := func(f store.Field) {
 			if strings.EqualFold(f.Party, "company") {
 				if in.CompanySign != nil && compSigImg != nil {
@@ -581,11 +708,11 @@ func renderPackagePass(
 			}
 			if m, ok := in.Marks[f.ID]; ok {
 				if di, okImg := markImgs[f.ID]; okImg {
-					drawClientMarkBox(doc, f, m, di, in.ClientName, bodyBreak)
+					drawClientMarkBox(doc, f, m, di, clientNameForField(f, m), bodyBreak)
 					return
 				}
 			}
-			drawEmptyMarkBox(doc, f, "Client "+f.Type, bodyBreak)
+			drawEmptyMarkBox(doc, f, clientLabelForField(f)+" "+f.Type, bodyBreak)
 		}
 
 		hr := &htmlRenderer{
@@ -649,10 +776,7 @@ func renderPackagePass(
 				}
 				if m, ok := in.Marks[f.ID]; ok {
 					if di, okImg := markImgs[f.ID]; okImg {
-						signer := m.SignerName
-						if signer == "" {
-							signer = in.ClientName
-						}
+						signer := clientNameForField(f, m)
 						drawMarkInCell(doc, f, di, signer, cx, cy, cw, ch)
 						return
 					}
@@ -1237,6 +1361,11 @@ func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
 		{"Signed at", formatSAST(in.SignedAt)},
 		{"Agreement pages", fmt.Sprintf("%d", in.PageCount)},
 		{"Audit events", fmt.Sprintf("%d", len(in.Events))},
+	}
+	if len(in.Clients) == 1 {
+		metaRows = append(metaRows, [2]string{"Client", in.Clients[0]})
+	} else if len(in.Clients) > 1 {
+		metaRows = append(metaRows, [2]string{"Clients", strings.Join(in.Clients, "; ")})
 	}
 	if in.CompanySign != nil {
 		act := "Countersigned"

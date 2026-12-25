@@ -40,6 +40,25 @@ func (p Package) Clone() Package {
 		out.Marks = make([]AppliedMark, len(p.Marks))
 		copy(out.Marks, p.Marks)
 	}
+	if p.Clients != nil {
+		out.Clients = make([]PackageClient, len(p.Clients))
+		for i, c := range p.Clients {
+			cp := c
+			if c.OpenedAt != nil {
+				t := *c.OpenedAt
+				cp.OpenedAt = &t
+			}
+			if c.CompletedAt != nil {
+				t := *c.CompletedAt
+				cp.CompletedAt = &t
+			}
+			if c.DeclinedAt != nil {
+				t := *c.DeclinedAt
+				cp.DeclinedAt = &t
+			}
+			out.Clients[i] = cp
+		}
+	}
 	if p.ClientCompletedAt != nil {
 		t := *p.ClientCompletedAt
 		out.ClientCompletedAt = &t
@@ -71,12 +90,18 @@ func (m *Memory) CompareAndSwapPackage(_ context.Context, prev, next Package) (b
 	if !samePackage(cur, prev) {
 		return false, nil
 	}
-	if cur.ShortCode != "" && cur.ShortCode != next.ShortCode {
-		delete(m.codeIndex, cur.ShortCode)
+	nextCodes := map[string]bool{}
+	for _, c := range next.AllShortCodes() {
+		nextCodes[c] = true
+	}
+	for _, c := range cur.AllShortCodes() {
+		if !nextCodes[c] {
+			delete(m.codeIndex, c)
+		}
 	}
 	m.packages[pkgKey(next.BusinessID, next.ID)] = next.Clone()
-	if next.ShortCode != "" {
-		m.codeIndex[next.ShortCode] = pkgKey(next.BusinessID, next.ID)
+	for _, c := range next.AllShortCodes() {
+		m.codeIndex[c] = pkgKey(next.BusinessID, next.ID)
 	}
 	return true, nil
 }
@@ -122,13 +147,20 @@ func (d *Dynamo) CompareAndSwapPackage(ctx context.Context, prev, next Package) 
 	if err != nil {
 		return false, err
 	}
-	if next.ShortCode != "" && next.ShortCode != prev.ShortCode {
-		// The CODE# record only points a signing link at its package;
+	prevCodes := map[string]bool{}
+	for _, c := range prev.AllShortCodes() {
+		prevCodes[c] = true
+	}
+	for _, c := range next.AllShortCodes() {
+		if prevCodes[c] {
+			continue
+		}
+		// Each CODE# record only points a signing link at its package;
 		// GetPackageByCode then reads the package itself. Rewriting it on every
 		// save doubled the writes of each field save, so it is written only when
 		// a link is first given or changes. Old CODE# records are left in place
 		// on purpose: links sent earlier keep resolving to the package.
-		if err := d.put(ctx, item{PK: "CODE#" + next.ShortCode, SK: "META", GSI3PK: "CODE#" + next.ShortCode, GSI3SK: "META", Data: data, Type: "package-code"}); err != nil {
+		if err := d.put(ctx, item{PK: "CODE#" + c, SK: "META", GSI3PK: "CODE#" + c, GSI3SK: "META", Data: data, Type: "package-code"}); err != nil {
 			return false, err
 		}
 	}

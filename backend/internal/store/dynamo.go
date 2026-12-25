@@ -971,8 +971,10 @@ func (d *Dynamo) PutPackage(ctx context.Context, p Package) error {
 	if err := d.put(ctx, it); err != nil {
 		return err
 	}
-	if p.ShortCode != "" {
-		return d.put(ctx, item{PK: "CODE#" + p.ShortCode, SK: "META", GSI3PK: "CODE#" + p.ShortCode, GSI3SK: "META", Data: data, Type: "package-code"})
+	for _, c := range p.AllShortCodes() {
+		if err := d.put(ctx, item{PK: "CODE#" + c, SK: "META", GSI3PK: "CODE#" + c, GSI3SK: "META", Data: data, Type: "package-code"}); err != nil {
+			return err
+		}
 	}
 	return nil
 }
