@@ -100,7 +100,7 @@ func (s *Server) proofFailed(ctx context.Context, kind, userID string) {
 // checkProof verifies the proof for a sensitive account change.
 // forgot means the user chose "I forgot my current password".
 func (s *Server) checkProof(ctx context.Context, kind string, u store.User, sess store.Session, currentPassword, code string, forgot bool) *proofError {
-	now := time.Now().UTC()
+	now := s.Auth.Clock()
 	need := proofNeeded(u, sess, now)
 	if u.TOTPEnabled {
 		code = strings.TrimSpace(code)

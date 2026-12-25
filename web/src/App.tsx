@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { AppShell } from "./components/AppShell";
 import { ReenableAccountPage } from "./components/ReenableAccountPage";
 import { accountRequest } from "./components/accountApi";
@@ -64,17 +64,34 @@ export default function App() {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [businessesLoading, setBusinessesLoading] = useState(false);
   const [businessesError, setBusinessesError] = useState("");
+  // True when the sign-in check could not reach the server. That is not a sign-out.
+  const [checkFailed, setCheckFailed] = useState(false);
+  const userRef = useRef<User | null>(null);
 
   const refreshUser = useCallback(async () => {
     try {
       const r = await api<{ user: User; needsVerification: boolean; pending2fa: boolean }>(
         "/api/v1/auth/me",
       );
+      userRef.current = r.user;
       setUser(r.user);
       setPending2fa(Boolean(r.pending2fa));
-    } catch {
-      setUser(null);
-      setPending2fa(false);
+      setCheckFailed(false);
+    } catch (err) {
+      const signedOut = err instanceof ApiError && (err.status === 401 || err.status === 403);
+      if (signedOut) {
+        userRef.current = null;
+        setUser(null);
+        setPending2fa(false);
+        setCheckFailed(false);
+      } else if (userRef.current) {
+        // A bad connection or a server error. Keep showing the signed-in page.
+        setCheckFailed(false);
+      } else {
+        // First load could not reach the server. Do not show the sign-in page,
+        // because the browser may still be signed in.
+        setCheckFailed(true);
+      }
     } finally {
       setReady(true);
     }
@@ -133,6 +150,25 @@ export default function App() {
   }
 
   if (!ready) return null;
+  if (checkFailed && !user && location.pathname.startsWith("/app")) {
+    return (
+      <section className="sa-card">
+        <h1 className="sa-card-title">Could not reach Signing.co.za</h1>
+        <p className="sa-card-sub">Check your internet connection, then try again. You have not been signed out.</p>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setCheckFailed(false);
+            setReady(false);
+            void refreshUser();
+          }}
+        >
+          Try again
+        </button>
+      </section>
+    );
+  }
   if (pending2fa && location.pathname.startsWith("/app")) {
     return <Navigate to="/login?step=2fa" replace />;
   }

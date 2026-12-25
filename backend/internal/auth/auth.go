@@ -15,6 +15,9 @@ import (
 	"github.com/thoughtful-za/signing/internal/validate"
 )
 
+// CookieTTL is the longest cookie life browsers keep (400 days). The
+// refresh and CSRF cookies use it and are renewed on every use, so a
+// browser stays signed in until the person logs out or clears browser data.
 const (
 	CookieAccess  = "__Host-signing-access"
 	CookieRefresh = "__Host-signing-refresh"
@@ -23,12 +26,22 @@ const (
 	OTPTTL        = 4 * time.Hour
 	MagicTTL      = 5 * time.Minute
 	MaxOTPTries   = 5
+	CookieTTL     = 400 * 24 * time.Hour
 )
 
 type Service struct {
 	Store  store.Store
 	Notify notify.Notifier
 	Cfg    config.Config
+	// Now returns the current time. Nil means the real clock. Tests set it.
+	Now func() time.Time
+}
+
+func (s *Service) Clock() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 type Tokens struct {
@@ -370,7 +383,7 @@ func (s *Service) CreateSessionWithMethod(ctx context.Context, u store.User, ip,
 	if err != nil {
 		return Tokens{}, err
 	}
-	now := time.Now().UTC()
+	now := s.Clock()
 	sess := store.Session{
 		ID:            sid,
 		UserID:        u.ID,
@@ -392,6 +405,9 @@ func (s *Service) CreateSessionWithMethod(ctx context.Context, u store.User, ip,
 	return Tokens{Access: access, Refresh: refresh, CSRF: csrf, Session: sess}, nil
 }
 
+// Refresh rotates the refresh token. It is used by POST /v1/auth/refresh.
+// Presenting a refresh token that was already replaced revokes the whole
+// session family, as before.
 func (s *Service) Refresh(ctx context.Context, refresh string) (Tokens, error) {
 	hash := crypto.SHA256Hex(refresh)
 	sess, err := s.Store.GetSessionByRefreshHash(ctx, hash)
@@ -417,15 +433,72 @@ func (s *Service) Refresh(ctx context.Context, refresh string) (Tokens, error) {
 	if err != nil {
 		return Tokens{}, err
 	}
+	enc, err := crypto.Encrypt(crypto.KeyFromSecret(s.Cfg.SessionSecret), next)
+	if err != nil {
+		return Tokens{}, err
+	}
+	now := s.Clock()
 	sess.PrevRefreshHash = sess.RefreshHash
 	sess.RefreshHash = crypto.SHA256Hex(next)
+	sess.RefreshEnc = enc
 	sess.AccessHash = crypto.SHA256Hex(access)
-	sess.AccessExpires = time.Now().UTC().Add(AccessTTL)
-	sess.LastActive = time.Now().UTC()
+	sess.AccessExpires = now.Add(AccessTTL)
+	sess.LastActive = now
 	if err := s.Store.PutSession(ctx, sess); err != nil {
 		return Tokens{}, err
 	}
 	return Tokens{Access: access, Refresh: next, CSRF: csrf, Session: sess}, nil
+}
+
+// Renew keeps a signed-in browser signed in without replacing its refresh
+// token. It issues a new access token when the current one is missing or
+// past its 15 minutes, and otherwise keeps the current one. Because the
+// refresh token does not change, two tabs renewing at the same moment, a
+// retry after a lost response, or a request sent just as the access token
+// runs out can never look like token theft.
+//
+// If the browser still holds the refresh token that an earlier explicit
+// rotation replaced, the session carries on and cookieRefresh returns the
+// current refresh token (when the server can recover it) so the browser
+// catches up. Reuse detection stays on POST /v1/auth/refresh.
+func (s *Service) Renew(ctx context.Context, refresh, access string) (sess store.Session, newAccess, cookieRefresh string, rotated bool, err error) {
+	if refresh == "" {
+		return store.Session{}, "", "", false, fmt.Errorf("not signed in")
+	}
+	hash := crypto.SHA256Hex(refresh)
+	sess, err = s.Store.GetSessionByRefreshHash(ctx, hash)
+	if err != nil {
+		prev, err2 := s.Store.GetSessionByPrevRefreshHash(ctx, hash)
+		if err2 != nil || prev.Revoked {
+			return store.Session{}, "", "", false, fmt.Errorf("not signed in")
+		}
+		sess = prev
+		access = ""
+	}
+	if sess.Revoked {
+		return store.Session{}, "", "", false, fmt.Errorf("not signed in")
+	}
+	cookieRefresh = refresh
+	if sess.RefreshHash != hash && sess.RefreshEnc != "" {
+		if cur, derr := crypto.Decrypt(crypto.KeyFromSecret(s.Cfg.SessionSecret), sess.RefreshEnc); derr == nil && crypto.SHA256Hex(cur) == sess.RefreshHash {
+			cookieRefresh = cur
+		}
+	}
+	now := s.Clock()
+	if access != "" && crypto.SHA256Hex(access) == sess.AccessHash && now.Before(sess.AccessExpires) {
+		return sess, "", cookieRefresh, false, nil
+	}
+	next, err := crypto.RandomHex(24)
+	if err != nil {
+		return store.Session{}, "", "", false, err
+	}
+	sess.AccessHash = crypto.SHA256Hex(next)
+	sess.AccessExpires = now.Add(AccessTTL)
+	sess.LastActive = now
+	if err := s.Store.PutSession(ctx, sess); err != nil {
+		return store.Session{}, "", "", false, err
+	}
+	return sess, next, cookieRefresh, true, nil
 }
 
 func (s *Service) UserFromAccess(ctx context.Context, access string) (store.User, store.Session, error) {
@@ -436,7 +509,7 @@ func (s *Service) UserFromAccess(ctx context.Context, access string) (store.User
 	if err != nil || sess.Revoked {
 		return store.User{}, store.Session{}, fmt.Errorf("not signed in")
 	}
-	if time.Now().UTC().After(sess.AccessExpires) {
+	if s.Clock().After(sess.AccessExpires) {
 		return store.User{}, sess, fmt.Errorf("access expired")
 	}
 	u, err := s.Store.GetUser(ctx, sess.UserID)
@@ -445,7 +518,7 @@ func (s *Service) UserFromAccess(ctx context.Context, access string) (store.User
 
 func (s *Service) Complete2FA(ctx context.Context, sess store.Session) error {
 	sess.Pending2FA = false
-	sess.LastActive = time.Now().UTC()
+	sess.LastActive = s.Clock()
 	return s.Store.PutSession(ctx, sess)
 }
 
@@ -598,10 +671,30 @@ func (s *Service) SetPassword(ctx context.Context, u store.User, password string
 	return s.Store.PutUser(ctx, u)
 }
 
+// SetAuthCookies writes the sign-in cookies for a new or rotated session.
+// A session still waiting for its authenticator code keeps browser-session
+// cookies, as before, so closing the browser ends that half-finished step.
 func SetAuthCookies(w http.ResponseWriter, t Tokens, secure bool) {
-	writeCookie(w, CookieAccess, t.Access, int(AccessTTL.Seconds()), true, secure)
-	writeCookie(w, CookieRefresh, t.Refresh, 0, true, secure)
-	writeCookie(w, CookieCSRF, t.CSRF, 0, false, secure)
+	SetSessionCookies(w, t, secure, !t.Session.Pending2FA)
+}
+
+// SetSessionCookies writes the sign-in cookies. When lasting is true the
+// refresh and CSRF cookies live for CookieTTL (400 days) and are written
+// again on later visits, which restarts those 400 days.
+func SetSessionCookies(w http.ResponseWriter, t Tokens, secure, lasting bool) {
+	life := 0
+	if lasting {
+		life = int(CookieTTL.Seconds())
+	}
+	if t.Access != "" {
+		writeCookie(w, CookieAccess, t.Access, int(AccessTTL.Seconds()), true, secure)
+	}
+	if t.Refresh != "" {
+		writeCookie(w, CookieRefresh, t.Refresh, life, true, secure)
+	}
+	if t.CSRF != "" {
+		writeCookie(w, CookieCSRF, t.CSRF, life, false, secure)
+	}
 }
 
 func ClearAuthCookies(w http.ResponseWriter, secure bool) {

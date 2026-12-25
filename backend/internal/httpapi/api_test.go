@@ -26,6 +26,7 @@ type harness struct {
 	srv    *httptest.Server
 	store  *store.Memory
 	notify *notify.Memory
+	app    *Server
 	client *http.Client
 	csrf   string
 	cookie []*http.Cookie
@@ -53,7 +54,8 @@ func newHarness(t *testing.T) *harness {
 		RateSealLimit:   30,
 	}
 	h := &harness{t: t, store: st, notify: n, client: &http.Client{}}
-	h.srv = httptest.NewServer(New(cfg, st, n, signer).Handler())
+	h.app = New(cfg, st, n, signer)
+	h.srv = httptest.NewServer(h.app.Handler())
 	t.Cleanup(h.srv.Close)
 	h.refreshCSRF()
 	return h

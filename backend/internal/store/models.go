@@ -58,6 +58,11 @@ type Session struct {
 	// "signup" or "reenable". Empty on sessions created before this was recorded.
 	SignInMethod    string    `json:"signInMethod,omitempty"`
 	Revoked         bool      `json:"revoked"`
+	// RefreshEnc is the current refresh token, encrypted with the server session
+	// secret. It lets a renewal that arrives twice (two tabs, or a retry after a
+	// lost response) hand back the same refresh token instead of treating the
+	// repeat as theft. Empty on sessions that have not rotated since this was added.
+	RefreshEnc string `json:"-"`
 	AccessExpires   time.Time `json:"accessExpires"`
 	LastActive      time.Time `json:"lastActive"`
 	CreatedAt       time.Time `json:"createdAt"`

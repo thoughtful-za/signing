@@ -40,15 +40,18 @@ type sessionStorage struct {
 	AccessHash      string `json:"accessHash,omitempty"`
 	RefreshHash     string `json:"refreshHash,omitempty"`
 	PrevRefreshHash string `json:"prevRefreshHash,omitempty"`
+	RefreshEnc      string `json:"refreshEnc,omitempty"`
 }
 
 func encodeSession(s Session) (string, error) {
-	b, err := json.Marshal(sessionStorage{
+	st := sessionStorage{
 		Session:         s,
 		AccessHash:      s.AccessHash,
 		RefreshHash:     s.RefreshHash,
 		PrevRefreshHash: s.PrevRefreshHash,
-	})
+		RefreshEnc:      s.RefreshEnc,
+	}
+	b, err := json.Marshal(st)
 	return string(b), err
 }
 
@@ -61,6 +64,7 @@ func decodeSession(data string) (Session, error) {
 	s.AccessHash = st.AccessHash
 	s.RefreshHash = st.RefreshHash
 	s.PrevRefreshHash = st.PrevRefreshHash
+	s.RefreshEnc = st.RefreshEnc
 	return s, nil
 }
 

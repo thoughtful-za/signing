@@ -57,7 +57,7 @@ func New(cfg config.Config, st store.Store, n notify.Notifier, signer signing.Ha
 
 func (s *Server) Handler() http.Handler {
 	// CloudFront sends /api/... from signing.co.za; s.thought.bz sends /v1/... and /health.
-	return stripAPIPrefix(s.withSecurity(s.Mux))
+	return stripAPIPrefix(s.withSecurity(s.withSessionRenewal(s.Mux)))
 }
 
 func stripAPIPrefix(next http.Handler) http.Handler {
@@ -227,6 +227,71 @@ const (
 	ctxAPIKey
 )
 
+// withSessionRenewal keeps a signed-in browser signed in. On every request
+// that carries the refresh cookie it checks the session and, when the
+// session is still valid, writes the refresh cookie again with a fresh
+// 400-day life. When the access cookie is missing or older than 15 minutes
+// it issues a new access token without changing the refresh token, and
+// passes that access token to the handler, so the person never sees the
+// sign-in page because an access token ran out.
+//
+// Sessions that are revoked, blocked (account disabled, or signed out by a
+// password change or re-enable) or unknown are left alone for the handler.
+func (s *Server) withSessionRenewal(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		refresh := auth.CookieValue(r, auth.CookieRefresh, s.Cfg.CookieSecure)
+		if refresh == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		access := auth.CookieValue(r, auth.CookieAccess, s.Cfg.CookieSecure)
+		sess, newAccess, cookieRefresh, rotated, err := s.Auth.Renew(r.Context(), refresh, access)
+		if err != nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if blocked, berr := s.Account.SessionBlocked(r.Context(), sess.UserID, sess); berr != nil || blocked {
+			next.ServeHTTP(w, r)
+			return
+		}
+		out := auth.Tokens{Refresh: cookieRefresh, Session: sess}
+		if rotated {
+			out.Access = newAccess
+			r = withCookieValue(r, cookieName(auth.CookieAccess, s.Cfg.CookieSecure), newAccess)
+		}
+		if csrf := auth.CookieValue(r, auth.CookieCSRF, s.Cfg.CookieSecure); csrf != "" {
+			out.CSRF = csrf
+		}
+		auth.SetSessionCookies(w, out, s.Cfg.CookieSecure, !sess.Pending2FA)
+		// POST /v1/auth/refresh must see the token the browser sent, so that
+		// presenting an already replaced token is still detected as reuse.
+		if cookieRefresh != refresh && r.URL.Path != "/v1/auth/refresh" {
+			r = withCookieValue(r, cookieName(auth.CookieRefresh, s.Cfg.CookieSecure), cookieRefresh)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// withCookieValue returns a copy of r whose Cookie header carries name=value
+// in place of any earlier cookie with that name.
+func withCookieValue(r *http.Request, name, value string) *http.Request {
+	clone := r.Clone(r.Context())
+	var kept []string
+	for _, c := range r.Cookies() {
+		if c.Name == name || c.Name == strings.TrimPrefix(name, "__Host-") || "__Host-"+c.Name == name {
+			continue
+		}
+		kept = append(kept, c.Name+"="+c.Value)
+	}
+	kept = append(kept, name+"="+value)
+	clone.Header.Set("Cookie", strings.Join(kept, "; "))
+	return clone
+}
+
 func (s *Server) current(r *http.Request) (store.User, store.Session, *store.APIKey, error) {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		raw := strings.TrimPrefix(h, "Bearer ")
@@ -251,15 +316,18 @@ func (s *Server) current(r *http.Request) (store.User, store.Session, *store.API
 		if refresh == "" {
 			return store.User{}, store.Session{}, nil, err
 		}
-		tok, rerr := s.Auth.Refresh(r.Context(), refresh)
+		// Renew without replacing the refresh token, so a repeat can never
+		// look like token theft. The renewal middleware normally does this
+		// first and writes the new access cookie.
+		rs, _, _, _, rerr := s.Auth.Renew(r.Context(), refresh, "")
 		if rerr != nil {
 			return store.User{}, store.Session{}, nil, rerr
 		}
-		u, err = s.Store.GetUser(r.Context(), tok.Session.UserID)
+		u, err = s.Store.GetUser(r.Context(), rs.UserID)
 		if err != nil {
-			return u, tok.Session, nil, err
+			return u, rs, nil, err
 		}
-		sess = tok.Session
+		sess = rs
 	}
 	if blocked, berr := s.Account.SessionBlocked(r.Context(), u.ID, sess); berr != nil || blocked {
 		return store.User{}, store.Session{}, nil, errString("not signed in")
@@ -646,6 +714,12 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 	if err := s.Auth.Complete2FA(r.Context(), sess); err != nil {
 		writeErr(w, 500, err.Error())
 		return
+	}
+	// The sign-in is now complete, so the browser keeps it until logout.
+	if refresh := auth.CookieValue(r, auth.CookieRefresh, s.Cfg.CookieSecure); refresh != "" {
+		sess.Pending2FA = false
+		out := auth.Tokens{Refresh: refresh, CSRF: auth.CookieValue(r, auth.CookieCSRF, s.Cfg.CookieSecure), Session: sess}
+		auth.SetSessionCookies(w, out, s.Cfg.CookieSecure, true)
 	}
 	writeJSON(w, 200, map[string]any{"user": publicUser(u)})
 }
