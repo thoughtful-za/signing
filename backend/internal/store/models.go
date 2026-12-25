@@ -255,6 +255,11 @@ type PackageSnapshot struct {
 	Documents       []DocumentSnapshot    `json:"documents"`
 	PrefilledFields map[string]FieldValue `json:"prefilledFields,omitempty"`
 	SentAt          time.Time             `json:"sentAt"`
+	// RendererVersion is the PDF layout version chosen when the package was
+	// sent. Snapshots written before versions existed have 0 and keep the
+	// layout they were sent with, so later copies and the finished PDF look
+	// like the document that was sent.
+	RendererVersion int `json:"rendererVersion,omitempty"`
 }
 
 type Package struct {

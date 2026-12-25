@@ -101,6 +101,24 @@ type PackageRenderInput struct {
 
 	// breaks, when set, records line breaks for the shared template preview.
 	breaks *breakRecorder
+
+	// CellBlocksOnNewLines starts each separate block inside a table cell on
+	// its own line. It is set for templates and for packages sent with
+	// renderer version CellBlocksRendererVersion or later. Packages sent
+	// before keep the earlier layout, where those blocks ran together.
+	CellBlocksOnNewLines bool
+}
+
+// CellBlocksRendererVersion is the renderer version, saved in a package's
+// snapshot when it is sent, from which separate blocks inside one table cell
+// start on their own lines in the PDF. Snapshots without a version (0) were
+// sent before and keep the earlier layout.
+const CellBlocksRendererVersion = 1
+
+// CellBlocksOnNewLinesFor reports whether a package snapshot asks for the
+// layout where separate blocks inside one table cell start on their own lines.
+func CellBlocksOnNewLinesFor(rendererVersion int) bool {
+	return rendererVersion >= CellBlocksRendererVersion
 }
 
 type decodedImage struct {
@@ -136,6 +154,8 @@ func RenderA4(in RenderInput) ([]byte, error) {
 			ExcludeFinalSignaturePage: in.ExcludeFinalSignaturePage,
 		}},
 		Values: in.Values,
+		// Template PDFs always use the current layout.
+		CellBlocksOnNewLines: true,
 	})
 	return b, err
 }
@@ -569,13 +589,14 @@ func renderPackagePass(
 		}
 
 		hr := &htmlRenderer{
-			breaks:         in.breaks,
-			doc:            doc,
-			docTitle:       docTitle,
-			fieldsByID:     fieldsByID,
-			fieldLabels:    fieldLabels,
-			fieldValues:    fieldVals,
-			renderedInline: map[string]bool{},
+			breaks:               in.breaks,
+			cellBlocksOnNewLines: in.CellBlocksOnNewLines,
+			doc:                  doc,
+			docTitle:             docTitle,
+			fieldsByID:           fieldsByID,
+			fieldLabels:          fieldLabels,
+			fieldValues:          fieldVals,
+			renderedInline:       map[string]bool{},
 			drawInlineMark: func(fid string) {
 				if f, ok := fieldsByID[fid]; ok {
 					drawMarkForField(f)

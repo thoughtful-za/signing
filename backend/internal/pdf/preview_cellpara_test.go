@@ -38,7 +38,7 @@ func TestPreviewLayoutMarksParagraphsInsideCells(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The PDF itself is not changed: laying out the preview draws nothing new.
+	// The preview layout is read from the same PDF the template preview makes.
 	again, err := RenderA4(in)
 	if err != nil {
 		t.Fatal(err)
@@ -80,14 +80,16 @@ func TestPreviewLayoutMarksParagraphsInsideCells(t *testing.T) {
 		}
 		return nil
 	}
-	// Two short paragraphs drawn run together on one line.
-	if it := find("First short paragraph."); it == nil {
-		t.Errorf("missing first short paragraph")
-	} else if !it.ParaAfter {
-		t.Errorf("short paragraphs on one line: first paragraph not marked as ending a paragraph")
+	// Two short paragraphs in one cell are now drawn on separate lines of the PDF.
+	if a, b := find("First short paragraph."), find("Second short paragraph."); a == nil || b == nil {
+		t.Errorf("missing short paragraphs")
+	} else if absf(a.Y-b.Y) < 0.5 {
+		t.Errorf("short paragraphs in one cell are still on one line")
+	} else if !a.Brk {
+		t.Errorf("first short paragraph should end at a real break")
 	}
-	if it := find("Second short paragraph."); it == nil || it.ParaAfter || len(it.ParaAt) > 0 {
-		t.Errorf("second short paragraph should not start another paragraph mark: %+v", it)
+	if it := find("Second short paragraph."); it != nil && (it.ParaAfter || len(it.ParaAt) > 0) {
+		t.Errorf("second short paragraph should not carry a paragraph mark: %+v", it)
 	}
 	// A first paragraph that fills the line: the line ends at the paragraph end.
 	if it := find("First paragraph in the cell that is long enough to wrap onto a second line inside the cell."); it == nil {
@@ -95,8 +97,13 @@ func TestPreviewLayoutMarksParagraphsInsideCells(t *testing.T) {
 	} else if !it.Brk {
 		t.Errorf("long first paragraph in a cell is not marked as ending at a real break")
 	}
-	if it := find("First div line"); it == nil || !it.ParaAfter {
-		t.Errorf("divs in one cell not marked apart: %+v", it)
+	if a, b := find("First div line"), find("Second div line"); a == nil || b == nil || absf(a.Y-b.Y) < 0.5 || !a.Brk {
+		t.Errorf("divs in one cell not on separate lines: %+v %+v", a, b)
+	}
+	for _, it := range layoutTexts(l) {
+		if it.ParaAfter || len(it.ParaAt) > 0 {
+			t.Errorf("%q still carries a paragraph mark, which the phone preview would turn into an extra break", it.Text)
+		}
 	}
 	// Hard breaks inside a cell still end their lines.
 	for _, s := range []string{"MADE UP HOLDINGS (PTY) LTD", "Registration number 2000/000000/07", "Owner of the Made Up Brand"} {

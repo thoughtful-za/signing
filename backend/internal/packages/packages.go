@@ -224,6 +224,7 @@ func snapshotFromTemplates(tmpls []store.Template, prefilled map[string]store.Fi
 		Documents:       docs,
 		PrefilledFields: pf,
 		SentAt:          now,
+		RendererVersion: pdf.CellBlocksRendererVersion,
 	}
 }
 
@@ -303,6 +304,8 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 		ClientName:   p.ClientName,
 		Documents:    renderDocsFromSnapshot(snap),
 		Values:       snap.PrefilledFields,
+
+		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 	})
 	if err != nil {
 		return store.Package{}, err
@@ -1319,6 +1322,8 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		PageInitials: pageInitials,
 		CompanySign:  compAsset,
 		SigningDate:  now,
+
+		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 		IncludeRecord: &pdf.LastPageInput{
 			BusinessName: biz.Name,
 			PackageName:  p.Name,

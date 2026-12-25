@@ -96,6 +96,8 @@ func (s *Service) WaitingCopyPDF(ctx context.Context, p store.Package) ([]byte, 
 		CompanySign:   nil,
 		SigningDate:   when,
 		WaitingNotice: pdf.WaitingNoticeLines,
+
+		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("could not make the copy of this document: %w", err)

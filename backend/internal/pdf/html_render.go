@@ -68,6 +68,12 @@ type htmlRenderer struct {
 	// the end of a paragraph, list item or cell) or only because the column
 	// was full. It never changes what is drawn.
 	breaks *breakRecorder
+
+	// cellBlocksOnNewLines, when set, starts each separate block (paragraph,
+	// div, list item, heading) inside a table cell on its own line. Without
+	// it, those blocks are drawn run together, which is the layout of
+	// packages sent before this option existed.
+	cellBlocksOnNewLines bool
 }
 
 // breakRecorder collects the line breaks decided while the PDF is drawn.
@@ -721,7 +727,7 @@ func (r *htmlRenderer) renderTable(n *html.Node, base textStyle, x, width float6
 						cStyle.r, cStyle.g, cStyle.b = 17, 32, 52
 					}
 					cellItems := r.collectItems(cell, cStyle, false)
-					if r.breaks != nil {
+					if r.breaks != nil || r.cellBlocksOnNewLines {
 						cellItems = r.collectCellItems(cell, cStyle)
 					}
 					var cellRuns []textRun
@@ -994,6 +1000,17 @@ func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineI
 		}
 		return false
 	}
+	// precededByContent reports whether anything with content comes before
+	// this node among its siblings, so bare text or an inline element written
+	// before a block is kept apart from that block.
+	precededByContent := func(earlier *html.Node) bool {
+		for ; earlier != nil; earlier = earlier.PrevSibling {
+			if earlier.Type == html.ElementNode || (earlier.Type == html.TextNode && strings.TrimSpace(earlier.Data) != "") {
+				return true
+			}
+		}
+		return false
+	}
 	var walk func(n *html.Node, style textStyle)
 	walk = func(n *html.Node, style textStyle) {
 		switch n.Type {
@@ -1040,6 +1057,9 @@ func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineI
 				childStyle.r, childStyle.g, childStyle.b = 1, 125, 71
 			}
 			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				if c.Type == html.ElementNode && isCellBlockTag(strings.ToLower(c.Data)) && precededByContent(c.PrevSibling) {
+					out = append(out, inlineItem{run: textRun{style: childStyle, paraSep: true}})
+				}
 				walk(c, childStyle)
 				if c.Type == html.ElementNode && isCellBlockTag(strings.ToLower(c.Data)) && followedByContent(c.NextSibling) {
 					out = append(out, inlineItem{run: textRun{style: childStyle, paraSep: true}})
@@ -1048,6 +1068,9 @@ func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineI
 		}
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && isCellBlockTag(strings.ToLower(c.Data)) && precededByContent(c.PrevSibling) {
+			out = append(out, inlineItem{run: textRun{style: style, paraSep: true}})
+		}
 		walk(c, style)
 		if c.Type == html.ElementNode && isCellBlockTag(strings.ToLower(c.Data)) && followedByContent(c.NextSibling) {
 			out = append(out, inlineItem{run: textRun{style: style, paraSep: true}})
@@ -1296,6 +1319,21 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 
 	for _, tok := range tokens {
 		if tok.paraSep {
+			if r.cellBlocksOnNewLines {
+				// Start the next block on its own line, unless this line is
+				// already empty (for example after a <br> at the end of the
+				// block before).
+				hasText := false
+				for _, cr := range curLine {
+					if !cr.paraSep && strings.TrimSpace(cr.text) != "" {
+						hasText = true
+					}
+				}
+				if hasText {
+					flushHard()
+				}
+				continue
+			}
 			// Preview only: remember the block boundary without moving any text.
 			if r.breaks != nil {
 				hasText := false
