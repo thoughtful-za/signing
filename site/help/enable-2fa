@@ -579,6 +579,8 @@ main:focus{outline:none}
 .g-apps{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px}
 .g-apps li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:var(--signing-bg-canvas);border:1px solid var(--signing-border)}
 .g-store-links{display:flex;gap:8px;flex-wrap:wrap}
+.g-app-name{display:flex;align-items:center;gap:12px;min-width:0}
+.g-apps .g-app-icon{width:38px;height:38px;flex:0 0 38px;border-radius:9px;object-fit:contain;background:#fff;box-shadow:0 0 0 1px rgba(148,163,184,.35)}
 .g-store-links a{display:inline-flex;align-items:center;min-height:38px;padding:4px 12px;border-radius:9px;border:1px solid var(--signing-border-strong);background:var(--signing-bg-elevated);color:var(--signing-text-primary);font-size:13.5px;font-weight:600;text-decoration:none}
 .g-store-links a:hover{border-color:#10B981;text-decoration:none}
 .g-note{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--signing-bg-canvas);border:1px dashed var(--signing-border-strong);font-size:14px!important;color:var(--signing-text-secondary)!important}
@@ -876,14 +878,14 @@ html[data-theme="light"] code{border-color:#CBD5E1}
           <p>An authenticator app is a small app that shows a new 6-digit code about every 30 seconds. Use one of these two free apps:</p>
           <ul class="g-apps">
             <li>
-              <strong>Google Authenticator</strong>
+              <span class="g-app-name"><img class="g-app-icon" src="/toolkit/brand/apps/google-authenticator-76.png" srcset="/toolkit/brand/apps/google-authenticator-38.png 38w, /toolkit/brand/apps/google-authenticator-76.png 76w, /toolkit/brand/apps/google-authenticator-114.png 114w" sizes="38px" alt="" width="38" height="38" decoding="async"><strong>Google Authenticator</strong></span>
               <span class="g-store-links">
                 <a href="https://apps.apple.com/za/app/google-authenticator/id388497605" target="_blank" rel="noopener noreferrer">iPhone: App Store<span class="g-sr"> (opens in a new tab)</span></a>
                 <a href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2&amp;hl=en_ZA" target="_blank" rel="noopener noreferrer">Android: Google Play<span class="g-sr"> (opens in a new tab)</span></a>
               </span>
             </li>
             <li>
-              <strong>Microsoft Authenticator</strong>
+              <span class="g-app-name"><img class="g-app-icon" src="/toolkit/brand/apps/microsoft-authenticator-76.png" srcset="/toolkit/brand/apps/microsoft-authenticator-38.png 38w, /toolkit/brand/apps/microsoft-authenticator-76.png 76w, /toolkit/brand/apps/microsoft-authenticator-114.png 114w" sizes="38px" alt="" width="38" height="38" decoding="async"><strong>Microsoft Authenticator</strong></span>
               <span class="g-store-links">
                 <a href="https://apps.apple.com/za/app/microsoft-authenticator/id983156458" target="_blank" rel="noopener noreferrer">iPhone: App Store<span class="g-sr"> (opens in a new tab)</span></a>
                 <a href="https://play.google.com/store/apps/details?id=com.azure.authenticator&amp;hl=en_ZA" target="_blank" rel="noopener noreferrer">Android: Google Play<span class="g-sr"> (opens in a new tab)</span></a>

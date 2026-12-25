@@ -518,9 +518,21 @@ export function SecurityPage({
             </p>
             <div className="sa-grid-2" style={{ marginBottom: 20 }}>
               <div className="sa-card sa-card-elevated" style={{ marginBottom: 0, padding: 16 }}>
-                <h3 className="sa-card-title" style={{ fontSize: 15.5, marginBottom: 6 }}>
-                  Google Authenticator
-                </h3>
+                <div className="sa-app-head">
+                  <img
+                    className="sa-app-icon"
+                    src="/toolkit/brand/apps/google-authenticator-76.png"
+                    srcSet="/toolkit/brand/apps/google-authenticator-38.png 38w, /toolkit/brand/apps/google-authenticator-76.png 76w, /toolkit/brand/apps/google-authenticator-114.png 114w"
+                    sizes="38px"
+                    alt=""
+                    width={38}
+                    height={38}
+                    decoding="async"
+                  />
+                  <h3 className="sa-card-title" style={{ fontSize: 15.5, marginBottom: 0 }}>
+                    Google Authenticator
+                  </h3>
+                </div>
                 <p className="sa-hint" style={{ marginBottom: 12 }}>
                   Free app from Google for 6-digit sign-in codes.
                 </p>
@@ -547,9 +559,21 @@ export function SecurityPage({
               </div>
 
               <div className="sa-card sa-card-elevated" style={{ marginBottom: 0, padding: 16 }}>
-                <h3 className="sa-card-title" style={{ fontSize: 15.5, marginBottom: 6 }}>
-                  Microsoft Authenticator
-                </h3>
+                <div className="sa-app-head">
+                  <img
+                    className="sa-app-icon"
+                    src="/toolkit/brand/apps/microsoft-authenticator-76.png"
+                    srcSet="/toolkit/brand/apps/microsoft-authenticator-38.png 38w, /toolkit/brand/apps/microsoft-authenticator-76.png 76w, /toolkit/brand/apps/microsoft-authenticator-114.png 114w"
+                    sizes="38px"
+                    alt=""
+                    width={38}
+                    height={38}
+                    decoding="async"
+                  />
+                  <h3 className="sa-card-title" style={{ fontSize: 15.5, marginBottom: 0 }}>
+                    Microsoft Authenticator
+                  </h3>
+                </div>
                 <p className="sa-hint" style={{ marginBottom: 12 }}>
                   Free app from Microsoft for 6-digit sign-in codes.
                 </p>
