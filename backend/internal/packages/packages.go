@@ -279,7 +279,7 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	if p.Status != store.PkgDraft {
 		return s.resendExisting(ctx, actor, p)
 	}
-	original := p
+	original := p.Clone()
 	var tmpls []store.Template
 	for _, id := range p.TemplateIDs {
 		t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
@@ -537,13 +537,15 @@ func (s *Service) FillField(ctx context.Context, code, pin, fieldID, value, ip, 
 }
 
 func upsertMark(marks []store.AppliedMark, next store.AppliedMark) []store.AppliedMark {
-	for i := range marks {
-		if marks[i].FieldID == next.FieldID {
-			marks[i] = next
-			return marks
+	out := make([]store.AppliedMark, len(marks))
+	copy(out, marks)
+	for i := range out {
+		if out[i].FieldID == next.FieldID {
+			out[i] = next
+			return out
 		}
 	}
-	return append(marks, next)
+	return append(out, next)
 }
 
 func (s *Service) ApplyMark(ctx context.Context, code, pin, fieldID, kind, method, imagePNG, ip, ua string, bulk bool) error {
@@ -1033,7 +1035,7 @@ func (s *Service) Decline(ctx context.Context, actor store.Member, pkgID, reason
 		default:
 			return fmt.Errorf("this package cannot be declined in its current state")
 		}
-		next := p
+		next := p.Clone()
 		next.Status = store.PkgDeclined
 		next.DeclineReason = reason
 		next.UpdatedAt = time.Now().UTC()
