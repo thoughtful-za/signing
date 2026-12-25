@@ -260,6 +260,26 @@ func renderPackagePass(
 		}
 	}
 
+	// Plan each document footer: wrap long footers, shrink modestly, and reserve
+	// extra room above the footer band when a tall footer needs it.
+	measure := fpdf.New("P", "mm", "A4", "")
+	registerFonts(measure)
+	measure.AddPage()
+	footerPlans := make([]docFooterLayout, len(in.Documents))
+	for i, d := range in.Documents {
+		lay, err := planDocFooter(measure, d.Title, docMeta[i].footerText, footerNarrowForDoc(d))
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		footerPlans[i] = lay
+	}
+	planFor := func(dIdx int) docFooterLayout {
+		if dIdx >= 0 && dIdx < len(footerPlans) {
+			return footerPlans[dIdx]
+		}
+		return docFooterLayout{fontSize: footerFontSize, lineH: footerLineHeight(footerFontSize), worstLines: 1, ruleY: footerRuleY, firstTop: footerTextY, breakAt: breakTriggerA4}
+	}
+
 	doc := fpdf.New("P", "mm", "A4", "")
 	registerFonts(doc)
 	title := in.Title
@@ -433,7 +453,8 @@ func renderPackagePass(
 		}
 		doc.SetDrawColor(226, 232, 240)
 		doc.SetLineWidth(0.2)
-		doc.Line(pageMarginLeft, pageHeightA4-20, pageWidthA4-pageMarginRight, pageHeightA4-20)
+		plan := planFor(dIdx)
+		doc.Line(pageMarginLeft, plan.ruleY, pageWidthA4-pageMarginRight, plan.ruleY)
 
 		stamp, corner := shouldStampInitials(dIdx, pno)
 		if stamp && (corner == "bottom-left" || corner == "bottom-right") {
@@ -456,10 +477,20 @@ func renderPackagePass(
 			fw = contentWidthA4 - 50
 			align = "L"
 		}
-		doc.SetFont(fontFamilySans, "", 8.5)
+		doc.SetFont(fontFamilySans, "", footerFontSize)
 		doc.SetTextColor(100, 116, 139)
-		doc.SetXY(fx, pageHeightA4-15)
-		doc.CellFormat(fw, 5, footerLabel, "", 0, align, false, 0, "")
+		if footerFitsOneLine(doc, footerLabel, align, fx, fw) {
+			// Same placement as before for footers that fit on one line.
+			doc.SetXY(fx, footerTextY)
+			doc.CellFormat(fw, 5, footerLabel, "", 0, align, false, 0, "")
+			return
+		}
+		doc.SetFont(fontFamilySans, "", plan.fontSize)
+		lines := wrapFooterText(doc, footerLabel, fw-2*doc.GetCellMargin())
+		for i, ln := range lines {
+			doc.SetXY(fx, plan.firstTop+float64(i)*plan.lineH)
+			doc.CellFormat(fw, plan.lineH, ln, "", 0, align, false, 0, "")
+		}
 	})
 
 	ranges := make([]docPageRange, len(in.Documents))
@@ -467,6 +498,8 @@ func renderPackagePass(
 
 	for idx, d := range in.Documents {
 		nextDocIdx = idx
+		bodyBreak := planFor(idx).breakAt
+		doc.SetAutoPageBreak(true, pageHeightA4-bodyBreak)
 		doc.AddPage()
 		startPage := doc.PageNo()
 
@@ -501,22 +534,22 @@ func renderPackagePass(
 		drawMarkForField := func(f store.Field) {
 			if strings.EqualFold(f.Party, "company") {
 				if in.CompanySign != nil && compSigImg != nil {
-					drawCompanyMarkBox(doc, f, in.BusinessName, *in.CompanySign, *compSigImg, compInitImg)
+					drawCompanyMarkBox(doc, f, in.BusinessName, *in.CompanySign, *compSigImg, compInitImg, bodyBreak)
 					if f.Type == store.FieldSignature {
 						companySigRendered = true
 					}
 				} else {
-					drawEmptyMarkBox(doc, f, "Company "+f.Type)
+					drawEmptyMarkBox(doc, f, "Company "+f.Type, bodyBreak)
 				}
 				return
 			}
 			if m, ok := in.Marks[f.ID]; ok {
 				if di, okImg := markImgs[f.ID]; okImg {
-					drawClientMarkBox(doc, f, m, di, in.ClientName)
+					drawClientMarkBox(doc, f, m, di, in.ClientName, bodyBreak)
 					return
 				}
 			}
-			drawEmptyMarkBox(doc, f, "Client "+f.Type)
+			drawEmptyMarkBox(doc, f, "Client "+f.Type, bodyBreak)
 		}
 
 		hr := &htmlRenderer{
@@ -591,7 +624,7 @@ func renderPackagePass(
 			leftMargin:   pageMarginLeft,
 			rightMargin:  pageMarginRight,
 			contentWidth: contentWidthA4,
-			breakTrigger: breakTriggerA4,
+			breakTrigger: bodyBreak,
 		}
 
 		bodyHTML := d.BodyHTML
@@ -625,7 +658,7 @@ func renderPackagePass(
 			if remainingMarks[0].Type == store.FieldInitials {
 				firstBoxH = 17.0
 			}
-			if doc.GetY()+11+firstBoxH > breakTriggerA4 {
+			if doc.GetY()+11+firstBoxH > bodyBreak {
 				doc.AddPage()
 			}
 			doc.Ln(2.5)
@@ -644,7 +677,7 @@ func renderPackagePass(
 		// explicit company signature field already placed the specimen, draw the
 		// company countersignature block here.
 		if idx == len(in.Documents)-1 && in.CompanySign != nil && compSigImg != nil && !companySigRendered {
-			drawCompanyCountersignBlock(doc, in.BusinessName, *in.CompanySign, *compSigImg)
+			drawCompanyCountersignBlock(doc, in.BusinessName, *in.CompanySign, *compSigImg, bodyBreak)
 			companySigRendered = true
 		}
 
@@ -655,6 +688,7 @@ func renderPackagePass(
 
 	// Append the Signing Record as the LAST page(s) when requested.
 	if in.IncludeRecord != nil {
+		doc.SetAutoPageBreak(true, pageMarginBottom)
 		rec := *in.IncludeRecord
 		if knownAgreementPages > 0 {
 			rec.PageCount = knownAgreementPages
@@ -764,7 +798,7 @@ func resolveFieldDisplayValue(f store.Field, values map[string]store.FieldValue,
 
 func drawFieldsTable(hr *htmlRenderer, fields []store.Field, values map[string]store.FieldValue, signingDate time.Time) {
 	doc := hr.doc
-	if doc.GetY()+18 > breakTriggerA4 {
+	if doc.GetY()+18 > hr.breakTrigger {
 		doc.AddPage()
 	}
 	doc.Ln(2.5)
@@ -805,7 +839,7 @@ func drawFieldsTable(hr *htmlRenderer, fields []store.Field, values map[string]s
 			maxLines = 1
 		}
 		rowH := float64(maxLines)*lineH + 2*padY
-		if doc.GetY()+rowH > breakTriggerA4 {
+		if doc.GetY()+rowH > hr.breakTrigger {
 			doc.AddPage()
 		}
 		y := doc.GetY()
@@ -830,12 +864,12 @@ func drawFieldsTable(hr *htmlRenderer, fields []store.Field, values map[string]s
 	doc.Ln(2)
 }
 
-func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedImage, fallbackName string) {
+func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedImage, fallbackName string, breakY float64) {
 	boxH := 23.0
 	if f.Type == store.FieldInitials {
 		boxH = 17.5
 	}
-	if doc.GetY()+boxH+2.5 > breakTriggerA4 {
+	if doc.GetY()+boxH+2.5 > breakY {
 		doc.AddPage()
 	}
 	y := doc.GetY()
@@ -891,7 +925,7 @@ func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedIm
 	doc.SetXY(pageMarginLeft, y+boxH+2.5)
 }
 
-func drawCompanyMarkBox(doc *fpdf.Fpdf, f store.Field, bizName string, comp CompanySignAsset, sigImg decodedImage, iniImg *decodedImage) {
+func drawCompanyMarkBox(doc *fpdf.Fpdf, f store.Field, bizName string, comp CompanySignAsset, sigImg decodedImage, iniImg *decodedImage, breakY float64) {
 	img := sigImg
 	if f.Type == store.FieldInitials && iniImg != nil {
 		img = *iniImg
@@ -900,11 +934,11 @@ func drawCompanyMarkBox(doc *fpdf.Fpdf, f store.Field, bizName string, comp Comp
 	if label == "" {
 		label = "Company " + f.Type
 	}
-	drawCompanyBoxInternal(doc, label, bizName, comp, img)
+	drawCompanyBoxInternal(doc, label, bizName, comp, img, breakY)
 }
 
-func drawCompanyCountersignBlock(doc *fpdf.Fpdf, bizName string, comp CompanySignAsset, sigImg decodedImage) {
-	if doc.GetY()+36 > breakTriggerA4 {
+func drawCompanyCountersignBlock(doc *fpdf.Fpdf, bizName string, comp CompanySignAsset, sigImg decodedImage, breakY float64) {
+	if doc.GetY()+36 > breakY {
 		doc.AddPage()
 	}
 	doc.Ln(2.5)
@@ -913,12 +947,12 @@ func drawCompanyCountersignBlock(doc *fpdf.Fpdf, bizName string, comp CompanySig
 	doc.SetX(pageMarginLeft)
 	doc.CellFormat(contentWidthA4, 6.5, "Company countersignature", "", 1, "L", false, 0, "")
 	doc.Ln(1.5)
-	drawCompanyBoxInternal(doc, "Authorised company signature", bizName, comp, sigImg)
+	drawCompanyBoxInternal(doc, "Authorised company signature", bizName, comp, sigImg, breakY)
 }
 
-func drawCompanyBoxInternal(doc *fpdf.Fpdf, heading, bizName string, comp CompanySignAsset, img decodedImage) {
+func drawCompanyBoxInternal(doc *fpdf.Fpdf, heading, bizName string, comp CompanySignAsset, img decodedImage, breakY float64) {
 	const boxH = 26.0
-	if doc.GetY()+boxH+2.5 > breakTriggerA4 {
+	if doc.GetY()+boxH+2.5 > breakY {
 		doc.AddPage()
 	}
 	y := doc.GetY()
@@ -962,12 +996,12 @@ func drawCompanyBoxInternal(doc *fpdf.Fpdf, heading, bizName string, comp Compan
 	doc.SetXY(pageMarginLeft, y+boxH+2.5)
 }
 
-func drawEmptyMarkBox(doc *fpdf.Fpdf, f store.Field, fallbackLabel string) {
+func drawEmptyMarkBox(doc *fpdf.Fpdf, f store.Field, fallbackLabel string, breakY float64) {
 	boxH := 16.0
 	if f.Type == store.FieldInitials {
 		boxH = 13.0
 	}
-	if doc.GetY()+boxH+2.5 > breakTriggerA4 {
+	if doc.GetY()+boxH+2.5 > breakY {
 		doc.AddPage()
 	}
 	y := doc.GetY()
