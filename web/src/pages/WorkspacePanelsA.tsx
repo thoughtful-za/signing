@@ -23,6 +23,7 @@ import {
   packageRowClass,
   sortPackagesForList,
 } from "./PackageListBits";
+import { ClientPicker, ClientPickerValue } from "../components/ClientPicker";
 import { TemplateSharePreview } from "./TemplateSharePreview";
 
 // The document editor (with its HTML parser) loads only when the templates tab opens.
@@ -69,8 +70,8 @@ export function PackagesPanel({
   const nameRef = useRef<HTMLInputElement>(null);
   const [businessExpiry, setBusinessExpiry] = useState(0);
   const [packageExpiry, setPackageExpiry] = useState(0);
-  const [clientDrafts, setClientDrafts] = useState<Array<{ name: string; email: string; phone: string; pin: string }>>([
-    { name: "", email: "", phone: "", pin: "" },
+  const [clientDrafts, setClientDrafts] = useState<Array<{ clientId: string; name: string; email: string; phone: string; pin: string }>>([
+    { clientId: "", name: "", email: "", phone: "", pin: "" },
   ]);
 
   const pickedTemplates = templates.filter((t) => picked.includes(t.id));
@@ -81,7 +82,7 @@ export function PackagesPanel({
   useEffect(() => {
     setClientDrafts((prev) => {
       if (prev.length === requiredClientCount) return prev;
-      return Array.from({ length: requiredClientCount }, (_, idx) => prev[idx] || { name: "", email: "", phone: "", pin: "" });
+      return Array.from({ length: requiredClientCount }, (_, idx) => prev[idx] || { clientId: "", name: "", email: "", phone: "", pin: "" });
     });
   }, [requiredClientCount]);
 
@@ -138,15 +139,20 @@ export function PackagesPanel({
         ...(packageExpiry > 0 ? { expiryDays: packageExpiry } : {}),
       };
       if (requiredClientCount > 1) {
-        payload.clients = clientDrafts.slice(0, requiredClientCount).map((c, idx) => ({
+        const slice = clientDrafts.slice(0, requiredClientCount);
+        payload.clients = slice.map((c, idx) => ({
           name: c.name.trim(),
           email: c.email.trim(),
           phone: c.phone.trim(),
           ...(c.pin.trim() ? { pin: c.pin.trim() } : {}),
           ...(requiredClientRoles[idx] ? { role: requiredClientRoles[idx] } : {}),
         }));
+        if (slice.some((c) => c.clientId)) {
+          payload.clientIds = slice.map((c) => c.clientId || "");
+        }
       } else {
-        const c0 = clientDrafts[0] || { name: "", email: "", phone: "", pin: "" };
+        const c0 = clientDrafts[0] || { clientId: "", name: "", email: "", phone: "", pin: "" };
+        if (c0.clientId) payload.clientId = c0.clientId;
         if (c0.name.trim()) payload.clientName = c0.name.trim();
         if (c0.email.trim()) payload.clientEmail = c0.email.trim();
         if (c0.phone.trim()) payload.clientPhone = c0.phone.trim();
@@ -163,7 +169,7 @@ export function PackagesPanel({
       setName("");
       setPicked([]);
       setPackageExpiry(0);
-      setClientDrafts([{ name: "", email: "", phone: "", pin: "" }]);
+      setClientDrafts([{ clientId: "", name: "", email: "", phone: "", pin: "" }]);
       await reload();
     } catch (err) {
       setError((err as Error).message || "Could not draft this package.");
@@ -240,6 +246,7 @@ export function PackagesPanel({
               />
             </div>
 
+
             <fieldset
               data-sg-control="pkg.templates"
               style={{
@@ -298,6 +305,20 @@ export function PackagesPanel({
                     style={{ padding: 12, marginTop: 8 }}
                   >
                     <div style={{ fontWeight: 600, fontSize: 13.5, marginBottom: 8 }}>{heading}</div>
+                    <ClientPicker
+                      businessId={businessId}
+                      hideInputs
+                      value={{ clientId: c.clientId, clientName: c.name, clientEmail: c.email, clientPhone: c.phone }}
+                      onChange={(next: ClientPickerValue) =>
+                        setClientDrafts((prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? { ...item, clientId: next.clientId, name: next.clientName, email: next.clientEmail, phone: next.clientPhone }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
                     <div className="sa-grid-2" style={{ gap: 10 }}>
                       <div>
                         <label className="sa-label" htmlFor={`pkg-client-name-${idx}`} style={{ fontSize: 12.5 }}>

@@ -60,6 +60,8 @@ type ClientInput struct {
 type DraftInput struct {
 	Name        string
 	TemplateIDs []string
+	ClientID    string   `json:"clientId,omitempty"`
+	ClientIDs   []string `json:"clientIds,omitempty"`
 	ClientName  string
 	ClientEmail string
 	ClientPhone string
@@ -294,6 +296,42 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	if in.PresetID != "" {
 		id = in.PresetID
 	}
+// Resolve a saved client ID to an active client in this business and fill blank contact details.
+	resolveSavedClient := func(cid string, name, email, phone *string) (string, error) {
+		cid = strings.TrimSpace(cid)
+		if cid == "" {
+			return "", nil
+		}
+		c, cerr := s.Store.GetClient(ctx, actor.BusinessID, cid)
+		if cerr != nil {
+			return "", fmt.Errorf("selected client was not found in this business")
+		}
+		if c.Status == store.ClientStatusMerged && c.MergedIntoID != "" {
+			if target, terr := s.Store.GetClient(ctx, actor.BusinessID, c.MergedIntoID); terr == nil && target.Status == store.ClientStatusActive {
+				c = target
+			}
+		}
+		if c.Status != store.ClientStatusActive {
+			return "", fmt.Errorf("selected client is no longer active")
+		}
+		if strings.TrimSpace(*name) == "" {
+			*name = c.DisplayName
+		}
+		if strings.TrimSpace(*email) == "" {
+			*email = c.Email
+		}
+		if strings.TrimSpace(*phone) == "" {
+			*phone = c.Phone
+		}
+		return c.ID, nil
+	}
+	if cid := strings.TrimSpace(in.ClientID); cid != "" {
+		resolved, rerr := resolveSavedClient(cid, &in.ClientName, &in.ClientEmail, &in.ClientPhone)
+		if rerr != nil {
+			return store.Package{}, auto, rerr
+		}
+		in.ClientID = resolved
+	}
 	reqClients := 1
 	for _, t := range tmpls {
 		if n := t.EffectiveClientCount(); n > reqClients {
@@ -355,6 +393,18 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 		pkgClients = []store.PackageClient{pc}
 	}
 
+	if len(in.ClientIDs) > 0 {
+		for i := range pkgClients {
+			if i < len(in.ClientIDs) && strings.TrimSpace(in.ClientIDs[i]) != "" {
+				resolved, rerr := resolveSavedClient(in.ClientIDs[i], &pkgClients[i].Name, &pkgClients[i].Email, &pkgClients[i].Phone)
+				if rerr != nil {
+					return store.Package{}, auto, rerr
+				}
+				in.ClientIDs[i] = resolved
+			}
+		}
+	}
+
 	now := time.Now().UTC()
 	p := store.Package{
 		ID:              id,
@@ -370,6 +420,8 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 		AutoSign:        auto.Enabled,
 		AutoSignWarning: auto.Warning,
 		Fields:          in.Fields,
+		ClientID:        in.ClientID,
+		ClientIDs:       in.ClientIDs,
 		Clients:         pkgClients,
 		RedirectURL:     in.RedirectURL,
 		Message:         in.Message,

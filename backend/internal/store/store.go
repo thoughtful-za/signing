@@ -105,6 +105,23 @@ type Store interface {
 	GetTitleAlertState(ctx context.Context, businessID string) (TitleAlertState, bool, error)
 	CompareAndSwapTitleAlertState(ctx context.Context, next TitleAlertState, expectRev int64, exists bool) (bool, error)
 
+
+	PutClient(ctx context.Context, c Client) error
+	CompareAndSwapClient(ctx context.Context, next Client, expectRev int64, exists bool) (bool, error)
+	GetClient(ctx context.Context, businessID, clientID string) (Client, error)
+	ListClientsPage(ctx context.Context, businessID string, limit int, cursor string) (ClientPage, error)
+	FindClientsByEmail(ctx context.Context, businessID, emailNorm string) ([]Client, error)
+	FindClientsByPhone(ctx context.Context, businessID, phoneNorm string) ([]Client, error)
+	ListRemovedClients(ctx context.Context, businessID string) ([]Client, error)
+	AppendClientHistory(ctx context.Context, e ClientHistoryEvent) error
+	ListClientHistory(ctx context.Context, businessID, clientID string, limit int) ([]ClientHistoryEvent, error)
+	PutClientMerge(ctx context.Context, snap ClientMergeSnapshot) error
+	GetClientMerge(ctx context.Context, businessID, mergeID string) (ClientMergeSnapshot, error)
+	ListClientMerges(ctx context.Context, businessID string) ([]ClientMergeSnapshot, error)
+	RedactClientHistory(ctx context.Context, businessID, clientID string) error
+	GetClientSyncState(ctx context.Context, businessID string) (ClientSyncState, bool, error)
+	PutClientSyncState(ctx context.Context, st ClientSyncState) error
+
 	PutBlob(ctx context.Context, b Blob) error
 	GetBlob(ctx context.Context, key string) (Blob, error)
 	DeleteBlob(ctx context.Context, key string) error

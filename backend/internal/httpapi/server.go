@@ -19,6 +19,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/audit"
 	"github.com/thoughtful-za/signing/internal/auth"
 	"github.com/thoughtful-za/signing/internal/business"
+	"github.com/thoughtful-za/signing/internal/clients"
 	"github.com/thoughtful-za/signing/internal/config"
 	"github.com/thoughtful-za/signing/internal/crypto"
 	"github.com/thoughtful-za/signing/internal/notify"
@@ -42,6 +43,7 @@ type Server struct {
 	Account   *account.Service
 	Signer    signing.HashSigner
 	Ask       *ask.Service
+	Clients   *clients.Service
 	AskLog    *ask.Log
 	Mux       *http.ServeMux
 }
@@ -116,6 +118,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/auth/password", s.handleSetPassword)
 	m.HandleFunc("PATCH /v1/auth/profile", s.handleProfile)
 	s.accountRoutes()
+	s.clientRoutes()
 
 	m.HandleFunc("GET /v1/businesses", s.handleListBusinesses)
 	m.HandleFunc("POST /v1/businesses", s.handleCreateBusiness)
@@ -1873,6 +1876,7 @@ func (s *Server) handleDraftPackage(w http.ResponseWriter, r *http.Request) {
 		writeOpErr(w, 400, err)
 		return
 	}
+	s.syncPackageToClients(r.Context(), p)
 	writeJSON(w, 200, map[string]any{"package": p, "autoSign": auto})
 }
 
@@ -1955,6 +1959,7 @@ func (s *Server) handleSendPackage(w http.ResponseWriter, r *http.Request) {
 		writeOpErr(w, 400, err)
 		return
 	}
+	s.syncPackageToClients(r.Context(), p)
 	type sendLinkView struct {
 		Index     int       `json:"index"`
 		Role      string    `json:"role,omitempty"`
@@ -2006,6 +2011,7 @@ func (s *Server) handleCountersign(w http.ResponseWriter, r *http.Request) {
 		writeOpErr(w, 400, err)
 		return
 	}
+	s.syncPackageToClients(r.Context(), p)
 	writeJSON(w, 200, map[string]any{"package": p})
 }
 
@@ -2734,6 +2740,7 @@ func (s *Server) handlePublicComplete(w http.ResponseWriter, r *http.Request) {
 		writePublicSignErr(w, err)
 		return
 	}
+	s.syncPackageToClients(r.Context(), p)
 	c, _, _ := p.ClientByCode(code)
 	writeJSON(w, 200, map[string]any{"package": publicPackageForClient(p, c), "message": "Signed. Thank you"})
 }
@@ -2750,6 +2757,7 @@ func (s *Server) handlePublicDecline(w http.ResponseWriter, r *http.Request) {
 		writePublicSignErr(w, err)
 		return
 	}
+	s.syncPackageToClients(r.Context(), p)
 	c, _, _ := p.ClientByCode(code)
 	writeJSON(w, 200, map[string]any{"ok": true, "package": publicPackageForClient(p, c)})
 }

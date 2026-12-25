@@ -323,6 +323,8 @@ type Package struct {
 	AutoSignWarning    string                `json:"autoSignWarning,omitempty"`
 	Fields             map[string]FieldValue `json:"fields"`
 	Marks              []AppliedMark         `json:"marks"`
+	ClientID           string                `json:"clientId,omitempty"`
+	ClientIDs          []string              `json:"clientIds,omitempty"`
 	ClientName         string                `json:"clientName"`
 	ClientEmail        string                `json:"clientEmail"`
 	ClientPhone        string                `json:"clientPhone"`
