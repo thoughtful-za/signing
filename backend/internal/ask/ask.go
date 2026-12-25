@@ -84,7 +84,7 @@ func (c *Config) defaults() {
 		c.MaxAnswer = 1500
 	}
 	if c.MaxOutputTok == 0 {
-		c.MaxOutputTok = 500
+		c.MaxOutputTok = 650
 	}
 }
 
@@ -183,14 +183,20 @@ type Turn struct {
 }
 
 type Request struct {
-	Question string `json:"question"`
-	History  []Turn `json:"history"`
-	Page     string `json:"page"`
+	Question     string         `json:"question"`
+	History      []Turn         `json:"history"`
+	Page         string         `json:"page"`
+	PageName     string         `json:"page_name,omitempty"`
+	Role         string         `json:"role,omitempty"`
+	Controls     []ControlState `json:"controls,omitempty"`
+	GuideReply   bool           `json:"guide_reply,omitempty"`
+	ActiveRecipe string         `json:"active_recipe,omitempty"`
 }
 
 type Result struct {
-	Status string `json:"status"`
-	Answer string `json:"answer,omitempty"`
+	Status string     `json:"status"`
+	Answer string     `json:"answer,omitempty"`
+	Guide  *GuidePlan `json:"guide,omitempty"`
 	// ID is the random id of the saved usage record, set by the HTTP handler
 	// only when the record was saved. The browser sends it back with a vote.
 	ID string `json:"id,omitempty"`
@@ -227,7 +233,13 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 	if q == "" || utf8.RuneCountInString(q) > s.Cfg.MaxQuestion {
 		return Result{}, ErrBadQuestion
 	}
-	if _, err := s.Rates.IncrRate(ctx, "ask-ip:"+ip, s.Cfg.IPWindow, s.Cfg.IPLimit); err != nil {
+	rateKey := "ask-ip:" + ip
+	rateLim := s.Cfg.IPLimit
+	if in.GuideReply {
+		rateKey = "ask-reply-ip:" + ip
+		rateLim = s.Cfg.IPLimit * 3
+	}
+	if _, err := s.Rates.IncrRate(ctx, rateKey, s.Cfg.IPWindow, rateLim); err != nil {
 		// Only a passed limit is "too many questions". A storage failure is
 		// returned as it is, so the handler can answer 503.
 		if errors.Is(err, store.ErrConflict) {
@@ -268,11 +280,31 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 		}
 	}
 	page := CleanPage(in.Page)
-	user := "Question: " + Redact(q)
+	pageName := CleanPageName(in.PageName)
+	role := CleanRole(in.Role)
+	controls := CleanControls(in.Controls)
+	var ctxLines []string
 	if page != "" {
-		user = "Page: " + page + "\n" + user
+		ctxLines = append(ctxLines, "Page: "+page)
 	}
-	msgs = append(msgs, textContent("user", user))
+	if pageName != "" {
+		ctxLines = append(ctxLines, "PageName: "+pageName)
+	}
+	if role != "" {
+		ctxLines = append(ctxLines, "Role: "+role)
+	}
+	if len(controls) > 0 {
+		var cs []string
+		for _, c := range controls {
+			cs = append(cs, c.ID+":"+c.State)
+		}
+		ctxLines = append(ctxLines, "Controls: "+strings.Join(cs, ", "))
+	}
+	if in.ActiveRecipe != "" && len(in.ActiveRecipe) <= 50 {
+		ctxLines = append(ctxLines, "ActiveGuide: "+in.ActiveRecipe)
+	}
+	ctxLines = append(ctxLines, "Question: "+Redact(q))
+	msgs = append(msgs, textContent("user", strings.Join(ctxLines, "\n")))
 
 	base := Result{Question: Redact(q), Page: page}
 	answer, usedUnits, meta, err := s.call(ctx, msgs)
@@ -280,10 +312,22 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 	if err != nil {
 		return base, err
 	}
-	// Settle the reservation: the worst case is already counted, which keeps the
-	// ceiling hard. usedUnits is kept for future tuning only.
 	_ = usedUnits
 	base.Status, base.Answer = StatusOK, answer
+	recipe := ""
+	modelMode := ""
+	var params map[string]string
+	if meta.Guide != nil {
+		recipe = meta.Guide.Recipe
+		modelMode = meta.Guide.Mode
+		params = meta.Guide.Params
+	}
+	if recipe == "" || recipe == "none" {
+		recipe = InferRecipeFallback(q)
+	}
+	if recipe != "" && recipe != "none" {
+		base.Guide = CompileRecipe(recipe, InferMode(q, modelMode), params, pageName, role)
+	}
 	return base, nil
 }
 
@@ -305,6 +349,7 @@ type callMeta struct {
 	In, Out int
 	USD     float64
 	Unknown bool
+	Guide   *ModelGuide
 }
 
 func (s *Service) call(ctx context.Context, msgs []content) (string, int, callMeta, error) {
@@ -331,6 +376,9 @@ func (s *Service) call(ctx context.Context, msgs []content) (string, int, callMe
 	meta.USD += m2.USD
 	if err2 == nil && a2 != "" && badLanguage(questionLanguage(msgs), a2) == "" {
 		meta.Unknown = m2.Unknown
+		if m2.Guide != nil && m2.Guide.Recipe != "" {
+			meta.Guide = m2.Guide
+		}
 		return a2, units + u2, meta, nil
 	}
 	return answer, units + u2, meta, nil
@@ -397,9 +445,31 @@ func (s *Service) callOnce(ctx context.Context, msgs []content) (string, int, ca
 					"language": map[string]any{"type": "STRING", "description": "The language the question is written in, as its English name, for example English, Afrikaans, Zulu, Xhosa or French."},
 					"answer":   map[string]any{"type": "STRING", "description": "The full answer, written in the language named in language."},
 					"known":    map[string]any{"type": "BOOLEAN"},
+					"guide": map[string]any{
+						"type": "OBJECT",
+						"description": "Optional guided task plan. Leave recipe empty for informational questions.",
+						"properties": map[string]any{
+							"recipe": map[string]any{"type": "STRING", "enum": RecipeIDs},
+							"mode":   map[string]any{"type": "STRING", "enum": []string{"ask", "show", "do"}},
+							"params": map[string]any{
+								"type": "OBJECT",
+								"properties": map[string]any{
+									"name":             map[string]any{"type": "STRING"},
+									"business_name":    map[string]any{"type": "STRING"},
+									"title":            map[string]any{"type": "STRING"},
+									"role":             map[string]any{"type": "STRING"},
+									"view_titles":      map[string]any{"type": "STRING"},
+									"sign_titles":      map[string]any{"type": "STRING"},
+									"expiry_days":      map[string]any{"type": "STRING"},
+									"retention_months": map[string]any{"type": "STRING"},
+									"invite_code":      map[string]any{"type": "STRING"},
+								},
+							},
+						},
+					},
 				},
 				"required":         []string{"language", "answer", "known"},
-				"propertyOrdering": []string{"language", "answer", "known"},
+				"propertyOrdering": []string{"language", "answer", "known", "guide"},
 			},
 		},
 	}
@@ -458,8 +528,9 @@ func (s *Service) callOnce(ctx context.Context, msgs []content) (string, int, ca
 			sb.WriteString(p.Text)
 		}
 	}
-	text, known := splitModelJSON(sb.String())
+	text, known, guide := splitModelJSON(sb.String())
 	meta.Unknown = !known
+	meta.Guide = guide
 	answer := FixLinkLabels(DropRepeatedBrackets(CleanAnswer(text, s.Cfg.MaxAnswer)))
 	// Thinking tokens are billed as output tokens.
 	outTokens := out.Usage.CandidatesTokens + out.Usage.ThoughtsTokens
@@ -476,7 +547,7 @@ func (s *Service) callOnce(ctx context.Context, msgs []content) (string, int, ca
 
 // splitModelJSON reads the JSON reply {"answer": ..., "known": ...}. If the
 // reply is not that JSON, the whole text is used as the answer and known is true.
-func splitModelJSON(s string) (string, bool) {
+func splitModelJSON(s string) (string, bool, *ModelGuide) {
 	t := strings.TrimSpace(s)
 	fence := "```"
 	if strings.HasPrefix(t, fence) {
@@ -487,15 +558,16 @@ func splitModelJSON(s string) (string, bool) {
 	}
 	if strings.HasPrefix(t, "{") {
 		var v struct {
-			Answer *string `json:"answer"`
-			Known  *bool   `json:"known"`
+			Answer *string     `json:"answer"`
+			Known  *bool       `json:"known"`
+			Guide  *ModelGuide `json:"guide"`
 		}
 		if err := json.Unmarshal([]byte(t), &v); err == nil && v.Answer != nil {
 			known := v.Known == nil || *v.Known
-			return *v.Answer, known
+			return *v.Answer, known, v.Guide
 		}
 	}
-	return s, true
+	return s, true, nil
 }
 
 

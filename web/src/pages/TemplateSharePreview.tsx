@@ -154,6 +154,8 @@ export function TemplateSharePreview({
                     type="button"
                     aria-expanded={open}
                     aria-controls={panelId}
+                    data-sg-control="tpl.preview_toggle"
+                    data-sg-serious="true"
                     disabled={busyId === t.id}
                     onClick={() => (open ? closeShare(t) : void openShare(t))}
                   >

@@ -1081,7 +1081,7 @@ export function PackageDetailPage() {
                           type="button"
                           disabled={phase === "signing"}
                           aria-busy={phase === "signing"}
-                          onClick={() => void countersign()}
+                          data-sg-control="pkg.countersign" data-sg-serious="true" onClick={() => void countersign()}
                         >
                           {phase === "signing" ? "Signing…" : phase === "failed" ? "Try signing again" : "Confirm and sign"}
                         </button>
@@ -1130,7 +1130,7 @@ export function PackageDetailPage() {
               {data.canDecline && !p.deletedAt && (
                 <div className="cs-decline">
                   {!declineOpen ? (
-                    <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" onClick={() => setDeclineOpen(true)}>
+                    <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" data-sg-control="pkg.decline" data-sg-serious="true" onClick={() => setDeclineOpen(true)}>
                       Decline this package
                     </button>
                   ) : (

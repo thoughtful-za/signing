@@ -146,10 +146,10 @@ func TestLanguageAndBug(t *testing.T) {
 }
 
 func TestSplitModelJSON(t *testing.T) {
-	if a, k := splitModelJSON(`{"answer":"Hello","known":false}`); a != "Hello" || k {
+	if a, k, _ := splitModelJSON(`{"answer":"Hello","known":false}`); a != "Hello" || k {
 		t.Errorf("got %q %v", a, k)
 	}
-	if a, k := splitModelJSON("Plain answer"); a != "Plain answer" || !k {
+	if a, k, _ := splitModelJSON("Plain answer"); a != "Plain answer" || !k {
 		t.Errorf("plain: got %q %v", a, k)
 	}
 }

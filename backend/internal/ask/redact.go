@@ -90,7 +90,7 @@ func CleanPage(p string) string {
 	if !rePage.MatchString(p) {
 		return ""
 	}
-	for _, prefix := range []string{"/s/", "/p/", "/invite/", "/auth/"} {
+	for _, prefix := range []string{"/s/", "/p/", "/invite/", "/auth/", "/app/b/"} {
 		if strings.HasPrefix(p, prefix) {
 			return prefix
 		}

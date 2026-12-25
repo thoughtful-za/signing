@@ -269,7 +269,7 @@ export function DashboardPage({
                 Each business has its own templates, team roles, and document history.
               </p>
             </div>
-            <Link className="sa-btn sa-btn-primary sa-btn-sm" to="/app/businesses/new">
+            <Link className="sa-btn sa-btn-primary sa-btn-sm" data-sg-control="dash.new_business" to="/app/businesses/new">
               + Create business
             </Link>
           </div>
@@ -312,7 +312,7 @@ export function DashboardPage({
                       <SummaryLine stats={stats} loaded={statsLoaded} bizId={b.id} />
                     </div>
                     <div className="sa-row">
-                      <Link className="sa-btn sa-btn-primary sa-btn-sm" to={`/app/b/${b.id}`}>
+                      <Link className="sa-btn sa-btn-primary sa-btn-sm" data-sg-control="dash.open_business" to={`/app/b/${b.id}`}>
                         Open workspace
                       </Link>
                       <Link

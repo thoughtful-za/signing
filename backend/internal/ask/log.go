@@ -47,6 +47,11 @@ type LogRecord struct {
 	CostUSD      float64 `json:"cost_usd"`
 	Help         string  `json:"help,omitempty"` // "yes" or "no"
 	HelpTime     string  `json:"help_time,omitempty"`
+	GuideRecipe  string  `json:"guide_recipe,omitempty"`
+	GuideMode    string  `json:"guide_mode,omitempty"`
+	GuideOutcome string  `json:"guide_outcome,omitempty"`
+	GuideStep    string  `json:"guide_step,omitempty"`
+	GuideTime    string  `json:"guide_time,omitempty"`
 }
 
 // BlobStore is the small part of the platform store the usage log needs.
@@ -94,8 +99,12 @@ func (l *Log) Save(ctx context.Context, rec LogRecord) (string, error) {
 	rec.Time = now.In(SAST).Format(time.RFC3339)
 	// MaskTypedSecrets runs only here, on the saved copy, so the answer the
 	// visitor sees is never changed.
-	q, qValues := maskTypedSecrets(Redact(rec.Question))
-	a, aValues := maskTypedSecrets(Redact(rec.Answer))
+	q0, qNames := maskTypedNames(Redact(rec.Question))
+	a0, aNames := maskTypedNames(Redact(rec.Answer))
+	q, qValues := maskTypedSecrets(q0)
+	a, aValues := maskTypedSecrets(a0)
+	qValues = append(qValues, qNames...)
+	aValues = append(aValues, aNames...)
 	// A value typed in the question may be repeated in the answer, and back.
 	rec.Question = MaskRepeated(q, aValues)
 	rec.Answer = MaskRepeated(a, qValues)
@@ -195,4 +204,57 @@ func GuessLanguage(q string) string {
 		return ""
 	}
 	return best
+}
+
+// GuideEvent records how a guided run ended on an existing ask-log record.
+type GuideEvent struct {
+	ID      string `json:"id"`
+	Recipe  string `json:"recipe,omitempty"`
+	Mode    string `json:"mode,omitempty"`
+	Outcome string `json:"outcome"` // finished, stopped, stuck, declined
+	Step    string `json:"step,omitempty"`
+}
+
+var ErrBadGuideEvent = errors.New("invalid guide outcome")
+
+var reGuideStep = regexp.MustCompile(`^[A-Za-z0-9._:/ -]{0,80}$`)
+
+// RecordGuideEvent saves the outcome of a guided run on an existing record.
+func (l *Log) RecordGuideEvent(ctx context.Context, ev GuideEvent) error {
+	switch ev.Outcome {
+	case "finished", "stopped", "stuck", "declined":
+	default:
+		return ErrBadGuideEvent
+	}
+	key, err := LogKey(ev.ID)
+	if err != nil {
+		return ErrNoRecord
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*l.Timeout)
+	defer cancel()
+	body, err := l.Blobs.GetLogObject(ctx, key)
+	if err != nil {
+		return ErrNoRecord
+	}
+	var rec LogRecord
+	if err := json.Unmarshal(body, &rec); err != nil {
+		return ErrNoRecord
+	}
+	if ev.Recipe != "" && len(ev.Recipe) <= 50 {
+		rec.GuideRecipe = ev.Recipe
+	}
+	switch ev.Mode {
+	case ModeShow, ModeDo, "switched":
+		rec.GuideMode = ev.Mode
+	}
+	rec.GuideOutcome = ev.Outcome
+	if reGuideStep.MatchString(ev.Step) {
+		rec.GuideStep = ev.Step
+	}
+	rec.GuideTime = l.Now().In(SAST).Format(time.RFC3339)
+	out, err := json.Marshal(rec)
+	if err != nil {
+		return err
+	}
+	return l.Blobs.PutLogObject(ctx, key, out)
 }

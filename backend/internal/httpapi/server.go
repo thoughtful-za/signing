@@ -199,6 +199,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/ask", s.handleAskStatus)
 	m.HandleFunc("POST /v1/ask", s.handleAsk)
 	m.HandleFunc("POST /v1/ask/feedback", s.handleAskFeedback)
+	m.HandleFunc("POST /v1/ask/guide-event", s.handleAskGuideEvent)
 }
 
 func (s *Server) withSecurity(next http.Handler) http.Handler {

@@ -394,7 +394,7 @@ export function KeysPanel({ businessId }: { businessId: string }) {
               Key label
             </label>
             <input
-              id="key-name"
+              id="key-name" data-sg-control="keys.name"
               className="sa-input"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -422,6 +422,8 @@ export function KeysPanel({ businessId }: { businessId: string }) {
         <button
           className="sa-btn sa-btn-primary"
           type="submit"
+          data-sg-control="keys.create_submit"
+          data-sg-serious="true"
           disabled={creating}
           aria-busy={creating}
         >
@@ -451,7 +453,7 @@ export function KeysPanel({ businessId }: { businessId: string }) {
       )}
 
       <div className="sa-keys-list">
-        <h3 className="sa-keys-heading" tabIndex={-1} ref={listHeadingRef}>
+        <h3 className="sa-keys-heading" tabIndex={-1} data-sg-control="keys.list" ref={listHeadingRef}>
           Your API keys
         </h3>
         <p className="sa-card-sub">

@@ -86,7 +86,7 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut?: () => void }) {
             <button
               className="sa-btn sa-btn-danger"
               type="button"
-              onClick={() => setConfirmAllOpen(true)}
+              data-sg-control="sess.revoke_all" data-sg-serious="true" onClick={() => setConfirmAllOpen(true)}
             >
               Log out all devices
             </button>
@@ -100,7 +100,7 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut?: () => void }) {
         </div>
       )}
 
-      <section className="sa-card">
+      <section className="sa-card" data-sg-control="sess.list">
         <div className="sa-between" style={{ marginBottom: 14 }}>
           <div>
             <h2 className="sa-card-title" style={{ marginBottom: 4 }}>

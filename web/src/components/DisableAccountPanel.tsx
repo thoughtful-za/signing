@@ -145,7 +145,7 @@ export function DisableAccountPanel({ onDisabled }: { onDisabled?: () => void })
           )}
 
           {blocked.length === 0 && !open && (
-            <button type="button" className="da-btn da-btn-secondary" onClick={() => setOpen(true)}>
+            <button type="button" className="da-btn da-btn-secondary" data-sg-control="acct.disable_open" data-sg-serious="true" onClick={() => setOpen(true)}>
               Disable my account
             </button>
           )}
@@ -220,7 +220,7 @@ export function DisableAccountPanel({ onDisabled }: { onDisabled?: () => void })
               {error && <p className="da-notice da-notice-error" role="alert" id="da-disable-error">{error}</p>}
 
               <div className="da-row" style={{ marginTop: 14 }}>
-                <button type="submit" className="da-btn da-btn-danger" disabled={busy || proof === "email_link_required"} aria-busy={busy}>
+                <button type="submit" className="da-btn da-btn-danger" data-sg-control="acct.disable_submit" data-sg-serious="true" disabled={busy || proof === "email_link_required"} aria-busy={busy}>
                   {busy ? "Disabling…" : "Disable my account"}
                 </button>
                 <button

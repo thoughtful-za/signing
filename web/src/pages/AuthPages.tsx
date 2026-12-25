@@ -371,7 +371,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
             <input
               ref={emailInputRef}
               id="email-otp"
-              aria-label="6-digit Email code"
+              data-sg-control="signup.email_code" data-sg-sensitive="true" aria-label="6-digit Email code"
               className="sh-input sh-otp-input"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -493,7 +493,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
             <input
               ref={waInputRef}
               id="wa-otp"
-              aria-label="6-digit WhatsApp code"
+              data-sg-control="signup.wa_code" data-sg-sensitive="true" aria-label="6-digit WhatsApp code"
               className="sh-input sh-otp-input"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -687,7 +687,7 @@ export function SignupPage() {
                 <label className="sh-label" htmlFor="invite">Invitation code</label>
                 <p className="sh-hint">Enter your early-access invitation code to continue.</p>
                 <input
-                  id="invite"
+                  id="invite" data-sg-control="signup.invite"
                   name="invite"
                   className="sh-input sh-mono"
                   value={code}
@@ -700,7 +700,7 @@ export function SignupPage() {
               </div>
               {error && <div className="sh-alert sh-alert-error" role="alert" id="signup-gate-error">{error}</div>}
               <div className="sh-form-actions">
-                <button className="sh-btn sh-btn-seal" type="submit" disabled={busy}>
+                <button className="sh-btn sh-btn-seal" type="submit" disabled={busy} data-sg-control="signup.invite_submit">
                   {busy ? "Checking…" : "Continue"}
                 </button>
               </div>
@@ -712,7 +712,7 @@ export function SignupPage() {
               <div className="sh-field">
                 <label className="sh-label" htmlFor="fullName">Full name</label>
                 <input
-                  id="fullName"
+                  id="fullName" data-sg-control="signup.name"
                   name="name"
                   className="sh-input"
                   autoComplete="name"
@@ -730,6 +730,7 @@ export function SignupPage() {
                 <input
                   id="email"
                   name="email"
+                  data-sg-control="signup.email"
                   type="email"
                   className="sh-input"
                   autoComplete="username"
@@ -748,7 +749,7 @@ export function SignupPage() {
                 <div className="sh-phone-grid">
                   <div>
                     <label className="sh-hint" htmlFor="cc">Country code</label>
-                    <select id="cc" name="countryCode" className="sh-select" value={country} onChange={(e) => setCountry(e.target.value)}>
+                    <select id="cc" name="countryCode" data-sg-control="signup.country" className="sh-select" value={country} onChange={(e) => setCountry(e.target.value)}>
                       <option value="+27">+27 South Africa</option>
                       <option value="+264">+264 Namibia</option>
                       <option value="+267">+267 Botswana</option>
@@ -760,6 +761,7 @@ export function SignupPage() {
                     <input
                       id="local"
                       name="tel"
+                      data-sg-control="signup.phone"
                       type="tel"
                       className="sh-input"
                       autoComplete="tel-national"
@@ -780,7 +782,7 @@ export function SignupPage() {
                 <label className="sh-label" htmlFor="new-password">Password (optional)</label>
                 <div className="sh-pw-row">
                   <input
-                    id="new-password"
+                    id="new-password" data-sg-control="signup.password" data-sg-sensitive="true"
                     name="new-password"
                     className="sh-input"
                     type={showPw ? "text" : "password"}
@@ -801,7 +803,7 @@ export function SignupPage() {
               {error && <div className="sh-alert sh-alert-error" role="alert" id="signup-error">{error}</div>}
 
               <div className="sh-form-actions">
-                <button className="sh-btn sh-btn-seal" type="submit" disabled={busy}>
+                <button className="sh-btn sh-btn-seal" type="submit" disabled={busy} data-sg-control="signup.submit" data-sg-serious="true">
                   {busy ? "Creating account…" : "Create account & send codes"}
                 </button>
               </div>
@@ -1042,7 +1044,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } =
               <div className="sh-field">
                 <label className="sh-label" htmlFor="login-email">Email address</label>
                 <input
-                  id="login-email"
+                  id="login-email" data-sg-control="login.email"
                   name="email"
                   type="email"
                   className="sh-input"
@@ -1061,7 +1063,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } =
                 <label className="sh-label" htmlFor="login-password">Password</label>
                 <div className="sh-pw-row">
                   <input
-                    id="login-password"
+                    id="login-password" data-sg-control="login.password" data-sg-sensitive="true"
                     name="password"
                     type={showPw ? "text" : "password"}
                     className="sh-input"
@@ -1086,10 +1088,10 @@ export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } =
               {error && <div className="sh-alert sh-alert-error" role="alert" id="login-error">{error}</div>}
 
               <div className="sh-form-actions">
-                <button className="sh-btn sh-btn-seal" type="submit" disabled={busy}>
+                <button className="sh-btn sh-btn-seal" type="submit" disabled={busy} data-sg-control="login.submit" data-sg-serious="true">
                   {busy ? "Signing in…" : "Sign in"}
                 </button>
-                <button className="sh-btn sh-btn-outline" type="button" disabled={busy} onClick={magic}>
+                <button className="sh-btn sh-btn-outline" type="button" disabled={busy} data-sg-control="login.magic" data-sg-serious="true" onClick={magic}>
                   Email me a magic link
                 </button>
               </div>
@@ -1101,7 +1103,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } =
                 <div className="sh-field">
                   <label className="sh-label" htmlFor="totp">Authenticator code</label>
                   <input
-                    id="totp"
+                    id="totp" data-sg-control="login.totp" data-sg-sensitive="true"
                     className="sh-input sh-otp-input"
                     inputMode="numeric"
                     autoComplete="one-time-code"
