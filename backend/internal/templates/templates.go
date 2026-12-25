@@ -65,14 +65,9 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 			return store.Template{}, fmt.Errorf("max length cannot be negative")
 		}
 	}
-	if t.ExpiryDays == 0 {
-		t.ExpiryDays = biz.DefaultExpiryDays
-	}
-	if t.ExpiryDays > biz.DefaultExpiryDays {
-		return store.Template{}, fmt.Errorf("a template can only shorten the business signing-link expiry")
-	}
-	if t.ExpiryDays < 1 || t.ExpiryDays > 90 {
-		return store.Template{}, fmt.Errorf("expiry must be between 1 and 90 days")
+	// 0 means this template uses the business setting when a signing link is made.
+	if t.ExpiryDays < 0 || t.ExpiryDays > 90 {
+		return store.Template{}, fmt.Errorf("signing links expire after must be between 1 and 90 days")
 	}
 	now := time.Now().UTC()
 	if t.ID == "" {
@@ -129,25 +124,44 @@ func (s *Service) Preview(ctx context.Context, t store.Template) ([]byte, error)
 	})
 }
 
+// EffectiveExpiry picks the signing-link lifetime for a new link.
+// A package value wins, then a template value, then the business setting, then 30.
+// 0 means that level did not choose a number. The result is capped at 90 days.
 func EffectiveExpiry(bizDays, tmplDays, pkgDays int) (int, error) {
-	if bizDays <= 0 {
-		bizDays = 30
+	if pkgDays < 0 || tmplDays < 0 || bizDays < 0 {
+		return 0, fmt.Errorf("signing links expire after must be between 1 and 90 days")
 	}
-	if bizDays > 90 {
-		return 0, fmt.Errorf("business expiry cannot exceed 90 days")
+	if pkgDays > 90 || tmplDays > 90 {
+		return 0, fmt.Errorf("signing links expire after must be between 1 and 90 days")
 	}
-	cap := bizDays
+	days := 30
+	if bizDays > 0 {
+		days = bizDays
+	}
 	if tmplDays > 0 {
-		if tmplDays > cap {
-			return 0, fmt.Errorf("a template can only shorten the business signing-link expiry")
-		}
-		cap = tmplDays
+		days = tmplDays
 	}
 	if pkgDays > 0 {
-		if pkgDays > cap {
-			return 0, fmt.Errorf("a package can only shorten the expiry set above it")
-		}
-		cap = pkgDays
+		days = pkgDays
 	}
-	return cap, nil
+	if days > 90 {
+		days = 90
+	}
+	if days < 1 {
+		days = 30
+	}
+	return days, nil
+}
+
+// TemplateExpiryDays returns the template override for a package.
+// 0 means every template uses the business setting.
+// When several templates set their own number, the shortest one is used.
+func TemplateExpiryDays(days []int) int {
+	min := 0
+	for _, d := range days {
+		if d > 0 && (min == 0 || d < min) {
+			min = d
+		}
+	}
+	return min
 }

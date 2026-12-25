@@ -118,7 +118,7 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 		return store.Package{}, AutoSignResult{}, fmt.Errorf("pick at least one template")
 	}
 	var tmpls []store.Template
-	minTmpl := 0
+	var tmplDays []int
 	for _, id := range in.TemplateIDs {
 		t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
 		if err != nil {
@@ -128,15 +128,16 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 			return store.Package{}, AutoSignResult{}, fmt.Errorf("this template is not visible to your Title")
 		}
 		tmpls = append(tmpls, t)
-		if minTmpl == 0 || (t.ExpiryDays > 0 && t.ExpiryDays < minTmpl) {
-			minTmpl = t.ExpiryDays
-		}
+		tmplDays = append(tmplDays, t.ExpiryDays)
 	}
 	if in.Fields == nil {
 		in.Fields = map[string]store.FieldValue{}
 	}
 	auto := EvaluateAutoSign(tmpls, in.Fields)
-	expiry, err := templates.EffectiveExpiry(biz.DefaultExpiryDays, minTmpl, in.ExpiryDays)
+	if in.ExpiryDays < 0 || in.ExpiryDays > 90 {
+		return store.Package{}, AutoSignResult{}, fmt.Errorf("signing links expire after must be between 1 and 90 days")
+	}
+	expiry, err := templates.EffectiveExpiry(biz.DefaultExpiryDays, templates.TemplateExpiryDays(tmplDays), in.ExpiryDays)
 	if err != nil {
 		return store.Package{}, auto, err
 	}
@@ -158,6 +159,7 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 		CreatedByTitle:  actor.Title,
 		Status:          store.PkgDraft,
 		ExpiryDays:      expiry,
+		ExpiryOverride:  in.ExpiryDays,
 		AutoSign:        auto.Enabled,
 		AutoSignWarning: auto.Warning,
 		Fields:          in.Fields,
@@ -333,6 +335,20 @@ func (s *Service) Send(ctx context.Context, actor store.Member, biz store.Busine
 	p.PDFHash = fmt.Sprintf("%x", sum[:])
 	p.ShortCode = code
 	p.Status = store.PkgSent
+	var sendDays []int
+	for _, t := range tmpls {
+		sendDays = append(sendDays, t.ExpiryDays)
+	}
+	linkDays, linkErr := templates.EffectiveExpiry(biz.DefaultExpiryDays, templates.TemplateExpiryDays(sendDays), p.ExpiryOverride)
+	if linkErr != nil {
+		return store.Package{}, linkErr
+	}
+	// A draft made before package overrides were stored kept a chosen shorter
+	// number only in ExpiryDays. Keep that shorter number.
+	if p.ExpiryOverride == 0 && p.ExpiryDays > 0 && p.ExpiryDays < linkDays {
+		linkDays = p.ExpiryDays
+	}
+	p.ExpiryDays = linkDays
 	p.ExpiresAt = now.Add(time.Duration(p.ExpiryDays) * 24 * time.Hour)
 	p.UpdatedAt = now
 	ok, err := s.savePackage(ctx, original, p)

@@ -472,7 +472,13 @@ export function MatcherPanel({
   );
 }
 
-export function SettingsPanel({ business }: { business: Business }) {
+export function SettingsPanel({
+  business,
+  onSaved,
+}: {
+  business: Business;
+  onSaved?: (saved: Business) => void;
+}) {
   const [require2fa, setRequire2fa] = useState(business.require2faAll);
   const [expiry, setExpiry] = useState(business.defaultExpiryDays);
   const [retention, setRetention] = useState(business.retentionMonths);
@@ -487,16 +493,27 @@ export function SettingsPanel({ business }: { business: Business }) {
     setMsg("");
     setError("");
     try {
-      await api(`/api/v1/businesses/${business.id}`, {
+      const days = Number(expiry);
+      if (!Number.isInteger(days) || days < 1 || days > 90) {
+        setError("Signing links expire after must be a whole number of days from 1 to 90.");
+        setSaving(false);
+        return;
+      }
+      const res = await api<{ business: Business }>(`/api/v1/businesses/${business.id}`, {
         method: "PATCH",
         body: JSON.stringify({
           ...business,
           require2faAll: require2fa,
-          defaultExpiryDays: expiry,
+          defaultExpiryDays: days,
           retentionMonths: retention,
         }),
       });
-      setMsg("Business settings saved.");
+      const saved = res.business;
+      setExpiry(saved.defaultExpiryDays);
+      setRequire2fa(saved.require2faAll);
+      setRetention(saved.retentionMonths);
+      onSaved?.(saved);
+      setMsg(`Saved. New signing links expire after ${saved.defaultExpiryDays} ${saved.defaultExpiryDays === 1 ? "day" : "days"}.`);
     } catch (err) {
       setError((err as Error).message || "Could not save settings.");
     } finally {
@@ -529,20 +546,27 @@ export function SettingsPanel({ business }: { business: Business }) {
 
           <div className="sa-field">
             <label className="sa-label" htmlFor="biz-exp">
-              Default signing-link expiry (days)
+              Signing links expire after
             </label>
-            <span className="sa-hint">
-              How long a signing link stays open before expiring (1 to 90 days, default 30).
+            <span className="sa-hint" id="biz-exp-help">
+              This applies to new signing links only. The business itself does not expire. Choose 1 to 90 days. The default is 30.
             </span>
-            <input
-              id="biz-exp"
-              className="sa-input"
-              type="number"
-              min={1}
-              max={90}
-              value={expiry}
-              onChange={(e) => setExpiry(Number(e.target.value))}
-            />
+            <div className="sa-row" style={{ alignItems: "center", gap: 8 }}>
+              <input
+                id="biz-exp"
+                className="sa-input"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={90}
+                step={1}
+                aria-describedby="biz-exp-help"
+                value={expiry || ""}
+                onChange={(e) => setExpiry(e.target.value === "" ? 0 : Number(e.target.value))}
+                style={{ width: 96 }}
+              />
+              <span>days</span>
+            </div>
           </div>
 
           <div className="sa-field">

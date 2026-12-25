@@ -58,7 +58,7 @@ func New(cfg config.Config, st store.Store, n notify.Notifier, signer signing.Ha
 
 func (s *Server) Handler() http.Handler {
 	// CloudFront sends /api/... from signing.co.za; s.thought.bz sends /v1/... and /health.
-	return stripAPIPrefix(s.withSecurity(s.withSessionRenewal(s.Mux)))
+	return stripAPIPrefix(s.withSecurity(s.withActivity(s.withSessionRenewal(s.Mux))))
 }
 
 func stripAPIPrefix(next http.Handler) http.Handler {
@@ -115,6 +115,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/businesses", s.handleListBusinesses)
 	m.HandleFunc("POST /v1/businesses", s.handleCreateBusiness)
 	m.HandleFunc("GET /v1/businesses/{id}", s.handleGetBusiness)
+	m.HandleFunc("GET /v1/businesses/{id}/summary", s.handleBusinessSummary)
 	m.HandleFunc("PATCH /v1/businesses/{id}", s.handlePatchBusiness)
 	m.HandleFunc("GET /v1/businesses/{id}/members", s.handleListMembers)
 	m.HandleFunc("POST /v1/businesses/{id}/invites", s.handleInvite)
@@ -314,6 +315,7 @@ func (s *Server) current(r *http.Request) (store.User, store.Session, *store.API
 		if blocked, berr := s.Account.IsDisabled(r.Context(), u.ID); berr != nil || blocked {
 			return store.User{}, store.Session{}, nil, errString("invalid API key")
 		}
+		markKeyUsed(r, &k)
 		return u, store.Session{}, &k, nil
 	}
 	access := auth.CookieValue(r, auth.CookieAccess, s.Cfg.CookieSecure)
@@ -366,6 +368,9 @@ func (s *Server) requireUserOrKey(w http.ResponseWriter, r *http.Request) (store
 	if err != nil {
 		writeErr(w, 401, "sign in to continue")
 		return store.User{}, store.Session{}, nil, false
+	}
+	if key == nil && !sess.Pending2FA {
+		markSeen(r, u.ID)
 	}
 	return u, sess, key, true
 }
