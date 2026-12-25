@@ -1371,7 +1371,7 @@ dialog.sa-key-dialog::backdrop {
   min-width: 0;
   display: grid;
   grid-template-rows: subgrid;
-  grid-row: span 7;
+  grid-row: span 8; /* head, sub, current, help, pad, actions, copy, messages */
   row-gap: 0;
   align-content: start;
 }
@@ -1802,5 +1802,115 @@ dialog.sp-enlarge::backdrop {
   .sp-enlarge-pic {
     padding: 16px;
     min-height: 160px;
+  }
+}
+
+/* Copy from my other business */
+.sp-copy {
+  margin-top: 10px;
+  min-width: 0;
+}
+.sp-copy-btn {
+  width: 100%;
+  min-height: 44px;
+  white-space: normal;
+}
+.sp-copy-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(0.6);
+}
+.sp-copy-reason {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--signing-text-secondary);
+}
+dialog.sp-copy-dialog {
+  width: min(92vw, 640px);
+  max-width: 92vw;
+  padding: 0;
+  border: 1px solid var(--signing-border-strong, #334155);
+  border-radius: 16px;
+  background: #112034;
+  color: var(--signing-text-primary, #e6edf5);
+}
+dialog.sp-copy-dialog::backdrop {
+  background: rgba(4, 10, 18, 0.72);
+}
+.sp-copy-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+.sp-copy-help {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--signing-text-secondary);
+}
+.sp-copy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.sp-copy-list:focus {
+  outline: none;
+}
+.sp-copy-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--signing-border, #334155);
+  border-radius: 12px;
+  background: rgba(11, 21, 35, 0.45);
+}
+.sp-copy-pic {
+  width: 120px;
+  height: 64px;
+  padding: 4px;
+  background: #bcc4cf;
+  border: 1px solid #8b96a5;
+}
+.sp-copy-img {
+  max-width: 100%;
+  max-height: 54px;
+  object-fit: contain;
+}
+.sp-copy-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.sp-copy-name {
+  overflow-wrap: anywhere;
+}
+.sp-copy-when {
+  font-size: 13px;
+  color: var(--signing-text-secondary);
+}
+.sp-copy-pick {
+  min-height: 44px;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .sp-copy-body {
+    padding: 16px;
+  }
+  .sp-copy-row {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .sp-copy-pic {
+    width: 96px;
+  }
+  .sp-copy-pick {
+    grid-column: 1 / -1;
+    width: 100%;
   }
 }

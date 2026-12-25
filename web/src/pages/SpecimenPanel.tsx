@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { processUploadedImageToTransparentPng } from "../signing/markRender";
 import { EnlargeButton, EnlargeProvider } from "./SpecimenEnlarge";
+import { CopyFromOtherBusiness, useCopySources, type CopySource } from "./SpecimenCopy";
 
 type Part = "signature" | "initials";
 
@@ -100,6 +101,7 @@ function SpecimenBlock({
   needsAttention,
   specimenEnabled,
   currentVersion,
+  copySources,
   onSaved,
 }: {
   businessId: string;
@@ -109,6 +111,7 @@ function SpecimenBlock({
   needsAttention: boolean;
   specimenEnabled: boolean;
   currentVersion: number;
+  copySources: CopySource[] | null;
   onSaved: () => Promise<void>;
 }) {
   const label = part;
@@ -479,6 +482,14 @@ function SpecimenBlock({
         </button>
       </div>
 
+      <CopyFromOtherBusiness
+        businessId={businessId}
+        part={part}
+        sources={copySources}
+        specimenEnabled={specimenEnabled}
+        onCopied={onSaved}
+      />
+
       <div className="sp-msgs">
       <div aria-live="polite">
         {notice && (
@@ -605,6 +616,8 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
   const [swapNotice, setSwapNotice] = useState("");
   const [swapError, setSwapError] = useState("");
   const [justEnabled, setJustEnabled] = useState(false);
+  const [sourcesKey, setSourcesKey] = useState(0);
+  const { sources: copySources } = useCopySources(businessId, sourcesKey);
 
   const reload = useCallback(async () => {
     const [cur, hist] = await Promise.all([
@@ -613,6 +626,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
     ]);
     setNow(cur);
     setHistory([...(hist.versions || [])].reverse());
+    setSourcesKey((k) => k + 1);
   }, [businessId]);
 
   useEffect(() => {
@@ -724,6 +738,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
               needsAttention={false}
               specimenEnabled={Boolean(now?.specimenEnabled)}
               currentVersion={now?.activeVersion || 0}
+              copySources={copySources.signature}
               onSaved={reload}
             />
             <SpecimenBlock
@@ -733,6 +748,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
               needsAttention={copied}
               specimenEnabled={Boolean(now?.specimenEnabled)}
               currentVersion={now?.activeVersion || 0}
+              copySources={copySources.initials}
               savedNote={
                 copied
                   ? "The initials saved here are a copy of your signature, from when this page saved one drawing as both. Please draw or upload your real initials and press Save initials. Your signature stays as it is."

@@ -510,7 +510,18 @@ var ErrSpecimenConflict = fmt.Errorf("your Specimen was changed by another save 
 // between, so two tabs saving different parts never overwrite each other.
 // Stored versions are only ever appended, never changed.
 // Like CaptureSpecimen, a part can be saved before the Specimen is enabled.
+// CopySpecimenPart saves a copy of the member's own signature or initials from
+// another business as a new version, exactly like CaptureSpecimenPart, and
+// records it in the version history as a copy. It never enables the Specimen.
+func (s *Service) CopySpecimenPart(ctx context.Context, u store.User, m store.Member, part, key string) (store.Specimen, error) {
+	return s.captureSpecimenPart(ctx, u, m, "upload", part, key, true)
+}
+
 func (s *Service) CaptureSpecimenPart(ctx context.Context, u store.User, m store.Member, method, part, key string) (store.Specimen, error) {
+	return s.captureSpecimenPart(ctx, u, m, method, part, key, false)
+}
+
+func (s *Service) captureSpecimenPart(ctx context.Context, u store.User, m store.Member, method, part, key string, copied bool) (store.Specimen, error) {
 	if method == "typed" || method == "font" {
 		return store.Specimen{}, fmt.Errorf("a business Specimen must be drawn or uploaded")
 	}
@@ -545,6 +556,13 @@ func (s *Service) CaptureSpecimenPart(ctx context.Context, u store.User, m store
 		} else {
 			out.InitialsKey = key
 			action = "capture_initials"
+		}
+		if copied {
+			if part == SpecimenPartSignature {
+				action = "copy_signature"
+			} else {
+				action = "copy_initials"
+			}
 		}
 		ok, err := s.Store.CompareAndSwapSpecimen(ctx, out, prev)
 		if err != nil {
@@ -598,7 +616,7 @@ func (s *Service) SwapSpecimen(ctx context.Context, u store.User, m store.Member
 		}
 		var matches []store.SpecimenVersion
 		for _, v := range vers {
-			if v.Version == version && strings.HasPrefix(v.Action, "capture") {
+			if v.Version == version && (strings.HasPrefix(v.Action, "capture") || strings.HasPrefix(v.Action, "copy_")) {
 				if createdAt != "" && !v.CreatedAt.Equal(want) {
 					continue
 				}

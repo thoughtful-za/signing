@@ -128,6 +128,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/businesses/{id}/specimen", s.handleGetSpecimen)
 	m.HandleFunc("GET /v1/businesses/{id}/specimen/history", s.handleSpecimenHistory)
 	m.HandleFunc("POST /v1/businesses/{id}/specimen/swap", s.handleSwapSpecimen)
+	m.HandleFunc("GET /v1/businesses/{id}/specimen/copy-sources", s.handleSpecimenCopySources)
+	m.HandleFunc("POST /v1/businesses/{id}/specimen/copy", s.handleCopySpecimen)
 	m.HandleFunc("GET /v1/businesses/{id}/title-matcher", s.handleMatcher)
 	m.HandleFunc("POST /v1/businesses/{id}/title-matcher/resolve", s.handleResolve)
 	m.HandleFunc("GET /v1/businesses/{id}/alerts", s.handleAlerts)
