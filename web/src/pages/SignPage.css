@@ -1500,3 +1500,299 @@
     min-width: 0;
   }
 }
+
+/* Agreement list: several agreements on one signing link */
+.sp-visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.sp-doc-title:focus,
+.sp-doc-title:focus-visible {
+  outline: none;
+}
+
+.sp-agree-list-card {
+  padding: var(--sp-space-6);
+}
+
+.sp-agree-list-head {
+  margin-bottom: var(--sp-space-4);
+}
+
+.sp-agree-list-head .sa-card-sub {
+  margin-bottom: 0;
+}
+
+.sp-agree-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-space-3);
+}
+
+.sp-agree-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--sp-space-3) var(--sp-space-4);
+  padding: var(--sp-space-4);
+  border-radius: var(--sp-radius-md);
+  border: 1px solid var(--signing-border);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sp-agree-row.is-next {
+  border-color: var(--signing-seal-green-border, #017d47);
+  box-shadow: inset 3px 0 0 #1faa6b;
+}
+
+.sp-agree-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  color: var(--signing-text-primary);
+}
+
+.sp-agree-row.is-done .sp-agree-num {
+  background: #017d47;
+  color: #fff;
+}
+
+.sp-agree-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sp-agree-pos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-space-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--signing-text-muted);
+}
+
+.sp-agree-next-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f0b429;
+  color: #112034;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sp-agree-name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--signing-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.sp-agree-status {
+  font-size: 0.875rem;
+  color: var(--signing-text-secondary);
+}
+
+.sp-agree-status.is-done {
+  color: #4ade80;
+  font-weight: 600;
+}
+
+.sp-agree-status.is-in_progress {
+  color: #f0b429;
+  font-weight: 600;
+}
+
+/* Reserved spot for a per-agreement download button. Empty until that is added. */
+.sp-agree-download:empty {
+  display: none;
+}
+
+.sp-agree-download {
+  display: flex;
+  gap: var(--sp-space-2);
+}
+
+.sp-agree-open {
+  min-height: 44px;
+  min-width: 112px;
+  white-space: nowrap;
+}
+
+.sp-agree-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-space-2);
+}
+
+.sp-agree-back {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 8px 4px;
+  margin: -8px 0 0 -4px;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--signing-text-primary);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sp-agree-back:focus-visible,
+.sp-agree-open:focus-visible {
+  outline: 3px solid #4ade80;
+  outline-offset: 2px;
+}
+
+.sp-agree-head-pos {
+  font-size: 0.9375rem;
+}
+
+.sp-agree-head .sp-doc-title {
+  margin-bottom: 0;
+}
+
+.sp-agree-head .sp-intro-from {
+  margin-bottom: 0;
+}
+
+.sp-agree-nav {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: var(--sp-space-3);
+  align-items: center;
+  padding: var(--sp-space-4);
+  margin-bottom: 0;
+}
+
+.sp-agree-nav > :last-child {
+  justify-self: end;
+}
+
+.sp-agree-nav .sa-btn {
+  min-height: 44px;
+}
+
+.sp-finish-list {
+  margin: 0 0 var(--sp-space-4);
+  padding: 0;
+  list-style: none;
+  counter-reset: sp-finish;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-space-2);
+}
+
+.sp-finish-list li {
+  counter-increment: sp-finish;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: var(--sp-space-2) var(--sp-space-3);
+  align-items: baseline;
+  padding: 10px 12px;
+  border: 1px solid var(--signing-border);
+  border-radius: var(--sp-radius-sm);
+}
+
+.sp-finish-list li::before {
+  content: counter(sp-finish) ".";
+  font-weight: 700;
+  color: var(--signing-text-muted);
+}
+
+.sp-finish-name {
+  font-weight: 600;
+  color: var(--signing-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.sp-state-agreements {
+  text-align: left;
+  margin: 0 0 var(--sp-space-5);
+  padding: var(--sp-space-3) var(--sp-space-4);
+  border: 1px solid var(--signing-border);
+  border-radius: var(--sp-radius-md);
+}
+
+.sp-state-agreements-heading {
+  margin: 0 0 var(--sp-space-2);
+  font-weight: 600;
+  color: var(--signing-text-primary);
+}
+
+.sp-state-agreements-list {
+  margin: 0;
+  padding-left: 22px;
+  color: var(--signing-text-secondary);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .sp-agree-list-card {
+    padding: 18px;
+  }
+
+  .sp-agree-row {
+    grid-template-columns: 40px minmax(0, 1fr);
+    padding: var(--sp-space-3);
+  }
+
+  .sp-agree-num {
+    width: 40px;
+    height: 40px;
+  }
+
+  .sp-agree-download,
+  .sp-agree-open {
+    grid-column: 2;
+    justify-self: stretch;
+    width: 100%;
+  }
+
+  .sp-agree-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sp-agree-nav > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+  }
+
+  .sp-agree-nav > :last-child {
+    justify-self: stretch;
+  }
+
+  .sp-finish-list li {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .sp-finish-list li .sp-agree-status {
+    grid-column: 2;
+  }
+}
+
