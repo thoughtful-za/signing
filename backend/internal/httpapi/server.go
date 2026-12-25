@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/thoughtful-za/signing/internal/account"
+	"github.com/thoughtful-za/signing/internal/ask"
 	"github.com/thoughtful-za/signing/internal/audit"
 	"github.com/thoughtful-za/signing/internal/auth"
 	"github.com/thoughtful-za/signing/internal/business"
@@ -38,6 +39,7 @@ type Server struct {
 	Audit     *audit.Logger
 	Account   *account.Service
 	Signer    signing.HashSigner
+	Ask       *ask.Service
 	Mux       *http.ServeMux
 }
 
@@ -179,6 +181,9 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/webhooks", s.handleCreateWebhook)
 
 	m.HandleFunc("POST /v1/seal/hash", s.handleSealHash)
+
+	m.HandleFunc("GET /v1/ask", s.handleAskStatus)
+	m.HandleFunc("POST /v1/ask", s.handleAsk)
 }
 
 func (s *Server) withSecurity(next http.Handler) http.Handler {

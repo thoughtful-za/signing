@@ -1,0 +1,103 @@
+package httpapi
+
+import (
+	"errors"
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/thoughtful-za/signing/internal/ask"
+)
+
+// The answers box ("Get the answers now"). Settings come from the environment:
+//
+//	SIGNING_OPENAI_API_KEY   OpenAI key. When empty, the box is hidden.
+//	ASK_MODEL                Model name. Default gpt-6-luna.
+//	ASK_OPENAI_BASE_URL      API base. Default https://api.openai.com/v1
+//	ASK_TIMEOUT_MS           Model call timeout. Default 15000.
+//	ASK_IP_LIMIT             Questions per IP per window. Default 10.
+//	ASK_IP_WINDOW_MINUTES    Window length. Default 10.
+//	ASK_DAILY_BUDGET_USD     Hard daily spending ceiling in US dollars. Default 1.00. 0 switches the box to the fallback.
+//	ASK_INPUT_USD_PER_MTOK   Model input price per million tokens. Default 0.10.
+//	ASK_OUTPUT_USD_PER_MTOK  Model output price per million tokens. Default 0.50.
+func askConfigFromEnv() ask.Config {
+	return ask.Config{
+		APIKey:         os.Getenv("SIGNING_OPENAI_API_KEY"),
+		Model:          os.Getenv("ASK_MODEL"),
+		BaseURL:        os.Getenv("ASK_OPENAI_BASE_URL"),
+		Timeout:        time.Duration(envInt("ASK_TIMEOUT_MS", 15000)) * time.Millisecond,
+		IPLimit:        envInt("ASK_IP_LIMIT", 10),
+		IPWindow:       time.Duration(envInt("ASK_IP_WINDOW_MINUTES", 10)) * time.Minute,
+		DailyBudgetUSD: envFloat("ASK_DAILY_BUDGET_USD", 1.00),
+		InputUSDPerM:   envFloat("ASK_INPUT_USD_PER_MTOK", 0.10),
+		OutputUSDPerM:  envFloat("ASK_OUTPUT_USD_PER_MTOK", 0.50),
+	}
+}
+
+func envInt(k string, def int) int {
+	if v := os.Getenv(k); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
+	}
+	return def
+}
+
+func envFloat(k string, def float64) float64 {
+	if v := os.Getenv(k); v != "" {
+		if n, err := strconv.ParseFloat(v, 64); err == nil && n >= 0 {
+			return n
+		}
+	}
+	return def
+}
+
+func (s *Server) askService() *ask.Service {
+	if s.Ask == nil {
+		s.Ask = ask.New(askConfigFromEnv(), s.Store)
+	}
+	return s.Ask
+}
+
+// GET /v1/ask tells the browser whether the box can answer.
+func (s *Server) handleAskStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, map[string]any{
+		"status":  s.askService().Status(r.Context()),
+		"contact": "sterling@thoughtful.co.za",
+	})
+}
+
+// POST /v1/ask answers one question. Works signed out and signed in.
+func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	svc := s.askService()
+	if !svc.Configured() {
+		writeJSON(w, 503, map[string]string{"error": "answers are not available right now", "status": ask.StatusNotConfigured, "contact": "sterling@thoughtful.co.za"})
+		return
+	}
+	var in ask.Request
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	res, err := svc.Ask(r.Context(), clientIP(r), in)
+	switch {
+	case errors.Is(err, ask.ErrBadQuestion):
+		writeErr(w, 400, err.Error())
+		return
+	case errors.Is(err, ask.ErrRateLimited):
+		w.Header().Set("Retry-After", "600")
+		writeErr(w, 429, err.Error())
+		return
+	case err != nil:
+		writeErr(w, 502, ask.ErrUpstream.Error())
+		return
+	}
+	if res.Status == ask.StatusDailyLimit {
+		writeJSON(w, 200, map[string]string{"status": ask.StatusDailyLimit, "contact": "sterling@thoughtful.co.za"})
+		return
+	}
+	writeJSON(w, 200, res)
+}
