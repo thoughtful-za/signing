@@ -296,6 +296,27 @@ body {
   max-width: 960px;
 }
 
+/* Security and Sessions now use the shared container. Inside the wider cards, long
+   text keeps a comfortable line length and form fields do not stretch across the card.
+   Below these limits nothing changes, so phones look the same as before. */
+.sa-main-account .sa-card-sub,
+.sa-main-account .sa-hint,
+.sa-main-account .da-sub,
+.sa-main-account .da-steps,
+.sa-main-account .da-hint,
+.sa-main-account .da-check {
+  max-width: 72ch;
+}
+
+.sa-main-account .sa-input:not(.sa-input-code),
+.sa-main-account .da-input:not(.da-code) {
+  max-width: 440px;
+}
+
+.sa-main-account .sa-checkbox-row {
+  max-width: 440px;
+}
+
 /* Hero / Guide Banner */
 .sa-banner {
   display: grid;

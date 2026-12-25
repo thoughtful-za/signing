@@ -20,12 +20,15 @@ export function AppShell({
   businesses,
   onLoggedOut,
   narrow = false,
+  account = false,
   children,
 }: {
   user: User | null;
   businesses: Business[];
   onLoggedOut?: () => void;
   narrow?: boolean;
+  /** Security and Sessions: keep text and form fields at a comfortable width inside the shared container. */
+  account?: boolean;
   children: ReactNode;
 }) {
   const nav = useNavigate();
@@ -308,7 +311,7 @@ export function AppShell({
         )}
       </header>
 
-      <main id="content" className={`sa-main ${narrow ? "sa-main-narrow" : ""}`} tabIndex={-1}>
+      <main id="content" className={`sa-main ${narrow ? "sa-main-narrow" : ""}${account ? " sa-main-account" : ""}`} tabIndex={-1}>
         {user && <TwoFARequiredBanner />}
         <PageErrorBoundary resetKey={location.pathname + location.search}>{children}</PageErrorBoundary>
       </main>
