@@ -5,6 +5,7 @@ import { StatusBadge } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
 import { SignFieldValue } from "../signing/types";
 import { ReviewDocumentData, ReviewMark, ReviewPaper } from "./ReviewPaper";
+import { agreementPosition, checklistForFields, countProgress } from "../signing/agreementProgress";
 import {
   Blocker,
   auditLabel,
@@ -111,6 +112,59 @@ export function PackageDetailPage() {
   const confirmBoxRef = useRef<HTMLInputElement>(null);
   const signPanelRef = useRef<HTMLDivElement>(null);
   const declineRef = useRef<HTMLTextAreaElement>(null);
+  // Several agreements: null shows the list, a number shows that one agreement.
+  const [openDoc, setOpenDoc] = useState<number | null>(null);
+  const openDocRef = useRef<number | null>(null);
+  const docViewChangedRef = useRef(false);
+  const docListHeadingRef = useRef<HTMLHeadingElement>(null);
+  const docHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  function showDoc(i: number | null, push: boolean) {
+    if (i !== null && push && openDocRef.current === null) {
+      window.history.pushState({ signingTeamAgreement: i }, "");
+    } else if (i !== null && window.history.state && typeof window.history.state.signingTeamAgreement === "number") {
+      window.history.replaceState({ signingTeamAgreement: i }, "");
+    }
+    openDocRef.current = i;
+    docViewChangedRef.current = true;
+    setOpenDoc(i);
+  }
+
+  function backToDocList() {
+    if (window.history.state && typeof window.history.state.signingTeamAgreement === "number") {
+      window.history.back();
+      return;
+    }
+    showDoc(null, false);
+  }
+
+  useEffect(() => {
+    const st = window.history.state as { signingTeamAgreement?: number } | null;
+    if (st && typeof st.signingTeamAgreement === "number") {
+      openDocRef.current = st.signingTeamAgreement;
+      setOpenDoc(st.signingTeamAgreement);
+    }
+    const onPop = (e: PopStateEvent) => {
+      const s2 = e.state as { signingTeamAgreement?: number } | null;
+      const next = s2 && typeof s2.signingTeamAgreement === "number" ? s2.signingTeamAgreement : null;
+      if (next === openDocRef.current) return;
+      openDocRef.current = next;
+      docViewChangedRef.current = true;
+      setOpenDoc(next);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    if (!docViewChangedRef.current) return;
+    docViewChangedRef.current = false;
+    const target = openDoc === null ? docListHeadingRef.current : docHeadingRef.current;
+    if (target) {
+      target.scrollIntoView({ block: "start" });
+      target.focus({ preventScroll: true });
+    }
+  }, [openDoc]);
 
   const load = useCallback(async () => {
     setError("");
@@ -432,7 +486,7 @@ export function PackageDetailPage() {
         <div className="cs-main">
           <section className="sa-card cs-doc-card" aria-labelledby="cs-doc-heading">
             <h2 id="cs-doc-heading" className="sa-card-title">
-              The document
+              {data.documents.length > 1 ? "The " + data.documents.length + " agreements" : "The document"}
             </h2>
             <p className="sa-card-sub">
               {p.clientCompletedAt
@@ -450,6 +504,27 @@ export function PackageDetailPage() {
                 </span>
               </div>
             )}
+            {data.documents.length > 1 && (openDoc === null || openDoc >= data.documents.length) ? (
+              <TeamAgreementList
+                documents={data.documents}
+                values={values}
+                marks={data.marks || []}
+                clientDone={Boolean(p.clientCompletedAt) || signed}
+                signed={signed}
+                headingRef={docListHeadingRef}
+                onOpen={(i) => showDoc(i, true)}
+              />
+            ) : null}
+            {data.documents.length > 1 && openDoc !== null && openDoc < data.documents.length && (
+              <div className="cs-agree-open-head">
+                <button type="button" className="cs-agree-back" onClick={backToDocList}>
+                  <span aria-hidden="true">&larr;</span> All {data.documents.length} agreements
+                </button>
+                <h3 className="cs-agree-open-title" ref={docHeadingRef} tabIndex={-1}>
+                  {agreementPosition(openDoc, data.documents.length)}: {data.documents[openDoc].name}
+                </h3>
+              </div>
+            )}
             <div className="cs-papers">
               {data.documents.length === 0 ? (
                 <div className="sa-paper cs-paper-empty">
@@ -461,19 +536,40 @@ export function PackageDetailPage() {
                   )}
                 </div>
               ) : (
-                data.documents.map((d, i) => (
+                data.documents.map((d, i) =>
+                  data.documents.length > 1 && i !== openDoc ? null : (
                   <ReviewPaper
                     key={d.templateId + "-" + i}
                     doc={d}
                     docNumber={i + 1}
                     totalDocs={data.documents.length}
+                    hideDocTag={data.documents.length > 1}
                     values={values}
                     marks={data.marks || []}
                     company={companyView}
                   />
-                ))
+                  ),
+                )
               )}
             </div>
+            {data.documents.length > 1 && openDoc !== null && openDoc < data.documents.length && (
+              <nav className="cs-agree-nav" aria-label="Move between agreements">
+                <button className="sa-btn sa-btn-secondary" type="button" disabled={openDoc === 0} onClick={() => showDoc(openDoc - 1, false)}>
+                  <span aria-hidden="true">&larr;</span> Previous
+                </button>
+                <button className="sa-btn sa-btn-secondary" type="button" onClick={backToDocList}>
+                  All agreements
+                </button>
+                <button
+                  className="sa-btn sa-btn-secondary"
+                  type="button"
+                  disabled={openDoc >= data.documents.length - 1}
+                  onClick={() => showDoc(openDoc + 1, false)}
+                >
+                  Next <span aria-hidden="true">&rarr;</span>
+                </button>
+              </nav>
+            )}
             {p.status !== "draft" && data.documents.length > 0 && !signed && (
               <>
               <div className="cs-actions">
@@ -575,8 +671,9 @@ export function PackageDetailPage() {
               {canSign ? (
                 <>
                   <p className="sa-card-sub">
-                    Read the document first. When you sign, your saved company signature and initials below
-                    are placed on it.
+                    {data.documents.length > 1
+                      ? "Read all " + data.documents.length + " agreements first. When you sign, your saved company signature and initials below are placed on every agreement that needs them."
+                      : "Read the document first. When you sign, your saved company signature and initials below are placed on it."}
                   </p>
                   <div className="cs-specimen" aria-label="Your saved company signature and initials">
                     <figure className="cs-specimen-box">
@@ -632,7 +729,9 @@ export function PackageDetailPage() {
                           }}
                         />
                         <span className="sa-checkbox-text">
-                          I have read this document and what {clientName} completed, and I sign it for {data.businessName}.
+                          {data.documents.length > 1
+                            ? "I have read all " + data.documents.length + " agreements (" + data.documents.map((d) => d.name).join("; ") + ") and what " + clientName + " completed, and I sign them for " + data.businessName + "."
+                            : "I have read this document and what " + clientName + " completed, and I sign it for " + data.businessName + "."}
                         </span>
                       </label>
                       {confirmError && (
@@ -758,6 +857,66 @@ export function PackageDetailPage() {
           )}
         </aside>
       </div>
+    </div>
+  );
+}
+
+function TeamAgreementList({
+  documents,
+  values,
+  marks,
+  clientDone,
+  signed,
+  headingRef,
+  onOpen,
+}: {
+  documents: ReviewDocumentData[];
+  values: Record<string, SignFieldValue>;
+  marks: ReviewMark[];
+  clientDone: boolean;
+  signed: boolean;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  onOpen: (i: number) => void;
+}) {
+  const n = documents.length;
+  return (
+    <div className="cs-agree-list-wrap">
+      <h3 className="cs-agree-list-title" ref={headingRef} tabIndex={-1}>
+        {n} agreements in this package
+      </h3>
+      <p className="sa-hint cs-agree-list-hint">Open one agreement at a time to read it.</p>
+      <ol className="sp-agree-list">
+        {documents.map((d, i) => {
+          const items = checklistForFields(d.fields, values, marks, i, true);
+          const { done, total } = countProgress(items);
+          const label = signed || clientDone ? "Signed by the client" : total === 0 ? "Nothing for the client to fill in" : done + " of " + total + " filled in by the client";
+          return (
+            <li key={i} className="sp-agree-row" data-agreement-index={i}>
+              <span className="sp-agree-num" aria-hidden="true">
+                {i + 1}
+              </span>
+              <div className="sp-agree-main">
+                <span className="sp-agree-pos">{agreementPosition(i, n)}</span>
+                <span className="sp-agree-name" id={"cs-agree-name-" + i}>
+                  {d.name}
+                </span>
+                <span className="sp-agree-status">{label}</span>
+              </div>
+              {/* Reserved for a per-agreement download button, added separately. */}
+              <div className="sp-agree-download" data-agreement-download={i} />
+              <button
+                type="button"
+                className="sa-btn sa-btn-secondary sp-agree-open"
+                aria-describedby={"cs-agree-name-" + i}
+                onClick={() => onOpen(i)}
+              >
+                Open
+                <span className="sp-visually-hidden"> {agreementPosition(i, n)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
