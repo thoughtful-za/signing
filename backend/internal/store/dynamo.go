@@ -2,8 +2,8 @@ package store
 
 import (
 	"context"
-	"errors"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -14,9 +14,16 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 )
 
+type dynamoAPI interface {
+	PutItem(ctx context.Context, params *dynamodb.PutItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error)
+	GetItem(ctx context.Context, params *dynamodb.GetItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
+	DeleteItem(ctx context.Context, params *dynamodb.DeleteItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.DeleteItemOutput, error)
+	Query(ctx context.Context, params *dynamodb.QueryInput, optFns ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
+}
+
 // Dynamo is the single-table DynamoDB implementation of Store.
 type Dynamo struct {
-	client *dynamodb.Client
+	client dynamoAPI
 	table  string
 	blobs  *Memory // document bytes live in S3; this fallback is unused in AWS mode
 	s3get  func(ctx context.Context, key string) (Blob, error)
@@ -39,6 +46,10 @@ type item struct {
 }
 
 func NewDynamo(client *dynamodb.Client, table string) *Dynamo {
+	return NewDynamoWithClient(client, table)
+}
+
+func NewDynamoWithClient(client dynamoAPI, table string) *Dynamo {
 	return &Dynamo{client: client, table: table, blobs: NewMemory()}
 }
 
@@ -55,22 +66,42 @@ func (d *Dynamo) put(ctx context.Context, it item) error {
 	return err
 }
 
-func (d *Dynamo) get(ctx context.Context, pk, sk string, dest any) error {
-	out, err := d.client.GetItem(ctx, &dynamodb.GetItemInput{
+func (d *Dynamo) deleteKey(ctx context.Context, pk, sk string) error {
+	_, err := d.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{
 		TableName: aws.String(d.table),
 		Key: map[string]types.AttributeValue{
 			"PK": &types.AttributeValueMemberS{Value: pk},
 			"SK": &types.AttributeValueMemberS{Value: sk},
 		},
 	})
+	return err
+}
+
+func (d *Dynamo) getItem(ctx context.Context, pk, sk string) (item, error) {
+	out, err := d.client.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName: aws.String(d.table),
+		Key: map[string]types.AttributeValue{
+			"PK": &types.AttributeValueMemberS{Value: pk},
+			"SK": &types.AttributeValueMemberS{Value: sk},
+		},
+		ConsistentRead: aws.Bool(true),
+	})
 	if err != nil {
-		return err
+		return item{}, err
 	}
 	if out.Item == nil {
-		return ErrNotFound
+		return item{}, ErrNotFound
 	}
 	var it item
 	if err := attributevalue.UnmarshalMap(out.Item, &it); err != nil {
+		return item{}, err
+	}
+	return it, nil
+}
+
+func (d *Dynamo) get(ctx context.Context, pk, sk string, dest any) error {
+	it, err := d.getItem(ctx, pk, sk)
+	if err != nil {
 		return err
 	}
 	return json.Unmarshal([]byte(it.Data), dest)
@@ -83,6 +114,7 @@ func (d *Dynamo) queryPK(ctx context.Context, pk string) ([]item, error) {
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":pk": &types.AttributeValueMemberS{Value: pk},
 		},
+		ConsistentRead: aws.Bool(true),
 	})
 	if err != nil {
 		return nil, err
@@ -126,7 +158,10 @@ func ttlUnix(t time.Time) int64 {
 }
 
 func (d *Dynamo) PutUser(ctx context.Context, u User) error {
-	data, err := encode(u)
+	if prev, err := d.GetUser(ctx, u.ID); err == nil && prev.Email != "" && prev.Email != u.Email {
+		_ = d.deleteKey(ctx, "EMAIL#"+prev.Email, "USER#"+u.ID)
+	}
+	data, err := encodeUser(u)
 	if err != nil {
 		return err
 	}
@@ -137,28 +172,47 @@ func (d *Dynamo) PutUser(ctx context.Context, u User) error {
 }
 
 func (d *Dynamo) GetUser(ctx context.Context, id string) (User, error) {
-	var u User
-	err := d.get(ctx, "USER#"+id, "PROFILE", &u)
-	return u, err
+	it, err := d.getItem(ctx, "USER#"+id, "PROFILE")
+	if err != nil {
+		return User{}, err
+	}
+	return decodeUser(it.Data)
 }
 
 func (d *Dynamo) GetUserByEmail(ctx context.Context, email string) (User, error) {
-	items, err := d.queryGSI(ctx, "GSI1", "GSI1PK", "EMAIL#"+email)
+	// Query the base-table EMAIL# partition with ConsistentRead first so new or
+	// updated users are visible immediately, then load the authoritative USER#
+	// profile item. Fall back to GSI1 if only the profile item exists.
+	items, err := d.queryPK(ctx, "EMAIL#"+email)
 	if err != nil {
 		return User{}, err
 	}
 	if len(items) == 0 {
+		items, err = d.queryGSI(ctx, "GSI1", "GSI1PK", "EMAIL#"+email)
+		if err != nil {
+			return User{}, err
+		}
+	}
+	if len(items) == 0 {
 		return User{}, ErrNotFound
 	}
-	var u User
-	if err := json.Unmarshal([]byte(items[0].Data), &u); err != nil {
+	u, err := decodeUser(items[0].Data)
+	if err != nil {
 		return User{}, err
+	}
+	if u.ID != "" {
+		if fresh, err := d.GetUser(ctx, u.ID); err == nil {
+			if fresh.Email == email {
+				return fresh, nil
+			}
+			return User{}, ErrNotFound
+		}
 	}
 	return u, nil
 }
 
 func (d *Dynamo) PutSession(ctx context.Context, s Session) error {
-	data, err := encode(s)
+	data, err := encodeSession(s)
 	if err != nil {
 		return err
 	}
@@ -185,27 +239,74 @@ func (d *Dynamo) PutSession(ctx context.Context, s Session) error {
 }
 
 func (d *Dynamo) GetSession(ctx context.Context, id string) (Session, error) {
-	var s Session
-	err := d.get(ctx, "SESSION#"+id, "META", &s)
-	return s, err
+	it, err := d.getItem(ctx, "SESSION#"+id, "META")
+	if err != nil {
+		return Session{}, err
+	}
+	return decodeSession(it.Data)
 }
 
 func (d *Dynamo) GetSessionByAccessHash(ctx context.Context, hash string) (Session, error) {
-	var s Session
-	err := d.get(ctx, "ACCESS#"+hash, "META", &s)
-	return s, err
+	it, err := d.getItem(ctx, "ACCESS#"+hash, "META")
+	if err != nil {
+		return Session{}, err
+	}
+	lookup, err := decodeSession(it.Data)
+	if err != nil {
+		return Session{}, err
+	}
+	if lookup.ID != "" {
+		sess, err := d.GetSession(ctx, lookup.ID)
+		if err != nil {
+			return Session{}, err
+		}
+		if sess.AccessHash != "" && sess.AccessHash != hash {
+			return Session{}, ErrNotFound
+		}
+		return sess, nil
+	}
+	return lookup, nil
 }
 
 func (d *Dynamo) GetSessionByRefreshHash(ctx context.Context, hash string) (Session, error) {
-	var s Session
-	err := d.get(ctx, "REFRESH#"+hash, "META", &s)
-	return s, err
+	it, err := d.getItem(ctx, "REFRESH#"+hash, "META")
+	if err != nil {
+		return Session{}, err
+	}
+	lookup, err := decodeSession(it.Data)
+	if err != nil {
+		return Session{}, err
+	}
+	if lookup.ID != "" {
+		sess, err := d.GetSession(ctx, lookup.ID)
+		if err != nil {
+			return Session{}, err
+		}
+		if sess.RefreshHash != "" && sess.RefreshHash != hash {
+			return Session{}, ErrNotFound
+		}
+		return sess, nil
+	}
+	return lookup, nil
 }
 
 func (d *Dynamo) GetSessionByPrevRefreshHash(ctx context.Context, hash string) (Session, error) {
-	var s Session
-	err := d.get(ctx, "PREVREFRESH#"+hash, "META", &s)
-	return s, err
+	it, err := d.getItem(ctx, "PREVREFRESH#"+hash, "META")
+	if err != nil {
+		return Session{}, err
+	}
+	lookup, err := decodeSession(it.Data)
+	if err != nil {
+		return Session{}, err
+	}
+	if lookup.ID != "" {
+		sess, err := d.GetSession(ctx, lookup.ID)
+		if err != nil {
+			return Session{}, err
+		}
+		return sess, nil
+	}
+	return lookup, nil
 }
 
 func (d *Dynamo) ListSessionsByUser(ctx context.Context, userID string) ([]Session, error) {
@@ -215,9 +316,14 @@ func (d *Dynamo) ListSessionsByUser(ctx context.Context, userID string) ([]Sessi
 	}
 	var out []Session
 	for _, it := range items {
-		var s Session
-		if err := json.Unmarshal([]byte(it.Data), &s); err != nil {
+		s, err := decodeSession(it.Data)
+		if err != nil {
 			return nil, err
+		}
+		if s.ID != "" {
+			if fresh, err := d.GetSession(ctx, s.ID); err == nil {
+				s = fresh
+			}
 		}
 		if !s.Revoked {
 			out = append(out, s)
@@ -227,16 +333,19 @@ func (d *Dynamo) ListSessionsByUser(ctx context.Context, userID string) ([]Sessi
 }
 
 func (d *Dynamo) RevokeSessionFamily(ctx context.Context, familyID string) error {
-	// Family membership is stored on each session; scan via user sessions is done by callers
-	// after lookup. We mark by querying GSI2 if present. For correctness we store FAMILY index.
 	items, err := d.queryGSI(ctx, "GSI2", "GSI2PK", "FAMILY#"+familyID)
 	if err != nil {
 		return err
 	}
 	for _, it := range items {
-		var s Session
-		if err := json.Unmarshal([]byte(it.Data), &s); err != nil {
+		s, err := decodeSession(it.Data)
+		if err != nil {
 			return err
+		}
+		if s.ID != "" {
+			if fresh, err := d.GetSession(ctx, s.ID); err == nil {
+				s = fresh
+			}
 		}
 		s.Revoked = true
 		if err := d.PutSession(ctx, s); err != nil {
@@ -263,34 +372,10 @@ func (d *Dynamo) PutOTP(ctx context.Context, o OTP) error {
 	return err
 }
 
-// GetOTP reads the code record strongly consistently, so a verify that follows a
-// send or resend never sees the previous record.
 func (d *Dynamo) GetOTP(ctx context.Context, purpose, target string) (OTP, error) {
 	var o OTP
-	err := d.getConsistent(ctx, "OTP#"+purpose+"#"+target, "META", &o)
+	err := d.get(ctx, "OTP#"+purpose+"#"+target, "META", &o)
 	return o, err
-}
-
-func (d *Dynamo) getConsistent(ctx context.Context, pk, sk string, dest any) error {
-	out, err := d.client.GetItem(ctx, &dynamodb.GetItemInput{
-		TableName:      aws.String(d.table),
-		ConsistentRead: aws.Bool(true),
-		Key: map[string]types.AttributeValue{
-			"PK": &types.AttributeValueMemberS{Value: pk},
-			"SK": &types.AttributeValueMemberS{Value: sk},
-		},
-	})
-	if err != nil {
-		return err
-	}
-	if out.Item == nil {
-		return ErrNotFound
-	}
-	var it item
-	if err := attributevalue.UnmarshalMap(out.Item, &it); err != nil {
-		return err
-	}
-	return json.Unmarshal([]byte(it.Data), dest)
 }
 
 func (d *Dynamo) CompareAndSwapOTP(ctx context.Context, next OTP, expectRev int64, exists bool) (bool, error) {
@@ -304,7 +389,10 @@ func (d *Dynamo) CompareAndSwapOTP(ctx context.Context, next OTP, expectRev int6
 		return false, err
 	}
 	av["Rev"] = &types.AttributeValueMemberN{Value: strconv.FormatInt(next.Rev, 10)}
-	in := &dynamodb.PutItemInput{TableName: aws.String(d.table), Item: av}
+	in := &dynamodb.PutItemInput{
+		TableName: aws.String(d.table),
+		Item:      av,
+	}
 	switch {
 	case !exists:
 		in.ConditionExpression = aws.String("attribute_not_exists(PK)")
@@ -327,7 +415,10 @@ func (d *Dynamo) CompareAndSwapOTP(ctx context.Context, next OTP, expectRev int6
 }
 
 func (d *Dynamo) PutMagic(ctx context.Context, m MagicLink) error {
-	data, err := encode(m)
+	if m.TokenHash == "" {
+		return fmt.Errorf("magic link token hash is required")
+	}
+	data, err := encodeMagicLink(m)
 	if err != nil {
 		return err
 	}
@@ -335,9 +426,18 @@ func (d *Dynamo) PutMagic(ctx context.Context, m MagicLink) error {
 }
 
 func (d *Dynamo) GetMagic(ctx context.Context, tokenHash string) (MagicLink, error) {
-	var m MagicLink
-	err := d.get(ctx, "MAGIC#"+tokenHash, "META", &m)
-	return m, err
+	it, err := d.getItem(ctx, "MAGIC#"+tokenHash, "META")
+	if err != nil {
+		return MagicLink{}, err
+	}
+	m, err := decodeMagicLink(it.Data)
+	if err != nil {
+		return MagicLink{}, err
+	}
+	if m.TokenHash == "" {
+		m.TokenHash = tokenHash
+	}
+	return m, nil
 }
 
 func (d *Dynamo) IncrRate(ctx context.Context, key string, window time.Duration, limit int) (int, error) {
@@ -455,18 +555,20 @@ func (d *Dynamo) ListMemberships(ctx context.Context, userID string) ([]Member, 
 }
 
 func (d *Dynamo) PutInvite(ctx context.Context, inv Invite) error {
-	data, err := encode(inv)
+	data, err := encodeInvite(inv)
 	if err != nil {
 		return err
 	}
 	if err := d.put(ctx, item{PK: "BIZ#" + inv.BusinessID, SK: "INVITE#" + inv.ID, GSI3PK: "INVITEID#" + inv.ID, GSI3SK: "META", TTL: ttlUnix(inv.ExpiresAt), Data: data, Type: "invite"}); err != nil {
 		return err
 	}
-	return d.put(ctx, item{PK: "INVITETOK#" + inv.TokenHash, SK: "META", GSI1PK: "INVITETOK#" + inv.TokenHash, GSI1SK: "META", TTL: ttlUnix(inv.ExpiresAt), Data: data, Type: "invite-tok"})
+	if inv.TokenHash != "" {
+		return d.put(ctx, item{PK: "INVITETOK#" + inv.TokenHash, SK: "META", GSI1PK: "INVITETOK#" + inv.TokenHash, GSI1SK: "META", TTL: ttlUnix(inv.ExpiresAt), Data: data, Type: "invite-tok"})
+	}
+	return nil
 }
 
 func (d *Dynamo) GetInvite(ctx context.Context, id string) (Invite, error) {
-	// Invites are listed per business; ID lookup uses GSI3 stored as INVITEID.
 	items, err := d.queryGSI(ctx, "GSI3", "GSI3PK", "INVITEID#"+id)
 	if err != nil {
 		return Invite{}, err
@@ -474,15 +576,38 @@ func (d *Dynamo) GetInvite(ctx context.Context, id string) (Invite, error) {
 	if len(items) == 0 {
 		return Invite{}, ErrNotFound
 	}
-	var inv Invite
-	err = json.Unmarshal([]byte(items[0].Data), &inv)
-	return inv, err
+	inv, err := decodeInvite(items[0].Data)
+	if err != nil {
+		return Invite{}, err
+	}
+	if inv.BusinessID != "" && inv.ID != "" {
+		if it, err := d.getItem(ctx, "BIZ#"+inv.BusinessID, "INVITE#"+inv.ID); err == nil {
+			return decodeInvite(it.Data)
+		}
+	}
+	return inv, nil
 }
 
 func (d *Dynamo) GetInviteByTokenHash(ctx context.Context, hash string) (Invite, error) {
-	var inv Invite
-	err := d.get(ctx, "INVITETOK#"+hash, "META", &inv)
-	return inv, err
+	it, err := d.getItem(ctx, "INVITETOK#"+hash, "META")
+	if err != nil {
+		return Invite{}, err
+	}
+	inv, err := decodeInvite(it.Data)
+	if err != nil {
+		return Invite{}, err
+	}
+	if inv.BusinessID != "" && inv.ID != "" {
+		if authIt, err := d.getItem(ctx, "BIZ#"+inv.BusinessID, "INVITE#"+inv.ID); err == nil {
+			if fresh, err := decodeInvite(authIt.Data); err == nil {
+				inv = fresh
+			}
+		}
+	}
+	if inv.TokenHash == "" {
+		inv.TokenHash = hash
+	}
+	return inv, nil
 }
 
 func (d *Dynamo) ListInvites(ctx context.Context, businessID string) ([]Invite, error) {
@@ -495,8 +620,8 @@ func (d *Dynamo) ListInvites(ctx context.Context, businessID string) ([]Invite, 
 		if it.Type != "invite" {
 			continue
 		}
-		var inv Invite
-		if err := json.Unmarshal([]byte(it.Data), &inv); err != nil {
+		inv, err := decodeInvite(it.Data)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, inv)
@@ -584,7 +709,7 @@ func (d *Dynamo) ListTemplates(ctx context.Context, businessID string) ([]Templa
 }
 
 func (d *Dynamo) PutPackage(ctx context.Context, p Package) error {
-	data, err := encode(p)
+	data, err := encodePackage(p)
 	if err != nil {
 		return err
 	}
@@ -603,15 +728,28 @@ func (d *Dynamo) PutPackage(ctx context.Context, p Package) error {
 }
 
 func (d *Dynamo) GetPackage(ctx context.Context, businessID, id string) (Package, error) {
-	var p Package
-	err := d.get(ctx, "BIZ#"+businessID, "PKG#"+id, &p)
-	return p, err
+	it, err := d.getItem(ctx, "BIZ#"+businessID, "PKG#"+id)
+	if err != nil {
+		return Package{}, err
+	}
+	return decodePackage(it.Data)
 }
 
 func (d *Dynamo) GetPackageByCode(ctx context.Context, code string) (Package, error) {
-	var p Package
-	err := d.get(ctx, "CODE#"+code, "META", &p)
-	return p, err
+	it, err := d.getItem(ctx, "CODE#"+code, "META")
+	if err != nil {
+		return Package{}, err
+	}
+	p, err := decodePackage(it.Data)
+	if err != nil {
+		return Package{}, err
+	}
+	if p.BusinessID != "" && p.ID != "" {
+		if fresh, err := d.GetPackage(ctx, p.BusinessID, p.ID); err == nil {
+			return fresh, nil
+		}
+	}
+	return p, nil
 }
 
 func (d *Dynamo) ListPackages(ctx context.Context, businessID string) ([]Package, error) {
@@ -624,8 +762,8 @@ func (d *Dynamo) ListPackages(ctx context.Context, businessID string) ([]Package
 		if it.Type != "package" {
 			continue
 		}
-		var p Package
-		if err := json.Unmarshal([]byte(it.Data), &p); err != nil {
+		p, err := decodePackage(it.Data)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -687,20 +825,36 @@ func (d *Dynamo) LastAudit(ctx context.Context, packageID string) (AuditEvent, e
 }
 
 func (d *Dynamo) PutAPIKey(ctx context.Context, k APIKey) error {
-	data, err := encode(k)
+	data, err := encodeAPIKey(k)
 	if err != nil {
 		return err
 	}
 	if err := d.put(ctx, item{PK: "BIZ#" + k.BusinessID, SK: "APIKEY#" + k.ID, Data: data, Type: "apikey"}); err != nil {
 		return err
 	}
-	return d.put(ctx, item{PK: "APIHASH#" + k.Hash, SK: "META", GSI1PK: "APIHASH#" + k.Hash, GSI1SK: "META", Data: data, Type: "apikey-hash"})
+	if k.Hash != "" {
+		return d.put(ctx, item{PK: "APIHASH#" + k.Hash, SK: "META", GSI1PK: "APIHASH#" + k.Hash, GSI1SK: "META", Data: data, Type: "apikey-hash"})
+	}
+	return nil
 }
 
 func (d *Dynamo) GetAPIKeyByHash(ctx context.Context, hash string) (APIKey, error) {
-	var k APIKey
-	err := d.get(ctx, "APIHASH#"+hash, "META", &k)
-	return k, err
+	it, err := d.getItem(ctx, "APIHASH#"+hash, "META")
+	if err != nil {
+		return APIKey{}, err
+	}
+	k, err := decodeAPIKey(it.Data)
+	if err != nil {
+		return APIKey{}, err
+	}
+	if k.BusinessID != "" && k.ID != "" {
+		if authIt, err := d.getItem(ctx, "BIZ#"+k.BusinessID, "APIKEY#"+k.ID); err == nil {
+			if fresh, err := decodeAPIKey(authIt.Data); err == nil {
+				return fresh, nil
+			}
+		}
+	}
+	return k, nil
 }
 
 func (d *Dynamo) ListAPIKeys(ctx context.Context, businessID string) ([]APIKey, error) {
@@ -713,8 +867,8 @@ func (d *Dynamo) ListAPIKeys(ctx context.Context, businessID string) ([]APIKey, 
 		if it.Type != "apikey" {
 			continue
 		}
-		var k APIKey
-		if err := json.Unmarshal([]byte(it.Data), &k); err != nil {
+		k, err := decodeAPIKey(it.Data)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, k)
@@ -723,7 +877,7 @@ func (d *Dynamo) ListAPIKeys(ctx context.Context, businessID string) ([]APIKey, 
 }
 
 func (d *Dynamo) PutWebhook(ctx context.Context, w Webhook) error {
-	data, err := encode(w)
+	data, err := encodeWebhook(w)
 	if err != nil {
 		return err
 	}
@@ -740,8 +894,8 @@ func (d *Dynamo) ListWebhooks(ctx context.Context, businessID string) ([]Webhook
 		if it.Type != "webhook" {
 			continue
 		}
-		var w Webhook
-		if err := json.Unmarshal([]byte(it.Data), &w); err != nil {
+		w, err := decodeWebhook(it.Data)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, w)
@@ -750,20 +904,15 @@ func (d *Dynamo) ListWebhooks(ctx context.Context, businessID string) ([]Webhook
 }
 
 func (d *Dynamo) GetWebhook(ctx context.Context, businessID, id string) (Webhook, error) {
-	var w Webhook
-	err := d.get(ctx, "BIZ#"+businessID, "WEBHOOK#"+id, &w)
-	return w, err
+	it, err := d.getItem(ctx, "BIZ#"+businessID, "WEBHOOK#"+id)
+	if err != nil {
+		return Webhook{}, err
+	}
+	return decodeWebhook(it.Data)
 }
 
 func (d *Dynamo) DeleteWebhook(ctx context.Context, businessID, id string) error {
-	_, err := d.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{
-		TableName: aws.String(d.table),
-		Key: map[string]types.AttributeValue{
-			"PK": &types.AttributeValueMemberS{Value: "BIZ#" + businessID},
-			"SK": &types.AttributeValueMemberS{Value: "WEBHOOK#" + id},
-		},
-	})
-	return err
+	return d.deleteKey(ctx, "BIZ#"+businessID, "WEBHOOK#"+id)
 }
 
 func (d *Dynamo) PutTitleAlert(ctx context.Context, a TitleAlert) error {
@@ -803,14 +952,7 @@ func (d *Dynamo) ClearTitleAlerts(ctx context.Context, businessID string) error 
 		if it.Type != "alert" {
 			continue
 		}
-		_, err := d.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{
-			TableName: aws.String(d.table),
-			Key: map[string]types.AttributeValue{
-				"PK": &types.AttributeValueMemberS{Value: it.PK},
-				"SK": &types.AttributeValueMemberS{Value: it.SK},
-			},
-		})
-		if err != nil {
+		if err := d.deleteKey(ctx, it.PK, it.SK); err != nil {
 			return err
 		}
 	}
@@ -837,6 +979,3 @@ func (d *Dynamo) DeleteBlob(ctx context.Context, key string) error {
 	}
 	return d.blobs.DeleteBlob(ctx, key)
 }
-
-// Keep strconv imported if TTL formatting needs it in future expansions.
-var _ = strconv.Itoa

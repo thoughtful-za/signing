@@ -459,7 +459,7 @@ func (s *Service) LogoutAll(ctx context.Context, userID string) error {
 }
 
 func (s *Service) SetupTOTP(ctx context.Context, u store.User) (secret, url string, err error) {
-	key, err := totp.Generate(totp.GenerateOpts{Issuer: "signing.co.za", AccountName: u.Email})
+	key, err := totp.Generate(totp.GenerateOpts{Issuer: "Signing.co.za", AccountName: u.Email})
 	if err != nil {
 		return "", "", err
 	}

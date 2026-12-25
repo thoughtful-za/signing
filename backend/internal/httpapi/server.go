@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net"
@@ -248,10 +249,22 @@ func (s *Server) current(r *http.Request) (store.User, store.Session, *store.API
 	return u, sess, nil, nil
 }
 
-func (s *Server) requireUser(w http.ResponseWriter, r *http.Request, verified bool) (store.User, store.Session, *store.APIKey, bool) {
+func (s *Server) requireUserAllowPending2FA(w http.ResponseWriter, r *http.Request) (store.User, store.Session, *store.APIKey, bool) {
 	u, sess, key, err := s.current(r)
 	if err != nil {
 		writeErr(w, 401, "sign in to continue")
+		return store.User{}, store.Session{}, nil, false
+	}
+	return u, sess, key, true
+}
+
+func (s *Server) requireUser(w http.ResponseWriter, r *http.Request, verified bool) (store.User, store.Session, *store.APIKey, bool) {
+	u, sess, key, ok := s.requireUserAllowPending2FA(w, r)
+	if !ok {
+		return store.User{}, store.Session{}, nil, false
+	}
+	if key == nil && sess.Pending2FA {
+		writeErrCode(w, 403, "2fa_pending", "enter your authenticator code")
 		return store.User{}, store.Session{}, nil, false
 	}
 	if key == nil && verified {
@@ -274,10 +287,14 @@ func (s *Server) memberOf(w http.ResponseWriter, r *http.Request, businessID str
 	}
 	m, b, err := s.Business.Accessible(r.Context(), u, businessID)
 	if err != nil {
-		writeErr(w, 403, err.Error())
+		writeBizErr(w, 403, err)
 		return store.User{}, store.Member{}, store.Business{}, false
 	}
 	if key != nil {
+		if business.Needs2FA(key.Role, m.SpecimenEnabled, b.Require2FAAll) && !u.TOTPEnabled {
+			writeErrCode(w, 403, "2fa_required", "enable 2FA to access this business")
+			return store.User{}, store.Member{}, store.Business{}, false
+		}
 		m.Role = key.Role
 		m.Title = key.Title
 	}
@@ -308,6 +325,22 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeErr(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func writeErrCode(w http.ResponseWriter, status int, code, msg string) {
+	out := map[string]string{"error": msg}
+	if code != "" {
+		out["code"] = code
+	}
+	writeJSON(w, status, out)
+}
+
+func writeBizErr(w http.ResponseWriter, status int, err error) {
+	if errors.Is(err, business.Err2FARequired) {
+		writeErrCode(w, status, "2fa_required", err.Error())
+		return
+	}
+	writeErr(w, status, err.Error())
 }
 
 func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -537,7 +570,7 @@ func (s *Server) handleMagicConsume(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
-	u, sess, _, ok := s.requireUser(w, r, false)
+	u, sess, _, ok := s.requireUserAllowPending2FA(w, r)
 	if !ok {
 		return
 	}
@@ -572,7 +605,7 @@ func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
-	_, sess, _, ok := s.requireUser(w, r, false)
+	_, sess, _, ok := s.requireUserAllowPending2FA(w, r)
 	if ok {
 		_ = s.Auth.Logout(r.Context(), sess)
 	}
@@ -591,11 +624,14 @@ func (s *Server) handleLogoutAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
-	u, sess, _, ok := s.requireUser(w, r, false)
+	u, sess, _, ok := s.requireUserAllowPending2FA(w, r)
 	if !ok {
 		return
 	}
-	memberships, _ := s.Store.ListMemberships(r.Context(), u.ID)
+	var memberships []store.Member
+	if !sess.Pending2FA {
+		memberships, _ = s.Store.ListMemberships(r.Context(), u.ID)
+	}
 	writeJSON(w, 200, map[string]any{
 		"user": publicUser(u), "pending2fa": sess.Pending2FA, "needsVerification": !u.FullyVerified(),
 		"memberships": memberships,
@@ -728,7 +764,7 @@ func (s *Server) handleCreateBusiness(w http.ResponseWriter, r *http.Request) {
 	}
 	b, m, err := s.Business.Create(r.Context(), u, in)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeBizErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"business": b, "member": m})
@@ -800,7 +836,7 @@ func (s *Server) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 	_ = readJSON(r, &in)
 	mem, err := s.Business.AcceptInvite(r.Context(), u, r.PathValue("token"), in.Title)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeBizErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"member": mem})
@@ -860,7 +896,7 @@ func (s *Server) handlePatchMember(w http.ResponseWriter, r *http.Request) {
 	_ = readJSON(r, &in)
 	if in.Role != "" {
 		if err := s.Business.ChangeRole(r.Context(), actor, target, in.Role); err != nil {
-			writeErr(w, 400, err.Error())
+			writeBizErr(w, 400, err)
 			return
 		}
 	}
@@ -880,7 +916,7 @@ func (s *Server) handleEnableSpecimen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Business.EnableSpecimen(r.Context(), actor, target); err != nil {
-		writeErr(w, 400, err.Error())
+		writeBizErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
@@ -915,7 +951,7 @@ func (s *Server) handleCaptureSpecimen(w http.ResponseWriter, r *http.Request) {
 	_ = s.Store.PutBlob(r.Context(), store.Blob{Key: iniKey, ContentType: "image/png", Bytes: []byte(in.InitialsPNG)})
 	spec, err := s.Business.CaptureSpecimen(r.Context(), u, m, in.Method, sigKey, iniKey)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeBizErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"specimen": spec})
@@ -941,7 +977,7 @@ func (s *Server) handleSwapSpecimen(w http.ResponseWriter, r *http.Request) {
 	_ = readJSON(r, &in)
 	spec, err := s.Business.SwapSpecimen(r.Context(), u, m, in.Version)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeBizErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"specimen": spec})
@@ -1342,7 +1378,7 @@ func (s *Server) handleListKeys(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCreateKey(w http.ResponseWriter, r *http.Request) {
-	u, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	u, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
 	if !ok {
 		return
 	}
@@ -1362,6 +1398,10 @@ func (s *Server) handleCreateKey(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := validate.Role(in.Role); err != nil {
 		writeErr(w, 400, err.Error())
+		return
+	}
+	if business.Needs2FA(in.Role, false, b.Require2FAAll) && !u.TOTPEnabled {
+		writeErrCode(w, 403, "2fa_required", "enable 2FA before creating an API key with this role")
 		return
 	}
 	raw, _ := crypto.RandomHex(24)

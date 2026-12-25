@@ -237,6 +237,7 @@ type Package struct {
 	ClientName            string                `json:"clientName"`
 	ClientEmail           string                `json:"clientEmail"`
 	ClientPhone           string                `json:"clientPhone"`
+	PINProtected          bool                  `json:"pinProtected,omitempty"`
 	PINHash               string                `json:"-"`
 	RequireWhatsApp       bool                  `json:"requireWhatsapp"`
 	RedirectURL           string                `json:"redirectUrl"`

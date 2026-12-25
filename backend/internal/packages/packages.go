@@ -144,6 +144,7 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 		p.Name = tmpls[0].Name
 	}
 	if in.PIN != "" {
+		p.PINProtected = true
 		p.PINHash = crypto.SHA256Hex(in.PIN)
 	}
 	if err := s.Store.PutPackage(ctx, p); err != nil {
@@ -223,8 +224,10 @@ func (s *Service) PublicOpen(ctx context.Context, code, pin, ip, ua string) (sto
 	if !p.ExpiresAt.IsZero() && time.Now().UTC().After(p.ExpiresAt) {
 		return store.Package{}, fmt.Errorf("this signing link has expired")
 	}
-	if p.PINHash != "" && crypto.SHA256Hex(pin) != p.PINHash {
-		return store.Package{}, fmt.Errorf("enter the PIN to open this document")
+	if p.PINProtected || p.PINHash != "" {
+		if p.PINHash == "" || pin == "" || !crypto.EqualHash(crypto.SHA256Hex(pin), p.PINHash) {
+			return store.Package{}, fmt.Errorf("enter the PIN to open this document")
+		}
 	}
 	_, _ = s.Audit.Append(ctx, audit.Entry{
 		PackageID: p.ID, BusinessID: p.BusinessID, Action: "viewed", State: p.Status,

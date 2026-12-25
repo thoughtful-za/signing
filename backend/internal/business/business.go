@@ -2,6 +2,7 @@ package business
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -11,6 +12,14 @@ import (
 	"github.com/thoughtful-za/signing/internal/store"
 	"github.com/thoughtful-za/signing/internal/validate"
 )
+
+// Err2FARequired marks errors where the caller or target member must enable 2FA.
+var Err2FARequired = errors.New("2fa_required")
+
+type err2FA struct{ msg string }
+
+func (e err2FA) Error() string { return e.msg }
+func (e err2FA) Unwrap() error { return Err2FARequired }
 
 type Service struct {
 	Store  store.Store
@@ -38,7 +47,7 @@ func (s *Service) Accessible(ctx context.Context, u store.User, businessID strin
 		return m, b, fmt.Errorf("your membership is not active")
 	}
 	if Needs2FA(m.Role, m.SpecimenEnabled, b.Require2FAAll) && !u.TOTPEnabled {
-		return m, b, fmt.Errorf("enable 2FA to access this business")
+		return m, b, err2FA{msg: "enable 2FA to access this business"}
 	}
 	return m, b, nil
 }
@@ -62,7 +71,7 @@ func (s *Service) Create(ctx context.Context, u store.User, in CreateInput) (sto
 		return store.Business{}, store.Member{}, fmt.Errorf("complete verification first")
 	}
 	if !u.TOTPEnabled {
-		return store.Business{}, store.Member{}, fmt.Errorf("enable 2FA before creating a business")
+		return store.Business{}, store.Member{}, err2FA{msg: "enable 2FA before creating a business"}
 	}
 	title := in.Title
 	if strings.TrimSpace(title) == "" {
@@ -241,7 +250,7 @@ func (s *Service) AcceptInvite(ctx context.Context, u store.User, raw, title str
 		return store.Member{}, err
 	}
 	if Needs2FA(inv.Role, false, b.Require2FAAll) && !u.TOTPEnabled {
-		return store.Member{}, fmt.Errorf("enable 2FA before joining with this role")
+		return store.Member{}, err2FA{msg: "enable 2FA before joining with this role"}
 	}
 	now := time.Now().UTC()
 	m := store.Member{
@@ -335,7 +344,7 @@ func (s *Service) ChangeRole(ctx context.Context, actor, target store.Member, ro
 		return err
 	}
 	if Needs2FA(role, target.SpecimenEnabled, b.Require2FAAll) && !u.TOTPEnabled {
-		return fmt.Errorf("this member must enable 2FA before taking that role")
+		return err2FA{msg: "this member must enable 2FA before taking that role"}
 	}
 	target.Role = role
 	target.UpdatedAt = time.Now().UTC()
@@ -367,7 +376,7 @@ func (s *Service) EnableSpecimen(ctx context.Context, actor, target store.Member
 		return err
 	}
 	if !u.TOTPEnabled {
-		return fmt.Errorf("the member must enable 2FA before a Specimen can be enabled")
+		return err2FA{msg: "the member must enable 2FA before a Specimen can be enabled"}
 	}
 	if _, err := validate.Title(target.Title); err != nil {
 		return fmt.Errorf("the member must have a valid Title")
@@ -412,7 +421,7 @@ func (s *Service) CaptureSpecimen(ctx context.Context, u store.User, m store.Mem
 		return store.Specimen{}, fmt.Errorf("your Specimen is not enabled")
 	}
 	if !u.TOTPEnabled {
-		return store.Specimen{}, fmt.Errorf("enable 2FA to update your Specimen")
+		return store.Specimen{}, err2FA{msg: "enable 2FA to update your Specimen"}
 	}
 	if method == "typed" || method == "font" {
 		return store.Specimen{}, fmt.Errorf("a business Specimen must be drawn or uploaded")
@@ -454,7 +463,7 @@ func (s *Service) CaptureSpecimen(ctx context.Context, u store.User, m store.Mem
 
 func (s *Service) SwapSpecimen(ctx context.Context, u store.User, m store.Member, version int) (store.Specimen, error) {
 	if !m.SpecimenEnabled || !u.TOTPEnabled {
-		return store.Specimen{}, fmt.Errorf("Specimen swap requires an enabled Specimen and 2FA")
+		return store.Specimen{}, err2FA{msg: "Specimen swap requires an enabled Specimen and 2FA"}
 	}
 	vers, err := s.Store.ListSpecimenVersions(ctx, m.BusinessID, m.UserID)
 	if err != nil {
