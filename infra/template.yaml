@@ -59,9 +59,8 @@ Resources:
     Type: AWS::DynamoDB::Table
     Properties:
       TableName: signing-main
-      ProvisionedThroughput:
-        ReadCapacityUnits: 5
-        WriteCapacityUnits: 5
+      # Pay per use, matching the live table since 25 Dec 2026 16:21 SAST.
+      BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: PK
           AttributeType: S
@@ -93,9 +92,6 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
-          ProvisionedThroughput:
-            ReadCapacityUnits: 5
-            WriteCapacityUnits: 5
         - IndexName: GSI2
           KeySchema:
             - AttributeName: GSI2PK
@@ -104,9 +100,6 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
-          ProvisionedThroughput:
-            ReadCapacityUnits: 5
-            WriteCapacityUnits: 5
         - IndexName: GSI3
           KeySchema:
             - AttributeName: GSI3PK
@@ -115,9 +108,6 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
-          ProvisionedThroughput:
-            ReadCapacityUnits: 5
-            WriteCapacityUnits: 5
       TimeToLiveSpecification:
         AttributeName: TTL
         Enabled: true
