@@ -98,6 +98,7 @@ func renderPackageRecorded(in RenderInput, rec *breakRecorder) ([]byte, error) {
 		breaks: rec,
 		// Template PDFs always use the current layout.
 		CellBlocksOnNewLines: true,
+		CellListMarkers:      true,
 	})
 	return b, err
 }

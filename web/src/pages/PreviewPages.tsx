@@ -339,8 +339,18 @@ function cellContent(
   // Pieces in reading order, with a flag for the ones that start a PDF line.
   const flat: { p: Part; lineStart: boolean; li: number }[] = [];
   lines.forEach((line, li) => line.forEach((p, pi) => flat.push({ p, lineStart: pi === 0, li })));
+  // A bullet or number drawn just before a list item inside a table cell.
+  const isListMarker = (t: LayoutItem) => {
+    const s = (t.text || "").trim();
+    return s === "•" || /^\d+\.$/.test(s);
+  };
   flat.forEach((f, fi) => {
     const { p, li } = f;
+    const prevFlat = fi > 0 ? flat[fi - 1] : undefined;
+    if (prevFlat && prevFlat.li === li && isListMarker(prevFlat.p.t) && !/\s$/.test(prevFlat.p.t.text || "")) {
+      // Keep a space between the marker and the item text, or the next marker.
+      out.push(<span key={"lm" + fi} className="tp-np-text" style={fontCss(prevFlat.p.t.font)}>{" "}</span>);
+    }
     if (fi > 0 && f.lineStart) {
       const prev = lines[li - 1];
       const line = lines[li];

@@ -107,6 +107,12 @@ type PackageRenderInput struct {
 	// renderer version CellBlocksRendererVersion or later. Packages sent
 	// before keep the earlier layout, where those blocks ran together.
 	CellBlocksOnNewLines bool
+
+	// CellListMarkers draws the bullets and numbers of lists inside table
+	// cells, with the same hanging indent as lists outside tables. It is set
+	// for templates and for packages sent with renderer version
+	// CellListsRendererVersion or later.
+	CellListMarkers bool
 }
 
 // CellBlocksRendererVersion is the renderer version, saved in a package's
@@ -119,6 +125,23 @@ const CellBlocksRendererVersion = 1
 // layout where separate blocks inside one table cell start on their own lines.
 func CellBlocksOnNewLinesFor(rendererVersion int) bool {
 	return rendererVersion >= CellBlocksRendererVersion
+}
+
+// CellListsRendererVersion is the renderer version, saved in a package's
+// snapshot when it is sent, from which lists inside table cells show their
+// bullets and numbers. Snapshots with version 1 keep separate blocks in a cell
+// on their own lines but without list markers, and snapshots without a version
+// (0) keep the earliest layout.
+const CellListsRendererVersion = 2
+
+// CurrentRendererVersion is the renderer version saved in the snapshot of a
+// package sent now.
+const CurrentRendererVersion = CellListsRendererVersion
+
+// CellListMarkersFor reports whether a package snapshot asks for bullets and
+// numbers on lists inside table cells.
+func CellListMarkersFor(rendererVersion int) bool {
+	return rendererVersion >= CellListsRendererVersion
 }
 
 type decodedImage struct {
@@ -156,6 +179,7 @@ func RenderA4(in RenderInput) ([]byte, error) {
 		Values: in.Values,
 		// Template PDFs always use the current layout.
 		CellBlocksOnNewLines: true,
+		CellListMarkers:      true,
 	})
 	return b, err
 }
@@ -590,7 +614,8 @@ func renderPackagePass(
 
 		hr := &htmlRenderer{
 			breaks:               in.breaks,
-			cellBlocksOnNewLines: in.CellBlocksOnNewLines,
+			cellBlocksOnNewLines: in.CellBlocksOnNewLines || in.CellListMarkers,
+			cellListMarkers:      in.CellListMarkers,
 			doc:                  doc,
 			docTitle:             docTitle,
 			fieldsByID:           fieldsByID,
