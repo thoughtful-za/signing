@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { prepareDocumentHtml, renderStaticDocumentHtml } from "../signing/sanitizeHtml";
+import { prepareDocumentHtml, renderStaticDocumentHtml, renderScreenFooterHtml } from "../signing/sanitizeHtml";
 import { SignAppliedMark, SignField, SignFieldValue } from "../signing/types";
 import "./PackageDetail.css";
 
@@ -151,7 +151,7 @@ export function ReviewPaper({
     [doc.headerHtml, known, values, marks],
   );
   const footer = useMemo(
-    () => renderStaticDocumentHtml(doc.footerHtml, known, values, marks),
+    () => renderScreenFooterHtml(doc.footerHtml, known, values, marks),
     [doc.footerHtml, known, values, marks],
   );
   const prepared = useMemo(() => prepareDocumentHtml(doc.bodyHtml, known), [doc.bodyHtml, known]);

@@ -35,6 +35,11 @@ func (s *Server) sessionUser(w http.ResponseWriter, r *http.Request) (store.User
 func (s *Server) sessionUserWithSession(w http.ResponseWriter, r *http.Request) (store.User, store.Session, bool) {
 	u, sess, key, err := s.current(r)
 	if err != nil {
+		var se storageErr
+		if errors.As(err, &se) {
+			writeStorageErr(w, se.err)
+			return store.User{}, store.Session{}, false
+		}
 		writeErr(w, 401, "sign in to continue")
 		return store.User{}, store.Session{}, false
 	}

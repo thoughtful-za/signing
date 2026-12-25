@@ -553,3 +553,36 @@ export function renderStaticDocumentHtml(
   });
   return clean;
 }
+
+/**
+ * Renders footerHtml for on-screen display. HTML documents on screen do not
+ * have fixed A4 page numbers, so the literal "Page X of Y" placeholder (which
+ * is replaced with real page numbers in the finished PDF) is omitted on screen.
+ * Returns "" when nothing remains so the footer element is not shown empty.
+ */
+export function renderScreenFooterHtml(
+  rawHtml: string,
+  knownFieldIds: Set<string>,
+  values: Record<string, SignFieldValue>,
+  marks?: SignAppliedMark[],
+): string {
+  let html = renderStaticDocumentHtml(rawHtml, knownFieldIds, values, marks);
+  if (!html) return "";
+  // Remove literal "Page X of Y" along with any adjacent separator ("|", "-", "/", middle dot)
+  html = html.replace(/\s*[|\u00B7\u2022/-]\s*Page\s+X\s+of\s+Y\b/gi, "");
+  html = html.replace(/\bPage\s+X\s+of\s+Y\s*[|\u00B7\u2022/-]\s*/gi, "");
+  html = html.replace(/\bPage\s+X\s+of\s+Y\b/gi, "");
+  // Strip now-empty wrapper elements
+  let prev = "";
+  while (prev !== html) {
+    prev = html;
+    html = html.replace(/<(p|div|span|small|em|strong|b|i)\b[^>]*>\s*(?:&nbsp;|\u00A0)*\s*<\/\1>/gi, "");
+  }
+  const plainText = html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/[\s|\u00B7\u2022]+/g, "")
+    .trim();
+  if (!plainText) return "";
+  return html.trim();
+}
