@@ -273,22 +273,23 @@ func TestDuplicateWordingChoiceAndUnavailable(t *testing.T) {
 		t.Errorf("latest wording used instead of original")
 	}
 
-	// Archive template: latest unavailable, original offered.
+	// Archive template: cannot be used for a new package, so duplicating is refused.
 	if st, b, _ := h.do("POST", "/api/v1/businesses/"+e.biz+"/templates/"+e.tmpl+"/archive", map[string]any{}); st != 200 {
 		t.Fatalf("archive %d %v", st, b)
 	}
 	st, prev, _ = h.do("GET", e.path(id)+"/duplicate", nil)
-	wm := prev["wording"].(map[string]any)
-	if st != 200 || wm["latestAllowed"] != false || wm["originalAllowed"] != true {
+	if st != 200 || prev["canDuplicate"] != false {
 		t.Fatalf("archived preview %d %v", st, prev)
 	}
-	st, res, _ = h.do("POST", e.path(id)+"/duplicate", map[string]any{"clientName": "New Three", "wording": "latest"})
-	if st != 409 || res["code"] != "latest_unavailable" {
-		t.Fatalf("latest archived %d %v", st, res)
-	}
-	st, res, raw = h.do("POST", e.path(id)+"/duplicate", map[string]any{"clientName": "New Three"})
-	if st != 201 || res["wordingUsed"] != "original" {
-		t.Fatalf("default original %d %s", st, raw)
+	for _, w := range []string{"", "latest", "original"} {
+		body := map[string]any{"clientName": "New Three"}
+		if w != "" {
+			body["wording"] = w
+		}
+		st, res, _ = h.do("POST", e.path(id)+"/duplicate", body)
+		if st != 409 || res["code"] != "template_unavailable" {
+			t.Errorf("archived duplicate %q: %d %v", w, st, res)
+		}
 	}
 }
 

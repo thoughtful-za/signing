@@ -348,6 +348,8 @@ func (s *Service) planWording(ctx context.Context, actor store.Member, p store.P
 		return wp, err
 	}
 	wp.origDocs, wp.sent = origDocs, sent
+	notAllowed := false
+	unavailable := false
 	info := WordingInfo{Sent: sent, OriginalAllowed: sent, LatestAllowed: true, Agreements: []DuplicateAgreement{}, Notes: []string{}}
 	origByID := map[string]store.DocumentSnapshot{}
 	for _, d := range origDocs {
@@ -363,6 +365,8 @@ func (s *Service) planWording(ctx context.Context, actor store.Member, p store.P
 		case err != nil && errors.Is(err, store.ErrNotFound):
 			a.Status = "unavailable"
 			info.LatestAllowed = false
+			info.OriginalAllowed = false
+			unavailable = true
 			a.Changes = []string{"This template was deleted."}
 		case err != nil:
 			return wp, err
@@ -370,11 +374,15 @@ func (s *Service) planWording(ctx context.Context, actor store.Member, p store.P
 			a.Name = t.Name
 			a.Status = "unavailable"
 			info.LatestAllowed = false
+			info.OriginalAllowed = false
+			unavailable = true
 			a.Changes = []string{"This template was archived."}
 		case !business.CanUseTemplate(actor, t):
 			a.Name = t.Name
 			a.Status = "unavailable"
 			info.LatestAllowed = false
+			info.OriginalAllowed = false
+			notAllowed = true
 			a.Changes = []string{"This template is not available to your job title."}
 		default:
 			wp.latest = append(wp.latest, t)
@@ -407,14 +415,21 @@ func (s *Service) planWording(ctx context.Context, actor store.Member, p store.P
 		}
 	}
 	for _, a := range info.Agreements {
-		if a.Status == "unavailable" {
-			if sent {
-				info.Notes = append(info.Notes, fmt.Sprintf("%s: %s The duplicate can use the wording saved when this package was sent.", a.Name, a.Changes[0]))
-			}
+		if a.Status == "unavailable" && len(a.Changes) > 0 && !strings.Contains(a.Changes[0], "job title") {
+			info.Notes = append(info.Notes, fmt.Sprintf("%s: %s An archived template cannot be used for a new package, so this package cannot be duplicated.", a.Name, a.Changes[0]))
 		}
 	}
 	if sent && !info.LatestAllowed {
 		info.ChoiceNeeded = false
+	}
+	if notAllowed {
+		info.OriginalAllowed = false
+		info.LatestAllowed = false
+		info.Notes = append(info.Notes, "An agreement in this package uses a template that is not available to your job title, so you cannot duplicate this package.")
+	}
+	if unavailable {
+		info.OriginalAllowed = false
+		info.LatestAllowed = false
 	}
 	wp.info = info
 	return wp, nil
@@ -450,7 +465,12 @@ func (s *Service) DuplicatePreview(ctx context.Context, actor store.Member, p st
 	out.Wording = wp.info
 	out.CanDuplicate = wp.info.LatestAllowed || wp.info.OriginalAllowed
 	if !out.CanDuplicate {
-		out.BlockedReason = "An agreement in this package uses a template that is no longer available, and this package has no saved wording to copy, so it cannot be duplicated."
+		out.BlockedReason = "An agreement in this package uses a template that was archived or is no longer available. An archived template cannot be used for a new package, so this package cannot be duplicated."
+		for _, n := range wp.info.Notes {
+			if strings.Contains(n, "not available to your job title, so you cannot") {
+				out.BlockedReason = n
+			}
+		}
 	}
 	team, _ := teamValues(p, wp.origDocs)
 	out.TeamValueCount = len(team)
