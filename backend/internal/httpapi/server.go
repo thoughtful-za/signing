@@ -337,7 +337,26 @@ func (s *Server) current(r *http.Request) (store.User, store.Session, *store.API
 	return u, sess, nil, nil
 }
 
+// requireUserAllowPending2FA loads the signed-in browser user. By default it
+// refuses API keys with 403 session_required, so personal account and session
+// routes, and any new route that uses requireUser, never act as the key owner.
+// Only business routes (memberOf) and GET /v1/businesses opt in to keys with
+// requireUserOrKey, and they limit a key to its own business.
 func (s *Server) requireUserAllowPending2FA(w http.ResponseWriter, r *http.Request) (store.User, store.Session, *store.APIKey, bool) {
+	u, sess, key, ok := s.requireUserOrKey(w, r)
+	if !ok {
+		return u, sess, key, false
+	}
+	if key != nil {
+		writeErrCode(w, 403, "session_required", "this needs a signed-in session on the Signing.co.za website, not an API key")
+		return store.User{}, store.Session{}, nil, false
+	}
+	return u, sess, nil, true
+}
+
+// requireUserOrKey is like requireUserAllowPending2FA but also accepts an API
+// key. Callers must keep the key inside its own business.
+func (s *Server) requireUserOrKey(w http.ResponseWriter, r *http.Request) (store.User, store.Session, *store.APIKey, bool) {
 	u, sess, key, err := s.current(r)
 	if err != nil {
 		writeErr(w, 401, "sign in to continue")
@@ -351,6 +370,10 @@ func (s *Server) requireUser(w http.ResponseWriter, r *http.Request, verified bo
 	if !ok {
 		return store.User{}, store.Session{}, nil, false
 	}
+	return s.checkSessionGates(w, u, sess, key, verified)
+}
+
+func (s *Server) checkSessionGates(w http.ResponseWriter, u store.User, sess store.Session, key *store.APIKey, verified bool) (store.User, store.Session, *store.APIKey, bool) {
 	if key == nil && sess.Pending2FA {
 		writeErrCode(w, 403, "2fa_pending", "enter your authenticator code")
 		return store.User{}, store.Session{}, nil, false
@@ -365,7 +388,10 @@ func (s *Server) requireUser(w http.ResponseWriter, r *http.Request, verified bo
 }
 
 func (s *Server) memberOf(w http.ResponseWriter, r *http.Request, businessID string) (store.User, store.Member, store.Business, bool) {
-	u, _, key, ok := s.requireUser(w, r, true)
+	u, sess, key, ok := s.requireUserOrKey(w, r)
+	if ok && key == nil {
+		u, sess, key, ok = s.checkSessionGates(w, u, sess, key, true)
+	}
 	if !ok {
 		return store.User{}, store.Member{}, store.Business{}, false
 	}
@@ -748,7 +774,11 @@ func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
-	_, sess, _, ok := s.requireUserAllowPending2FA(w, r)
+	_, sess, key, ok := s.requireUserOrKey(w, r)
+	if key != nil {
+		writeErrCode(w, 403, "session_required", "this needs a signed-in session on the Signing.co.za website, not an API key")
+		return
+	}
 	if ok {
 		_ = s.Auth.Logout(r.Context(), sess)
 	}
@@ -922,8 +952,25 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListBusinesses(w http.ResponseWriter, r *http.Request) {
-	u, _, _, ok := s.requireUser(w, r, true)
+	u, sess, key, ok := s.requireUserOrKey(w, r)
 	if !ok {
+		return
+	}
+	if key == nil {
+		if _, _, _, ok = s.checkSessionGates(w, u, sess, nil, true); !ok {
+			return
+		}
+	} else {
+		// An API key sees only its own business, and only while it could open it.
+		if _, _, _, ok := s.memberOf(w, r, key.BusinessID); !ok {
+			return
+		}
+		b, err := s.Store.GetBusiness(r.Context(), key.BusinessID)
+		if err != nil {
+			writeErr(w, 403, "this API key's business is not available")
+			return
+		}
+		writeJSON(w, 200, map[string]any{"businesses": []store.Business{b}})
 		return
 	}
 	list, _ := s.Store.ListBusinessesForUser(r.Context(), u.ID)
