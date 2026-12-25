@@ -98,13 +98,13 @@ export function WorkspacePage() {
         }
       />
 
-      <div className="sa-tabs" role="tablist" aria-label="Workspace sections">
+      <div className="sa-tabs" role="tablist" aria-label="Workspace sections" data-sg-role={member.role}>
         {TABS.map((t) => (
           <button
             key={t.id}
             role="tab"
             type="button"
-            aria-selected={tab === t.id}
+            aria-selected={tab === t.id} data-sg-control={`ws.tab.${t.id}`}
             className="sa-tab"
             onClick={() => selectTab(t.id)}
           >

@@ -310,3 +310,26 @@ func MaskRepeated(text string, values []string) string {
 	}
 	return text
 }
+
+// MaskTypedNames masks personal or client names typed into a guide request
+// (such as "invite Naledi Sithole" or "name is Thabo Mokoena") before a record
+// is saved to ask-log/. It runs only in Log.Save.
+var reTypedName = regexp.MustCompile(`\b((?i:invite|add|colleague|client|person|named|called|name\s+is|full\s+name\s+is|for\s+client))\s+([A-Z][a-z]+(?:\s+(?:van|de|der|du|le|la|di|mc|mac|[A-Z][a-z]+)){1,3})\b`)
+
+func MaskTypedNames(s string) string {
+	out, _ := maskTypedNames(s)
+	return out
+}
+
+func maskTypedNames(s string) (string, []string) {
+	var vals []string
+	out := reTypedName.ReplaceAllStringFunc(s, func(m string) string {
+		g := reTypedName.FindStringSubmatch(m)
+		if len(g) >= 3 {
+			vals = append(vals, g[2])
+			return g[1] + " [removed]"
+		}
+		return m
+	})
+	return out, vals
+}

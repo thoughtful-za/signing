@@ -178,7 +178,7 @@ export function ProfilePage({
               ref={editNameButtonRef}
               className="sa-btn sa-btn-secondary"
               type="button"
-              onClick={startNameEdit}
+              data-sg-control="profile.name_edit" onClick={startNameEdit}
             >
               Edit name
             </button>
@@ -191,7 +191,7 @@ export function ProfilePage({
               </label>
               <input
                 ref={nameInputRef}
-                id="profile-name-input"
+                id="profile-name-input" data-sg-control="profile.name_input"
                 name="fullName"
                 className="sa-input"
                 value={nameValue}
@@ -222,7 +222,7 @@ export function ProfilePage({
               </div>
             )}
             <div className="profile-actions">
-              <button className="sa-btn sa-btn-primary" type="submit" disabled={nameSaving} aria-busy={nameSaving}>
+              <button className="sa-btn sa-btn-primary" type="submit" data-sg-control="profile.name_save" disabled={nameSaving} aria-busy={nameSaving}>
                 {nameSaving ? "Saving…" : "Save name"}
               </button>
               <button className="sa-btn sa-btn-secondary" type="button" disabled={nameSaving} onClick={cancelNameEdit}>

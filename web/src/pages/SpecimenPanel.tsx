@@ -730,7 +730,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
             </li>
           </ol>
 
-          <div className="sp-grid">
+          <div className="sp-grid" data-sg-control="spec.area" data-sg-sensitive="true" data-sg-serious="true">
             <SpecimenBlock
               businessId={businessId}
               part="signature"

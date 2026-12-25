@@ -151,6 +151,23 @@ def report(records, start, end):
     section("Possible bugs", [r for r in records if r.get("possible_bug")])
     section("Errors and daily limit", [r for r in records if r.get("status") in ("error", "daily_limit")])
 
+    guided = [r for r in records if r.get("guide_recipe") or r.get("guide_outcome")]
+    if guided:
+        outcomes = collections.Counter(r.get("guide_outcome") or "offered" for r in guided)
+        print("\nGuided runs: %d  (finished %d, stopped %d, stuck %d, declined %d, offered %d)" % (
+            len(guided),
+            outcomes.get("finished", 0),
+            outcomes.get("stopped", 0),
+            outcomes.get("stuck", 0),
+            outcomes.get("declined", 0),
+            outcomes.get("offered", 0),
+        ))
+        stuck = [r for r in guided if r.get("guide_outcome") == "stuck"]
+        if stuck:
+            print("  Stuck steps:")
+            for st, n in collections.Counter((r.get("guide_recipe") or "-") + " @ " + (r.get("guide_step") or "-") for r in stuck).most_common(10):
+                print("    %4d  %s" % (n, safe(st, 60)))
+
     print("\nMost common pages:")
     for page, n in collections.Counter(r.get("page") or "-" for r in records).most_common(10):
         print("  %4d  %s" % (n, safe(page, 60)))

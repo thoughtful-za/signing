@@ -186,7 +186,7 @@ export function PackagesPanel({
               </span>
               <input
                 ref={nameRef}
-                id="pkg-name"
+                id="pkg-name" data-sg-control="pkg.name"
                 className="sa-input"
                 placeholder="e.g. Client Quote #1042"
                 value={name}
@@ -196,6 +196,7 @@ export function PackagesPanel({
             </div>
 
             <fieldset
+              data-sg-control="pkg.templates"
               style={{
                 border: "1px solid var(--signing-border)",
                 borderRadius: 12,
@@ -251,7 +252,7 @@ export function PackagesPanel({
               {packageExpiry > 0 && (
                 <div className="sa-row" style={{ alignItems: "center", gap: 8 }}>
                   <input
-                    id="pkg-exp"
+                    id="pkg-exp" data-sg-control="pkg.expiry"
                     className="sa-input"
                     type="number"
                     inputMode="numeric"
@@ -270,7 +271,7 @@ export function PackagesPanel({
 
             <button
               className="sa-btn sa-btn-primary"
-              type="submit"
+              type="submit" data-sg-control="pkg.draft_submit"
               disabled={drafting}
               aria-busy={drafting}
             >
@@ -309,7 +310,7 @@ export function PackagesPanel({
         )}
       </section>
 
-      <section className="sa-card">
+      <section className="sa-card" data-sg-control="pkg.list">
         <h2 className="sa-card-title">Sent and drafted packages</h2>
         <p className="sa-card-sub">
           Press &ldquo;Create signing link&rdquo; on a draft when you are ready to share it.
@@ -357,7 +358,7 @@ export function PackagesPanel({
                               type="button"
                               disabled={sendingId === p.id}
                               aria-busy={sendingId === p.id}
-                              onClick={() => send(p.id)}
+                              data-sg-control="pkg.send" data-sg-serious="true" onClick={() => send(p.id)}
                             >
                               {sendingId === p.id ? "Creating link…" : "Create signing link"}
                             </button>
@@ -521,6 +522,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
                 setSavedMsg("");
                 setError("");
               }}
+              data-sg-control="tpl.new"
             >
               + New template
             </button>
@@ -528,7 +530,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
         </div>
 
         {templates.length > 0 && (
-          <div className="sa-row">
+          <div className="sa-row" data-sg-control="tpl.list">
             {templates.map((t) => (
               <button
                 key={t.id}
@@ -565,7 +567,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
       )}
 
       <div className={panel ? "sa-grid-main-aside" : ""}>
-        <Suspense fallback={<div className="sa-paper" aria-busy="true">Loading the document editor…</div>}>
+        <div data-sg-control="tpl.editor"><Suspense fallback={<div className="sa-paper" aria-busy="true">Loading the document editor…</div>}>
           <TemplateEditor
             value={{ headerHtml: current.headerHtml, bodyHtml: current.bodyHtml, footerHtml: current.footerHtml }}
             fields={current.fields}
@@ -578,7 +580,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
             savedMsg={savedMsg}
             error={error}
           />
-        </Suspense>
+        </Suspense></div>
 
         <aside className="sa-card" id="template-settings-panel" hidden={!panel}>
             <div className="sa-tpl-settings-head">
@@ -600,7 +602,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
                 Template name
               </label>
               <input
-                id="tpl-name"
+                id="tpl-name" data-sg-control="tpl.name"
                 className="sa-input"
                 value={current.name}
                 onChange={(e) => setCurrent({ ...current, name: e.target.value })}
@@ -615,7 +617,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
                 Comma-separated titles who can send this template. Example: Administrator, Sales
               </span>
               <input
-                id="view-titles"
+                id="view-titles" data-sg-control="tpl.view_titles"
                 className="sa-input"
                 value={current.viewableByTitles.join(", ")}
                 onChange={(e) =>
@@ -638,7 +640,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
                 Titles authorised to sign on behalf of your company.
               </span>
               <input
-                id="sign-titles"
+                id="sign-titles" data-sg-control="tpl.sign_titles"
                 className="sa-input"
                 value={current.signingTitles.join(", ")}
                 onChange={(e) =>
@@ -826,7 +828,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
               style={{ width: "100%" }}
               disabled={saving}
               aria-busy={saving}
-              onClick={save}
+              data-sg-control={current.id ? "tpl.save_existing" : "tpl.save"} data-sg-serious={current.id ? "true" : undefined} onClick={save}
             >
               {saving ? "Saving template…" : "Save template"}
             </button>
