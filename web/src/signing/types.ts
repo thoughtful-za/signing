@@ -1,0 +1,198 @@
+export type MarkKind = "signature" | "initials";
+export type MarkMethod = "draw" | "upload" | "typed";
+
+export type SignField = {
+  id: string;
+  type: string;
+  label: string;
+  party: string;
+  maxLength?: number;
+  options?: string[];
+  required?: boolean;
+  autoFillSigningDate?: boolean;
+  page?: number;
+};
+
+export type SignDocument = {
+  templateId: string;
+  name: string;
+  headerHtml: string;
+  bodyHtml: string;
+  footerHtml: string;
+  fields: SignField[];
+  requireInitialsEveryPage: boolean;
+  initialsCorner: string;
+};
+
+export type SignFieldValue = {
+  value: string;
+  locked?: boolean;
+  filledBy?: string;
+};
+
+export type SignAppliedMark = {
+  fieldId: string;
+  kind: MarkKind;
+  method: MarkMethod;
+  appliedAt?: string;
+  imagePng?: string;
+  bulk?: boolean;
+};
+
+export type SignPackageMeta = {
+  id: string;
+  name: string;
+  status: string;
+  shortCode: string;
+  expiresAt?: string;
+  clientName?: string;
+  clientEmail?: string;
+  clientPhone?: string;
+  pinProtected?: boolean;
+  consented: boolean;
+  redirectUrl?: string;
+  message?: string;
+  declineReason?: string;
+  deletedAt?: string | null;
+};
+
+export type SignPayload = {
+  package: SignPackageMeta;
+  business: {
+    name: string;
+    brandColor?: string;
+  };
+  documents: SignDocument[];
+  values: Record<string, SignFieldValue>;
+  marks: SignAppliedMark[];
+};
+
+export type LinkFailureKind =
+  | "pin_required"
+  | "invalid"
+  | "expired"
+  | "declined"
+  | "deleted"
+  | "network";
+
+function asRecord(v: unknown): Record<string, unknown> {
+  return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+}
+
+function asString(v: unknown, fallback = ""): string {
+  return typeof v === "string" ? v : fallback;
+}
+
+function normalizeField(raw: unknown): SignField {
+  const r = asRecord(raw);
+  return {
+    id: asString(r.id),
+    type: asString(r.type, "short"),
+    label: asString(r.label, asString(r.id, "Field")),
+    party: asString(r.party, "client"),
+    maxLength: typeof r.maxLength === "number" ? r.maxLength : 0,
+    options: Array.isArray(r.options) ? r.options.filter((x): x is string => typeof x === "string") : undefined,
+    required: typeof r.required === "boolean" ? r.required : true,
+    autoFillSigningDate: Boolean(r.autoFillSigningDate),
+    page: typeof r.page === "number" ? r.page : undefined,
+  };
+}
+
+function normalizeDocument(raw: unknown, index: number): SignDocument {
+  const r = asRecord(raw);
+  const rawFields = Array.isArray(r.fields) ? r.fields : [];
+  return {
+    templateId: asString(r.templateId, asString(r.id, "doc-" + (index + 1))),
+    name: asString(r.name, "Document " + (index + 1)),
+    headerHtml: asString(r.headerHtml),
+    bodyHtml: asString(r.bodyHtml),
+    footerHtml: asString(r.footerHtml),
+    fields: rawFields.map(normalizeField),
+    requireInitialsEveryPage: Boolean(r.requireInitialsEveryPage),
+    initialsCorner: asString(r.initialsCorner, "bottom-right"),
+  };
+}
+
+function normalizeValues(raw: unknown): Record<string, SignFieldValue> {
+  const out: Record<string, SignFieldValue> = {};
+  const rec = asRecord(raw);
+  for (const [k, v] of Object.entries(rec)) {
+    if (typeof v === "string") {
+      out[k] = { value: v };
+    } else if (v && typeof v === "object") {
+      const vr = asRecord(v);
+      out[k] = {
+        value: asString(vr.value),
+        locked: Boolean(vr.locked),
+        filledBy: asString(vr.filledBy) || undefined,
+      };
+    }
+  }
+  return out;
+}
+
+function normalizeMarks(raw: unknown): SignAppliedMark[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SignAppliedMark[] = [];
+  for (const item of raw) {
+    const r = asRecord(item);
+    const kind = r.kind === "initials" ? "initials" : r.kind === "signature" ? "signature" : null;
+    if (!kind) continue;
+    const method: MarkMethod =
+      r.method === "upload" ? "upload" : r.method === "typed" ? "typed" : "draw";
+    out.push({
+      fieldId: asString(r.fieldId),
+      kind,
+      method,
+      appliedAt: asString(r.appliedAt) || undefined,
+      imagePng: asString(r.imagePng) || undefined,
+      bulk: Boolean(r.bulk),
+    });
+  }
+  return out;
+}
+
+/**
+ * Normalises GET /api/v1/sign/{code} from either the new contract
+ * (documents, values, marks) or the legacy shape (templates, package.fields, package.marks).
+ */
+export function normalizeSignPayload(raw: unknown): SignPayload {
+  const root = asRecord(raw);
+  const pkg = asRecord(root.package);
+  const biz = asRecord(root.business);
+
+  const rawDocs = Array.isArray(root.documents)
+    ? root.documents
+    : Array.isArray(root.templates)
+      ? root.templates
+      : [];
+
+  const valuesSource = root.values !== undefined ? root.values : pkg.fields;
+  const marksSource = Array.isArray(root.marks) ? root.marks : pkg.marks;
+
+  return {
+    package: {
+      id: asString(pkg.id),
+      name: asString(pkg.name, "Agreement"),
+      status: asString(pkg.status, "sent"),
+      shortCode: asString(pkg.shortCode),
+      expiresAt: asString(pkg.expiresAt) || undefined,
+      clientName: asString(pkg.clientName) || undefined,
+      clientEmail: asString(pkg.clientEmail) || undefined,
+      clientPhone: asString(pkg.clientPhone) || undefined,
+      pinProtected: Boolean(pkg.pinProtected),
+      consented: Boolean(pkg.consented),
+      redirectUrl: asString(pkg.redirectUrl) || undefined,
+      message: asString(pkg.message) || undefined,
+      declineReason: asString(pkg.declineReason) || undefined,
+      deletedAt: typeof pkg.deletedAt === "string" ? pkg.deletedAt : null,
+    },
+    business: {
+      name: asString(biz.name, "Sender"),
+      brandColor: asString(biz.brandColor) || undefined,
+    },
+    documents: rawDocs.map(normalizeDocument),
+    values: normalizeValues(valuesSource),
+    marks: normalizeMarks(marksSource),
+  };
+}
