@@ -806,12 +806,12 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
                 const shared = history.some((x, j) => j !== i && x.version === v.version);
                 return (
                   <tr key={i}>
-                    <td>
+                    <td data-label="Version">
                       v{v.version}
                       {inUse && <span className="sp-chip sp-chip-ok sp-chip-inline">In use</span>}
                       {shared && <span className="sp-copied">Same number as another row</span>}
                     </td>
-                    <td>
+                    <td data-label="Signature">
                       {v.signaturePng ? (
                         <EnlargeButton
                           src={v.signaturePng}
@@ -822,7 +822,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
                         <span className="sp-saved-empty">None</span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Initials">
                       {v.initialsPng ? (
                         <>
                           <EnlargeButton
@@ -844,6 +844,10 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
                     <td>{v.actorName}</td>
                     <td>{formatWhen(v.createdAt)}</td>
                     <td style={{ textAlign: "right" }}>
+                    <td data-label="What changed">{actionLabel(v.action)}</td>
+                    <td data-label="Saved by">{v.actorName}</td>
+                    <td data-label="When">{formatWhen(v.createdAt)}</td>
+                    <td data-label="Use again" style={{ textAlign: "right" }}>
                       {v.action !== "swap" && !inUse ? (
                         <button
                           className="sa-btn sa-btn-ghost sa-btn-sm"
