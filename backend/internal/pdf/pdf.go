@@ -142,7 +142,7 @@ func AppendLastPage(original []byte, in LastPageInput) ([]byte, error) {
 	doc.Ln(4)
 	doc.SetX(18)
 	doc.SetFont("Times", "I", 9)
-	doc.MultiCell(174, 5, "This last page is attached before the AATL seal so the track record is tamper-evident. The seal proves integrity and time.", "", "L", false)
+	doc.MultiCell(174, 5, "This last page is the signing record kept by Signing.co.za. This PDF does not carry a certificate-based digital seal yet, so a PDF reader cannot show whether the file was changed later.", "", "L", false)
 	var last bytes.Buffer
 	if err := doc.Output(&last); err != nil {
 		return nil, err

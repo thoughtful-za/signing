@@ -465,6 +465,21 @@ func (d *Dynamo) IncrRate(ctx context.Context, key string, window time.Duration,
 	return b.Count, nil
 }
 
+func (d *Dynamo) PeekRate(ctx context.Context, key string) (int, error) {
+	var b RateBucket
+	err := d.get(ctx, "RL#"+key, "META", &b)
+	if err == ErrNotFound {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if time.Now().UTC().After(b.ExpiresAt) {
+		return 0, nil
+	}
+	return b.Count, nil
+}
+
 func (d *Dynamo) PutBusiness(ctx context.Context, b Business) error {
 	data, err := encode(b)
 	if err != nil {

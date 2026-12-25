@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "./api";
 import { AppShell } from "./components/AppShell";
+import { ReenableAccountPage } from "./components/ReenableAccountPage";
+import { accountRequest } from "./components/accountApi";
 import { LoginPage, SignupPage, VerifyGatePage } from "./pages/AuthPages";
 import { CreateBusinessPage } from "./pages/CreateBusinessPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -17,11 +19,20 @@ function MagicConsume() {
   const nav = useNavigate();
   const [error, setError] = useState("");
   useEffect(() => {
-    api<{ needsVerification: boolean; pending2fa: boolean }>("/api/v1/auth/magic/consume", {
+    accountRequest<{ needsVerification: boolean; pending2fa: boolean; reenableToken?: string }>("/v1/auth/magic/consume", {
       method: "POST",
-      body: JSON.stringify({ token }),
+      body: { token },
     })
-      .then((res) => {
+      .then((r) => {
+        if (r.status === 403 && r.data.code === "account_disabled" && r.data.reenableToken) {
+          nav("/auth/re-enable/" + encodeURIComponent(r.data.reenableToken), { replace: true });
+          return;
+        }
+        if (!r.ok) {
+          setError(r.data.error || "That sign-in link is not valid.");
+          return;
+        }
+        const res = r.data;
         if (res.pending2fa) {
           nav(res.needsVerification ? "/login?step=2fa&next=/verify" : "/login?step=2fa", { replace: true });
           return;
@@ -196,6 +207,13 @@ export default function App() {
   }
   if (location.pathname === "/verify") {
     return <VerifyGatePage />;
+  }
+  if (location.pathname.startsWith("/auth/re-enable/")) {
+    return (
+      <Routes>
+        <Route path="/auth/re-enable/:token" element={<ReenableAccountPage />} />
+      </Routes>
+    );
   }
   if (location.pathname.startsWith("/s/")) {
     return (

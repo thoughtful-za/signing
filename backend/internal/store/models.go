@@ -54,6 +54,9 @@ type Session struct {
 	IP              string    `json:"ip"`
 	UserAgent       string    `json:"userAgent"`
 	Pending2FA      bool      `json:"pending2fa"`
+	// SignInMethod records how the session started: "password", "email_link",
+	// "signup" or "reenable". Empty on sessions created before this was recorded.
+	SignInMethod    string    `json:"signInMethod,omitempty"`
 	Revoked         bool      `json:"revoked"`
 	AccessExpires   time.Time `json:"accessExpires"`
 	LastActive      time.Time `json:"lastActive"`

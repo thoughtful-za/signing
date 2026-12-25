@@ -113,13 +113,13 @@ export function ReenableAccountPage() {
                 Your account is disabled. Nothing was deleted. Turn it back on and you can sign in again.
               </p>
               <ol className="da-steps">
-                <li><strong>Step 1.</strong> You opened the link from your email. That shows the account is yours.</li>
+                <li>You opened the link from your email. That shows the account is yours.</li>
                 {needs2fa ? (
-                  <li><strong>Step 2.</strong> Enter the code from your authenticator app.</li>
+                  <li>Enter the code from your authenticator app.</li>
                 ) : (
-                  <li><strong>Step 2.</strong> Press the button below.</li>
+                  <li>Press the button below.</li>
                 )}
-                <li><strong>Step 3.</strong> You are signed in and can carry on where you left off.</li>
+                <li>You are signed in and can carry on where you left off.</li>
               </ol>
 
               {needs2fa && (

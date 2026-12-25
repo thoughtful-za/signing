@@ -266,6 +266,16 @@ func (m *Memory) IncrRate(_ context.Context, key string, window time.Duration, l
 	return b.Count, nil
 }
 
+func (m *Memory) PeekRate(_ context.Context, key string) (int, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	b, ok := m.rates[key]
+	if !ok || time.Now().UTC().After(b.ExpiresAt) {
+		return 0, nil
+	}
+	return b.Count, nil
+}
+
 func (m *Memory) PutBusiness(_ context.Context, b Business) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -9,6 +9,7 @@ import {
   TwoFAHelpLink,
 } from "../components/AppUI";
 import { PasswordSection } from "../components/PasswordSection";
+import { DisableAccountPanel } from "../components/DisableAccountPanel";
 import { cleanOTP, focusSoon } from "../formFocus";
 import { User } from "../types";
 
@@ -445,6 +446,8 @@ export function SecurityPage({
 
         <PasswordSection email={user.email} />
 
+        <DisableAccountPanel onDisabled={() => nav("/login?disabled=1")} />
+
         <ConfirmDialog
           open={confirmDisableOpen}
           title="Turn off two-factor authentication?"
@@ -703,6 +706,7 @@ export function SecurityPage({
         </div>
       )}
       {!secret && <PasswordSection email={user.email} />}
+      {!secret && <DisableAccountPanel onDisabled={() => nav("/login?disabled=1")} />}
     </>
   );
 }

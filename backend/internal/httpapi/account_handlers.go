@@ -28,24 +28,29 @@ func (s *Server) accountRoutes() {
 // does not need a verified email or phone, but it refuses API keys and sessions
 // that still wait for the 2FA code.
 func (s *Server) sessionUser(w http.ResponseWriter, r *http.Request) (store.User, bool) {
+	u, _, ok := s.sessionUserWithSession(w, r)
+	return u, ok
+}
+
+func (s *Server) sessionUserWithSession(w http.ResponseWriter, r *http.Request) (store.User, store.Session, bool) {
 	u, sess, key, err := s.current(r)
 	if err != nil {
 		writeErr(w, 401, "sign in to continue")
-		return store.User{}, false
+		return store.User{}, store.Session{}, false
 	}
 	if key != nil {
 		writeErrCode(w, 403, "session_required", "use the Signing.co.za website to change your account, not an API key")
-		return store.User{}, false
+		return store.User{}, store.Session{}, false
 	}
 	if sess.Pending2FA {
 		writeErrCode(w, 403, "2fa_pending", "enter your authenticator code")
-		return store.User{}, false
+		return store.User{}, store.Session{}, false
 	}
-	return u, true
+	return u, sess, true
 }
 
 func (s *Server) handleDisableStatus(w http.ResponseWriter, r *http.Request) {
-	u, ok := s.sessionUser(w, r)
+	u, sess, ok := s.sessionUserWithSession(w, r)
 	if !ok {
 		return
 	}
@@ -62,20 +67,37 @@ func (s *Server) handleDisableStatus(w http.ResponseWriter, r *http.Request) {
 		"totpEnabled":        u.TOTPEnabled,
 		"canDisable":         len(blocking) == 0,
 		"blockingBusinesses": blocking,
+		"hasPassword":        u.PasswordHash != "",
+		"proof":              proofNeeded(u, sess, time.Now().UTC()),
 	})
 }
 
 func (s *Server) handleDisableAccount(w http.ResponseWriter, r *http.Request) {
-	u, ok := s.sessionUser(w, r)
+	u, sess, ok := s.sessionUserWithSession(w, r)
 	if !ok {
 		return
 	}
 	var in struct {
-		Confirm bool   `json:"confirm"`
-		Code    string `json:"code"`
+		Confirm         bool   `json:"confirm"`
+		Code            string `json:"code"`
+		CurrentPassword string `json:"currentPassword"`
+		Forgot          bool   `json:"forgot"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "invalid request")
+		return
+	}
+	if !in.Confirm {
+		writeErrCode(w, 400, "confirm_required", account.ErrConfirmRequired.Error())
+		return
+	}
+	// Disabling signs the person out everywhere, so confirm it is really them.
+	if perr := s.checkProof(r.Context(), "disable", u, sess, in.CurrentPassword, in.Code, in.Forgot); perr != nil {
+		status := 400
+		if perr.code == "too_many_tries" {
+			status = 429
+		}
+		writeErrCode(w, status, perr.code, perr.Error())
 		return
 	}
 	stopped, err := s.Account.Disable(r.Context(), u, in.Confirm, in.Code)
@@ -159,7 +181,9 @@ func (s *Server) handleReenable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The owner proved control of the email, and passed 2FA if it is on, so sign them in.
-	tok, err := s.Auth.CreateSession(r.Context(), u, clientIP(r), r.UserAgent(), false)
+	// Opening the emailed re-enable link proves control of the inbox, the same
+	// proof as an emailed sign-in link.
+	tok, err := s.Auth.CreateSessionWithMethod(r.Context(), u, clientIP(r), r.UserAgent(), false, auth.SignInReenable)
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"ok": true, "enabled": true, "signedIn": false})
 		return

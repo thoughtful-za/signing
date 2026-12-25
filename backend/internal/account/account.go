@@ -175,14 +175,10 @@ func (s *Service) Disable(ctx context.Context, u store.User, confirm bool, code 
 	if !confirm {
 		return 0, ErrConfirmRequired
 	}
-	if u.TOTPEnabled {
-		if strings.TrimSpace(code) == "" {
-			return 0, ErrCodeRequired
-		}
-		if err := s.Auth.VerifyTOTP(ctx, u, strings.TrimSpace(code)); err != nil {
-			return 0, ErrCodeWrong
-		}
-	}
+	// The caller (the HTTP handler) has already checked proof that this is the
+	// account owner: the 2FA code, the current password, or a recent email-link
+	// sign-in. It is checked there so a recovery code is used up only once.
+	_ = code
 	as, err := s.states()
 	if err != nil {
 		return 0, err

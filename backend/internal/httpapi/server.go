@@ -364,8 +364,12 @@ func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, u store.Us
 }
 
 func (s *Server) issueSessionWith(w http.ResponseWriter, r *http.Request, u store.User, extra map[string]any) {
+	s.issueSessionMethod(w, r, u, extra, "")
+}
+
+func (s *Server) issueSessionMethod(w http.ResponseWriter, r *http.Request, u store.User, extra map[string]any, method string) {
 	pending := u.TOTPEnabled
-	tok, err := s.Auth.CreateSession(r.Context(), u, clientIP(r), r.UserAgent(), pending)
+	tok, err := s.Auth.CreateSessionWithMethod(r.Context(), u, clientIP(r), r.UserAgent(), pending, method)
 	if err != nil {
 		writeErr(w, 500, "could not start a session")
 		return
@@ -433,11 +437,11 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 	if waErr != nil {
 		log.Printf("signup whatsapp otp send failed for user %s: %v", u.ID, waErr)
 	}
-	s.issueSessionWith(w, r, u, map[string]any{
+	s.issueSessionMethod(w, r, u, map[string]any{
 		"emailSent":     emailErr == nil,
 		"whatsappSent":  waErr == nil,
 		"whatsappError": whatsappErrorText(waErr),
-	})
+	}, auth.SignInSignup)
 }
 
 func whatsappErrorText(err error) string {
@@ -562,7 +566,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		s.disabledLoginResponse(w, r, u)
 		return
 	}
-	s.issueSession(w, r, u)
+	s.issueSessionMethod(w, r, u, nil, auth.SignInPassword)
 }
 
 func (s *Server) handleMagic(w http.ResponseWriter, r *http.Request) {
@@ -614,7 +618,7 @@ func (s *Server) handleMagicConsume(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	s.issueSession(w, r, u)
+	s.issueSessionMethod(w, r, u, nil, auth.SignInEmailLink)
 }
 
 func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
@@ -693,10 +697,15 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	if !sess.Pending2FA {
 		memberships, _ = s.Store.ListMemberships(r.Context(), u.ID)
 	}
-	writeJSON(w, 200, map[string]any{
+	out := map[string]any{
 		"user": publicUser(u), "pending2fa": sess.Pending2FA, "needsVerification": !u.FullyVerified(),
 		"memberships": memberships,
-	})
+	}
+	if !sess.Pending2FA {
+		out["hasPassword"] = u.PasswordHash != ""
+		out["passwordProof"] = proofNeeded(u, sess, time.Now().UTC())
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
@@ -769,19 +778,49 @@ func (s *Server) handle2FADisable(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSetPassword(w http.ResponseWriter, r *http.Request) {
-	u, _, _, ok := s.requireUser(w, r, true)
+	u, sess, key, ok := s.requireUser(w, r, true)
 	if !ok {
 		return
 	}
-	var in struct {
-		Password string `json:"password"`
+	if key != nil {
+		writeErrCode(w, 403, "session_required", "use the Signing.co.za website to change your password, not an API key")
+		return
 	}
-	_ = readJSON(r, &in)
+	var in struct {
+		Password        string `json:"password"`
+		CurrentPassword string `json:"currentPassword"`
+		Code            string `json:"code"`
+		Forgot          bool   `json:"forgot"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	if err := validate.Password(in.Password); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if in.Password == "" {
+		writeErr(w, 400, "password is required")
+		return
+	}
+	if perr := s.checkProof(r.Context(), "password", u, sess, in.CurrentPassword, in.Code, in.Forgot); perr != nil {
+		status := 400
+		if perr.code == "too_many_tries" {
+			status = 429
+		}
+		writeErrCode(w, status, perr.code, perr.Error())
+		return
+	}
 	if err := s.Auth.SetPassword(r.Context(), u, in.Password); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	ended, err := s.Auth.LogoutOthers(r.Context(), u.ID, sess.ID)
+	if err != nil {
+		log.Printf("password changed for user %s but other sessions could not all be ended: %v", u.ID, err)
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "otherSessionsEnded": ended})
 }
 
 func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {

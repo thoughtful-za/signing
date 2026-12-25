@@ -7,6 +7,8 @@ import { cleanOTP, focusField, focusSoon, isDesktopPointer } from "../formFocus"
 import { BrandFooter } from "../components/BrandFooter";
 import { TwoFAHelpLink } from "../components/AppUI";
 import "./AuthPages.css";
+import { AccountDisabledBanner, DisabledAccountNotice, ReenableRequestLink } from "../components/ReenableAccountPage";
+import { accountRequest } from "../components/accountApi";
 
 type VerifyRowProps = {
   initialEmail: string;
@@ -874,6 +876,8 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [errorField, setErrorField] = useState<string | null>(null);
+  const [disabledNotice, setDisabledNotice] = useState<{ needs2fa: boolean } | null>(null);
+  const justDisabled = searchParams.get("disabled") === "1";
 
   useEffect(() => {
     if (searchParams.get("step") === "2fa") {
@@ -935,12 +939,21 @@ export function LoginPage() {
     if (busy) return;
     setError("");
     setErrorField(null);
+    setDisabledNotice(null);
     setBusy(true);
     try {
-      const res = await api<{ pending2fa: boolean; needsVerification: boolean }>("/api/v1/auth/login", {
+      const r = await accountRequest<{ pending2fa: boolean; needsVerification: boolean; needs2fa?: boolean }>("/v1/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: { email, password },
       });
+      if (r.status === 403 && r.data.code === "account_disabled") {
+        setDisabledNotice({ needs2fa: r.data.needs2fa === true });
+        return;
+      }
+      if (!r.ok) {
+        throw new Error(r.data.error || "Could not sign you in.");
+      }
+      const res = r.data;
       if (res.pending2fa) {
         setAfter2faDest(res.needsVerification ? "/verify" : "/app");
         setNeed2fa(true);
@@ -1010,6 +1023,9 @@ export function LoginPage() {
         <section className="sh-auth-card">
           <p className="sh-auth-kicker">Workspace access</p>
           <h1 className="sh-auth-title">{need2fa ? "Two-factor verification" : "Sign in to Signing.co.za"}</h1>
+          {!need2fa && justDisabled && !disabledNotice && <AccountDisabledBanner />}
+          {!need2fa && disabledNotice && <DisabledAccountNotice email={email} needs2fa={disabledNotice.needs2fa} />}
+
           <p className="sh-auth-sub">
             {need2fa
               ? "Enter the 6-digit code from your authenticator app to finish signing in."
@@ -1072,6 +1088,7 @@ export function LoginPage() {
                   Email me a magic link
                 </button>
               </div>
+              <ReenableRequestLink email={email} />
             </form>
           ) : (
             <form className="sh-form" onSubmit={finish2fa}>

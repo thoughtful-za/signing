@@ -62,7 +62,7 @@ func TestDisableRequiresConfirmAndSignsOutEverywhere(t *testing.T) {
 	if st, _, _ := h.do("GET", "/api/v1/auth/me", nil); st != 200 {
 		t.Fatalf("account should still be on after unconfirmed request")
 	}
-	st, b, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true})
+	st, b, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true, "currentPassword": "Password123!"})
 	if st != 200 || b["disabled"] != true {
 		t.Fatalf("disable %d %v", st, b)
 	}
@@ -85,7 +85,7 @@ func TestDisableRequiresConfirmAndSignsOutEverywhere(t *testing.T) {
 func TestDisabledBlocksLoginMagicAndOffersReenable(t *testing.T) {
 	h := newDynamoHarness(t)
 	h.signupAndVerify("Owner Two", "owner2@example.com", "0821110002", "Password123!")
-	if st, b, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true}); st != 200 {
+	if st, b, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true, "currentPassword": "Password123!"}); st != 200 {
 		t.Fatalf("disable %d %v", st, b)
 	}
 
@@ -164,7 +164,7 @@ func TestOldSessionsStayDeadAfterReenable(t *testing.T) {
 	replay := h.newClient()
 	replay.cookie = append(replay.cookie[:0:0], h.cookie...)
 	replay.csrf = h.csrf
-	if st, _, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true}); st != 200 {
+	if st, _, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true, "currentPassword": "Password123!"}); st != 200 {
 		t.Fatalf("disable")
 	}
 	c := h.newClient()
@@ -188,7 +188,7 @@ func TestDisable2FARequiredAndRecoveryCode(t *testing.T) {
 	if st, b, _ := h.do("GET", "/api/v1/auth/account/disable", nil); st != 200 || b["totpEnabled"] != true {
 		t.Fatalf("status %d %v", st, b)
 	}
-	if st, b, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true}); st != 400 || b["code"] != "2fa_required" {
+	if st, b, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true, "currentPassword": "Password123!"}); st != 400 || b["code"] != "2fa_required" {
 		t.Fatalf("missing code %d %v", st, b)
 	}
 	if st, b, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true, "code": "000000"}); st != 400 || b["code"] != "2fa_invalid" {
@@ -237,7 +237,7 @@ func TestUnverifiedAccountCanDisableAndReenable(t *testing.T) {
 	if st, b, _ := h.do("GET", "/api/v1/auth/account/disable", nil); st != 200 || b["canDisable"] != true {
 		t.Fatalf("status %d %v", st, b)
 	}
-	if st, b, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true}); st != 200 {
+	if st, b, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true, "currentPassword": "Password123!"}); st != 200 {
 		t.Fatalf("disable unverified %d %v", st, b)
 	}
 	c := h.newClient()
@@ -273,7 +273,7 @@ func TestMagicLinkOpenedWhileDisabledOffersReenable(t *testing.T) {
 	if magic == "" {
 		t.Fatal("no magic link")
 	}
-	if st, _, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true}); st != 200 {
+	if st, _, _ := h.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true, "currentPassword": "Password123!"}); st != 200 {
 		t.Fatal("disable")
 	}
 	st, b, _ := c.do("POST", "/api/v1/auth/magic/consume", map[string]string{"token": magic})

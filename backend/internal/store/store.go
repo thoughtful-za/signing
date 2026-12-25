@@ -37,6 +37,8 @@ type Store interface {
 	GetMagic(ctx context.Context, tokenHash string) (MagicLink, error)
 
 	IncrRate(ctx context.Context, key string, window time.Duration, limit int) (int, error)
+	// PeekRate returns the count in the current window without adding to it.
+	PeekRate(ctx context.Context, key string) (int, error)
 
 	PutBusiness(ctx context.Context, b Business) error
 	GetBusiness(ctx context.Context, id string) (Business, error)

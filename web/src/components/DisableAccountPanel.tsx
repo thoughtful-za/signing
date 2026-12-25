@@ -3,7 +3,8 @@ import { accountRequest, cleanAccountCode } from "./accountApi";
 import "./DisableAccount.css";
 
 type BusinessRef = { id: string; name: string };
-type Status = { email: string; totpEnabled: boolean; canDisable: boolean; blockingBusinesses: BusinessRef[] };
+type Proof = "2fa" | "password" | "email_link" | "email_link_required";
+type Status = { email: string; totpEnabled: boolean; canDisable: boolean; blockingBusinesses: BusinessRef[]; hasPassword?: boolean; proof?: Proof };
 
 /**
  * "Disable my account" card for the Security page.
@@ -17,13 +18,15 @@ export function DisableAccountPanel({ onDisabled }: { onDisabled?: () => void })
   const [open, setOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [code, setCode] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [errorField, setErrorField] = useState<"confirm" | "code" | null>(null);
+  const [errorField, setErrorField] = useState<"confirm" | "code" | "password" | null>(null);
   const [blocking, setBlocking] = useState<BusinessRef[]>([]);
   const [done, setDone] = useState(false);
   const checkRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
+  const pwRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -41,6 +44,8 @@ export function DisableAccountPanel({ onDisabled }: { onDisabled?: () => void })
     if (open) checkRef.current?.focus();
   }, [open]);
 
+  const proof: Proof = status?.proof || (status?.totpEnabled ? "2fa" : status?.hasPassword ? "password" : "email_link_required");
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
@@ -51,16 +56,26 @@ export function DisableAccountPanel({ onDisabled }: { onDisabled?: () => void })
       checkRef.current?.focus();
       return;
     }
-    if (status?.totpEnabled && !code) {
+    if (proof === "2fa" && !code) {
       setError("Enter the 6 numbers from your authenticator app, or a spare code.");
       setErrorField("code");
       codeRef.current?.focus();
       return;
     }
+    if (proof === "password" && !currentPassword) {
+      setError("Enter your current password.");
+      setErrorField("password");
+      pwRef.current?.focus();
+      return;
+    }
     setBusy(true);
+    const body: Record<string, unknown> = { confirm: true };
+    if (proof === "2fa") body.code = code;
+    if (proof === "password") body.currentPassword = currentPassword;
+    if (proof === "email_link" && status?.hasPassword) body.forgot = true;
     const res = await accountRequest<{ disabled?: boolean }>("/v1/auth/account/disable", {
       method: "POST",
-      body: { confirm: true, code },
+      body,
     });
     setBusy(false);
     if (res.ok) {
@@ -79,6 +94,14 @@ export function DisableAccountPanel({ onDisabled }: { onDisabled?: () => void })
       setErrorField("code");
       setCode("");
       codeRef.current?.focus();
+    }
+    if (res.data.code === "current_password_wrong" || res.data.code === "current_password_required") {
+      setErrorField("password");
+      setCurrentPassword("");
+      pwRef.current?.focus();
+    }
+    if (res.data.code === "email_link_required") {
+      setError("To confirm it is you, sign out, sign in again with the link we email you, and come back here within 15 minutes.");
     }
   }
 
@@ -142,7 +165,40 @@ export function DisableAccountPanel({ onDisabled }: { onDisabled?: () => void })
                 <span>Yes, disable my account. I understand I will be signed out and my API keys will stop.</span>
               </label>
 
-              {status.totpEnabled && (
+              {proof === "email_link_required" && (
+                <p className="da-notice da-notice-warn" role="status">
+                  To confirm it is you, sign out, sign in again with the link we email you, and come back here within 15 minutes.
+                </p>
+              )}
+
+              {proof === "email_link" && (
+                <p className="da-hint" style={{ marginBottom: 12 }}>
+                  You signed in with the link we emailed you less than 15 minutes ago, so you do not need to type anything else here.
+                </p>
+              )}
+
+              {proof === "password" && (
+                <div className="da-field">
+                  <label className="da-label" htmlFor="da-disable-password">Current password</label>
+                  <input
+                    ref={pwRef}
+                    id="da-disable-password"
+                    name="current-password"
+                    type="password"
+                    className="da-input"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    autoComplete="current-password"
+                    aria-invalid={errorField === "password" ? true : undefined}
+                    aria-describedby={errorField === "password" ? "da-disable-error" : "da-disable-password-hint"}
+                  />
+                  <span className="da-hint" id="da-disable-password-hint">
+                    This shows it is really you. Forgot it? Sign out, sign in with the link we email you, and come back here within 15 minutes.
+                  </span>
+                </div>
+              )}
+
+              {proof === "2fa" && (
                 <div className="da-field">
                   <label className="da-label" htmlFor="da-disable-code">Authenticator code</label>
                   <input
@@ -164,7 +220,7 @@ export function DisableAccountPanel({ onDisabled }: { onDisabled?: () => void })
               {error && <p className="da-notice da-notice-error" role="alert" id="da-disable-error">{error}</p>}
 
               <div className="da-row" style={{ marginTop: 14 }}>
-                <button type="submit" className="da-btn da-btn-danger" disabled={busy} aria-busy={busy}>
+                <button type="submit" className="da-btn da-btn-danger" disabled={busy || proof === "email_link_required"} aria-busy={busy}>
                   {busy ? "Disabling…" : "Disable my account"}
                 </button>
                 <button

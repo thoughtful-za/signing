@@ -337,6 +337,19 @@ func (s *Service) ConsumeMagic(ctx context.Context, raw string) (store.User, err
 }
 
 func (s *Service) CreateSession(ctx context.Context, u store.User, ip, ua string, pending2FA bool) (Tokens, error) {
+	return s.CreateSessionWithMethod(ctx, u, ip, ua, pending2FA, "")
+}
+
+// Sign-in methods recorded on a session.
+const (
+	SignInPassword  = "password"
+	SignInEmailLink = "email_link"
+	SignInSignup    = "signup"
+	SignInReenable  = "reenable"
+)
+
+// CreateSessionWithMethod starts a session and records how the user signed in.
+func (s *Service) CreateSessionWithMethod(ctx context.Context, u store.User, ip, ua string, pending2FA bool, method string) (Tokens, error) {
 	sid, err := crypto.RandomHex(16)
 	if err != nil {
 		return Tokens{}, err
@@ -368,6 +381,7 @@ func (s *Service) CreateSession(ctx context.Context, u store.User, ip, ua string
 		IP:            ip,
 		UserAgent:     ua,
 		Pending2FA:    pending2FA,
+		SignInMethod:  method,
 		AccessExpires: now.Add(AccessTTL),
 		LastActive:    now,
 		CreatedAt:     now,
@@ -438,6 +452,47 @@ func (s *Service) Complete2FA(ctx context.Context, sess store.Session) error {
 func (s *Service) Logout(ctx context.Context, sess store.Session) error {
 	sess.Revoked = true
 	return s.Store.PutSession(ctx, sess)
+}
+
+// LogoutOthers revokes every session of the user except the one kept.
+// Sessions without a family are revoked one by one.
+func (s *Service) LogoutOthers(ctx context.Context, userID, keepSessionID string) (int, error) {
+	list, err := s.Store.ListSessionsByUser(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	keepFamily := ""
+	for _, sess := range list {
+		if sess.ID == keepSessionID {
+			keepFamily = sess.FamilyID
+		}
+	}
+	seen := map[string]struct{}{}
+	n := 0
+	for _, sess := range list {
+		if sess.ID == keepSessionID || sess.Revoked {
+			continue
+		}
+		if sess.FamilyID != "" && keepFamily != "" && sess.FamilyID == keepFamily {
+			continue
+		}
+		if sess.FamilyID == "" {
+			if err := s.Logout(ctx, sess); err != nil {
+				return n, err
+			}
+			n++
+			continue
+		}
+		if _, ok := seen[sess.FamilyID]; ok {
+			continue
+		}
+		seen[sess.FamilyID] = struct{}{}
+		if err := s.Store.RevokeSessionFamily(ctx, sess.FamilyID); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }
 
 func (s *Service) LogoutAll(ctx context.Context, userID string) error {

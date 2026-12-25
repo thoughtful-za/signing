@@ -109,7 +109,7 @@ func TestLastAdminCannotDisableAndSoleMemberCan(t *testing.T) {
 		t.Fatal("refused disable must leave the account on")
 	}
 	// A Clerk can always disable their own account.
-	if st, b, _ := clerk.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true}); st != 200 {
+	if st, b, _ := clerk.do("POST", "/api/v1/auth/account/disable", map[string]any{"confirm": true, "currentPassword": "Password123!"}); st != 200 {
 		t.Fatalf("clerk disable %d %v", st, b)
 	}
 }
