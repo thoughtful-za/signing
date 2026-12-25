@@ -57,6 +57,10 @@ type Store interface {
 	PutMember(ctx context.Context, m Member) error
 	GetMember(ctx context.Context, businessID, userID string) (Member, error)
 	ListMembers(ctx context.Context, businessID string) ([]Member, error)
+	// ListMembersWithSpecimens returns the business members and, from the same
+	// read, each member's stored Specimen keyed by user ID. It is used by the
+	// team list so it can say whether a Specimen is saved without one read per member.
+	ListMembersWithSpecimens(ctx context.Context, businessID string) ([]Member, map[string]Specimen, error)
 	ListMemberships(ctx context.Context, userID string) ([]Member, error)
 
 	PutInvite(ctx context.Context, inv Invite) error

@@ -1914,6 +1914,8 @@ dialog.sp-copy-dialog::backdrop {
     grid-column: 1 / -1;
     width: 100%;
   }
+}
+
 /* Dashboard business card counts. Hints open on click, tap or keyboard. */
 .sa-count-hint {
   display: inline;
@@ -1995,4 +1997,24 @@ p.sa-count-hint-text {
 .sa-biz-count-label {
   /* Space plus word-spacing is about 0.32em; this keeps the gap after the number slightly wider. */
   margin-inline-start: 0.12em;
+/* Team tab: Specimen column. The tick uses the same green as the active badge. */
+.sa-specimen-tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--signing-status-signed-fg);
+  line-height: 0;
+  cursor: default;
+}
+
+.sa-specimen-muted {
+  color: var(--signing-text-muted);
+}
+
+@media (max-width: 700px) {
+  .sa-team-table td[data-label="Specimen"] .sa-specimen-muted {
+    text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }
