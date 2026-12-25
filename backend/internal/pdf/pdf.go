@@ -70,16 +70,29 @@ type CompanySignAsset struct {
 	SignedAt        time.Time
 }
 
+// SignerSummary describes one person or company signer on the Signing Record.
+// Keeping this as a slice makes the Signing Record ready for packages with
+// multiple client signers as well as company countersigners.
+type SignerSummary struct {
+	Name  string
+	Role  string
+	Email string
+}
+
 type LastPageInput struct {
-	BusinessName string
-	PackageName  string
-	PackageID    string
-	PDFHash      string
-	PageCount    int
-	Events       []store.AuditEvent
-	SignedAt     time.Time
-	CompanySign  *CompanySignAsset
-	FieldLabels  map[string]string
+	BusinessName   string
+	AgreementName  string
+	AgreementNum   int
+	AgreementTotal int
+	PackageName    string
+	PackageID      string
+	PDFHash        string
+	PageCount      int
+	Signers        []SignerSummary
+	Events         []store.AuditEvent
+	SignedAt       time.Time
+	CompanySign    *CompanySignAsset
+	FieldLabels    map[string]string
 }
 
 type PackageRenderInput struct {
@@ -107,6 +120,12 @@ type PackageRenderInput struct {
 	// renderer version CellBlocksRendererVersion or later. Packages sent
 	// before keep the earlier layout, where those blocks ran together.
 	CellBlocksOnNewLines bool
+
+	// CellListMarkers draws the bullets and numbers of lists inside table
+	// cells, with the same hanging indent as lists outside tables. It is set
+	// for templates and for packages sent with renderer version
+	// CellListsRendererVersion or later.
+	CellListMarkers bool
 }
 
 // CellBlocksRendererVersion is the renderer version, saved in a package's
@@ -119,6 +138,23 @@ const CellBlocksRendererVersion = 1
 // layout where separate blocks inside one table cell start on their own lines.
 func CellBlocksOnNewLinesFor(rendererVersion int) bool {
 	return rendererVersion >= CellBlocksRendererVersion
+}
+
+// CellListsRendererVersion is the renderer version, saved in a package's
+// snapshot when it is sent, from which lists inside table cells show their
+// bullets and numbers. Snapshots with version 1 keep separate blocks in a cell
+// on their own lines but without list markers, and snapshots without a version
+// (0) keep the earliest layout.
+const CellListsRendererVersion = 2
+
+// CurrentRendererVersion is the renderer version saved in the snapshot of a
+// package sent now.
+const CurrentRendererVersion = CellListsRendererVersion
+
+// CellListMarkersFor reports whether a package snapshot asks for bullets and
+// numbers on lists inside table cells.
+func CellListMarkersFor(rendererVersion int) bool {
+	return rendererVersion >= CellListsRendererVersion
 }
 
 type decodedImage struct {
@@ -156,6 +192,7 @@ func RenderA4(in RenderInput) ([]byte, error) {
 		Values: in.Values,
 		// Template PDFs always use the current layout.
 		CellBlocksOnNewLines: true,
+		CellListMarkers:      true,
 	})
 	return b, err
 }
@@ -590,7 +627,8 @@ func renderPackagePass(
 
 		hr := &htmlRenderer{
 			breaks:               in.breaks,
-			cellBlocksOnNewLines: in.CellBlocksOnNewLines,
+			cellBlocksOnNewLines: in.CellBlocksOnNewLines || in.CellListMarkers,
+			cellListMarkers:      in.CellListMarkers,
 			doc:                  doc,
 			docTitle:             docTitle,
 			fieldsByID:           fieldsByID,
@@ -1230,21 +1268,59 @@ func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
 
 	doc.SetY(34)
 
-	metaRows := [][2]string{
-		{"Business", in.BusinessName},
-		{"Document", in.PackageName},
-		{"Package ID", in.PackageID},
-		{"Signed at", formatSAST(in.SignedAt)},
-		{"Agreement pages", fmt.Sprintf("%d", in.PageCount)},
-		{"Audit events", fmt.Sprintf("%d", len(in.Events))},
-	}
-	if in.CompanySign != nil {
-		act := "Countersigned"
-		if in.CompanySign.Action == "auto_signed" {
-			act = "Auto-signed"
+	var metaRows [][2]string
+	if strings.TrimSpace(in.AgreementName) != "" {
+		agLabel := strings.TrimSpace(in.AgreementName)
+		if in.AgreementNum > 0 && in.AgreementTotal > 1 {
+			agLabel = fmt.Sprintf("%s (Agreement %d of %d)", agLabel, in.AgreementNum, in.AgreementTotal)
 		}
-		cs := fmt.Sprintf("%s (%s, %s, Specimen v%d)", in.CompanySign.SignerName, in.CompanySign.SignerTitle, act, in.CompanySign.SpecimenVersion)
-		metaRows = append(metaRows, [2]string{"Company signer", cs})
+		metaRows = [][2]string{
+			{"Business", in.BusinessName},
+			{"Agreement", agLabel},
+			{"Package", in.PackageName},
+			{"Package ID", in.PackageID},
+			{"Signed at", formatSAST(in.SignedAt)},
+			{"Agreement pages", fmt.Sprintf("%d", in.PageCount)},
+			{"Audit events", fmt.Sprintf("%d", len(in.Events))},
+		}
+		if len(in.Signers) > 0 {
+			var parts []string
+			for _, sg := range in.Signers {
+				entry := strings.TrimSpace(sg.Name)
+				if entry == "" {
+					entry = "Signer"
+				}
+				if strings.TrimSpace(sg.Role) != "" {
+					entry += " (" + strings.TrimSpace(sg.Role) + ")"
+				}
+				parts = append(parts, entry)
+			}
+			metaRows = append(metaRows, [2]string{"Signers", strings.Join(parts, "; ")})
+		} else if in.CompanySign != nil {
+			act := "Countersigned"
+			if in.CompanySign.Action == "auto_signed" {
+				act = "Auto-signed"
+			}
+			cs := fmt.Sprintf("%s (%s, %s, Specimen v%d)", in.CompanySign.SignerName, in.CompanySign.SignerTitle, act, in.CompanySign.SpecimenVersion)
+			metaRows = append(metaRows, [2]string{"Company signer", cs})
+		}
+	} else {
+		metaRows = [][2]string{
+			{"Business", in.BusinessName},
+			{"Document", in.PackageName},
+			{"Package ID", in.PackageID},
+			{"Signed at", formatSAST(in.SignedAt)},
+			{"Agreement pages", fmt.Sprintf("%d", in.PageCount)},
+			{"Audit events", fmt.Sprintf("%d", len(in.Events))},
+		}
+		if in.CompanySign != nil {
+			act := "Countersigned"
+			if in.CompanySign.Action == "auto_signed" {
+				act = "Auto-signed"
+			}
+			cs := fmt.Sprintf("%s (%s, %s, Specimen v%d)", in.CompanySign.SignerName, in.CompanySign.SignerTitle, act, in.CompanySign.SpecimenVersion)
+			metaRows = append(metaRows, [2]string{"Company signer", cs})
+		}
 	}
 
 	hr := &htmlRenderer{
@@ -1290,7 +1366,11 @@ func drawSigningRecordPages(doc *fpdf.Fpdf, in LastPageInput) {
 	doc.SetFont(fontFamilySans, "B", 8.8)
 	doc.SetTextColor(17, 32, 52)
 	doc.SetXY(pageMarginLeft+3, y+2)
-	doc.CellFormat(contentWidthA4-6, 4.5, "SHA-256 fingerprint of document as sent (frozen.pdf)", "", 1, "L", false, 0, "")
+	hashHeading := "SHA-256 fingerprint of document as sent (frozen.pdf)"
+	if strings.TrimSpace(in.AgreementName) != "" {
+		hashHeading = "SHA-256 fingerprint of agreement as sent"
+	}
+	doc.CellFormat(contentWidthA4-6, 4.5, hashHeading, "", 1, "L", false, 0, "")
 	doc.SetFont(fontFamilyMono, "", 8.2)
 	doc.SetTextColor(31, 42, 58)
 	doc.SetXY(pageMarginLeft+3, y+7.5)

@@ -100,7 +100,7 @@ func TestNewPackageUsesSeparateCellLinesEverywhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.RendererVersion != pdf.CellBlocksRendererVersion {
+	if snap.RendererVersion != pdf.CurrentRendererVersion {
 		t.Fatalf("snapshot renderer version = %d", snap.RendererVersion)
 	}
 	frozen, _ := st.GetBlob(ctx, pkg.PDFKey)

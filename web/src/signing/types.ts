@@ -14,6 +14,7 @@ export type SignField = {
 };
 
 export type SignDocument = {
+  index?: number;
   templateId: string;
   name: string;
   headerHtml: string;
@@ -22,6 +23,8 @@ export type SignDocument = {
   fields: SignField[];
   requireInitialsEveryPage: boolean;
   initialsCorner: string;
+  filename?: string;
+  signedPdfAvailable?: boolean;
 };
 
 export type SignFieldValue = {
@@ -54,6 +57,7 @@ export type SignPackageMeta = {
   message?: string;
   declineReason?: string;
   deletedAt?: string | null;
+  separateDocumentPdfs?: boolean;
 };
 
 export type SignPayload = {
@@ -103,6 +107,7 @@ function normalizeDocument(raw: unknown, index: number): SignDocument {
   const r = asRecord(raw);
   const rawFields = Array.isArray(r.fields) ? r.fields : [];
   return {
+    index: typeof r.index === "number" && r.index > 0 ? r.index : index + 1,
     templateId: asString(r.templateId, asString(r.id, "doc-" + (index + 1))),
     name: asString(r.name, "Document " + (index + 1)),
     headerHtml: asString(r.headerHtml),
@@ -111,6 +116,8 @@ function normalizeDocument(raw: unknown, index: number): SignDocument {
     fields: rawFields.map(normalizeField),
     requireInitialsEveryPage: Boolean(r.requireInitialsEveryPage),
     initialsCorner: asString(r.initialsCorner, "bottom-right"),
+    filename: asString(r.filename) || undefined,
+    signedPdfAvailable: Boolean(r.signedPdfAvailable),
   };
 }
 
@@ -192,6 +199,7 @@ export function normalizeSignPayload(raw: unknown): SignPayload {
       message: asString(pkg.message) || undefined,
       declineReason: asString(pkg.declineReason) || undefined,
       deletedAt: typeof pkg.deletedAt === "string" ? pkg.deletedAt : null,
+      separateDocumentPdfs: Boolean(pkg.separateDocumentPdfs),
     },
     business: {
       name: asString(biz.name, "Sender"),

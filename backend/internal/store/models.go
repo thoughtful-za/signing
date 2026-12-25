@@ -260,6 +260,23 @@ type PackageSnapshot struct {
 	// layout they were sent with, so later copies and the finished PDF look
 	// like the document that was sent.
 	RendererVersion int `json:"rendererVersion,omitempty"`
+	// SeparateDocumentPDFs is true for packages with 2 or more agreements sent
+	// after per-agreement PDFs were introduced. Snapshots written before (false)
+	// and single-agreement packages keep the single-PDF layout and behaviour.
+	SeparateDocumentPDFs bool `json:"separateDocumentPdfs,omitempty"`
+}
+
+// DocumentPDF holds the stored sent and signed PDFs and SHA-256 hashes for one
+// agreement in a multi-agreement package (0-based Index matches
+// PackageSnapshot.Documents).
+type DocumentPDF struct {
+	Index        int    `json:"index"`
+	TemplateID   string `json:"templateId,omitempty"`
+	Name         string `json:"name"`
+	PDFKey       string `json:"pdfKey,omitempty"`
+	PDFHash      string `json:"pdfHash,omitempty"`
+	SignedPDFKey string `json:"signedPdfKey,omitempty"`
+	SignedHash   string `json:"signedHash,omitempty"`
 }
 
 type Package struct {
@@ -293,6 +310,10 @@ type Package struct {
 	PDFKey             string                `json:"pdfKey"`
 	SignedPDFKey       string                `json:"signedPdfKey"`
 	PDFHash            string                `json:"pdfHash"`
+	// DocumentPDFs holds the per-agreement PDFs and hashes for packages sent with
+	// SeparateDocumentPDFs enabled (2+ agreements). Empty for single-agreement
+	// packages and packages sent before this release.
+	DocumentPDFs       []DocumentPDF         `json:"documentPdfs,omitempty"`
 	Consented          bool                  `json:"consented"`
 	ClientCompletedAt  *time.Time            `json:"clientCompletedAt,omitempty"`
 	CompanySignedBy    string                `json:"companySignedBy,omitempty"`
@@ -306,6 +327,19 @@ type Package struct {
 	DeletedAt          *time.Time            `json:"deletedAt,omitempty"`
 	DeletedBy          string                `json:"deletedBy,omitempty"`
 	DeletedByName      string                `json:"deletedByName,omitempty"`
+	// Duplicate fields. Set only on a package made by duplicating another one.
+	// DuplicatedFrom is the id of the package it was copied from.
+	DuplicatedFrom string `json:"duplicatedFrom,omitempty"`
+	// DuplicateNeedsCheck is true until the team confirms they checked the
+	// values carried over from the original. It cannot be sent before that.
+	DuplicateNeedsCheck bool `json:"duplicateNeedsCheck,omitempty"`
+	// DuplicateWording is "original" or "latest".
+	DuplicateWording string `json:"duplicateWording,omitempty"`
+	// DuplicateWordingKey holds the original wording when that was chosen.
+	DuplicateWordingKey string `json:"duplicateWordingKey,omitempty"`
+	// DuplicatePINNeeded is true when the original used a PIN and the duplicate
+	// has no new PIN yet.
+	DuplicatePINNeeded bool `json:"duplicatePinNeeded,omitempty"`
 	CreatedAt          time.Time             `json:"createdAt"`
 	UpdatedAt          time.Time             `json:"updatedAt"`
 }

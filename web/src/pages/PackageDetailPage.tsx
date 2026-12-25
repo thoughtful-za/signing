@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, api, resolveApiUrl } from "../api";
+import { AgreementDownloads } from "../components/AgreementDownloads";
 import { StatusBadge } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
 import { SignFieldValue } from "../signing/types";
 import { ReviewDocumentData, ReviewMark, ReviewPaper } from "./ReviewPaper";
+import { agreementPosition, checklistForFields, countProgress } from "../signing/agreementProgress";
 import {
   Blocker,
   auditLabel,
@@ -33,8 +35,11 @@ type ReviewPackage = {
   companySignedBy?: string;
   declineReason?: string;
   deletedAt?: string | null;
+  duplicatedFrom?: string;
+  duplicateNeedsCheck?: boolean;
   fields?: Record<string, SignFieldValue>;
   autoSign?: boolean;
+  documentPdfs?: { index: number; templateId?: string; name: string; pdfHash?: string; signedHash?: string }[];
 };
 
 type Eligible = { userId: string; name: string; title: string; specimenEnabled: boolean; specimenSaved: boolean };
@@ -100,6 +105,7 @@ export function PackageDetailPage() {
   const [confirmed, setConfirmed] = useState(false);
   const [confirmError, setConfirmError] = useState("");
   const [downloading, setDownloading] = useState(false);
+  const [downloadingDocIdx, setDownloadingDocIdx] = useState<number | null>(null);
   const [downloadError, setDownloadError] = useState("");
   const [declineOpen, setDeclineOpen] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
@@ -109,6 +115,59 @@ export function PackageDetailPage() {
   const confirmBoxRef = useRef<HTMLInputElement>(null);
   const signPanelRef = useRef<HTMLDivElement>(null);
   const declineRef = useRef<HTMLTextAreaElement>(null);
+  // Several agreements: null shows the list, a number shows that one agreement.
+  const [openDoc, setOpenDoc] = useState<number | null>(null);
+  const openDocRef = useRef<number | null>(null);
+  const docViewChangedRef = useRef(false);
+  const docListHeadingRef = useRef<HTMLHeadingElement>(null);
+  const docHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  function showDoc(i: number | null, push: boolean) {
+    if (i !== null && push && openDocRef.current === null) {
+      window.history.pushState({ signingTeamAgreement: i }, "");
+    } else if (i !== null && window.history.state && typeof window.history.state.signingTeamAgreement === "number") {
+      window.history.replaceState({ signingTeamAgreement: i }, "");
+    }
+    openDocRef.current = i;
+    docViewChangedRef.current = true;
+    setOpenDoc(i);
+  }
+
+  function backToDocList() {
+    if (window.history.state && typeof window.history.state.signingTeamAgreement === "number") {
+      window.history.back();
+      return;
+    }
+    showDoc(null, false);
+  }
+
+  useEffect(() => {
+    const st = window.history.state as { signingTeamAgreement?: number } | null;
+    if (st && typeof st.signingTeamAgreement === "number") {
+      openDocRef.current = st.signingTeamAgreement;
+      setOpenDoc(st.signingTeamAgreement);
+    }
+    const onPop = (e: PopStateEvent) => {
+      const s2 = e.state as { signingTeamAgreement?: number } | null;
+      const next = s2 && typeof s2.signingTeamAgreement === "number" ? s2.signingTeamAgreement : null;
+      if (next === openDocRef.current) return;
+      openDocRef.current = next;
+      docViewChangedRef.current = true;
+      setOpenDoc(next);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    if (!docViewChangedRef.current) return;
+    docViewChangedRef.current = false;
+    const target = openDoc === null ? docListHeadingRef.current : docHeadingRef.current;
+    if (target) {
+      target.scrollIntoView({ block: "start" });
+      target.focus({ preventScroll: true });
+    }
+  }, [openDoc]);
 
   const load = useCallback(async () => {
     setError("");
@@ -214,6 +273,37 @@ export function PackageDetailPage() {
     }
   }
 
+  async function downloadAgreementPdf(docIndex: number, docName: string) {
+    if (downloadingDocIdx !== null) return;
+    setDownloadingDocIdx(docIndex);
+    setDownloadError("");
+    try {
+      const res = await fetch(
+        resolveApiUrl(
+          "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/documents/" + (docIndex + 1) + "/pdf?download=1",
+        ),
+        { credentials: "include" },
+      );
+      if (!res.ok) throw new Error("The PDF is not ready yet.");
+      const blob = await res.blob();
+      const cd = res.headers.get("Content-Disposition") || "";
+      const m = cd.match(/filename="([^"]+)"/i);
+      const fallback = (docName || "agreement-" + (docIndex + 1)).replace(/[^A-Za-z0-9._-]+/g, "-") + ".pdf";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = m && m[1] ? m[1] : fallback;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) {
+      setDownloadError((e as Error).message || "Could not download the PDF.");
+    } finally {
+      setDownloadingDocIdx(null);
+    }
+  }
+
   async function decline() {
     if (declining) return;
     const reason = declineReason.trim();
@@ -291,6 +381,10 @@ export function PackageDetailPage() {
     signerName: companySigned ? data.company.signedByName : undefined,
   };
   const clientName = p.clientName || "the client";
+  const splitAgreements =
+    Array.isArray(p.documentPdfs) && p.documentPdfs.length > 1
+      ? p.documentPdfs.map((d, i) => ({ index: i + 1, name: d.name || "Agreement " + (i + 1) }))
+      : [];
   const canSign = data.countersign.canSign && phase !== "done";
   const blockers = data.countersign.blockers || [];
 
@@ -326,6 +420,12 @@ export function PackageDetailPage() {
             </p>
           </div>
           <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+          <Link
+            className="sa-btn sa-btn-secondary sa-btn-sm dup-list-btn"
+            to={"/app/b/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/duplicate"}
+          >
+            Duplicate
+          </Link>
         </div>
 
         {steps.length > 0 && (
@@ -348,17 +448,31 @@ export function PackageDetailPage() {
                 <strong>{phase === "done" ? "Signed for the company." : "This package is signed by everyone."}</strong>{" "}
                 The finished PDF has the client's details and marks
                 {companySigned ? " and the company signature" : ""}.
-                <div className="cs-actions">
-                  <button
-                    className="sa-btn sa-btn-primary"
-                    type="button"
-                    disabled={downloading}
-                    aria-busy={downloading}
-                    onClick={() => downloadPdf(p.name)}
-                  >
-                    {downloading ? "Preparing PDF…" : "Download finished PDF"}
-                  </button>
-                </div>
+                {splitAgreements.length > 1 ? (
+                  <AgreementDownloads
+                    agreements={splitAgreements}
+                    packageName={p.name}
+                    mode="signed"
+                    documentPdfPath={(n) =>
+                      "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/documents/" + n + "/pdf?download=1"
+                    }
+                    zipPath={() =>
+                      "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/documents.zip"
+                    }
+                  />
+                ) : (
+                  <div className="cs-actions">
+                    <button
+                      className="sa-btn sa-btn-primary"
+                      type="button"
+                      disabled={downloading}
+                      aria-busy={downloading}
+                      onClick={() => downloadPdf(p.name)}
+                    >
+                      {downloading ? "Preparing PDF…" : "Download finished PDF"}
+                    </button>
+                  </div>
+                )}
                 {downloadError && (
                   <p className="cs-inline-error" role="alert">
                     {downloadError}
@@ -373,11 +487,25 @@ export function PackageDetailPage() {
           <div className="sa-notice sa-notice-ok" role="status">
             <div>
               <strong>This package is signed.</strong> The finished PDF is ready.
-              <div className="cs-actions">
-                <button className="sa-btn sa-btn-primary" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
-                  {downloading ? "Preparing PDF…" : "Download finished PDF"}
-                </button>
-              </div>
+              {splitAgreements.length > 1 ? (
+                <AgreementDownloads
+                  agreements={splitAgreements}
+                  packageName={p.name}
+                  mode="signed"
+                  documentPdfPath={(n) =>
+                    "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/documents/" + n + "/pdf?download=1"
+                  }
+                  zipPath={() =>
+                    "/api/v1/businesses/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(pid) + "/documents.zip"
+                  }
+                />
+              ) : (
+                <div className="cs-actions">
+                  <button className="sa-btn sa-btn-primary" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
+                    {downloading ? "Preparing PDF…" : "Download finished PDF"}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -387,6 +515,24 @@ export function PackageDetailPage() {
             <div>
               <strong>This package was declined.</strong>
               {p.declineReason ? " Reason: " + p.declineReason : ""}
+            </div>
+          </div>
+        )}
+        {p.duplicatedFrom && p.duplicateNeedsCheck && (
+          <div className="sa-notice sa-notice-warn" role="status">
+            <div>
+              <strong>This duplicate is not ready to send yet.</strong> Check the details copied from the original package first.
+              <div style={{ marginTop: 10 }}>
+                <Link
+                  className="sa-btn sa-btn-primary sa-btn-sm"
+                  to={
+                    "/app/b/" + encodeURIComponent(id) + "/packages/" + encodeURIComponent(p.duplicatedFrom) +
+                    "/duplicate?resume=" + encodeURIComponent(pid)
+                  }
+                >
+                  Check copied details
+                </Link>
+              </div>
             </div>
           </div>
         )}
@@ -406,7 +552,7 @@ export function PackageDetailPage() {
         <div className="cs-main">
           <section className="sa-card cs-doc-card" aria-labelledby="cs-doc-heading">
             <h2 id="cs-doc-heading" className="sa-card-title">
-              The document
+              {data.documents.length > 1 ? "The " + data.documents.length + " agreements" : "The document"}
             </h2>
             <p className="sa-card-sub">
               {p.clientCompletedAt
@@ -424,6 +570,34 @@ export function PackageDetailPage() {
                 </span>
               </div>
             )}
+            {data.documents.length > 1 && (openDoc === null || openDoc >= data.documents.length) ? (
+              <TeamAgreementList
+                documents={data.documents}
+                values={values}
+                marks={data.marks || []}
+                clientDone={Boolean(p.clientCompletedAt) || signed}
+                signed={signed}
+                headingRef={docListHeadingRef}
+                onOpen={(i) => showDoc(i, true)}
+                onDownloadAgreement={
+                  p.status !== "draft" && splitAgreements.length > 1
+                    ? (docIdx, docName) => void downloadAgreementPdf(docIdx, docName)
+                    : undefined
+                }
+                downloadingDocIdx={downloadingDocIdx}
+                downloadLabel={signed ? "Download signed PDF" : waitingCopy ? "Download copy" : "Download PDF"}
+              />
+            ) : null}
+            {data.documents.length > 1 && openDoc !== null && openDoc < data.documents.length && (
+              <div className="cs-agree-open-head">
+                <button type="button" className="cs-agree-back" onClick={backToDocList}>
+                  <span aria-hidden="true">&larr;</span> All {data.documents.length} agreements
+                </button>
+                <h3 className="cs-agree-open-title" ref={docHeadingRef} tabIndex={-1}>
+                  {agreementPosition(openDoc, data.documents.length)}: {data.documents[openDoc].name}
+                </h3>
+              </div>
+            )}
             <div className="cs-papers">
               {data.documents.length === 0 ? (
                 <div className="sa-paper cs-paper-empty">
@@ -435,37 +609,85 @@ export function PackageDetailPage() {
                   )}
                 </div>
               ) : (
-                data.documents.map((d, i) => (
+                data.documents.map((d, i) =>
+                  data.documents.length > 1 && i !== openDoc ? null : (
                   <ReviewPaper
                     key={d.templateId + "-" + i}
                     doc={d}
                     docNumber={i + 1}
                     totalDocs={data.documents.length}
+                    hideDocTag={data.documents.length > 1}
                     values={values}
                     marks={data.marks || []}
                     company={companyView}
                   />
-                ))
+                  ),
+                )
               )}
             </div>
+            {data.documents.length > 1 && openDoc !== null && openDoc < data.documents.length && (
+              <nav className="cs-agree-nav" aria-label="Move between agreements">
+                <button className="sa-btn sa-btn-secondary" type="button" disabled={openDoc === 0} onClick={() => showDoc(openDoc - 1, false)}>
+                  <span aria-hidden="true">&larr;</span> Previous
+                </button>
+                <button className="sa-btn sa-btn-secondary" type="button" onClick={backToDocList}>
+                  All agreements
+                </button>
+                <button
+                  className="sa-btn sa-btn-secondary"
+                  type="button"
+                  disabled={openDoc >= data.documents.length - 1}
+                  onClick={() => showDoc(openDoc + 1, false)}
+                >
+                  Next <span aria-hidden="true">&rarr;</span>
+                </button>
+              </nav>
+            )}
             {p.status !== "draft" && data.documents.length > 0 && !signed && (
               <>
-              <div className="cs-actions">
-                <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
-                  {downloading
-                    ? "Preparing PDF…"
-                    : waitingCopy
-                      ? "Download copy with the client's details"
-                      : p.status === "declined" && p.clientCompletedAt
-                        ? "Download PDF as sent, without the client's details"
-                        : "Download PDF as sent"}
-                </button>
-                {waitingCopy && (
-                  <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name, true)}>
-                    Download PDF as sent
+              {splitAgreements.length > 1 ? (
+                <AgreementDownloads
+                  agreements={splitAgreements}
+                  packageName={p.name}
+                  mode={waitingCopy ? "waiting" : "sent"}
+                  showOriginalOption={waitingCopy}
+                  documentPdfPath={(n, orig) =>
+                    "/api/v1/businesses/" +
+                    encodeURIComponent(id) +
+                    "/packages/" +
+                    encodeURIComponent(pid) +
+                    "/documents/" +
+                    n +
+                    "/pdf?download=1" +
+                    (orig ? "&original=1" : "")
+                  }
+                  zipPath={(orig) =>
+                    "/api/v1/businesses/" +
+                    encodeURIComponent(id) +
+                    "/packages/" +
+                    encodeURIComponent(pid) +
+                    "/documents.zip" +
+                    (orig ? "?original=1" : "")
+                  }
+                />
+              ) : (
+                <div className="cs-actions">
+                  <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name)}>
+                    {downloading
+                      ? "Preparing PDF…"
+                      : waitingCopy
+                        ? "Download copy with the client's details"
+                        : p.status === "declined" && p.clientCompletedAt
+                          ? "Download PDF as sent, without the client's details"
+                          : "Download PDF as sent"}
                   </button>
-                )}
-              </div>
+                  {waitingCopy && (
+                    <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={downloading} onClick={() => downloadPdf(p.name, true)}>
+                      Download PDF as sent
+                    </button>
+                  )}
+                </div>
+              )}
               {waitingCopy && (
                 <p className="sa-hint cs-pdf-note">
                   The copy shows what {clientName} filled in and signed. The company has not signed yet, so it is not the
@@ -549,8 +771,9 @@ export function PackageDetailPage() {
               {canSign ? (
                 <>
                   <p className="sa-card-sub">
-                    Read the document first. When you sign, your saved company signature and initials below
-                    are placed on it.
+                    {data.documents.length > 1
+                      ? "Read all " + data.documents.length + " agreements first. When you sign, your saved company signature and initials below are placed on every agreement that needs them."
+                      : "Read the document first. When you sign, your saved company signature and initials below are placed on it."}
                   </p>
                   <div className="cs-specimen" aria-label="Your saved company signature and initials">
                     <figure className="cs-specimen-box">
@@ -606,7 +829,9 @@ export function PackageDetailPage() {
                           }}
                         />
                         <span className="sa-checkbox-text">
-                          I have read this document and what {clientName} completed, and I sign it for {data.businessName}.
+                          {data.documents.length > 1
+                            ? "I have read all " + data.documents.length + " agreements (" + data.documents.map((d) => d.name).join("; ") + ") and what " + clientName + " completed, and I sign them for " + data.businessName + "."
+                            : "I have read this document and what " + clientName + " completed, and I sign it for " + data.businessName + "."}
                         </span>
                       </label>
                       {confirmError && (
@@ -732,6 +957,84 @@ export function PackageDetailPage() {
           )}
         </aside>
       </div>
+    </div>
+  );
+}
+
+function TeamAgreementList({
+  documents,
+  values,
+  marks,
+  clientDone,
+  signed,
+  headingRef,
+  onOpen,
+  onDownloadAgreement,
+  downloadingDocIdx,
+  downloadLabel = "Download PDF",
+}: {
+  documents: ReviewDocumentData[];
+  values: Record<string, SignFieldValue>;
+  marks: ReviewMark[];
+  clientDone: boolean;
+  signed: boolean;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  onOpen: (i: number) => void;
+  onDownloadAgreement?: (i: number, name: string) => void;
+  downloadingDocIdx?: number | null;
+  downloadLabel?: string;
+}) {
+  const n = documents.length;
+  return (
+    <div className="cs-agree-list-wrap">
+      <h3 className="cs-agree-list-title" ref={headingRef} tabIndex={-1}>
+        {n} agreements in this package
+      </h3>
+      <p className="sa-hint cs-agree-list-hint">Open one agreement at a time to read it.</p>
+      <ol className="sp-agree-list">
+        {documents.map((d, i) => {
+          const items = checklistForFields(d.fields, values, marks, i, true);
+          const { done, total } = countProgress(items);
+          const label = signed || clientDone ? "Signed by the client" : total === 0 ? "Nothing for the client to fill in" : done + " of " + total + " filled in by the client";
+          return (
+            <li key={i} className="sp-agree-row" data-agreement-index={i}>
+              <span className="sp-agree-num" aria-hidden="true">
+                {i + 1}
+              </span>
+              <div className="sp-agree-main">
+                <span className="sp-agree-pos">{agreementPosition(i, n)}</span>
+                <span className="sp-agree-name" id={"cs-agree-name-" + i}>
+                  {d.name}
+                </span>
+                <span className="sp-agree-status">{label}</span>
+              </div>
+              <div className="sp-agree-download" data-agreement-download={i}>
+                {onDownloadAgreement && (
+                  <button
+                    type="button"
+                    className="sa-btn sa-btn-ghost sa-btn-sm"
+                    disabled={downloadingDocIdx !== null && downloadingDocIdx !== undefined}
+                    aria-busy={downloadingDocIdx === i}
+                    aria-describedby={"cs-agree-name-" + i}
+                    onClick={() => onDownloadAgreement(i, d.name)}
+                  >
+                    {downloadingDocIdx === i ? "Preparing..." : downloadLabel}
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className="sa-btn sa-btn-secondary sp-agree-open"
+                aria-describedby={"cs-agree-name-" + i}
+                onClick={() => onOpen(i)}
+              >
+                Open
+                <span className="sp-visually-hidden"> {agreementPosition(i, n)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

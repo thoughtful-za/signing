@@ -37,6 +37,15 @@ type textRun struct {
 	// (paragraph, div, list item) ends and the next begins inside a table
 	// cell. It has no text and is never drawn.
 	paraSep bool
+
+	// listIndent is how far, in mm, the text of a list item inside a table
+	// cell is moved right, so wrapped lines line up under the item text.
+	listIndent float64
+	// listMark, when set, marks the start of a list item inside a table cell.
+	// It has no text of its own; listMarker is the bullet or number drawn to
+	// the left of the item's first line.
+	listMark   bool
+	listMarker string
 }
 
 // inlineItem is either a normal styled text run or a recognised field marker.
@@ -74,6 +83,11 @@ type htmlRenderer struct {
 	// it, those blocks are drawn run together, which is the layout of
 	// packages sent before this option existed.
 	cellBlocksOnNewLines bool
+
+	// cellListMarkers, when set, draws the bullets and numbers of lists
+	// inside table cells, with the same hanging indent as lists outside
+	// tables. It is only set together with cellBlocksOnNewLines.
+	cellListMarkers bool
 }
 
 // breakRecorder collects the line breaks decided while the PDF is drawn.
@@ -104,6 +118,10 @@ func (r *htmlRenderer) noteDrawn(line []textRun, known bool) {
 	for _, run := range line {
 		if run.paraSep {
 			pendingSep = true
+			continue
+		}
+		if run.listMark {
+			d.texts = append(d.texts, run.listMarker)
 			continue
 		}
 		if run.text != "" {
@@ -612,7 +630,7 @@ func (r *htmlRenderer) itemsToPlainRuns(items []inlineItem) []textRun {
 		fs := it.run.style
 		fs.bold = true
 		fs.r, fs.g, fs.b = 17, 32, 52
-		out = append(out, textRun{text: val, style: fs})
+		out = append(out, textRun{text: val, style: fs, listIndent: it.run.listIndent})
 	}
 	return out
 }
@@ -977,6 +995,10 @@ func (r *htmlRenderer) renderTable(n *html.Node, base textStyle, x, width float6
 	return nil
 }
 
+// cellListIndent is the indent of one list level, the same 6 mm that lists
+// outside tables use.
+const cellListIndent = 6.0
+
 // isCellBlockTag reports tags that start a new block inside a table cell.
 func isCellBlockTag(tag string) bool {
 	switch tag {
@@ -1011,22 +1033,29 @@ func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineI
 		}
 		return false
 	}
-	var walk func(n *html.Node, style textStyle)
-	walk = func(n *html.Node, style textStyle) {
+	var walk func(n *html.Node, style textStyle, indent float64)
+	var walkList func(n *html.Node, style textStyle, indent float64)
+	walk = func(n *html.Node, style textStyle, indent float64) {
 		switch n.Type {
 		case html.TextNode:
 			t := collapseSpaces(n.Data)
 			if t == "" {
 				return
 			}
-			out = append(out, r.expandPlaceholdersToItems(t, style)...)
+			items := r.expandPlaceholdersToItems(t, style)
+			if indent > 0 {
+				for k := range items {
+					items[k].run.listIndent = indent
+				}
+			}
+			out = append(out, items...)
 		case html.ElementNode:
 			tag := strings.ToLower(n.Data)
 			if tag == "script" || tag == "style" {
 				return
 			}
 			if tag == "br" {
-				out = append(out, inlineItem{run: textRun{text: "\n", style: style}})
+				out = append(out, inlineItem{run: textRun{text: "\n", style: style, listIndent: indent}})
 				return
 			}
 			for _, a := range n.Attr {
@@ -1034,7 +1063,7 @@ func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineI
 				if k == "data-field" || k == "data-field-id" {
 					fid := strings.TrimSpace(a.Val)
 					if _, ok := r.fieldsByID[fid]; ok {
-						out = append(out, inlineItem{fieldID: fid, run: textRun{style: style}})
+						out = append(out, inlineItem{fieldID: fid, run: textRun{style: style, listIndent: indent}})
 						return
 					}
 				}
@@ -1056,22 +1085,61 @@ func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineI
 				childStyle.underline = true
 				childStyle.r, childStyle.g, childStyle.b = 1, 125, 71
 			}
+			if r.cellListMarkers && (tag == "ul" || tag == "ol") {
+				walkList(n, childStyle, indent)
+				return
+			}
 			for c := n.FirstChild; c != nil; c = c.NextSibling {
 				if c.Type == html.ElementNode && isCellBlockTag(strings.ToLower(c.Data)) && precededByContent(c.PrevSibling) {
 					out = append(out, inlineItem{run: textRun{style: childStyle, paraSep: true}})
 				}
-				walk(c, childStyle)
+				walk(c, childStyle, indent)
 				if c.Type == html.ElementNode && isCellBlockTag(strings.ToLower(c.Data)) && followedByContent(c.NextSibling) {
 					out = append(out, inlineItem{run: textRun{style: childStyle, paraSep: true}})
 				}
 			}
 		}
 	}
+	// walkList collects a list inside a table cell and marks the start of
+	// each item with the same bullet or number that lists outside tables use.
+	walkList = func(n *html.Node, style textStyle, indent float64) {
+		ordered := strings.ToLower(n.Data) == "ol"
+		idx := 0
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type != html.ElementNode || strings.ToLower(c.Data) != "li" {
+				walk(c, style, indent)
+				continue
+			}
+			idx++
+			marker := "•"
+			if ordered {
+				marker = fmt.Sprintf("%d.", idx)
+			}
+			if precededByContent(c.PrevSibling) {
+				out = append(out, inlineItem{run: textRun{style: style, paraSep: true}})
+			}
+			itemIndent := indent + cellListIndent
+			out = append(out, inlineItem{run: textRun{style: style, listMark: true, listMarker: marker, listIndent: itemIndent}})
+			for lc := c.FirstChild; lc != nil; lc = lc.NextSibling {
+				if lc.Type == html.ElementNode && isCellBlockTag(strings.ToLower(lc.Data)) && precededByContent(lc.PrevSibling) {
+					out = append(out, inlineItem{run: textRun{style: style, paraSep: true}})
+				}
+				walk(lc, style, itemIndent)
+				if lc.Type == html.ElementNode && isCellBlockTag(strings.ToLower(lc.Data)) && followedByContent(lc.NextSibling) {
+					out = append(out, inlineItem{run: textRun{style: style, paraSep: true}})
+				}
+			}
+			if followedByContent(c.NextSibling) {
+				out = append(out, inlineItem{run: textRun{style: style, paraSep: true}})
+			}
+		}
+	}
+
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		if c.Type == html.ElementNode && isCellBlockTag(strings.ToLower(c.Data)) && precededByContent(c.PrevSibling) {
 			out = append(out, inlineItem{run: textRun{style: style, paraSep: true}})
 		}
-		walk(c, style)
+		walk(c, style, 0)
 		if c.Type == html.ElementNode && isCellBlockTag(strings.ToLower(c.Data)) && followedByContent(c.NextSibling) {
 			out = append(out, inlineItem{run: textRun{style: style, paraSep: true}})
 		}
@@ -1186,7 +1254,18 @@ func collapseSpaces(s string) string {
 
 func trimRuns(runs []textRun) []textRun {
 	for len(runs) > 0 {
-		runs[0].text = strings.TrimLeft(runs[0].text, " \t")
+		if runs[0].listMark {
+			// A list marker at the very start stays; trim the text after it.
+			if len(runs) > 1 && !runs[1].listMark && strings.TrimLeft(runs[1].text, " 	") == "" {
+				runs = append(runs[:1], runs[2:]...)
+				continue
+			}
+			if len(runs) > 1 && !runs[1].listMark {
+				runs[1].text = strings.TrimLeft(runs[1].text, " 	")
+			}
+			break
+		}
+		runs[0].text = strings.TrimLeft(runs[0].text, " 	")
 		if runs[0].text == "" {
 			runs = runs[1:]
 		} else {
@@ -1195,7 +1274,10 @@ func trimRuns(runs []textRun) []textRun {
 	}
 	for len(runs) > 0 {
 		last := len(runs) - 1
-		runs[last].text = strings.TrimRight(runs[last].text, " \t")
+		if runs[last].listMark {
+			break
+		}
+		runs[last].text = strings.TrimRight(runs[last].text, " 	")
 		if runs[last].text == "" {
 			runs = runs[:last]
 		} else {
@@ -1238,7 +1320,7 @@ func (r *htmlRenderer) runWidth(text string, s textStyle) float64 {
 // at a real break from the template, false when it ends because the column is full.
 func (r *htmlRenderer) flushLineAs(hard bool) {
 	curLine := *r.wrapCur
-	for len(curLine) > 0 && !curLine[len(curLine)-1].paraSep && strings.TrimSpace(curLine[len(curLine)-1].text) == "" {
+	for len(curLine) > 0 && !curLine[len(curLine)-1].paraSep && !curLine[len(curLine)-1].listMark && strings.TrimSpace(curLine[len(curLine)-1].text) == "" {
 		curLine = curLine[:len(curLine)-1]
 	}
 	if r.breaks != nil && len(curLine) > 0 {
@@ -1255,16 +1337,42 @@ func (r *htmlRenderer) flushLineAs(hard bool) {
 	*r.wrapW = 0
 }
 
+// minCellListTextWidth is the narrowest space, in mm, kept for the text of a
+// list item inside a table cell. In a narrow cell the list indent is reduced
+// so that short words are not broken into letters.
+const minCellListTextWidth = 9.0
+
+// fitListIndent reduces a list indent when the cell is too narrow for it.
+func fitListIndent(indent, maxWidth float64) float64 {
+	if indent <= 0 {
+		return 0
+	}
+	if maxWidth-indent >= minCellListTextWidth {
+		return indent
+	}
+	fit := maxWidth - minCellListTextWidth
+	if fit < 3.0 {
+		fit = 3.0
+	}
+	if fit > indent {
+		fit = indent
+	}
+	return fit
+}
+
 func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 	if maxWidth < 5 {
 		maxWidth = 5
 	}
 	type token struct {
-		text    string
-		style   textStyle
-		newline bool
-		space   bool
-		paraSep bool
+		text       string
+		style      textStyle
+		newline    bool
+		space      bool
+		paraSep    bool
+		listMark   bool
+		listMarker string
+		listIndent float64
 	}
 	var tokens []token
 	for _, run := range runs {
@@ -1272,10 +1380,14 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 			tokens = append(tokens, token{paraSep: true, style: run.style})
 			continue
 		}
+		if run.listMark {
+			tokens = append(tokens, token{listMark: true, listMarker: run.listMarker, listIndent: run.listIndent, style: run.style})
+			continue
+		}
 		parts := strings.Split(run.text, "\n")
 		for pi, part := range parts {
 			if pi > 0 {
-				tokens = append(tokens, token{newline: true, style: run.style})
+				tokens = append(tokens, token{newline: true, style: run.style, listIndent: run.listIndent})
 			}
 			if part == "" {
 				continue
@@ -1290,9 +1402,9 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 				}
 				tok := string(rs[i:j])
 				if isSp {
-					tokens = append(tokens, token{text: " ", style: run.style, space: true})
+					tokens = append(tokens, token{text: " ", style: run.style, space: true, listIndent: run.listIndent})
 				} else {
-					tokens = append(tokens, token{text: tok, style: run.style})
+					tokens = append(tokens, token{text: tok, style: run.style, listIndent: run.listIndent})
 				}
 				i = j
 			}
@@ -1307,17 +1419,55 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 	flushHard := func() { r.flushLineAs(true) }
 	r.wrapLines, r.wrapCur, r.wrapW = &lines, &curLine, &curW
 	_ = flushLine
+	_ = flushHard
+
+	// List items inside table cells: markers wait for the text of their item,
+	// and the item's text is wrapped in the width left after its indent.
+	var pendingMarks []textRun
+	lineIndent := 0.0
+	lineStarted := false
+	limit := func() float64 {
+		w := maxWidth - lineIndent
+		if w < 5 {
+			w = 5
+		}
+		return w
+	}
+	lineHasText := func() bool {
+		for _, cr := range curLine {
+			if !cr.paraSep && !cr.listMark && strings.TrimSpace(cr.text) != "" {
+				return true
+			}
+		}
+		return false
+	}
+	// endLine finishes the current line. Markers still waiting go on this
+	// line when it has text. When marksAlone is set and the line has no text,
+	// the waiting markers are drawn on a line of their own.
+	endLine := func(hard bool, marksAlone bool) {
+		if len(pendingMarks) > 0 && (lineHasText() || marksAlone) {
+			curLine = append(append([]textRun{}, pendingMarks...), curLine...)
+			pendingMarks = nil
+		}
+		r.flushLineAs(hard)
+		lineIndent = 0
+		lineStarted = false
+	}
 
 	appendToLine := func(txt string, st textStyle, w float64) {
-		if len(curLine) > 0 && !curLine[len(curLine)-1].paraSep && curLine[len(curLine)-1].style == st {
+		if len(curLine) > 0 && !curLine[len(curLine)-1].paraSep && !curLine[len(curLine)-1].listMark && curLine[len(curLine)-1].style == st {
 			curLine[len(curLine)-1].text += txt
 		} else {
-			curLine = append(curLine, textRun{text: txt, style: st})
+			curLine = append(curLine, textRun{text: txt, style: st, listIndent: lineIndent})
 		}
 		curW += w
 	}
 
 	for _, tok := range tokens {
+		if tok.listMark {
+			pendingMarks = append(pendingMarks, textRun{style: tok.style, listMark: true, listMarker: tok.listMarker, listIndent: tok.listIndent})
+			continue
+		}
 		if tok.paraSep {
 			if r.cellBlocksOnNewLines {
 				// Start the next block on its own line, unless this line is
@@ -1330,7 +1480,10 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 					}
 				}
 				if hasText {
-					flushHard()
+					endLine(true, false)
+				} else if len(pendingMarks) > 0 && len(curLine) == 0 {
+					// A list item with no text of its own, followed by another block.
+					endLine(true, true)
 				}
 				continue
 			}
@@ -1355,25 +1508,33 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 			continue
 		}
 		if tok.newline {
-			flushHard()
+			endLine(true, len(pendingMarks) > 0 && !lineHasText())
 			continue
 		}
 		if tok.space && len(curLine) == 0 {
 			continue
 		}
+		if !lineStarted && !tok.space {
+			lineIndent = fitListIndent(tok.listIndent, maxWidth)
+			lineStarted = true
+		}
 		w := r.runWidth(tok.text, tok.style)
-		if curW+w <= maxWidth {
+		if curW+w <= limit() {
 			appendToLine(tok.text, tok.style, w)
 			continue
 		}
 		if tok.space {
-			flushLine()
+			endLine(false, false)
 			continue
 		}
 		if len(curLine) > 0 {
-			flushLine()
+			endLine(false, false)
 		}
-		if w <= maxWidth {
+		if !lineStarted {
+			lineIndent = fitListIndent(tok.listIndent, maxWidth)
+			lineStarted = true
+		}
+		if w <= limit() {
 			appendToLine(tok.text, tok.style, w)
 			continue
 		}
@@ -1381,7 +1542,7 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 		start := 0
 		for start < len(rs) {
 			end := start + 1
-			for end < len(rs) && r.runWidth(string(rs[start:end+1]), tok.style) <= maxWidth {
+			for end < len(rs) && r.runWidth(string(rs[start:end+1]), tok.style) <= limit() {
 				end++
 			}
 			chunk := string(rs[start:end])
@@ -1389,12 +1550,14 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 			appendToLine(chunk, tok.style, cw)
 			start = end
 			if start < len(rs) {
-				flushLine()
+				endLine(false, false)
+				lineIndent = fitListIndent(tok.listIndent, maxWidth)
+				lineStarted = true
 			}
 		}
 	}
-	if len(curLine) > 0 {
-		flushHard()
+	if len(curLine) > 0 || len(pendingMarks) > 0 {
+		endLine(true, true)
 	}
 	return lines
 }
@@ -1419,6 +1582,34 @@ func (r *htmlRenderer) drawLineRuns(line []textRun, x, y, lineH float64) {
 
 func (r *htmlRenderer) drawLineRunsAligned(line []textRun, x, y, width, lineH float64, align string) {
 	curX := x
+	var marks []textRun
+	for _, run := range line {
+		if run.listMark {
+			marks = append(marks, run)
+		}
+	}
+	lineIndent := 0.0
+	for _, run := range line {
+		if !run.listMark && run.listIndent > 0 {
+			lineIndent = run.listIndent
+			break
+		}
+	}
+	if lineIndent == 0 {
+		for _, run := range marks {
+			if run.listIndent > 0 {
+				lineIndent = run.listIndent
+				break
+			}
+		}
+	}
+	if lineIndent > 0 {
+		// List item inside a table cell: the text is moved right by its
+		// indent and stays left aligned, as in lists outside tables.
+		x += lineIndent
+		curX = x
+		align = ""
+	}
 	if (align == "center" || align == "right") && width > 0 {
 		totalW := 0.0
 		for _, run := range line {
@@ -1434,6 +1625,32 @@ func (r *htmlRenderer) drawLineRunsAligned(line []textRun, x, y, width, lineH fl
 				curX = x + (width - totalW)
 			}
 		}
+	}
+	// Bullets and numbers of list items inside a table cell, each right
+	// aligned just left of its item's text, as lists outside tables draw them.
+	markScale := 1.0
+	if len(marks) > 0 && lineIndent > 0 {
+		deepest := 0.0
+		for _, m := range marks {
+			if m.listIndent > deepest {
+				deepest = m.listIndent
+			}
+		}
+		hasText := false
+		for _, run := range line {
+			if !run.listMark && run.listIndent > 0 {
+				hasText = true
+			}
+		}
+		if hasText && deepest > 0 {
+			markScale = lineIndent / deepest
+		}
+	}
+	for _, m := range marks {
+		r.applyStyle(m.style)
+		// Each marker sits just left of the text of its own list level.
+		r.doc.SetXY(x-lineIndent+m.listIndent*markScale-cellListIndent, y)
+		r.doc.CellFormat(cellListIndent-1, lineH, m.listMarker, "", 0, "R", false, 0, "")
 	}
 	r.noteDrawn(line, true)
 	for _, run := range line {

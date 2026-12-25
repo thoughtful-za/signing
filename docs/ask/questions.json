@@ -767,5 +767,17 @@
       "planned"
     ],
     "must_not": []
+  },
+  {
+    "id": 71,
+    "cat": "beginner",
+    "q": "How do I send the same agreement to another client?",
+    "must_any": [
+      "Duplicate",
+      "duplicate"
+    ],
+    "must_not": [
+      "—"
+    ]
   }
 ]

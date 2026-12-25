@@ -40,6 +40,10 @@ func (p Package) Clone() Package {
 		out.Marks = make([]AppliedMark, len(p.Marks))
 		copy(out.Marks, p.Marks)
 	}
+	if p.DocumentPDFs != nil {
+		out.DocumentPDFs = make([]DocumentPDF, len(p.DocumentPDFs))
+		copy(out.DocumentPDFs, p.DocumentPDFs)
+	}
 	if p.ClientCompletedAt != nil {
 		t := *p.ClientCompletedAt
 		out.ClientCompletedAt = &t
