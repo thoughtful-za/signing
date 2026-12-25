@@ -4,6 +4,7 @@ import { BrandHeader } from "./BrandHeader";
 import { BrandFooter } from "./BrandFooter";
 import { accountRequest, cleanAccountCode } from "./accountApi";
 import "./DisableAccount.css";
+import { PageBackdrop } from "./PageBackdrop";
 
 /**
  * Screen for turning a disabled account back on.
@@ -72,6 +73,7 @@ export function ReenableAccountPage({ onSignedIn }: { onSignedIn?: () => Promise
 
   return (
     <div className="da-page">
+      <PageBackdrop />
       <BrandHeader />
       <main className="da-page-main">
         <section className="da-card" aria-labelledby="da-reenable-title">
