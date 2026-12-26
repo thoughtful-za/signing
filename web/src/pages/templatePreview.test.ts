@@ -64,7 +64,7 @@ describe("preview page and share control wiring", () => {
       expect(share).toContain(label);
     }
     expect(share).toContain("/preview-link");
-    expect(read("./WorkspacePanelsA.tsx")).toContain("<TemplateSharePreview");
+    expect(read("./TemplatesPanel.tsx")).toContain("<TemplateSharePreview");
   });
   it("never uses the em dash in the new copy", () => {
     for (const f of ["./TemplatePreviewPage.tsx", "./TemplateSharePreview.tsx", "./templatePreviewLabels.ts"]) {

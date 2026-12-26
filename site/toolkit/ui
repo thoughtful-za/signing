@@ -1415,7 +1415,8 @@ body :is(.num, .lbl, .hex, .var, .wcag, .type-label, .space-scale div, .radii di
       <tbody>
         <tr><td><strong>Clients directory</strong></td><td>List-Detail</td><td>Single-pane drill-in with Back button</td><td>380 px searchable list + flexible client detail</td></tr>
         <tr><td><strong>Client Signing &amp; Template Preview</strong></td><td>Supporting Pane</td><td>Status/info stacked with Pure Paper A4 doc</td><td>Pure Paper A4 doc + sticky 360 px status/guide pane</td></tr>
-        <tr><td><strong>Template Editor &amp; Package Detail</strong></td><td>Supporting Pane</td><td>Document paper first, settings/actions below</td><td>Pure Paper document + sticky 360 px settings/countersign pane</td></tr>
+        <tr><td><strong>Templates list</strong></td><td>Supporting Pane</td><td>Full-width template list first, Helper guide stacked below; open a template to drill in</td><td>Full-width template list + sticky 360 px Helper guide pane; open a template to drill in</td></tr>
+        <tr><td><strong>Template detail and editor (drill-in from the Templates list) &amp; Package Detail</strong></td><td>Supporting Pane</td><td>Back to templates, document paper first, settings/actions below</td><td>Back to templates, Pure Paper document + sticky 360 px settings/countersign pane</td></tr>
         <tr><td><strong>Dashboard</strong></td><td>Supporting Pane + Feed</td><td>1 or 2-col business feed, checklist below</td><td>2-col business feed + sticky 360 px Getting Started pane</td></tr>
         <tr><td><strong>Login, Sign Up, Profile, Security, Sessions, Settings</strong></td><td>Supporting Pane</td><td>Primary form card, guide/links below</td><td>Primary form card + sticky 360 px context pane</td></tr>
         <tr><td><strong>Features, Help Guides, Homepage</strong></td><td>Feed</td><td>1-col Compact (&lt;600 px), 2-col Medium</td><td>2 to 3-col adaptive card grids with 24 px gap</td></tr>

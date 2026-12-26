@@ -6,6 +6,7 @@ import { PageErrorBoundary } from "../components/PageErrorBoundary";
 import { Business, Member } from "../types";
 import { ClientsPanel } from "./ClientsPanel";
 import { PackagesPanel, TemplatesPanel } from "./WorkspacePanelsA";
+import { confirmLeaveTemplateEditor } from "./TemplatesPanel";
 import {
   KeysPanel,
   MatcherPanel,
@@ -45,6 +46,7 @@ export function WorkspacePage() {
   const [error, setError] = useState("");
 
   function selectTab(next: TabId) {
+    if (tab === "templates" && !confirmLeaveTemplateEditor()) return;
     setSearchParams(next === "docs" ? {} : { tab: next }, { replace: true });
   }
 
@@ -121,7 +123,7 @@ export function WorkspacePage() {
           <PackagesPanel businessId={id} onGoTemplates={() => selectTab("templates")} />
         )}
         {tab === "clients" && <ClientsPanel businessId={id} actorRole={member.role} />}
-        {tab === "templates" && <TemplatesPanel businessId={id} />}
+        {tab === "templates" && <TemplatesPanel businessId={id} actorRole={member.role} />}
         {tab === "team" && (
           <TeamPanel
             businessId={id}

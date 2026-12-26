@@ -1,0 +1,1074 @@
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { api } from "../api";
+import { normalizeTemplate, normalizeTemplates } from "../lists";
+import { EmptyState, RoleIllustration } from "../components/AppUI";
+import { focusSoon } from "../formFocus";
+import { FIELD_TYPES, Template } from "../types";
+import {
+  MAX_CLIENT_COUNT,
+  clientPartyValue,
+  clientRoleLabel,
+  effectiveClientCount,
+  orphanedFieldsForCount,
+  partyBadgeText,
+  partyClientIndex,
+} from "../clientParty";
+import { TemplateSharePreview } from "./TemplateSharePreview";
+import "./TemplatesPanel.css";
+
+// The document editor (with its HTML parser) loads only when a template is opened.
+const TemplateEditor = lazy(() => import("../editor/TemplateEditor"));
+
+type TemplateRow = Template & { archived?: boolean; updatedAt?: string };
+
+const DIRTY_FLAG = "sgTemplateDirty";
+const LEAVE_MSG = "You have unsaved changes to this template. Leave without saving?";
+
+function defaultTemplate(): Template {
+  return {
+    id: "",
+    name: "New template",
+    kind: "html",
+    headerHtml: "",
+    bodyHtml: "Agreement between the parties.",
+    footerHtml: "Page X of Y",
+    clientCount: 1,
+    clientRoles: [],
+    viewableByTitles: ["Administrator"],
+    signingTitles: ["Administrator"],
+    autoSign: true,
+    expiryDays: 0,
+    requireInitialsEveryPage: true,
+    initialsCorner: "bottom-right",
+    excludeFinalSignaturePage: true,
+    fields: [
+      { id: "sig", type: "signature", label: "Signature", party: "client", maxLength: 0, safeForAutoSign: false },
+      { id: "ini", type: "initials", label: "Initials", party: "client", maxLength: 0, safeForAutoSign: false },
+    ],
+  };
+}
+
+function snapshot(t: Template): string {
+  return JSON.stringify(normalizeTemplate(t));
+}
+
+function formatUpdated(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", year: "numeric" });
+}
+
+function isArchived(t: Template): boolean {
+  return Boolean((t as TemplateRow).archived);
+}
+
+/** True when leaving the Templates editor is allowed (asks first if there are unsaved changes). */
+export function confirmLeaveTemplateEditor(): boolean {
+  if (typeof document === "undefined" || document.body.dataset[DIRTY_FLAG] !== "1") return true;
+  const ok = window.confirm(LEAVE_MSG);
+  if (ok) delete document.body.dataset[DIRTY_FLAG];
+  return ok;
+}
+
+export function TemplatesPanel({ businessId, actorRole }: { businessId: string; actorRole?: string }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const templateParam = searchParams.get("template") || "";
+  const inDetail = templateParam !== "";
+  const canManage = !actorRole || actorRole === "Admin" || actorRole === "Manager";
+
+  const [businessExpiry, setBusinessExpiry] = useState(0);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [listLoaded, setListLoaded] = useState(false);
+  const [listError, setListError] = useState("");
+  const [query, setQuery] = useState("");
+  const [previewOn, setPreviewOn] = useState<Record<string, boolean>>({});
+  const [current, setCurrent] = useState<Template>(defaultTemplate);
+  const [baseline, setBaseline] = useState<string>(() => snapshot(defaultTemplate()));
+  const [notFound, setNotFound] = useState(false);
+  const [panel, setPanel] = useState(true);
+  const hideSettingsRef = useRef<HTMLButtonElement>(null);
+  const showSettingsRef = useRef<HTMLButtonElement>(null);
+  const settingsTogglePending = useRef(false);
+  const loadedFor = useRef<string | null>(null);
+  const lastParam = useRef(templateParam);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  function toggleSettings() {
+    settingsTogglePending.current = true;
+    setPanel((v) => !v);
+  }
+
+  // After Hide settings or Show settings, move keyboard focus to the button that replaced it.
+  useEffect(() => {
+    if (!settingsTogglePending.current) return;
+    settingsTogglePending.current = false;
+    const target = panel ? hideSettingsRef.current : showSettingsRef.current;
+    target?.focus({ preventScroll: true });
+  }, [panel]);
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState("");
+  const [error, setError] = useState("");
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [newFieldParty, setNewFieldParty] = useState("client");
+  const [orphanBlockMsg, setOrphanBlockMsg] = useState<{ targetCount: number; blocks: Array<{ id: string; label: string; party: string }> } | null>(null);
+  // Bumped when a different template is opened or a new one started.
+  const [editorKey, setEditorKey] = useState("new-0");
+  const editorSeq = useRef(0);
+  function bumpEditorKey(id: string) {
+    editorSeq.current += 1;
+    setEditorKey((id || "new") + "-" + editorSeq.current);
+  }
+
+  const dirty = loadedFor.current !== null && !notFound && snapshot(current) !== baseline;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+
+  // Share the unsaved state with the workspace tabs, and warn before closing or reloading the page.
+  useEffect(() => {
+    if (dirty) document.body.dataset[DIRTY_FLAG] = "1";
+    else delete document.body.dataset[DIRTY_FLAG];
+    return () => {
+      delete document.body.dataset[DIRTY_FLAG];
+    };
+  }, [dirty]);
+  useEffect(() => {
+    const onBefore = (e: BeforeUnloadEvent) => {
+      if (!dirtyRef.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBefore);
+    return () => window.removeEventListener("beforeunload", onBefore);
+  }, []);
+
+  async function loadTemplates() {
+    const r = await api<{ templates: Template[] }>(`/api/v1/businesses/${businessId}/templates`);
+    const list = normalizeTemplates(r.templates);
+    setTemplates(list);
+    setListLoaded(true);
+    return list;
+  }
+
+  useEffect(() => {
+    setListLoaded(false);
+    loadTemplates().catch((e) => {
+      setListError((e as Error).message || "Could not load templates.");
+      setListLoaded(true);
+    });
+    api<{ business: { defaultExpiryDays: number } }>(`/api/v1/businesses/${businessId}`)
+      .then((r) => setBusinessExpiry(r.business.defaultExpiryDays || 30))
+      .catch(() => setBusinessExpiry(0));
+  }, [businessId]);
+
+  // Preview link status for the list (read only, one GET per saved template).
+  const previewKey = templates.filter((t) => t.id && !isArchived(t)).map((t) => t.id).join(",");
+  useEffect(() => {
+    if (inDetail || !previewKey) return;
+    let cancelled = false;
+    const ids = previewKey.split(",");
+    Promise.all(
+      ids.map((tid) =>
+        api<{ previewLink: { enabled: boolean } }>(`/api/v1/businesses/${businessId}/templates/${tid}/preview-link`)
+          .then((r) => [tid, Boolean(r.previewLink?.enabled)] as const)
+          .catch(() => [tid, false] as const),
+      ),
+    ).then((pairs) => {
+      if (!cancelled) setPreviewOn(Object.fromEntries(pairs));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [businessId, previewKey, inDetail]);
+
+  function openTemplate(t: Template, key: string) {
+    const n = normalizeTemplate(t);
+    setCurrent(n);
+    setBaseline(snapshot(n));
+    bumpEditorKey(n.id);
+    setSavedMsg("");
+    setError("");
+    setNotFound(false);
+    setConfirmArchive(false);
+    setOrphanBlockMsg(null);
+    loadedFor.current = key;
+  }
+
+  // Open the template named in the URL (or a new one), so refresh, Back and Forward all work.
+  useEffect(() => {
+    const prev = lastParam.current;
+    lastParam.current = templateParam;
+    if (!templateParam) {
+      // Browser Back or Forward returned to the list.
+      if (prev && loadedFor.current && dirtyRef.current && !window.confirm(LEAVE_MSG)) {
+        setSearchParams({ tab: "templates", template: prev }, { replace: true });
+        lastParam.current = prev;
+        return;
+      }
+      loadedFor.current = null;
+      setNotFound(false);
+      return;
+    }
+    if (loadedFor.current === templateParam) return;
+    if (templateParam === "new") {
+      openTemplate(defaultTemplate(), "new");
+      focusSoon(() => document.getElementById("tpl-name"));
+      return;
+    }
+    if (!listLoaded) return;
+    const found = templates.find((t) => t.id === templateParam);
+    if (!found) {
+      setNotFound(true);
+      loadedFor.current = templateParam;
+      return;
+    }
+    openTemplate(found, templateParam);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templateParam, listLoaded, templates]);
+
+  function backToList() {
+    if (dirty && !window.confirm(LEAVE_MSG)) return;
+    delete document.body.dataset[DIRTY_FLAG];
+    // Mark the edits as kept-or-discarded so the URL change below does not ask again.
+    setBaseline(snapshot(current));
+    dirtyRef.current = false;
+    setSearchParams({ tab: "templates" });
+  }
+
+  async function save() {
+    if (saving) return;
+    setError("");
+    setSavedMsg("");
+    if (!current.name.trim()) {
+      setError("Give this template a name before saving.");
+      focusSoon(() => document.getElementById("tpl-name"));
+      return;
+    }
+    setSaving(true);
+    try {
+      const path = current.id
+        ? `/api/v1/businesses/${businessId}/templates/${current.id}`
+        : `/api/v1/businesses/${businessId}/templates`;
+      const res = await api<{ template: Template }>(path, {
+        method: current.id ? "PUT" : "POST",
+        body: JSON.stringify(current),
+      });
+      const saved = normalizeTemplate(res.template);
+      setCurrent(saved);
+      setBaseline(snapshot(saved));
+      setSavedMsg("Template saved.");
+      if (saved.id && templateParam !== saved.id) {
+        loadedFor.current = saved.id;
+        lastParam.current = saved.id;
+        setSearchParams({ tab: "templates", template: saved.id }, { replace: true });
+      }
+      await loadTemplates();
+    } catch (err) {
+      setError((err as Error).message || "Could not save this template.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function archiveCurrent() {
+    if (!current.id || archiveBusy) return;
+    setArchiveBusy(true);
+    setError("");
+    try {
+      await api(`/api/v1/businesses/${businessId}/templates/${current.id}/archive`, { method: "POST", body: "{}" });
+      const next = { ...current, archived: true } as Template;
+      setCurrent(next);
+      setBaseline(snapshot(next));
+      setConfirmArchive(false);
+      setSavedMsg("Template archived. It no longer appears when your team makes a package.");
+      await loadTemplates();
+    } catch (err) {
+      setError((err as Error).message || "Could not archive this template.");
+    } finally {
+      setArchiveBusy(false);
+    }
+  }
+
+  async function unarchiveCurrent() {
+    if (!current.id || archiveBusy) return;
+    setArchiveBusy(true);
+    setError("");
+    try {
+      const body = { ...current, archived: false };
+      const res = await api<{ template: Template }>(`/api/v1/businesses/${businessId}/templates/${current.id}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+      const saved = normalizeTemplate(res.template);
+      setCurrent(saved);
+      setBaseline(snapshot(saved));
+      setSavedMsg("Template unarchived. Your team can use it for packages again.");
+      await loadTemplates();
+    } catch (err) {
+      setError((err as Error).message || "Could not unarchive this template.");
+    } finally {
+      setArchiveBusy(false);
+    }
+  }
+
+  const currentClientCount = effectiveClientCount(current.clientCount, current.fields);
+  const currentClientRoles = current.clientRoles || [];
+
+  function handleClientCountChange(nextCount: number) {
+    const orphans = orphanedFieldsForCount(current.fields, nextCount);
+    if (orphans.length > 0) {
+      setOrphanBlockMsg({
+        targetCount: nextCount,
+        blocks: orphans.map((f) => ({ id: f.id, label: f.label || f.id, party: f.party })),
+      });
+      return;
+    }
+    setOrphanBlockMsg(null);
+    const nextRoles = currentClientRoles.slice(0, nextCount);
+    if (partyClientIndex(newFieldParty) > nextCount) {
+      setNewFieldParty("client");
+    }
+    setCurrent({ ...current, clientCount: nextCount, clientRoles: nextRoles });
+  }
+
+  function reassignOrphansAndLower() {
+    if (!orphanBlockMsg) return;
+    const { targetCount } = orphanBlockMsg;
+    const nextFields = current.fields.map((f) =>
+      partyClientIndex(f.party) > targetCount ? { ...f, party: "client" } : f,
+    );
+    setOrphanBlockMsg(null);
+    if (partyClientIndex(newFieldParty) > targetCount) setNewFieldParty("client");
+    setCurrent({
+      ...current,
+      clientCount: targetCount,
+      clientRoles: currentClientRoles.slice(0, targetCount),
+      fields: nextFields,
+    });
+  }
+
+  function addField(type: string, label: string) {
+    const party = partyClientIndex(newFieldParty) > currentClientCount ? "client" : newFieldParty;
+    const whoPrefix = party === "company"
+      ? "Company "
+      : currentClientCount > 1
+        ? `${clientRoleLabel(partyClientIndex(party), currentClientRoles, currentClientCount)} `
+        : "";
+    setCurrent({
+      ...current,
+      fields: [
+        ...current.fields,
+        {
+          id: `${type}-${Date.now().toString(36).slice(-4)}-${current.fields.length + 1}`,
+          type,
+          label: whoPrefix + label,
+          party,
+          maxLength: 80,
+          safeForAutoSign: type !== "multiline",
+        },
+      ],
+    });
+  }
+
+  if (!inDetail) {
+    const q = query.trim().toLowerCase();
+    const matches = (t: Template) => !q || t.name.toLowerCase().includes(q);
+    const active = templates.filter((t) => !isArchived(t) && matches(t));
+    const archived = templates.filter((t) => isArchived(t) && matches(t));
+    const showSearch = templates.length > 5;
+
+    const row = (t: Template) => {
+      const count = effectiveClientCount(t.clientCount, t.fields);
+      const updated = formatUpdated((t as TemplateRow).updatedAt);
+      const arch = isArchived(t);
+      return (
+        <li key={t.id}>
+          <Link
+            className={"tpl-row" + (arch ? " is-archived" : "")}
+            to={`?tab=templates&template=${encodeURIComponent(t.id)}`}
+          >
+            <span className="tpl-row-main">
+              <span className="tpl-row-title">
+                {t.name || "Untitled template"}
+                {arch && <span className="sa-pill tpl-pill-muted">Archived</span>}
+              </span>
+              <span className="tpl-row-meta">
+                {count > 1 ? `${count} clients` : "1 client"}
+                {updated ? ` · Updated ${updated}` : ""}
+              </span>
+            </span>
+            <span className="tpl-row-badges">
+              {t.autoSign && <span className="sa-pill tpl-pill-seal">Company Auto-Sign</span>}
+              {!arch && previewOn[t.id] && <span className="sa-pill">Preview link on</span>}
+              <span className="tpl-row-open" aria-hidden="true">Open ›</span>
+            </span>
+          </Link>
+        </li>
+      );
+    };
+
+    return (
+      <div className="sg-m3-supporting-pane tpl-list-layout">
+        <section className="sa-card tpl-list-card">
+          <div className="sa-between tpl-list-head">
+            <div>
+              <h2 className="sa-card-title" style={{ marginBottom: 4 }}>
+                Document templates
+              </h2>
+              <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+                {templates.length === 0
+                  ? "Your saved templates will be listed here."
+                  : `${templates.length} ${templates.length === 1 ? "template" : "templates"}. Open one to see its details and edit it.`}
+              </p>
+            </div>
+            {canManage ? (
+              <Link className="sa-btn sa-btn-primary sa-btn-sm" to="?tab=templates&template=new" data-sg-control="tpl.new">
+                + New template
+              </Link>
+            ) : (
+              <span className="tpl-new-locked">
+                <button className="sa-btn sa-btn-primary sa-btn-sm" type="button" disabled data-sg-control="tpl.new">
+                  + New template
+                </button>
+                <span className="sa-hint">Only an Admin or Manager can make templates.</span>
+              </span>
+            )}
+          </div>
+
+          {listError && (
+            <div className="sa-notice sa-notice-error" role="alert">
+              <span>{listError}</span>
+            </div>
+          )}
+
+          {showSearch && (
+            <div className="sa-field tpl-search">
+              <label className="sa-label" htmlFor="tpl-search">
+                Find a template
+              </label>
+              <input
+                id="tpl-search"
+                className="sa-input"
+                type="search"
+                placeholder="Type part of the template name"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+          )}
+
+          <div data-sg-control="tpl.list">
+            {!listLoaded ? (
+              <p className="sa-card-sub" aria-live="polite">Loading templates…</p>
+            ) : templates.length === 0 ? (
+              <EmptyState
+                role="concierge"
+                title="No templates yet"
+                description="Make your first template, then reuse it every time you send a package."
+              />
+            ) : active.length === 0 && archived.length === 0 ? (
+              <p className="sa-card-sub">No templates match "{query.trim()}". Try a shorter word.</p>
+            ) : (
+              <>
+                {active.length > 0 && <ul className="tpl-list">{active.map(row)}</ul>}
+                {archived.length > 0 && (
+                  <div className="tpl-archived">
+                    <h3 className="tpl-archived-title">Archived ({archived.length})</h3>
+                    <p className="sa-hint">Archived templates are kept for your records and are not offered for new packages.</p>
+                    <ul className="tpl-list">{archived.map(row)}</ul>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+
+        <aside className="sa-card sg-m3-pane-sticky tpl-helper" aria-labelledby="tpl-helper-title">
+          <div className="tpl-helper-head">
+            <RoleIllustration role="concierge" size={96} />
+            <h2 className="sa-card-title" id="tpl-helper-title">
+              Helper guide
+            </h2>
+          </div>
+
+          <h3 className="tpl-helper-sub">What is a template?</h3>
+          <p>
+            A template is a reusable agreement. It holds your standard wording, plus the boxes where each person fills in
+            details, initials or signs. Every new client gets a clean copy, so nobody starts from scratch.
+          </p>
+
+          <h3 className="tpl-helper-sub">How to create one</h3>
+          <ol className="tpl-helper-steps">
+            <li>Click <strong>+ New template</strong>.</li>
+            <li>Write or paste your agreement, and add the boxes your clients and your company fill in or sign.</li>
+            <li>Save it. After that, pick it whenever you make a package to send.</li>
+          </ol>
+
+          <h3 className="tpl-helper-sub">How AI can help</h3>
+          <p>
+            Open <strong>Get the answers now</strong> in the corner of this page and type something like "create a
+            template" or "edit a template". It can show you each step on this page, or do the steps for you. It always
+            stops before saving, so you check the template and press Save yourself.
+          </p>
+          <p>
+            Your own AI tools can also work with templates through the Signing.co.za API, using an API key. They can
+            list your templates, create or update one, and make signing packages from them. The{" "}
+            <a href="/docs#templates">API docs</a> show how.
+          </p>
+        </aside>
+      </div>
+    );
+  }
+
+  const archivedNow = isArchived(current);
+
+  return (
+    <>
+      <div className="tpl-detail-bar">
+        <button type="button" className="sa-btn sa-btn-secondary sa-btn-sm" onClick={backToList}>
+          ← Back to templates
+        </button>
+        <h2 className="tpl-detail-title" ref={headingRef}>
+          {templateParam === "new" && !current.id ? "New template" : current.name || "Template"}
+          {archivedNow && <span className="sa-pill tpl-pill-muted">Archived</span>}
+          {dirty && <span className="tpl-unsaved">Unsaved changes</span>}
+        </h2>
+      </div>
+
+      {notFound ? (
+        <section className="sa-card">
+          <h3 className="sa-card-title">Template not found</h3>
+          <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+            This template may have been removed, or the link is wrong. Go back to templates to pick another one.
+          </p>
+        </section>
+      ) : (
+        <>
+      {!panel && (
+        <div className="sa-tpl-show-settings">
+          <button
+            ref={showSettingsRef}
+            className="sa-btn sa-btn-ghost sa-btn-sm"
+            type="button"
+            aria-expanded={false}
+            aria-controls="template-settings-panel"
+            onClick={toggleSettings}
+          >
+            Show settings
+          </button>
+        </div>
+      )}
+
+      <div className={panel ? "sg-m3-supporting-pane" : ""}>
+        <div data-sg-control="tpl.editor"><Suspense fallback={<div className="sa-paper" aria-busy="true">Loading the document editor…</div>}>
+          <TemplateEditor
+            value={{ headerHtml: current.headerHtml, bodyHtml: current.bodyHtml, footerHtml: current.footerHtml }}
+            fields={current.fields.map((f) => ({
+                    ...f,
+                    partyLabel: partyBadgeText(f.party, currentClientRoles, currentClientCount),
+                  }))}
+            docKey={editorKey}
+            onChange={(v) =>
+              setCurrent((c) => ({ ...c, headerHtml: v.headerHtml, bodyHtml: v.bodyHtml, footerHtml: v.footerHtml }))
+            }
+            onSave={save}
+            saving={saving}
+            savedMsg={savedMsg}
+            error={error}
+          />
+        </Suspense></div>
+
+        <aside className="sa-card sg-m3-pane-sticky" id="template-settings-panel" hidden={!panel}>
+            <div className="sa-tpl-settings-head">
+              <h2 className="sa-card-title">Template settings</h2>
+              <button
+                ref={hideSettingsRef}
+                className="sa-btn sa-btn-ghost sa-btn-sm"
+                type="button"
+                aria-expanded={true}
+                aria-controls="template-settings-panel"
+                onClick={toggleSettings}
+              >
+                Hide settings
+              </button>
+            </div>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="tpl-name">
+                Template name
+              </label>
+              <input
+                id="tpl-name" data-sg-control="tpl.name"
+                className="sa-input"
+                value={current.name}
+                onChange={(e) => setCurrent({ ...current, name: e.target.value })}
+              />
+            </div>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="view-titles">
+                Viewable by job title(s)
+              </label>
+              <span className="sa-hint">
+                Comma-separated titles who can send this template. Example: Administrator, Sales
+              </span>
+              <input
+                id="view-titles" data-sg-control="tpl.view_titles"
+                className="sa-input"
+                value={current.viewableByTitles.join(", ")}
+                onChange={(e) =>
+                  setCurrent({
+                    ...current,
+                    viewableByTitles: e.target.value
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+            </div>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="sign-titles">
+                Signing job title(s)
+              </label>
+              <span className="sa-hint">
+                Titles authorised to sign on behalf of your company.
+              </span>
+              <input
+                id="sign-titles" data-sg-control="tpl.sign_titles"
+                className="sa-input"
+                value={current.signingTitles.join(", ")}
+                onChange={(e) =>
+                  setCurrent({
+                    ...current,
+                    signingTitles: e.target.value
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+            </div>
+
+            <label className="sa-checkbox-row">
+              <input
+                type="checkbox"
+                checked={current.autoSign}
+                onChange={(e) => setCurrent({ ...current, autoSign: e.target.checked })}
+              />
+              <span className="sa-checkbox-text">
+                Company Auto-Sign
+                <span className="sa-checkbox-sub">
+                  Applies the company Specimen automatically once the client signs.
+                </span>
+              </span>
+            </label>
+
+            <label className="sa-checkbox-row">
+              <input
+                type="checkbox"
+                checked={current.requireInitialsEveryPage}
+                onChange={(e) =>
+                  setCurrent({ ...current, requireInitialsEveryPage: e.target.checked })
+                }
+              />
+              <span className="sa-checkbox-text">Require initials on every page</span>
+            </label>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="corner">
+                Initials corner
+              </label>
+              <select
+                id="corner"
+                className="sa-select"
+                value={current.initialsCorner}
+                onChange={(e) => setCurrent({ ...current, initialsCorner: e.target.value })}
+              >
+                <option value="bottom-right">Bottom right</option>
+                <option value="bottom-left">Bottom left</option>
+                <option value="top-right">Top right</option>
+                <option value="top-left">Top left</option>
+              </select>
+            </div>
+
+            <label className="sa-checkbox-row">
+              <input
+                type="checkbox"
+                checked={current.excludeFinalSignaturePage}
+                onChange={(e) =>
+                  setCurrent({ ...current, excludeFinalSignaturePage: e.target.checked })
+                }
+              />
+              <span className="sa-checkbox-text">Exclude initials on the final signature page</span>
+            </label>
+
+            <div className="sa-field">
+              <label className="sa-label" htmlFor="exp">
+                Signing links expire after
+              </label>
+              <span className="sa-hint" id="exp-help">
+                {current.expiryDays > 0
+                  ? "This template uses its own number for new signing links. Choose 1 to 90 days."
+                  : `This template uses the business setting${businessExpiry ? ` (${businessExpiry} ${businessExpiry === 1 ? "day" : "days"})` : ""}.`}
+              </span>
+              <label className="sa-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={!current.expiryDays}
+                  onChange={(e) =>
+                    setCurrent({
+                      ...current,
+                      expiryDays: e.target.checked ? 0 : businessExpiry || 30,
+                    })
+                  }
+                />
+                <span className="sa-checkbox-text">
+                  Use the business setting
+                  {businessExpiry ? ` (${businessExpiry} ${businessExpiry === 1 ? "day" : "days"})` : ""}
+                </span>
+              </label>
+              {current.expiryDays > 0 && (
+                <div className="sa-row" style={{ alignItems: "center", gap: 8 }}>
+                  <input
+                    id="exp"
+                    className="sa-input"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={90}
+                    step={1}
+                    aria-describedby="exp-help"
+                    value={current.expiryDays}
+                    onChange={(e) =>
+                      setCurrent({ ...current, expiryDays: e.target.value === "" ? 0 : Number(e.target.value) })
+                    }
+                    style={{ width: 96 }}
+                  />
+                  <span>days</span>
+                </div>
+              )}
+            </div>
+
+            <div className="sa-field" style={{ marginTop: 18 }}>
+              <label className="sa-label" htmlFor="tpl-client-count">
+                How many clients sign?
+              </label>
+              <span className="sa-hint">
+                Each client gets their own signing link and fills in only the blocks assigned to them.
+              </span>
+              <select
+                id="tpl-client-count"
+                className="sa-input"
+                value={currentClientCount}
+                onChange={(e) => handleClientCountChange(Number(e.target.value))}
+              >
+                {Array.from({ length: MAX_CLIENT_COUNT }, (_, idx) => idx + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n === 1 ? "1 client" : `${n} clients`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {orphanBlockMsg && (
+              <div className="sa-notice sa-notice-warn" role="alert" style={{ marginBottom: 12 }}>
+                <div>
+                  <strong>
+                    Cannot lower to {orphanBlockMsg.targetCount} {orphanBlockMsg.targetCount === 1 ? "client" : "clients"} yet.
+                  </strong>{" "}
+                  These blocks still belong to a removed client:{" "}
+                  {orphanBlockMsg.blocks
+                    .map((b) => `${b.label} (${partyBadgeText(b.party, currentClientRoles, currentClientCount)})`)
+                    .join(", ")}
+                  . Reassign or delete them below first.
+                  <div className="sa-row" style={{ marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="sa-btn sa-btn-secondary sa-btn-sm"
+                      onClick={reassignOrphansAndLower}
+                    >
+                      Move them to Client 1 and lower
+                    </button>
+                    <button
+                      type="button"
+                      className="sa-btn sa-btn-ghost sa-btn-sm"
+                      onClick={() => setOrphanBlockMsg(null)}
+                    >
+                      Keep {currentClientCount} clients
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {currentClientCount > 1 && (
+              <div className="sa-field" style={{ marginBottom: 14 }}>
+                <span className="sa-label">Client role names (optional)</span>
+                <span className="sa-hint">
+                  Example: Tenant, Co-Tenant, Guarantor. Leave blank to show Client 1, Client 2.
+                </span>
+                <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+                  {Array.from({ length: currentClientCount }, (_, idx) => (
+                    <input
+                      key={idx}
+                      className="sa-input"
+                      aria-label={`Role name for Client ${idx + 1}`}
+                      placeholder={`Client ${idx + 1} role (optional)`}
+                      value={currentClientRoles[idx] || ""}
+                      onChange={(e) => {
+                        const next = Array.from({ length: currentClientCount }, (_, j) => currentClientRoles[j] || "");
+                        next[idx] = e.target.value;
+                        setCurrent({ ...current, clientRoles: next });
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <h3 className="sa-card-title" style={{ fontSize: 15, marginTop: 18 }}>
+              Add fillable input blocks
+            </h3>
+            <div className="sa-field" style={{ marginBottom: 10 }}>
+              <label className="sa-label" htmlFor="tpl-new-party" style={{ fontSize: 12.5 }}>
+                Assign new blocks to
+              </label>
+              <select
+                id="tpl-new-party"
+                className="sa-input"
+                value={newFieldParty}
+                onChange={(e) => setNewFieldParty(e.target.value)}
+              >
+                {Array.from({ length: currentClientCount }, (_, idx) => idx + 1).map((n) => (
+                  <option key={n} value={clientPartyValue(n)}>
+                    {clientRoleLabel(n, currentClientRoles, currentClientCount)}
+                  </option>
+                ))}
+                <option value="company">Company</option>
+              </select>
+            </div>
+            <div className="sa-row" style={{ marginBottom: 14 }}>
+              {FIELD_TYPES.map(([id, label]) => (
+                <button
+                  key={id}
+                  className="sa-btn sa-btn-ghost sa-btn-sm"
+                  type="button"
+                  onClick={() => addField(id, label)}
+                >
+                  + {label}
+                </button>
+              ))}
+            </div>
+
+            {current.fields.map((f, i) => (
+              <div
+                key={f.id}
+                className="sa-card sa-card-elevated"
+                style={{ padding: 14, marginBottom: 10 }}
+              >
+                <div className="sa-between" style={{ marginBottom: 8, gap: 8 }}>
+                  <strong style={{ fontSize: 13.5 }}>{f.label || f.type}</strong>
+                  <div className="sa-row" style={{ gap: 6 }}>
+                    <span className="sa-pill" style={{ fontSize: 11.5 }}>
+                      {partyBadgeText(f.party, currentClientRoles, currentClientCount)}
+                    </span>
+                    <button
+                      type="button"
+                      className="sa-btn sa-btn-ghost sa-btn-sm"
+                      aria-label={`Remove block ${f.label || f.id}`}
+                      onClick={() => {
+                        const next = current.fields.filter((_, idx) => idx !== i);
+                        setCurrent({ ...current, fields: next });
+                        setOrphanBlockMsg(null);
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+                <div className="sa-field" style={{ marginBottom: 8 }}>
+                  <label className="sa-label" style={{ fontSize: 12.5 }}>
+                    Label
+                    <input
+                      className="sa-input"
+                      value={f.label}
+                      onChange={(e) => {
+                        const fields = [...current.fields];
+                        fields[i] = { ...f, label: e.target.value };
+                        setCurrent({ ...current, fields });
+                      }}
+                    />
+                  </label>
+                </div>
+                <div className="sa-field" style={{ marginBottom: 8 }}>
+                  <label className="sa-label" style={{ fontSize: 12.5 }}>
+                    Who fills this in?
+                    <select
+                      className="sa-input"
+                      value={f.party || "client"}
+                      onChange={(e) => {
+                        const fields = [...current.fields];
+                        fields[i] = { ...f, party: e.target.value };
+                        setCurrent({ ...current, fields });
+                        setOrphanBlockMsg(null);
+                      }}
+                    >
+                      {Array.from({ length: currentClientCount }, (_, idx) => idx + 1).map((n) => (
+                        <option key={n} value={clientPartyValue(n)}>
+                          {clientRoleLabel(n, currentClientRoles, currentClientCount)}
+                        </option>
+                      ))}
+                      <option value="company">Company</option>
+                    </select>
+                  </label>
+                </div>
+                {f.type !== "signature" && f.type !== "initials" && (
+                  <>
+                    <div className="sa-field" style={{ marginBottom: 8 }}>
+                      <label className="sa-label" style={{ fontSize: 12.5 }}>
+                        Max length
+                        <input
+                          className="sa-input"
+                          type="number"
+                          value={f.maxLength}
+                          onChange={(e) => {
+                            const fields = [...current.fields];
+                            fields[i] = { ...f, maxLength: Number(e.target.value) };
+                            setCurrent({ ...current, fields });
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <label className="sa-checkbox-row" style={{ marginBottom: 0 }}>
+                      <input
+                        type="checkbox"
+                        checked={f.safeForAutoSign}
+                        onChange={(e) => {
+                          const fields = [...current.fields];
+                          fields[i] = { ...f, safeForAutoSign: e.target.checked };
+                          setCurrent({ ...current, fields });
+                        }}
+                      />
+                      <span className="sa-checkbox-text">Safe for Auto-Sign</span>
+                    </label>
+                  </>
+                )}
+              </div>
+            ))}
+
+            {savedMsg && (
+              <div className="sa-notice sa-notice-ok" role="status">
+                <span>{savedMsg}</span>
+              </div>
+            )}
+            {error && (
+              <div className="sa-notice sa-notice-error" role="alert">
+                <span>{error}</span>
+              </div>
+            )}
+
+            <button
+              className="sa-btn sa-btn-primary"
+              type="button"
+              style={{ width: "100%" }}
+              disabled={saving}
+              aria-busy={saving}
+              data-sg-control={current.id ? "tpl.save_existing" : "tpl.save"} data-sg-serious={current.id ? "true" : undefined} onClick={save}
+            >
+              {saving ? "Saving template…" : "Save template"}
+            </button>
+        </aside>
+      </div>
+
+      <section className="sa-card tpl-detail-extra">
+        {current.id ? (
+          <TemplateSharePreview
+            businessId={businessId}
+            templates={templates.some((t) => t.id === current.id) ? templates : [...templates, current]}
+            current={current}
+            onlyTemplateId={current.id}
+          />
+        ) : (
+          <div className="tp-share">
+            <h3 className="tp-share-title">Share a preview</h3>
+            <p className="tp-share-sub" style={{ marginBottom: 0 }}>
+              Save this template first. Then you can make a preview link here.
+            </p>
+          </div>
+        )}
+
+        {current.id && (
+          <div className="tpl-archive">
+            <h3 className="tp-share-title">{archivedNow ? "Archived template" : "Archive this template"}</h3>
+            {!canManage ? (
+              <p className="tp-share-sub" style={{ marginBottom: 0 }}>
+                Only an Admin or Manager can archive or unarchive templates.
+              </p>
+            ) : archivedNow ? (
+              <>
+                <p className="tp-share-sub">
+                  This template is archived, so your team cannot use it for new packages. Unarchive it to use it again.
+                </p>
+                <button
+                  type="button"
+                  className="sa-btn sa-btn-secondary sa-btn-sm"
+                  disabled={archiveBusy || dirty}
+                  onClick={() => void unarchiveCurrent()}
+                >
+                  {archiveBusy ? "Unarchiving…" : "Unarchive template"}
+                </button>
+                {dirty && <p className="sa-hint">Save your changes first, then unarchive.</p>}
+              </>
+            ) : confirmArchive ? (
+              <div role="group" aria-labelledby="tpl-archive-q">
+                <p className="tp-share-sub" id="tpl-archive-q">
+                  Archive this template? Your team will not be able to pick it for new packages. Packages already sent
+                  stay as they are, and you can unarchive it later.
+                </p>
+                <div className="sa-row">
+                  <button
+                    type="button"
+                    className="sa-btn sa-btn-secondary sa-btn-sm"
+                    autoFocus
+                    onClick={() => setConfirmArchive(false)}
+                  >
+                    Keep template
+                  </button>
+                  <button
+                    type="button"
+                    className="sa-btn sa-btn-primary sa-btn-sm"
+                    disabled={archiveBusy}
+                    onClick={() => void archiveCurrent()}
+                  >
+                    {archiveBusy ? "Archiving…" : "Archive template"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="tp-share-sub">
+                  Archive a template you no longer use. It stays in your list under Archived.
+                </p>
+                <button
+                  type="button"
+                  className="sa-btn sa-btn-secondary sa-btn-sm"
+                  disabled={dirty}
+                  onClick={() => setConfirmArchive(true)}
+                >
+                  Archive template
+                </button>
+                {dirty && <p className="sa-hint">Save your changes first, then archive.</p>}
+              </>
+            )}
+          </div>
+        )}
+      </section>
+        </>
+      )}
+    </>
+  );
+}
