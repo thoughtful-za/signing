@@ -40,6 +40,8 @@ export function BrandHeader({
           ) : (
             <Link to="/">Home</Link>
           )}
+          <a href="/features">Features</a>
+          <a href="/pricing">Pricing</a>
           <a href="/docs">API Docs</a>
           <a href="/whitepaper">Whitepaper</a>
           <a href="/toolkit/ui">UI Toolkit</a>

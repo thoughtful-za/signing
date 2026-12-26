@@ -784,6 +784,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
     <nav class="sh-nav" aria-label="Primary">
       <a href="/">Home</a>
       <a href="/features">Features</a>
+      <a href="/pricing">Pricing</a>
       <a href="/docs">API Docs</a>
       <a href="/whitepaper">Whitepaper</a>
       <a href="/toolkit/ui">UI Toolkit</a>
@@ -799,6 +800,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
   <nav class="sh-mobile-menu" id="mobileMenu" aria-label="Mobile">
     <a href="/">Home</a>
     <a href="/features">Features</a>
+    <a href="/pricing">Pricing</a>
     <a href="/docs">API Docs</a>
     <a href="/whitepaper">Whitepaper</a>
     <a href="/toolkit/ui">UI Toolkit</a>
@@ -1285,6 +1287,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
         <h2>For Business</h2>
         <ul>
           <li><a href="/">Home</a></li>
+          <li><a href="/pricing">Pricing</a></li>
           <li><a href="/login">Sign in</a></li>
           <li><a href="/signup">Create account</a></li>
         </ul>

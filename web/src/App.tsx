@@ -9,6 +9,7 @@ import { LoginPage, SignupPage, VerifyGatePage } from "./pages/AuthPages";
 import { CreateBusinessPage } from "./pages/CreateBusinessPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { HomePage } from "./pages/HomePage";
+import { PricingPage } from "./pages/PricingPage";
 import { InviteAcceptPage } from "./pages/InviteAcceptPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SecurityPage } from "./pages/SecurityPage";
@@ -219,6 +220,7 @@ export default function App() {
     >
       <Routes>
         <Route path="/" element={<HomePage user={user} />} />
+        <Route path="/pricing" element={<PricingPage user={user} />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/login" element={<LoginPage onSignedIn={refreshUser} />} />
         <Route path="/verify" element={<VerifyGatePage />} />

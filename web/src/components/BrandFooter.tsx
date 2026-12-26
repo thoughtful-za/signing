@@ -37,6 +37,7 @@ export function BrandFooter() {
             <h2>For Business</h2>
             <ul>
               <li><a href="/">Home</a></li>
+              <li><a href="/pricing">Pricing</a></li>
               <li><a href="/login">Sign in</a></li>
               <li><a href="/signup">Create account</a></li>
             </ul>
