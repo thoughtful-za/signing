@@ -258,7 +258,7 @@ export function DashboardPage({
         </div>
       )}
 
-      <div className="sa-grid-main-aside">
+      <div className="sg-m3-supporting-pane">
         <section className="sa-card" aria-labelledby="dash-biz-heading">
           <div className="sa-between" style={{ marginBottom: 14 }}>
             <div>
@@ -297,7 +297,7 @@ export function DashboardPage({
               }
             />
           ) : (
-            <div className="sa-grid-2">
+            <div className="sg-m3-feed sg-m3-feed-2">
               {businesses.map((b) => {
                 const stats = summaries[b.id];
                 return (
@@ -329,7 +329,7 @@ export function DashboardPage({
           )}
         </section>
 
-        <aside className="sa-card" aria-labelledby="dash-checklist-heading">
+        <aside className="sa-card sg-m3-pane-sticky" aria-labelledby="dash-checklist-heading">
           <div className="sa-between" style={{ marginBottom: 8 }}>
             <h2 id="dash-checklist-heading" className="sa-card-title" style={{ marginBottom: 0 }}>
               Getting started

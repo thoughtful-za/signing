@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import "./styles.css";
 import "./styles/toolkit.css";
+import "./styles/m3-layouts.css";
 import "./styles/backdrop.css";
 
 createRoot(document.getElementById("root")!).render(

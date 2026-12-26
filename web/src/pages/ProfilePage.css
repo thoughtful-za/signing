@@ -94,7 +94,7 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-@media (max-width: 520px) {
+@media (max-width: 599px) {
   .profile-details-inline {
     grid-template-columns: 1fr;
   }

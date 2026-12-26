@@ -1,0 +1,189 @@
+/* Signing.co.za Material 3 Canonical Layouts
+ * Breakpoints (Window Size Classes):
+ *   Compact:     0 - 599px   (1 pane, 16px margins, 1-col feed)
+ *   Medium:      600 - 839px (1 pane list-detail, supporting pane below, 2-col feed, 24px margins)
+ *   Expanded:    840 - 1199px (2 panes side-by-side, 24px pane gap, 360px supporting/list pane)
+ *   Large:       1200 - 1599px (2 panes side-by-side, 3-col feed, 1280px aligned container)
+ *   Extra-large: >= 1600px   (2 panes side-by-side, 1280px aligned container)
+ */
+
+/* Shared M3 Pane surface */
+.sg-m3-pane {
+  min-inline-size: 0;
+  background: rgba(17, 32, 52, 0.94);
+  border: 1px solid var(--signing-border);
+  border-radius: var(--m3-pane-radius, 16px);
+  padding: var(--m3-pane-padding, 24px);
+  box-shadow: var(--sh-shadow-md);
+  box-sizing: border-box;
+}
+
+.sg-m3-pane-elevated {
+  background: var(--signing-bg-elevated);
+  border-color: var(--signing-border-strong);
+}
+
+/* Pure white document/contract paper pane (printed always white) */
+.sg-m3-pane-paper {
+  min-inline-size: 0;
+  background: #FFFFFF;
+  color: #112034;
+  border: 1px solid #CBD5E1;
+  border-radius: 14px;
+  padding: 28px 32px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+  box-sizing: border-box;
+}
+
+@media (max-width: 599px) {
+  .sg-m3-pane-paper {
+    padding: 18px 16px;
+  }
+}
+
+.sg-m3-pane-primary,
+.sg-m3-pane-supporting,
+.sg-m3-pane-list,
+.sg-m3-pane-detail {
+  min-inline-size: 0;
+}
+
+/* ============================================================
+   Canonical Layout 1: List-Detail (.sg-m3-list-detail)
+   Compact & Medium (<840px): single-pane stack or drill-in.
+   Expanded+ (>=840px): two side-by-side panes with 24px gap.
+   ============================================================ */
+.sg-m3-list-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m3-pane-gap, 24px);
+  align-items: start;
+}
+
+@media (min-width: 840px) {
+  .sg-m3-list-detail {
+    grid-template-columns: minmax(300px, var(--m3-list-pane-width, 380px)) minmax(0, 1fr);
+  }
+
+  .sg-m3-list-detail-wide-list {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, var(--m3-supporting-pane-width, 380px));
+  }
+
+  .sg-m3-list-detail-equal {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Single-pane drill-in on Compact & Medium (<840px) when a detail item is open */
+@media (max-width: 839px) {
+  .sg-m3-list-detail[data-detail-open="true"] > .sg-m3-pane-list {
+    display: none;
+  }
+
+  .sg-m3-list-detail[data-detail-open="false"] > .sg-m3-pane-detail[data-empty-hide="true"] {
+    display: none;
+  }
+}
+
+/* Hide mobile-only back button when both panes are visible side-by-side on Expanded+ */
+@media (min-width: 840px) {
+  .sg-m3-list-detail .sg-m3-back-compact {
+    display: none;
+  }
+}
+
+/* ============================================================
+   Canonical Layout 2: Supporting Pane (.sg-m3-supporting-pane)
+   Compact & Medium (<840px): supporting pane stacked below primary.
+   Expanded+ (>=840px): primary focus pane (~65-70%) + 360px supporting pane.
+   ============================================================ */
+.sg-m3-supporting-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m3-pane-gap, 24px);
+  align-items: start;
+}
+
+@media (min-width: 840px) {
+  .sg-m3-supporting-pane {
+    grid-template-columns: minmax(0, 1fr) var(--m3-supporting-pane-width, 360px);
+  }
+
+  .sg-m3-supporting-pane-leading {
+    grid-template-columns: var(--m3-supporting-pane-width, 360px) minmax(0, 1fr);
+  }
+
+  .sg-m3-pane-sticky {
+    position: sticky;
+    top: 88px;
+  }
+}
+
+/* ============================================================
+   Canonical Layout 3: Feed (.sg-m3-feed)
+   Adaptive multi-column grid scaling by M3 Window Size Classes:
+     Compact  (<600px):      1 column
+     Medium   (600-839px):   2 columns
+     Expanded (840-1199px):  2 columns (or 3 with .sg-m3-feed-3)
+     Large+   (>=1200px):    3 columns (or 2 with .sg-m3-feed-2, 4 with .sg-m3-feed-4)
+   ============================================================ */
+.sg-m3-feed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.sg-m3-feed > * {
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+@media (min-width: 600px) {
+  .sg-m3-feed {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .sg-m3-feed-span-2 {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 840px) {
+  .sg-m3-feed {
+    gap: var(--m3-pane-gap, 24px);
+  }
+
+  .sg-m3-feed-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .sg-m3-feed {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sg-m3-feed-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sg-m3-feed-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.sg-m3-feed-span-full {
+  grid-column: 1 / -1;
+}
+
+/* Remove bottom margin on cards placed directly inside M3 grids so gaps stay exact */
+.sg-m3-list-detail > .sa-card,
+.sg-m3-supporting-pane > .sa-card,
+.sg-m3-feed > .sa-card,
+.sg-m3-list-detail > .sg-m3-pane,
+.sg-m3-supporting-pane > .sg-m3-pane,
+.sg-m3-feed > .sg-m3-pane {
+  margin-bottom: 0;
+}

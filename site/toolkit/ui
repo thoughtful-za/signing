@@ -1,0 +1,1892 @@
+<!doctype html>
+<html lang="en-ZA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signing.co.za UI Toolkit &amp; Brand Guidelines</title>
+<meta name="description" content="The public Signing.co.za design system: downloadable logos and brand kit, colour tokens with WCAG contrast, typography, buttons, forms, status badges, the interactive signature and initials box, and PC and phone UI previews.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://signing.co.za/toolkit/ui">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Signing.co.za">
+<meta property="og:title" content="Signing.co.za UI Toolkit &amp; Brand Guidelines">
+<meta property="og:description" content="Logos, colours, components, the signature and initials box, and PC and phone previews for the Signing.co.za digital signing platform.">
+<meta property="og:url" content="https://signing.co.za/toolkit/ui">
+<meta property="og:image" content="https://signing.co.za/toolkit/brand/signing-icon-navy-padded-1024.png">
+<meta property="og:locale" content="en_ZA">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#112034">
+<link rel="icon" href="/toolkit/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/toolkit/brand/signing-icon-navy.svg">
+<link rel="apple-touch-icon" href="/toolkit/brand/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+(function(){document.documentElement.setAttribute('data-theme','dark');try{localStorage.removeItem('signing-toolkit-theme');}catch(e){}})();
+</script>
+<style>
+/* ===== signing.co.za brand tokens (exact copy of /toolkit/brand/brand-tokens.css) ===== */
+:root {
+  color-scheme: light;
+  --signing-ink-navy: #112034;
+  --signing-ink-navy-deep: #0B1523;
+  --signing-ink-navy-hover: #1C324E;
+  --signing-ink-navy-muted: #334B68;
+  --signing-seal-green: #017D47;
+  --signing-seal-green-hover: #01663A;
+  --signing-seal-green-bright: #10B981;
+  --signing-seal-green-soft: #ECFDF5;
+  --signing-seal-green-border: #A7F3D0;
+  --signing-paper-white: #FFFFFF;
+  --signing-paper-tint: #F8FAFC;
+  --signing-paper-subtle: #F1F5F9;
+  --signing-border-hairline: #E2E8F0;
+  --signing-border-strong: #CBD5E1;
+  --signing-text-primary: #112034;
+  --signing-text-secondary: #475569;
+  --signing-text-muted: #64748B;
+  --signing-status-signed-fg: #017D47;
+  --signing-status-signed-bg: #ECFDF5;
+  --signing-status-signed-border: #A7F3D0;
+  --signing-status-pending-fg: #B45309;
+  --signing-status-pending-bg: #FFFBEB;
+  --signing-status-pending-border: #FDE68A;
+  --signing-status-expired-fg: #B91C1C;
+  --signing-status-expired-bg: #FEF2F2;
+  --signing-status-expired-border: #FECACA;
+  --signing-status-draft-fg: #1D4ED8;
+  --signing-status-draft-bg: #EFF6FF;
+  --signing-status-draft-border: #BFDBFE;
+  --signing-bg-canvas: var(--signing-paper-tint);
+  --signing-bg-surface: var(--signing-paper-white);
+  --signing-bg-subtle: var(--signing-paper-subtle);
+  --signing-bg-elevated: var(--signing-paper-white);
+  --signing-border: var(--signing-border-hairline);
+  --signing-action-primary-bg: var(--signing-ink-navy);
+  --signing-action-primary-bg-hover: var(--signing-ink-navy-hover);
+  --signing-action-primary-fg: var(--signing-paper-white);
+  --signing-action-seal-bg: var(--signing-seal-green);
+  --signing-action-seal-bg-hover: var(--signing-seal-green-hover);
+  --signing-action-seal-fg: var(--signing-paper-white);
+  --signing-focus-ring: var(--signing-seal-green);
+  /* toolkit-only helpers */
+  --tk-primary-bg: #112034; --tk-primary-bg-hover: #1C324E; --tk-primary-fg: #FFFFFF;
+  --tk-shadow-sm: 0 1px 2px rgba(17,32,52,.06);
+  --tk-shadow-md: 0 8px 24px -12px rgba(17,32,52,.18), 0 2px 6px rgba(17,32,52,.05);
+  --tk-shadow-lg: 0 24px 60px -28px rgba(17,32,52,.35), 0 4px 12px rgba(17,32,52,.06);
+  --tk-code-bg: #0B1523;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --signing-bg-canvas: #0B1523;
+  --signing-bg-surface: #112034;
+  --signing-bg-elevated: #192B44;
+  --signing-border: #233A59;
+  --signing-border-strong: #33507A;
+  --signing-text-primary: #F8FAFC;
+  --signing-text-secondary: #CBD5E1;
+  --signing-text-muted: #94A3B8;
+  --signing-seal-green-dark: #10B981;
+  --signing-seal-green-on: #04281A;
+  --signing-seal-green-soft: #0B2E22;
+  --signing-seal-green-border: #17603F;
+  --signing-paper-subtle: #192B44;
+  --signing-status-signed-fg: #34D399;
+  --signing-status-signed-bg: #0B2E22;
+  --signing-status-signed-border: #17603F;
+  --signing-status-pending-fg: #FBBF24;
+  --signing-status-pending-bg: #2E2208;
+  --signing-status-pending-border: #6B4E10;
+  --signing-status-expired-fg: #FCA5A5;
+  --signing-status-expired-bg: #331414;
+  --signing-status-expired-border: #7F1D1D;
+  --signing-status-draft-fg: #93C5FD;
+  --signing-status-draft-bg: #10243F;
+  --signing-status-draft-border: #1E3F73;
+  --signing-bg-subtle: var(--signing-bg-elevated);
+  --signing-border-hairline: var(--signing-border);
+  --signing-focus-ring: var(--signing-seal-green-dark);
+  --tk-primary-bg: #F8FAFC; --tk-primary-bg-hover: #E2E8F0; --tk-primary-fg: #112034;
+  --tk-shadow-sm: 0 1px 2px rgba(0,0,0,.3);
+  --tk-shadow-md: 0 8px 24px -12px rgba(0,0,0,.6);
+  --tk-shadow-lg: 0 24px 60px -28px rgba(0,0,0,.8);
+  --tk-code-bg: #07101C;
+}
+
+/* ===== base ===== */
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font-sans);font-size:16px;line-height:1.6;color:var(--signing-text-primary);background:var(--signing-bg-canvas);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
+img,svg,canvas{max-width:100%}
+img{display:block;height:auto}
+a{color:var(--signing-seal-green);text-decoration:none}
+[data-theme="dark"] a{color:var(--signing-seal-green-dark)}
+a:hover{text-decoration:underline}
+h1,h2,h3,h4{margin:0;letter-spacing:-.02em;line-height:1.15;font-weight:700}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--signing-focus-ring);outline-offset:2px;border-radius:6px}
+.mono{font-family:var(--font-mono);font-variant-ligatures:none}
+.wrap{width:min(1280px,100%);margin-inline:auto;padding-inline:24px;box-sizing:border-box}
+.muted{color:var(--signing-text-secondary)}
+.small{font-size:13.5px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.logo-dark{display:none!important}
+[data-theme="dark"] .logo-light{display:none!important}
+[data-theme="dark"] .logo-dark{display:block!important}
+
+/* ===== nav ===== */
+.nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--signing-bg-surface) 86%,transparent);backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid var(--signing-border)}
+.nav-in{display:flex;align-items:center;gap:20px;min-height:76px;padding-top:8px;padding-bottom:8px}
+.brand{display:flex;align-items:center;gap:12px;color:var(--signing-text-primary)!important;font-weight:800;font-size:21px;letter-spacing:-.01em;flex:none}
+.brand:hover{text-decoration:none}
+.brand img{width:52px;height:52px}
+.brand span small{display:block;font-weight:500;font-size:11.5px;color:var(--signing-text-muted);letter-spacing:.02em;margin-top:-2px}
+.nav-links{display:flex;gap:4px;margin-left:auto}
+.nav-links a{padding:8px 10px;border-radius:8px;font-size:14px;font-weight:500;color:var(--signing-text-secondary)}
+.nav-links a:hover{background:var(--signing-bg-subtle);color:var(--signing-text-primary);text-decoration:none}
+.nav-links a.active{color:var(--signing-text-primary);background:var(--signing-bg-subtle)}
+.nav-actions{display:flex;align-items:center;gap:8px;flex:none}
+.icon-btn{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:8px;border:1px solid var(--signing-border);background:var(--signing-bg-surface);cursor:pointer;color:var(--signing-text-secondary)}
+.icon-btn:hover{border-color:var(--signing-border-strong);color:var(--signing-text-primary)}
+.icon-btn svg{width:18px;height:18px}
+.i-sun{display:none}.i-moon{display:block}
+[data-theme="dark"] .i-sun{display:block}[data-theme="dark"] .i-moon{display:none}
+.menu-btn{display:none}
+.mobile-menu{display:none;border-top:1px solid var(--signing-border);padding:8px 0 12px}
+.mobile-menu a{display:block;padding:10px 4px;color:var(--signing-text-secondary);font-weight:500}
+.mobile-menu.open{display:block}
+
+/* ===== buttons ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 18px;border-radius:8px;border:1px solid transparent;font-weight:600;font-size:14.5px;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .05s;white-space:nowrap;text-decoration:none!important;line-height:1}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:17px;height:17px;flex:none}
+.btn-sm{height:34px;padding:0 12px;font-size:13.5px}
+.btn-lg{height:50px;padding:0 24px;font-size:16px}
+.btn-block{width:100%}
+.btn-primary{background:var(--tk-primary-bg);color:var(--tk-primary-fg)}
+.btn-primary:hover{background:var(--tk-primary-bg-hover)}
+.btn-seal{background:var(--signing-seal-green);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.15) inset,0 6px 16px -8px rgba(1,125,71,.6)}
+.btn-seal:hover{background:var(--signing-seal-green-hover)}
+.btn-secondary{background:var(--signing-bg-surface);color:var(--signing-text-primary);border-color:var(--signing-border-strong)}
+.btn-secondary:hover{background:var(--signing-bg-subtle);border-color:var(--signing-text-muted)}
+.btn-ghost{background:transparent;color:var(--signing-text-secondary)}
+.btn-ghost:hover{background:var(--signing-bg-subtle);color:var(--signing-text-primary)}
+.btn-danger{background:var(--signing-bg-surface);color:var(--signing-status-expired-fg);border-color:var(--signing-status-expired-border)}
+.btn-danger:hover{background:var(--signing-status-expired-bg)}
+.btn[disabled],.btn.is-disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== hero ===== */
+.hero{padding:72px 0 40px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--signing-seal-green)}
+[data-theme="dark"] .eyebrow{color:var(--signing-seal-green-dark)}
+.eyebrow::before{content:"";width:18px;height:2px;background:currentColor;border-radius:2px}
+.hero h1{font-size:clamp(34px,5.2vw,60px);font-weight:800;margin:16px 0 18px;letter-spacing:-.035em;max-width:16ch}
+.hero .lead{font-size:clamp(16px,1.6vw,19px);color:var(--signing-text-secondary);max-width:62ch}
+.hero-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.hero-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:48px;align-items:center}
+.hero-art{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.hero-art .tile{aspect-ratio:1;border-radius:20px;display:grid;place-items:center;border:1px solid var(--signing-border)}
+.hero-art .tile img{width:62%}
+.hero-art .t1{background:#FFFFFF;border-color:#CBD5E1}
+.hero-art .t2{background:#0B1523;border-color:#233A59;margin-top:36px}
+.hero-art .t1{margin-bottom:36px}
+
+/* ===== sections ===== */
+section.sec{padding:64px 0;border-top:1px solid var(--signing-border)}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:32px;flex-wrap:wrap}
+.sec-head h2{font-size:clamp(26px,3vw,36px);margin-top:10px}
+.sec-head p{color:var(--signing-text-secondary);max-width:64ch;margin-top:10px}
+.num{font-family:var(--font-mono);font-size:12.5px;color:var(--signing-text-muted)}
+.card{background:var(--signing-bg-surface);border:1px solid var(--signing-border);border-radius:12px;box-shadow:var(--tk-shadow-sm);padding:20px 22px}
+.card-pad{padding:24px}
+.sub{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--signing-text-muted);margin:0 0 14px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.stack{display:flex;flex-direction:column;gap:20px}
+.grid-2>*,.grid-3>*,.sig-layout>*,.preview-stage>*,.logo-show>*,.hero-grid>*{min-width:0}
+section.sec{scroll-margin-top:84px}
+.mono-samples .mono,.mono-samples span{overflow-wrap:anywhere}
+
+/* logos */
+.logo-show{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.logo-panel{border-radius:16px;border:1px solid var(--signing-border);overflow:hidden}
+.logo-stage{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.logo-stage>div{aspect-ratio:1.15;display:grid;place-items:center;position:relative}
+.logo-stage img{width:52%}
+.logo-stage .lbl{position:absolute;left:14px;bottom:12px;font-family:var(--font-mono);font-size:11px}
+.logo-meta{padding:20px 22px;background:var(--signing-bg-surface);border-top:1px solid var(--signing-border)}
+.logo-meta h3{font-size:18px}
+.logo-meta p{font-size:14px;color:var(--signing-text-secondary);margin-top:4px}
+.dl-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.dl{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:8px;border:1px solid var(--signing-border-strong);font-size:13px;font-weight:600;color:var(--signing-text-primary)!important;background:var(--signing-bg-surface)}
+.dl:hover{background:var(--signing-bg-subtle);text-decoration:none;border-color:var(--signing-text-muted)}
+.dl svg{width:14px;height:14px}
+.rules{margin-top:20px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.rule{padding:16px 18px;border-radius:12px;border:1px solid var(--signing-border);background:var(--signing-bg-surface)}
+.rule b{display:block;font-size:14px;margin-bottom:4px}
+.rule span{font-size:13.5px;color:var(--signing-text-secondary)}
+.rule.bad b{color:var(--signing-status-expired-fg)}
+.rule.good b{color:var(--signing-status-signed-fg)}
+.clearspace{position:relative;display:inline-grid;place-items:center;padding:28px;outline:1px dashed var(--signing-border-strong);outline-offset:0}
+.kit-bar{margin-top:20px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px 20px}
+
+/* colors */
+.sw-group{margin-bottom:28px}
+.sw-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.sw{border:1px solid var(--signing-border);border-radius:12px;overflow:hidden;background:var(--signing-bg-surface);cursor:pointer;text-align:left;padding:0;display:block;width:100%;transition:transform .12s,box-shadow .12s}
+.sw:hover{transform:translateY(-2px);box-shadow:var(--tk-shadow-md)}
+.sw .chip{height:84px;display:flex;align-items:flex-end;justify-content:flex-end;padding:8px;border-bottom:1px solid var(--signing-border)}
+.sw .chip .copyhint{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.85);color:#112034;opacity:0;transition:opacity .12s}
+.sw:hover .copyhint,.sw:focus-visible .copyhint{opacity:1}
+.sw .info{display:block;padding:14px 16px 16px}
+.sw .hex,.sw .var{display:block}
+.sw .name{font-size:13.5px;font-weight:600;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.sw .hex{font-family:var(--font-mono);font-size:12.5px;color:var(--signing-text-secondary);margin-top:2px}
+.sw .var{font-family:var(--font-mono);font-size:11.5px;color:var(--signing-text-muted);margin-top:2px;word-break:break-all}
+.wcag{font-family:var(--font-mono);font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:999px;border:1px solid var(--signing-border-strong);color:var(--signing-text-secondary);white-space:nowrap}
+.wcag.aaa{color:var(--signing-status-signed-fg);border-color:var(--signing-status-signed-border);background:var(--signing-status-signed-bg)}
+.wcag.aa{color:var(--signing-status-draft-fg);border-color:var(--signing-status-draft-border);background:var(--signing-status-draft-bg)}
+.status-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.status-card{border-radius:12px;border:1px solid var(--signing-border);overflow:hidden;background:var(--signing-bg-surface)}
+.status-card .pair{display:grid;grid-template-columns:1fr 1fr}
+.status-card .pair>button{border:0;padding:18px 10px;display:grid;place-items:center;cursor:pointer}
+.status-card .meta{padding:14px 16px 16px;font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill-signed{color:var(--signing-status-signed-fg);background:var(--signing-status-signed-bg);border-color:var(--signing-status-signed-border)}
+.pill-pending{color:var(--signing-status-pending-fg);background:var(--signing-status-pending-bg);border-color:var(--signing-status-pending-border)}
+.pill-draft{color:var(--signing-status-draft-fg);background:var(--signing-status-draft-bg);border-color:var(--signing-status-draft-border)}
+.pill-expired{color:var(--signing-status-expired-fg);background:var(--signing-status-expired-bg);border-color:var(--signing-status-expired-border)}
+.pill-role{color:var(--signing-text-secondary);background:var(--signing-bg-subtle);border-color:var(--signing-border)}
+.pill-role.admin{color:var(--signing-text-primary);border-color:var(--signing-border-strong)}
+details.code{border:1px solid var(--signing-border);border-radius:12px;background:var(--tk-code-bg);overflow:hidden}
+details.code summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;color:#E2E8F0;font-weight:600;font-size:14px}
+details.code summary::-webkit-details-marker{display:none}
+details.code pre{margin:0;padding:0 18px 18px;overflow:auto;max-height:420px;color:#CBD5E1;font-family:var(--font-mono);font-size:12.5px;line-height:1.65}
+.code-copy{background:#192B44;color:#F8FAFC;border:1px solid #33507A}
+
+/* type */
+.type-row{display:grid;grid-template-columns:180px 1fr;gap:20px;align-items:baseline;padding:18px 0;border-bottom:1px solid var(--signing-border)}
+.type-row:last-child{border-bottom:0}
+.type-label{font-family:var(--font-mono);font-size:12px;color:var(--signing-text-muted)}
+.type-label b{display:block;font-family:var(--font-sans);font-size:13.5px;color:var(--signing-text-secondary);font-weight:600}
+.t-display{font-size:clamp(34px,4.6vw,56px);font-weight:800;letter-spacing:-.035em;line-height:1.05}
+.t-h1{font-size:clamp(28px,3.4vw,40px);font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.t-h2{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.t-h3{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.t-body{font-size:16px}
+.t-caption{font-size:13px;color:var(--signing-text-muted)}
+.mono-samples{display:grid;gap:8px;font-size:13.5px}
+.mono-samples div{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline}
+.mono-samples .k{font-family:var(--font-sans);font-size:12.5px;color:var(--signing-text-muted);min-width:120px}
+.space-scale{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.space-scale div{display:grid;gap:6px;justify-items:center;font-family:var(--font-mono);font-size:12px;color:var(--signing-text-muted)}
+.space-scale i{display:block;background:var(--signing-seal-green);border-radius:3px;height:28px}
+.radii{display:flex;gap:16px;flex-wrap:wrap}
+.radii div{display:grid;gap:6px;justify-items:center;font-family:var(--font-mono);font-size:12px;color:var(--signing-text-muted)}
+.radii i{width:72px;height:52px;border:1.5px solid var(--signing-text-secondary);background:var(--signing-bg-subtle);display:block}
+
+/* components */
+.comp{display:grid;grid-template-columns:1fr;gap:20px}
+.comp-card{padding:24px}
+.comp-card h3{font-size:18px;margin-bottom:4px}
+.comp-card .desc{font-size:14px;color:var(--signing-text-secondary);margin-bottom:18px}
+.btn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.spec{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.spec .use{font-size:12.5px;color:var(--signing-text-muted);line-height:1.45}
+.note{font-size:13.5px;padding:12px 14px;border-radius:8px;background:var(--signing-seal-green-soft);border:1px solid var(--signing-seal-green-border);color:var(--signing-text-secondary);margin-top:18px}
+.note b{color:var(--signing-status-signed-fg)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 22px}
+.field-full{grid-column:1/-1}
+.grid-table{grid-template-columns:1.5fr 1fr}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label,.lbl{font-size:13.5px;font-weight:600}
+.field .hint{font-size:12.5px;color:var(--signing-text-muted)}
+.field .err{font-size:12.5px;color:var(--signing-status-expired-fg)}
+.field .ok{font-size:12.5px;color:var(--signing-status-signed-fg)}
+.input,select.input{height:42px;padding:0 12px;border-radius:6px;border:1px solid var(--signing-border-strong);background:var(--signing-bg-surface);color:var(--signing-text-primary);width:100%;min-width:0;transition:border-color .12s,box-shadow .12s}
+.input::placeholder{color:var(--signing-text-muted)}
+.input:focus{outline:none;border-color:var(--signing-focus-ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--signing-focus-ring) 22%,transparent)}
+.input.is-error{border-color:#DC2626}
+.input.is-error:focus{box-shadow:0 0 0 3px rgba(220,38,38,.18)}
+.input.is-ok{border-color:var(--signing-seal-green)}
+select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+.phone{display:flex;border-radius:6px;border:1px solid var(--signing-border-strong);background:var(--signing-bg-surface);overflow:hidden}
+.phone:focus-within{border-color:var(--signing-focus-ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--signing-focus-ring) 22%,transparent)}
+.phone .pfx{display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--signing-bg-subtle);border-right:1px solid var(--signing-border);font-weight:600;font-size:14.5px;white-space:nowrap}
+.phone input{border:0;background:transparent;height:40px;padding:0 12px;flex:1;min-width:0;outline:none}
+.otp{display:flex;gap:8px}
+.otp input{width:46px;height:54px;text-align:center;font-family:var(--font-mono);font-size:22px;font-weight:600;border-radius:6px;border:1px solid var(--signing-border-strong);background:var(--signing-bg-surface);color:var(--signing-text-primary);padding:0}
+.otp input:focus{outline:none;border-color:var(--signing-focus-ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--signing-focus-ring) 22%,transparent)}
+.otp.filled input{border-color:var(--signing-seal-green)}
+.code-input{font-family:var(--font-mono);letter-spacing:.18em;text-transform:uppercase}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
+.check input{appearance:none;width:18px;height:18px;border-radius:4px;border:1.5px solid var(--signing-border-strong);margin:2px 0 0;flex:none;display:grid;place-items:center;cursor:pointer;background:var(--signing-bg-surface)}
+.check input:checked{background:var(--signing-ink-navy);border-color:var(--signing-ink-navy)}
+[data-theme="dark"] .check input:checked{background:#10B981;border-color:#10B981}
+.check input:checked::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.switch{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.switch input{appearance:none;width:40px;height:24px;border-radius:999px;background:var(--signing-border-strong);position:relative;cursor:pointer;transition:background .15s;margin:0;flex:none}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.switch input:checked{background:var(--signing-seal-green)}
+.switch input:checked::after{transform:translateX(16px)}
+.pill-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* alerts */
+.alert{display:flex;gap:12px;padding:14px 16px;border-radius:12px;border:1px solid;align-items:flex-start}
+.alert .ic{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.6)}
+[data-theme="dark"] .alert .ic{background:rgba(0,0,0,.18)}
+.alert .ic svg{width:18px;height:18px}
+.alert b{display:block;font-size:14.5px}
+.alert p{font-size:13.5px;margin-top:2px;opacity:.92}
+.al-ok{color:var(--signing-status-signed-fg);background:var(--signing-status-signed-bg);border-color:var(--signing-status-signed-border)}
+.al-warn{color:var(--signing-status-pending-fg);background:var(--signing-status-pending-bg);border-color:var(--signing-status-pending-border)}
+.al-err{color:var(--signing-status-expired-fg);background:var(--signing-status-expired-bg);border-color:var(--signing-status-expired-border)}
+.al-dog{color:var(--signing-text-secondary);background:var(--signing-bg-subtle);border-color:var(--signing-border);border-style:dashed}
+.al-dog b{color:var(--signing-text-primary)}
+
+/* dropzone */
+.drop{border:2px dashed var(--signing-border-strong);border-radius:12px;padding:32px 20px;text-align:center;background:var(--signing-bg-canvas);cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--signing-seal-green);background:var(--signing-seal-green-soft)}
+.drop .dz-ic{width:48px;height:48px;border-radius:12px;margin:0 auto 12px;display:grid;place-items:center;background:var(--signing-bg-surface);border:1px solid var(--signing-border);color:var(--signing-seal-green)}
+.drop b{display:block;font-size:15.5px}
+.drop p{font-size:13.5px;color:var(--signing-text-secondary);margin-top:4px}
+.privacy{display:inline-flex;align-items:center;gap:6px;margin-top:12px;font-size:12.5px;color:var(--signing-status-signed-fg);font-weight:600}
+.privacy svg{width:14px;height:14px}
+.hash-out{margin-top:14px;padding:12px 14px;border-radius:8px;background:var(--tk-code-bg);color:#CBD5E1;font-family:var(--font-mono);font-size:12px;word-break:break-all;display:none}
+.hash-out.show{display:block}
+.hash-out .k{color:#94A3B8}
+
+/* table */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--signing-border);border-radius:12px;background:var(--signing-bg-surface)}
+table.tbl{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
+.tbl th{text-align:left;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--signing-text-muted);padding:12px 16px;background:var(--signing-bg-canvas);border-bottom:1px solid var(--signing-border)}
+.tbl td{padding:14px 16px;border-bottom:1px solid var(--signing-border);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td .t{font-weight:600}
+.tbl td .s{font-size:12.5px;color:var(--signing-text-muted)}
+.short{font-family:var(--font-mono);font-size:12.5px;display:inline-flex;align-items:center;gap:6px;color:var(--signing-text-secondary);white-space:nowrap}
+.pk .ss .mono{font-size:10.5px}
+.copy-mini{border:1px solid var(--signing-border);background:var(--signing-bg-surface);border-radius:6px;width:26px;height:26px;display:inline-grid;place-items:center;cursor:pointer;color:var(--signing-text-muted)}
+.copy-mini svg{width:13px;height:13px}
+
+/* timeline */
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl li{position:relative;padding:0 0 20px 34px}
+.tl li::before{content:"";position:absolute;left:11px;top:24px;bottom:0;width:2px;background:var(--signing-border)}
+.tl li:last-child{padding-bottom:0}
+.tl li:last-child::before{display:none}
+.tl .m{position:absolute;left:0;top:2px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--signing-seal-green-soft);color:var(--signing-seal-green);border:1px solid var(--signing-seal-green-border)}
+.tl .m svg{width:12px;height:12px}
+.tl .m.neutral{background:var(--signing-bg-subtle);color:var(--signing-text-secondary);border-color:var(--signing-border)}
+.tl b{font-size:14px;display:block}
+.tl .when{font-family:var(--font-mono);font-size:11.5px;color:var(--signing-text-muted)}
+.tl p{font-size:13px;color:var(--signing-text-secondary)}
+
+/* signature */
+.sig-layout{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;align-items:start}
+.tabs{display:inline-flex;padding:4px;border-radius:10px;background:var(--signing-bg-subtle);border:1px solid var(--signing-border);gap:2px}
+.tabs button{border:0;background:transparent;padding:8px 14px;border-radius:7px;font-weight:600;font-size:13.5px;color:var(--signing-text-secondary);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--signing-bg-surface);color:var(--signing-text-primary);box-shadow:var(--tk-shadow-sm)}
+.seg{display:inline-flex;border:1px solid var(--signing-border-strong);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--signing-bg-surface);padding:7px 12px;font-size:13px;font-weight:600;color:var(--signing-text-secondary);cursor:pointer}
+.seg button+button{border-left:1px solid var(--signing-border)}
+.seg button[aria-pressed="true"]{background:var(--signing-ink-navy);color:#fff}
+[data-theme="dark"] .seg button[aria-pressed="true"]{background:#F8FAFC;color:#112034}
+.sig-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:16px 0 12px}
+.inks{display:flex;gap:8px;align-items:center}
+.ink{width:28px;height:28px;border-radius:50%;border:2px solid var(--signing-bg-surface);outline:1px solid var(--signing-border-strong);cursor:pointer;padding:0}
+.ink[aria-pressed="true"]{outline:2px solid var(--signing-seal-green);outline-offset:2px}
+.pad-wrap{position:relative;border-radius:12px;border:1.5px solid var(--signing-border-strong);background:#FFFFFF;overflow:hidden;transition:aspect-ratio .2s}
+.pad-wrap.sig{aspect-ratio:16/5}
+.pad-wrap.ini{aspect-ratio:1/1;max-width:300px}
+.pad-wrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.pad-wrap .base{position:absolute;left:8%;right:8%;bottom:22%;border-bottom:1.5px solid #CBD5E1;pointer-events:none}
+.pad-wrap .x{position:absolute;left:8%;bottom:24%;color:#94A3B8;font-size:18px;pointer-events:none;font-family:Georgia,serif}
+.pad-wrap .ph{position:absolute;inset:0;display:grid;place-items:center;color:#94A3B8;font-size:14px;pointer-events:none}
+.pad-wrap.has .ph{display:none}
+.pad-wrap .tag{position:absolute;top:8px;right:10px;font-family:var(--font-mono);font-size:10.5px;color:#94A3B8;pointer-events:none}
+.upload-pane{display:none;border:2px dashed var(--signing-border-strong);border-radius:12px;padding:28px;text-align:center;background:repeating-conic-gradient(#F1F5F9 0 25%,#FFFFFF 0 50%) 0 0/20px 20px}
+.upload-pane.show{display:block}
+.upload-pane img{max-height:160px;margin:0 auto 12px}
+.purpose{font-size:13px;color:var(--signing-text-secondary);margin-top:10px}
+.purpose b{color:var(--signing-text-primary)}
+.sig-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+/* A4 mini */
+.a4{background:#FFFFFF;color:#1E293B;border-radius:6px;box-shadow:var(--tk-shadow-lg);aspect-ratio:1/1.414;position:relative;padding:7% 8%;font-size:clamp(8px,.75vw,11px);line-height:1.5;overflow:hidden;border:1px solid #CBD5E1}
+.a4 .doc-h{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #CBD5E1;padding-bottom:3%;margin-bottom:4%}
+.a4 .doc-h img{width:9%;min-width:22px}
+.a4 .doc-h .ref{font-family:var(--font-mono);font-size:.85em;color:#64748B}
+.a4 h4{font-size:1.45em;color:#112034;margin-bottom:2%}
+.a4 .ln{height:.55em;background:#EEF2F6;border-radius:2px;margin:.55em 0}
+.a4 .clause{font-weight:700;color:#112034;margin-top:1em}
+.a4 p{font-size:1em;color:#334155}
+.fld{position:absolute;border-radius:4px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:.95em;overflow:hidden}
+.fld img{max-width:92%;max-height:92%;object-fit:contain}
+.fld-sig{border:1.5px dashed #017D47;background:rgba(236,253,245,.85);color:#017D47}
+.fld-sig.done{border-style:solid;background:rgba(236,253,245,.35)}
+.fld-ini{border:1.5px dashed #112034;background:rgba(241,245,249,.9);color:#112034}
+.fld-ini.done{border-style:solid}
+.fld-inp{border:1.5px solid #CBD5E1;background:#F8FAFC;color:#64748B;justify-content:flex-start;padding:0 .5em;font-weight:500}
+.fld-inp.req::after{content:"*";color:#B91C1C;margin-left:2px}
+.fld-date{border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-family:var(--font-mono);font-weight:500}
+.anchor-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.anchor{padding:16px;border-radius:12px;border:1px solid var(--signing-border);background:var(--signing-bg-surface)}
+.anchor .demo{height:78px;border-radius:6px;position:relative;background:#fff;border:1px solid #CBD5E1;margin-bottom:12px;overflow:hidden}
+.anchor .demo .fld{position:absolute}
+.anchor b{font-size:14px;display:block}
+.anchor p{font-size:12.5px;color:var(--signing-text-secondary);margin-top:3px}
+.req-tag{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:4px;margin-left:4px}
+.req-tag.r{background:var(--signing-status-expired-bg);color:var(--signing-status-expired-fg)}
+.req-tag.o{background:var(--signing-bg-subtle);color:var(--signing-text-muted)}
+
+/* seal card */
+.seal-card{border-radius:12px;border:1px solid var(--signing-seal-green-border);background:var(--signing-bg-surface);overflow:hidden}
+.seal-card .top{display:flex;align-items:center;gap:12px;padding:16px 20px;background:var(--signing-status-signed-bg);border-bottom:1px solid var(--signing-seal-green-border)}
+.seal-card .top .badge{width:40px;height:40px;border-radius:10px;background:var(--signing-seal-green);color:#fff;display:grid;place-items:center;flex:none}
+.seal-card .top b{color:var(--signing-status-signed-fg);font-size:15px;display:block}
+.seal-card .top span{font-size:12.5px;color:var(--signing-text-secondary)}
+.seal-card dl{margin:0;padding:8px 20px 16px;display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:13.5px}
+.seal-card dt{color:var(--signing-text-muted);white-space:nowrap}
+.seal-card dd{margin:0;font-weight:500;min-width:0;word-break:break-all}
+
+/* previews */
+.switcher{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.switcher button{border:1px solid var(--signing-border-strong);background:var(--signing-bg-surface);color:var(--signing-text-secondary);border-radius:999px;padding:9px 16px;font-weight:600;font-size:13.5px;cursor:pointer}
+.switcher button[aria-selected="true"]{background:var(--signing-ink-navy);border-color:var(--signing-ink-navy);color:#fff}
+[data-theme="dark"] .switcher button[aria-selected="true"]{background:#F8FAFC;border-color:#F8FAFC;color:#112034}
+.preview-stage{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:28px;align-items:start}
+.frame-label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--signing-text-secondary);margin-bottom:10px}
+.frame-label .mono{font-weight:500;color:var(--signing-text-muted)}
+.browser{border-radius:14px;border:1px solid var(--signing-border-strong);overflow:hidden;background:#F8FAFC;box-shadow:var(--tk-shadow-lg);color:#112034}
+.browser .bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#F1F5F9;border-bottom:1px solid #CBD5E1}
+.browser .dots{display:flex;gap:6px}
+.browser .dots i{width:10px;height:10px;border-radius:50%;background:#CBD5E1}
+.browser .url{flex:1;background:#fff;border:1px solid #CBD5E1;border-radius:6px;font-family:var(--font-mono);font-size:11.5px;color:#475569;padding:4px 10px;display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap}
+.browser .screen{position:relative;height:600px;overflow:hidden;background:#F8FAFC}
+.phone-frame{width:390px;max-width:100%;margin:0 auto;border-radius:44px;padding:12px;background:#0B1523;box-shadow:var(--tk-shadow-lg),0 0 0 2px #233A59 inset;position:relative}
+.phone-frame .screen{position:relative;height:780px;border-radius:34px;overflow:hidden;background:#F8FAFC;color:#112034}
+.phone-frame .notch{position:absolute;top:20px;left:50%;transform:translateX(-50%);width:110px;height:26px;border-radius:999px;background:#0B1523;z-index:5}
+.scr{display:none;position:absolute;inset:0;flex-direction:column;font-size:13px}
+.scr.on{display:flex}
+.scr.signer-pc.on,.scr.dash.on{display:grid}
+.pv-head{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#fff;border-bottom:1px solid #CBD5E1;flex:none}
+.m .pv-head{padding-top:46px}
+.pv-head img{width:30px;height:30px}
+.pv-head .tt{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-head .sp{flex:1}
+.prog{font-family:var(--font-mono);font-size:11.5px;color:#475569;background:#F1F5F9;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.pv-body{flex:1;overflow:hidden;position:relative}
+.signer-pc{display:grid;grid-template-columns:minmax(0,1fr) 230px;height:100%;grid-template-rows:minmax(0,1fr)}
+.signer-pc>div{min-height:0;height:100%}
+.signer-pc .pv-body{min-height:0}
+.signer-pc .docarea,.signer-m .docarea{padding:18px;display:flex;justify-content:center;background:#F1F5F9;overflow:hidden}
+.signer-pc .a4{height:auto;width:auto;max-width:100%;max-height:100%;aspect-ratio:1/1.414;font-size:9.5px}
+.signer-pc .docarea{align-items:stretch}
+.signer-pc .docarea .a4{height:100%}
+.signer-m .a4{width:100%;height:auto;font-size:9px}
+.rail{background:#fff;border-left:1px solid #CBD5E1;padding:16px;display:flex;flex-direction:column;gap:12px}
+.rail h5,.m h5{margin:0;font-size:13px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.steps li{display:flex;gap:8px;align-items:center;font-size:12px;color:#475569}
+.steps .n{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;border:1.5px solid #CBD5E1;flex:none}
+.steps li.done .n{background:#017D47;border-color:#017D47;color:#fff}
+.steps li.cur .n{border-color:#017D47;color:#017D47}
+.rail .sp{flex:1}
+.bottom-bar{flex:none;background:#fff;border-top:1px solid #CBD5E1;padding:10px 14px 18px;display:flex;flex-direction:column;gap:6px}
+.bottom-bar .mini{font-size:11px;color:#64748B;text-align:center}
+.pvbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:42px;border-radius:8px;font-weight:700;font-size:13.5px;border:0;color:#fff;background:#017D47;width:100%}
+.pvbtn.navy{background:#112034}
+.pvbtn.out{background:#fff;border:1px solid #CBD5E1;color:#112034}
+.dash{height:100%;display:grid;grid-template-columns:190px minmax(0,1fr)}
+.dash .side{background:#fff;border-right:1px solid #CBD5E1;padding:14px 12px;display:flex;flex-direction:column;gap:4px}
+.biz{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #CBD5E1;border-radius:8px;margin-bottom:10px;font-weight:700;font-size:12.5px}
+.biz .av{width:24px;height:24px;border-radius:6px;background:#112034;color:#fff;display:grid;place-items:center;font-size:10px}
+.navi{padding:7px 10px;border-radius:7px;font-size:12.5px;color:#475569;font-weight:500}
+.navi.on{background:#F1F5F9;color:#112034;font-weight:700}
+.dash .main{padding:18px;overflow:hidden}
+.dash-m{display:flex;flex-direction:column;height:100%}
+.dash-m .main{padding:14px;overflow:hidden;flex:1}
+.m-tabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid #CBD5E1;padding:8px 0 18px;font-size:10.5px;color:#64748B;text-align:center}
+.m-tabs span.on{color:#112034;font-weight:700}
+.pk{background:#fff;border:1px solid #CBD5E1;border-radius:10px;overflow:hidden}
+.pk .row{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid #CBD5E1}
+.pk .row:last-child{border-bottom:0}
+.pk .row .tt{font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk .row .ss{font-size:11px;color:#64748B}
+.pk .row .sp{flex:1}
+.drawer{margin-top:14px;background:#fff;border:1px solid #CBD5E1;border-radius:10px;padding:12px 14px}
+.drawer h5{margin:0 0 10px;font-size:12.5px}
+.drawer .tl b{font-size:12px;color:#112034}
+.drawer .tl p{font-size:11px}
+.drawer .tl li{padding-bottom:12px}
+.verify{height:100%;display:flex;flex-direction:column;align-items:center;padding:26px 20px;gap:14px;background:#F8FAFC;overflow:hidden}
+.verify .inner{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px}
+.verify h4{font-size:20px;text-align:center;color:#112034}
+.verify .sub2{text-align:center;color:#475569;font-size:12.5px;margin-top:-8px}
+.vdrop{border:2px dashed #CBD5E1;border-radius:12px;background:#fff;padding:22px;text-align:center}
+.vdrop b{display:block;font-size:13.5px}
+.vreport{background:#fff;border:1px solid #A7F3D0;border-radius:12px;overflow:hidden}
+.vreport .vh{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#ECFDF5;color:#017D47;font-weight:700;font-size:13.5px}
+.vreport dl{margin:0;padding:10px 14px;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:12px}
+.vreport dt{color:#64748B}
+.vreport dd{margin:0;color:#112034;word-break:break-all}
+.lightscope{color:#112034}
+
+footer{border-top:1px solid var(--signing-border);padding:36px 0;color:var(--signing-text-muted);font-size:13.5px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+footer img{width:28px;height:28px}
+
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--signing-ink-navy);color:#fff;padding:10px 16px;border-radius:999px;font-size:13.5px;font-weight:600;box-shadow:var(--tk-shadow-lg);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:100;display:flex;gap:8px;align-items:center;border:1px solid rgba(255,255,255,.12)}
+[data-theme="dark"] .toast{background:#F8FAFC;color:#112034}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast .mono{font-weight:500}
+
+
+/* ===== brand dogs ===== */
+.hero{position:relative}
+.hero::before{content:"";position:absolute;inset:0;left:50%;transform:translateX(-50%);width:100vw;z-index:-1;pointer-events:none;
+  background-image:radial-gradient(circle at 1px 1px, color-mix(in srgb,var(--signing-ink-navy) 10%, transparent) 1px, transparent 0), radial-gradient(42% 60% at 82% 30%, rgba(1,125,71,.14), transparent 70%), radial-gradient(40% 60% at 62% 80%, rgba(17,32,52,.10), transparent 70%);
+  background-size:22px 22px, 100% 100%, 100% 100%;
+  -webkit-mask-image:linear-gradient(#000 70%, transparent);mask-image:linear-gradient(#000 70%, transparent)}
+[data-theme="dark"] .hero::before{background-image:radial-gradient(circle at 1px 1px, rgba(148,163,184,.16) 1px, transparent 0), radial-gradient(42% 60% at 82% 30%, rgba(16,185,129,.16), transparent 70%), radial-gradient(40% 60% at 62% 80%, rgba(51,80,122,.28), transparent 70%)}
+main{position:relative;z-index:0}
+.hero-grid{grid-template-columns:1.05fr .95fr}
+.hero-stage{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:2%;padding-top:8px}
+.hero-stage .dog{position:relative;height:auto;aspect-ratio:1/1;object-fit:contain;filter:drop-shadow(0 18px 22px rgba(17,32,52,.16))}
+.hero-stage .dog-c{width:49%;flex:none}
+.hero-stage .dog-w{width:49%;flex:none}
+.hero-logos{display:flex;align-items:center;gap:10px;margin-top:26px}
+.hero-logos small{font-size:12.5px;color:var(--signing-text-muted);margin-left:4px}
+.hero-logos span{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;border:1px solid var(--signing-border);box-shadow:var(--tk-shadow-md)}
+.hero-logos span img{width:70%}
+.hero-logos .l1{background:#FFFFFF;border-color:#CBD5E1}
+.hero-logos .l2{background:#0B1523;border-color:#233A59}
+.bubble{position:relative;background:var(--signing-bg-surface);border:1px solid var(--signing-border);border-radius:14px;padding:10px 14px;font-size:13.5px;line-height:1.45;color:var(--signing-text-primary);box-shadow:var(--tk-shadow-md)}
+.bubble b{display:block;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--signing-seal-green);margin-bottom:2px}
+[data-theme="dark"] .bubble b{color:var(--signing-seal-green-dark)}
+.bubble::after{content:"";position:absolute;width:12px;height:12px;background:inherit;border-right:1px solid var(--signing-border);border-bottom:1px solid var(--signing-border);bottom:-7px;left:26px;transform:rotate(45deg)}
+.hero-stage .bubble{position:absolute;z-index:3}
+.hero-stage .hb1{top:0;left:24%;right:auto;max-width:250px}
+.hero-stage .hb2{bottom:0;left:0;max-width:250px;z-index:4}
+.hero-stage .hb2::after{left:auto;right:30px}
+.dog-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.dog-card{display:grid;grid-template-columns:44% 56%;border:1px solid var(--signing-border);border-radius:16px;overflow:hidden;background:var(--signing-bg-surface);box-shadow:var(--tk-shadow-sm)}
+.dog-art{position:relative;display:flex;align-items:flex-end;justify-content:center;padding:22px 14px 0;min-height:340px;
+  background-color:var(--signing-bg-canvas);
+  background-image:radial-gradient(circle at 1px 1px, color-mix(in srgb,var(--signing-text-muted) 22%, transparent) 1px, transparent 0), radial-gradient(70% 60% at 50% 70%, color-mix(in srgb,var(--signing-seal-green) 10%, transparent), transparent 70%);
+  background-size:18px 18px, 100% 100%}
+.dog-art img{width:auto;max-width:100%;height:auto;max-height:330px;aspect-ratio:1/1;object-fit:contain;object-position:bottom}
+.dog-art .role-no{position:absolute;top:14px;left:16px;font-family:var(--font-mono);font-size:11.5px;color:var(--signing-text-muted)}
+.dog-body{padding:22px 22px 20px;display:flex;flex-direction:column;gap:12px}
+.dog-body h3{font-size:20px}
+.dog-body .breed{font-size:13px;color:var(--signing-text-muted);font-weight:600;margin-top:-8px}
+.dog-body dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13.5px}
+.dog-body dt{color:var(--signing-text-muted);font-weight:600;white-space:nowrap}
+.dog-body dd{margin:0;color:var(--signing-text-secondary)}
+.dog-body .bubble{box-shadow:none;background:var(--signing-bg-subtle);font-style:italic}
+.dog-body .bubble::after{display:none}
+.dog-body .dl-row{margin-top:auto}
+.dog-guide{margin-top:20px;padding:18px 20px;display:flex;gap:14px;align-items:flex-start}
+.dog-guide img{width:56px;height:56px;object-fit:contain;flex:none}
+.dog-guide p{font-size:14px;color:var(--signing-text-secondary)}
+.dog-guide b{color:var(--signing-text-primary)}
+.alert .av{width:52px;height:52px;border-radius:12px;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.7);overflow:hidden}
+[data-theme="dark"] .alert .av{background:rgba(255,255,255,.08)}
+.alert .av img{width:94%;height:94%;object-fit:contain}
+.dogcards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.dogcard{border:1px solid var(--signing-border);border-radius:12px;background:var(--signing-bg-surface);padding:18px;display:flex;flex-direction:column;gap:10px}
+.dogcard .top{display:flex;gap:12px;align-items:center}
+.dogcard .top img{width:76px;height:76px;object-fit:contain;flex:none}
+.dogcard .top b{font-size:15px;display:block}
+.dogcard .top span{font-size:12.5px;color:var(--signing-text-muted)}
+.dogcard .bubble{font-size:13px}
+.dogcard .bubble::after{display:none}
+.dogcard.ok{border-color:var(--signing-status-signed-border)}
+.dogcard .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+@media (max-width:1080px){.hero-grid{grid-template-columns:1fr}.hero-stage{max-width:560px;width:100%}}
+@media (max-width:980px){.dog-grid{grid-template-columns:1fr}.dogcards{grid-template-columns:1fr}}
+@media (max-width:560px){.dog-card{grid-template-columns:1fr}.dog-art{min-height:0;padding-top:34px}.dog-art img{max-height:none;width:min(100%,300px)}.hero-stage .hb1{max-width:210px;top:76px}.hero-stage .hb2{max-width:200px}.hero-logos span{width:52px;height:52px}}
+
+
+.hero-bubbles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.hero-bubbles .bubble{box-shadow:var(--tk-shadow-sm)}
+.hero-bubbles .bubble::after{display:none}
+@media (max-width:560px){.hero-bubbles{grid-template-columns:1fr}}
+
+/* pose switcher */
+.dog-art{flex-direction:column;align-items:center;justify-content:flex-end;padding:34px 12px 12px;gap:10px}
+.dog-art .pose-img{flex:none}
+.pose-ctl{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:auto}
+.pose-tabs{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--signing-bg-surface);border:1px solid var(--signing-border)}
+.pose-tabs button{border:0;background:transparent;color:var(--signing-text-secondary);font:600 12px var(--font-sans, inherit);font-family:inherit;padding:5px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.pose-tabs button[aria-selected="true"]{background:var(--signing-ink-navy);color:#fff}
+[data-theme="dark"] .pose-tabs button[aria-selected="true"]{background:#F8FAFC;color:#112034}
+.pose-tabs button:focus-visible,.pose-thumb:focus-visible{outline:2px solid var(--signing-seal-green);outline-offset:2px}
+.pose-thumbs{display:flex;gap:6px}
+.pose-thumb{width:46px;height:46px;padding:3px;border-radius:10px;border:1px solid var(--signing-border);background:var(--signing-bg-surface);cursor:pointer;display:grid;place-items:center}
+.pose-thumb img{width:100%;height:auto;aspect-ratio:1/1;object-fit:contain}
+.pose-thumb[aria-pressed="true"]{border-color:var(--signing-seal-green);box-shadow:0 0 0 1px var(--signing-seal-green)}
+.pose-use{margin:0;font-size:13px;color:var(--signing-text-secondary);padding:8px 10px;border-left:3px solid var(--signing-seal-green);background:var(--signing-bg-subtle);border-radius:0 8px 8px 0}
+.pose-use b{color:var(--signing-text-primary)}
+/* preview dogs */
+.pv-dog{display:flex;gap:8px;align-items:center;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:7px 9px;font-size:11px;line-height:1.35;color:#334155}
+.pv-dog img{width:40px;height:40px;object-fit:contain;flex:none}
+.pv-dog b{display:block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#017D47}
+.pv-dog.sm{padding:6px 8px}
+.pv-dog.sm img{width:32px;height:32px}
+.pv-done{display:flex;gap:8px;align-items:center;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:7px 9px;font-size:11px;color:#017D47}
+.pv-done img{width:40px;height:40px;object-fit:contain;flex:none}
+.pv-done b{display:block;font-size:12px}
+.pv-done span{color:#475569;font-size:10.5px}
+.m-dog{margin:0 12px 8px;flex:none;background:#fff}
+.v-dog{display:flex;align-items:center;gap:10px}
+.v-dog>img{width:92px;height:92px;object-fit:contain;flex:none}
+.v-dog .pv-dog{flex:1;background:#fff}
+
+/* responsive */
+@media (max-width:1080px){
+  .preview-stage{grid-template-columns:1fr}
+  .phone-col{order:2}
+  .hero-grid{grid-template-columns:1fr}
+  .hero-art{max-width:420px}
+  .nav-links{display:none}
+  .menu-btn{display:inline-grid}
+}
+@media (max-width:860px){
+  .logo-show,.grid-2,.grid-table,.form-grid,.sig-layout{grid-template-columns:1fr}
+  .sw-grid,.status-grid,.anchor-grid{grid-template-columns:repeat(2,1fr)}
+  .status-card .pair{grid-template-columns:1fr}
+  .status-card .pill{font-size:11.5px;padding:0 8px}
+  .rules{grid-template-columns:1fr 1fr}
+  .grid-3{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .wrap{padding-inline:16px}
+  .nav-in{gap:10px}
+  .nav .btn-dl span{display:none}
+  .nav .btn-dl{padding:0 11px}
+  .hero{padding:44px 0 28px}
+  section.sec{padding:44px 0}
+  .rules,.logo-stage{grid-template-columns:1fr 1fr}
+  .type-row{grid-template-columns:1fr;gap:6px}
+  .otp{gap:6px}
+  .otp input{width:100%;max-width:48px;height:50px;font-size:20px}
+  .browser .screen{height:520px}
+  .card-pad,.comp-card{padding:18px}
+  .seal-card dl{grid-template-columns:1fr;gap:2px}
+  .seal-card dd{margin-bottom:6px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+/* ===== signing.co.za shared site footer (keep in sync with web/src/components/BrandFooter.css) ===== */
+.sf-footer{border-top:1px solid var(--signing-border,#e3e8ef);background:var(--signing-bg-surface,#fff);color:var(--signing-text-secondary,#475569);font-size:14.5px;line-height:1.6;text-align:left}
+.sf-footer-inner{max-width:1280px;margin:0 auto;padding:56px 24px 32px;box-sizing:border-box}
+.sf-footer-grid{display:grid;grid-template-columns:minmax(240px,1.6fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1fr) auto;gap:40px 36px}
+.sf-footer-logo{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:800;font-size:22px;letter-spacing:-.03em;color:var(--signing-text-primary,#112034)}
+.sf-footer-logo:hover{text-decoration:none}
+.sf-footer-logo .sf-footer-lock{width:auto;height:22px;flex:none;display:block;color:#017D47}
+[data-theme="dark"] .sf-footer-logo .sf-footer-lock{color:#34D399}
+.sf-footer-brand a.sf-footer-wp{color:var(--signing-text-secondary,#475569);text-decoration:underline;text-underline-offset:2px;font-weight:600;white-space:nowrap}
+.sf-footer-brand a.sf-footer-wp:hover{color:var(--signing-seal-green,#017D47)}
+[data-theme="dark"] .sf-footer-brand a.sf-footer-wp:hover{color:#34D399}
+.sf-footer-mark{display:flex;justify-content:flex-end;align-items:flex-start}
+.sf-footer-mark a{display:block;line-height:0}
+.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:120px;height:auto;display:block}
+.sf-footer{padding:0}
+.sf-footer img{height:48px;width:48px}
+.sf-footer .sf-logo-dark{display:none}
+.sf-footer .sf-footer-mark img.sf-logo-dark{display:none}
+[data-theme="dark"] .sf-footer .sf-footer-mark img.sf-logo-light{display:none}
+[data-theme="dark"] .sf-footer .sf-footer-mark img.sf-logo-dark{display:block}
+[data-theme="dark"] .sf-footer .sf-logo-light{display:none}
+[data-theme="dark"] .sf-footer .sf-logo-dark{display:block}
+.sf-footer-brand p{margin:14px 0 0;max-width:36em;color:var(--signing-text-secondary,#475569)}
+.sf-footer a{color:inherit}
+.sf-footer-brand a.sf-footer-mail{color:var(--signing-seal-green,#017D47);font-weight:600;text-decoration:none}
+[data-theme="dark"] .sf-footer-brand a.sf-footer-mail{color:#34D399}
+.sf-footer-brand a.sf-footer-mail:hover{text-decoration:underline}
+.sf-footer-col h2{margin:6px 0 14px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--signing-text-primary,#112034);line-height:1.4;padding:0;border:0}
+.sf-footer-col h2::before{content:none;display:none}
+.sf-footer-col ul{list-style:none;margin:0;padding:0}
+.sf-footer-col li{margin:0 0 9px;padding:0}
+.sf-footer-col a{color:var(--signing-text-secondary,#475569);text-decoration:none;font-weight:500}
+.sf-footer-col a:hover,.sf-footer-logo:hover{color:var(--signing-seal-green,#017D47)}
+[data-theme="dark"] .sf-footer-col a:hover,[data-theme="dark"] .sf-footer-logo:hover{color:#34D399}
+.sf-footer .sf-fine{margin-top:40px;padding-top:22px;border-top:1px solid var(--signing-border,#e3e8ef);font-size:13px;color:var(--signing-text-muted,#64748B)}
+.sf-fine p{margin:0 0 6px}
+.sf-fine a{color:var(--signing-text-secondary,#475569);text-decoration:underline;text-underline-offset:2px}
+.sf-fine a:hover{color:var(--signing-text-primary,#112034)}
+.sf-footer-brand a.sf-footer-mail{display:inline-flex;align-items:center;gap:10px}
+.sf-footer-avatar{width:28px;height:28px;border-radius:999px;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(1,125,71,.35);background:#fff;display:block;box-sizing:content-box}
+[data-theme="dark"] .sf-footer-avatar{border-color:rgba(52,211,153,.6);box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.sf-footer img.sf-footer-avatar,.sf-footer .sf-footer-avatar{width:28px;height:28px}
+.sf-footer .sf-fine{display:flex;justify-content:space-between;align-items:flex-end;gap:16px 24px;flex-wrap:wrap}
+.sf-fine-copy{flex:1 1 320px;min-width:0}
+.sf-fine-copy p:last-child{margin-bottom:0}
+.sf-footer .sf-fine a.sf-footer-gh{display:inline-flex;align-items:center;gap:8px;margin-left:auto;padding:6px 12px 6px 10px;border:1px solid var(--signing-border,#e3e8ef);border-radius:999px;background:var(--signing-surface,#fff);color:var(--signing-text-secondary,#475569);font-size:13px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;transition:color .15s ease,border-color .15s ease,background-color .15s ease}
+.sf-footer .sf-fine a.sf-footer-gh:hover{color:var(--signing-seal-green,#017D47);border-color:rgba(1,125,71,.45);text-decoration:none}
+.sf-footer-gh-icon{display:block;flex-shrink:0}
+[data-theme="dark"] .sf-footer .sf-fine a.sf-footer-gh{background:rgba(255,255,255,.04);border-color:rgba(148,163,184,.32);color:#cbd5e1}
+[data-theme="dark"] .sf-footer .sf-fine a.sf-footer-gh:hover{color:#34D399;border-color:rgba(52,211,153,.55)}
+@media (max-width:560px){.sf-footer .sf-fine{align-items:flex-start}.sf-footer .sf-fine a.sf-footer-gh{margin-left:0}}
+.sf-footer a:focus-visible{outline:2px solid var(--signing-seal-green,#017D47);outline-offset:2px;border-radius:3px}
+@media (max-width:1100px){.sf-footer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 28px}.sf-footer-brand{grid-column:1 / -1}.sf-footer-mark{grid-column:1 / -1;justify-content:flex-start}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:96px}}
+@media (max-width:860px){.sf-footer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 28px}.sf-footer-brand{grid-column:1 / -1}.sf-footer-mark{grid-column:1 / -1;justify-content:flex-start}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:96px}}
+@media (max-width:620px){.sf-footer-grid{grid-template-columns:minmax(0,1fr);gap:28px}}
+@media (max-width:560px){.sf-footer-inner{padding:40px 16px 28px}.sf-footer-grid{grid-template-columns:minmax(0,1fr);gap:28px}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:88px}}
+@media (max-width:560px){.nav-in{min-height:64px;padding-top:6px;padding-bottom:6px}.brand img{width:40px;height:40px}.brand{font-size:18px}}
+
+
+/* ===== Signing.co.za is dark-only (Eric 2026-12-22): Inverted White icon in header + footer ===== */
+.sh-logo-light,.logo-light,.sf-footer .sf-logo-light,.sf-footer .sf-footer-mark img.sf-logo-light{display:none!important}
+.sh-logo-dark,.logo-dark,.sf-footer .sf-logo-dark,.sf-footer .sf-footer-mark img.sf-logo-dark{display:block!important}
+
+/* shared container gutter on small screens */
+@media (max-width:640px){.wrap{padding-inline:16px}.sf-footer-inner{padding-left:16px;padding-right:16px}}
+
+/* Word spacing (Signing.co.za site-wide text spacing). Plus Jakarta Sans draws its
+   space only 0.17em wide, so words looked stuck together. Buttons, inputs, selects
+   and textareas get their own word-spacing from the browser, so they inherit it.
+   Monospaced text keeps normal spacing. */
+body {
+  word-spacing: 0.18em;
+}
+body :is(button, input, select, textarea) {
+  word-spacing: inherit;
+}
+body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-input, .fx-num, [font-family*="Mono"], [font-family*="mono"]),
+body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-input) * {
+  word-spacing: normal;
+}
+/* Toolkit samples set in JetBrains Mono keep normal spacing. */
+body :is(.num, .lbl, .hex, .var, .wcag, .type-label, .space-scale div, .radii div, .hash-out, .short, .tl .when, .pad-wrap .tag, .a4 .doc-h .ref, .fld-date, .browser .url, .prog, .dog-art .role-no) {
+  word-spacing: normal;
+}
+/* At 360px the wider word spaces made the Tracker alert's two buttons run 1px
+   past the right edge. Let the alert text shrink and the buttons wrap. */
+.alert > div {
+  min-width: 0;
+}
+.alert > div > div {
+  flex-wrap: wrap;
+}
+
+/* ===== Material 3 Canonical Layouts (Signing.co.za) ===== */
+:root {
+  --signing-container: 1280px;
+  --signing-gutter: 24px;
+  --m3-pane-gap: 24px;
+  --m3-supporting-pane-width: 360px;
+  --m3-list-pane-width: 380px;
+}
+@media (max-width: 599px) {
+  :root { --signing-gutter: 16px; --m3-pane-gap: 16px; }
+  .wrap { padding-inline: 16px; }
+}
+.nav-links a { white-space: nowrap; }
+.m3-bp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 28px; }
+@media (min-width: 600px) { .m3-bp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
+@media (min-width: 840px) { .m3-bp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
+@media (min-width: 1200px) { .m3-bp-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; } }
+.m3-bp-card { background: var(--signing-bg-surface); border: 1px solid var(--signing-border); border-radius: 14px; padding: 18px; }
+.m3-bp-name { font-weight: 800; font-size: 15px; color: var(--signing-text-primary); margin-bottom: 4px; }
+.m3-bp-range { font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; color: #34D399; margin-bottom: 8px; }
+.m3-bp-note { font-size: 13px; line-height: 1.5; color: var(--signing-text-secondary); margin: 0; }
+.m3-canon-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-bottom: 28px; }
+@media (min-width: 840px) { .m3-canon-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.m3-canon-card { background: var(--signing-bg-surface); border: 1px solid var(--signing-border); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.m3-canon-card h3 { margin: 0; font-size: 18px; color: var(--signing-text-primary); }
+.m3-canon-card p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--signing-text-secondary); }
+.m3-wire { background: #0B1523; border: 1px solid var(--signing-border); border-radius: 12px; padding: 14px; min-height: 124px; display: grid; gap: 10px; }
+.m3-wire-ld { grid-template-columns: 0.9fr 1.5fr; }
+.m3-wire-sp { grid-template-columns: 1.65fr 0.95fr; }
+.m3-wire-feed { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 42px; }
+.m3-wbox { border-radius: 8px; background: #192B44; border: 1px solid #2A4365; padding: 8px 10px; font-size: 11px; font-weight: 700; color: #CBD5E1; display: flex; flex-direction: column; justify-content: space-between; }
+.m3-wbox-paper { background: #FFFFFF; color: #112034; border-color: #CBD5E1; }
+.m3-wbox-accent { background: rgba(1, 125, 71, 0.25); border-color: #10B981; color: #A7F3D0; }
+.m3-wbox-span2 { grid-column: span 2; }
+.m3-map-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.m3-map-table th, .m3-map-table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--signing-border); vertical-align: top; }
+.m3-map-table th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--signing-text-muted); background: rgba(11, 21, 35, 0.55); }
+.m3-map-wrap { background: var(--signing-bg-surface); border: 1px solid var(--signing-border); border-radius: 16px; overflow-x: auto; margin-bottom: 24px; }
+.m3-details-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 600px) { .m3-details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .m3-details-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
+.m3-detail-item { background: var(--signing-bg-surface); border: 1px solid var(--signing-border); border-radius: 14px; padding: 18px; }
+.m3-detail-item strong { display: block; font-size: 14.5px; color: var(--signing-text-primary); margin-bottom: 6px; }
+.m3-detail-item span { display: block; font-size: 13.5px; line-height: 1.5; color: var(--signing-text-secondary); }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 10v4"/><path d="M12 17.5v.5"/></symbol>
+<symbol id="i-dog" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5 8 3 5 6v4l-2 3 3 2v5h12v-5l3-2-2-3V6l-3-3-2 2"/><circle cx="9.5" cy="12" r=".6"/><circle cx="14.5" cy="12" r=".6"/><path d="M12 15v1"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+</defs></svg>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/toolkit/ui" aria-label="Signing.co.za UI Toolkit">
+      <img class="logo-light" src="/toolkit/brand/signing-icon-navy.svg" alt="" width="52" height="52">
+      <img class="logo-dark" src="/toolkit/brand/signing-icon-white.svg" alt="" width="52" height="52">
+      <span>Signing.co.za<small>UI Toolkit</small></span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#logos">Logos</a>
+      <a href="#dogs">Dogs</a>
+      <a href="#colors">Colors</a>
+      <a href="#typography">Typography</a>
+      <a href="#components">Components</a>
+      <a href="#signature">Signature</a>
+      <a href="#preview">Preview</a>
+      <a href="#layouts">Layouts</a>
+    </nav>
+    <div class="nav-actions" style="margin-left:auto">
+        <a class="btn btn-primary btn-sm btn-dl" href="/toolkit/brand/signing-brand-kit.zip" download><svg><use href="#i-dl"/></svg><span>Download Brand Kit (.zip)</span></a>
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+  <div class="wrap mobile-menu" id="mobileMenu">
+    <a href="#logos">Logos</a><a href="#dogs">Dogs</a><a href="#colors">Colors</a><a href="#typography">Typography</a><a href="#components">Components</a><a href="#signature">Signature Box</a><a href="#preview">PC &amp; Phone Preview</a><a href="#layouts">Layouts</a>
+  </div>
+</header>
+
+<main>
+<div class="wrap hero">
+  <div class="hero-grid">
+    <div>
+      <div class="eyebrow">Design system · South Africa</div>
+      <h1>The Signing.co.za UI Toolkit</h1>
+      <p class="lead">This page has the Signing.co.za logos, colours, fonts and screen elements, covering everything from sending an agreement to the tamper-evident AATL seal. They are made for South African agreements under the ECT Act, and for clear use on PC and phone. Four dogs help guide people along the way.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="/toolkit/brand/signing-brand-kit.zip" download><svg><use href="#i-dl"/></svg>Download Brand Kit (.zip)</a>
+        <a class="btn btn-secondary" href="#dogs">Meet the brand dogs</a>
+        <a class="btn btn-ghost" href="#signature">Try the signature box</a>
+        <a class="btn btn-ghost" href="#preview">See PC &amp; phone previews</a>
+      </div>
+      <div class="hero-bubbles"><div class="bubble"><b>Helper</b>Welcome! Just two spots left: your initials on page 1 and full signature at the bottom.</div><div class="bubble"><b>Security</b>Quick heads-up: page 3 still has a blank notice period before you send.</div></div>
+      <div class="hero-logos" aria-label="Primary Navy and Inverted White icons"><span class="l1"><img src="/toolkit/brand/signing-icon-navy.svg" alt="Primary Navy icon"></span><span class="l2"><img src="/toolkit/brand/signing-icon-white.svg" alt="Inverted White icon"></span><small>Inverted White on dark UI · Primary Navy on white paper</small></div>
+    </div>
+    <div class="hero-stage">
+      <img class="dog dog-w" src="/toolkit/brand/dogs/dog-watchdog-512.png" alt="Security, a Rhodesian Ridgeback in a navy inspector coat checking a document with a magnifying glass" width="512" height="512">
+      <img class="dog dog-c" src="/toolkit/brand/dogs/dog-concierge-512.png" alt="Helper, a Golden Retriever in a navy waistcoat and green neckerchief beside a signed document" width="512" height="512">
+    </div></div>
+  </div>
+</div>
+
+<!-- ============ 1 LOGOS ============ -->
+<section class="sec" id="logos">
+ <div class="wrap">
+  <div class="sec-head"><div><div class="num">01 / Logos</div><h2>Brand logos &amp; downloads</h2><p>The icon shows our name written as a signature, on a document, with a security lock. The interface is dark-only, so the Inverted White icon is used across the dark UI chrome; the Primary Navy icon stays in the brand kit for printed and white-paper documents.</p></div></div>
+  <div class="logo-show">
+    <div class="logo-panel">
+      <div class="logo-stage">
+        <div style="background:#FFFFFF"><img src="/toolkit/brand/signing-icon-navy.svg" alt="Signing.co.za Primary Navy icon on white"><span class="lbl" style="color:#64748B">#FFFFFF</span></div>
+        <div style="background:#F8FAFC"><img src="/toolkit/brand/signing-icon-navy.svg" alt="Signing.co.za Primary Navy icon on light grey"><span class="lbl" style="color:#64748B">#F8FAFC</span></div>
+      </div>
+      <div class="logo-meta">
+        <h3>Primary Navy</h3>
+        <p>For light surfaces. Navy <span class="mono">#112034</span> document, white handwriting, seal-green <span class="mono">#017D47</span> padlock.</p>
+        <div class="dl-row">
+          <a class="dl" href="/toolkit/brand/signing-icon-navy.svg" download><svg><use href="#i-dl"/></svg>Navy SVG</a>
+          <a class="dl" href="/toolkit/brand/signing-icon-navy-2048.png" download><svg><use href="#i-dl"/></svg>PNG 2048</a>
+          <a class="dl" href="/toolkit/brand/signing-icon-navy-512.png" download><svg><use href="#i-dl"/></svg>PNG 512</a>
+          <a class="dl" href="/toolkit/brand/signing-icon-navy-192.png" download><svg><use href="#i-dl"/></svg>PNG 192</a>
+          <a class="dl" href="/toolkit/brand/signing-icon-navy-padded-1024.png" download><svg><use href="#i-dl"/></svg>Padded 1024</a>
+        </div>
+      </div>
+    </div>
+    <div class="logo-panel">
+      <div class="logo-stage">
+        <div style="background:#0B1523"><img src="/toolkit/brand/signing-icon-white.svg" alt="Signing.co.za Inverted White icon on dark canvas"><span class="lbl" style="color:#94A3B8">#0B1523</span></div>
+        <div style="background:#112034"><img src="/toolkit/brand/signing-icon-white.svg" alt="Signing.co.za Inverted White icon on navy"><span class="lbl" style="color:#94A3B8">#112034</span></div>
+      </div>
+      <div class="logo-meta">
+        <h3>Inverted White</h3>
+        <p>For dark surfaces. Solid white document, slate <span class="mono">#94A3B8</span> folded corner, navy handwriting, green padlock with transparent separation.</p>
+        <div class="dl-row">
+          <a class="dl" href="/toolkit/brand/signing-icon-white.svg" download><svg><use href="#i-dl"/></svg>White SVG</a>
+          <a class="dl" href="/toolkit/brand/signing-icon-white-2048.png" download><svg><use href="#i-dl"/></svg>PNG 2048</a>
+          <a class="dl" href="/toolkit/brand/signing-icon-white-512.png" download><svg><use href="#i-dl"/></svg>PNG 512</a>
+          <a class="dl" href="/toolkit/brand/signing-icon-white-192.png" download><svg><use href="#i-dl"/></svg>PNG 192</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="rules">
+    <div class="rule good"><b>✓ Do · match the background</b><span>Inverted White on the dark UI chrome; Primary Navy on white-paper and printed documents.</span></div>
+    <div class="rule bad"><b>✕ Don't · add edges on dark</b><span>Never put a wireframe border or white sticker halo around the icon on dark backgrounds.</span></div>
+    <div class="rule"><b>Clearspace</b><span>Keep free space of at least ¼ of the icon's width on every side.</span></div>
+    <div class="rule"><b>Minimum size</b><span>32 px minimum for UI use; 16 px only for browser favicons.</span></div>
+  </div>
+  <div class="card kit-bar">
+    <b style="margin-right:auto">Everything else</b>
+    <a class="dl" href="/toolkit/brand/favicon.ico" download><svg><use href="#i-dl"/></svg>favicon.ico</a>
+    <a class="dl" href="/toolkit/brand/apple-touch-icon.png" download><svg><use href="#i-dl"/></svg>apple-touch-icon.png</a>
+    <a class="dl" href="/toolkit/brand/brand-tokens.css" download><svg><use href="#i-dl"/></svg>brand-tokens.css</a>
+    <a class="dl" href="/toolkit/brand/brand-theme.json" download><svg><use href="#i-dl"/></svg>brand-theme.json</a>
+    <a class="btn btn-primary btn-sm" href="/toolkit/brand/signing-brand-kit.zip" download><svg><use href="#i-dl"/></svg>Download All (.zip)</a>
+  </div>
+ </div>
+</section>
+
+<!-- ============ BRAND DOGS ============ -->
+<section class="sec" id="dogs">
+ <div class="wrap">
+  <div class="sec-head"><div><div class="num">02 / Brand dogs</div><h2>Brand dogs &amp; roles</h2><p>There are four dogs, each a different breed, and each has its own job. When the checks behind the scenes notice something, a dog explains it in plain language, so the person knows what to do next.</p></div></div>
+  <div class="dog-grid">
+<article class="dog-card">
+      <div class="dog-art" data-dog="watchdog"><span class="role-no">01</span><img class="pose-img" src="/toolkit/brand/dogs/dog-watchdog-512.png" srcset="/toolkit/brand/dogs/dog-watchdog-512.png 512w, /toolkit/brand/dogs/dog-watchdog.png 1024w" sizes="(max-width: 560px) 90vw, 300px" alt="Security, full body pose" width="512" height="512" loading="lazy"><div class="pose-ctl"><div class="pose-tabs" role="tablist" aria-label="Security poses"><button type="button" role="tab" aria-selected="true" data-pose="dog-watchdog" data-use="Standing, facing right, beside the books and magnifying glass. Best for the hero, section headers and brand introductions.">Full body</button><button type="button" role="tab" aria-selected="false" data-pose="dog-watchdog-inspecting" data-use="Leaning forward from a three-quarter angle, peering down at a contract page. Best for clause checks and template review.">Inspecting</button><button type="button" role="tab" aria-selected="false" data-pose="dog-watchdog-sitting" data-use="Sitting calmly, front three-quarter, beside a stack of folders. Best for “Needs attention” lists and calm standby.">Sitting</button></div><div class="pose-thumbs"><button type="button" class="pose-thumb" aria-pressed="true" data-pose="dog-watchdog" aria-label="Security: Full body pose"><img src="/toolkit/brand/dogs/dog-watchdog-512.png" alt="" width="512" height="512" loading="lazy"></button><button type="button" class="pose-thumb" aria-pressed="false" data-pose="dog-watchdog-inspecting" aria-label="Security: Inspecting pose"><img src="/toolkit/brand/dogs/dog-watchdog-inspecting-512.png" alt="" width="512" height="512" loading="lazy"></button><button type="button" class="pose-thumb" aria-pressed="false" data-pose="dog-watchdog-sitting" aria-label="Security: Sitting pose"><img src="/toolkit/brand/dogs/dog-watchdog-sitting-512.png" alt="" width="512" height="512" loading="lazy"></button></div></div></div>
+      <div class="dog-body">
+        <h3>Security</h3>
+        <div class="breed">Rhodesian Ridgeback · South African heritage</div>
+        <div class="bubble"><b>Says to people</b>“Quick heads-up: page 3 still has a blank notice period before you send.”</div>
+        <dl>
+          <dt>Outfit</dt><dd>Tailored Ink Navy inspector coat with a Seal Green padlock badge; magnifying glass over a document</dd>
+          <dt>Role</dt><dd>Watches templates and contracts, flags risky or missing clauses, keeps an eye on expiry dates and guards the audit trail.</dd>
+          <dt>Where to use</dt><dd>Advisory notes before sending, template-drift warnings, “Needs attention” lists in the workspace. Never use it for errors or blame.</dd>
+        </dl>
+        <p class="pose-use"><b>Full body.</b> Standing, facing right, beside the books and magnifying glass. Best for the hero, section headers and brand introductions.</p><div class="dl-row"><a class="dl dl1024" href="/toolkit/brand/dogs/dog-watchdog.png" download><svg><use href="#i-dl"/></svg>Download PNG 1024</a><a class="dl dl512" href="/toolkit/brand/dogs/dog-watchdog-512.png" download><svg><use href="#i-dl"/></svg>PNG 512</a></div>
+      </div>
+    </article>
+<article class="dog-card">
+      <div class="dog-art" data-dog="rescue"><span class="role-no">02</span><img class="pose-img" src="/toolkit/brand/dogs/dog-rescue-512.png" srcset="/toolkit/brand/dogs/dog-rescue-512.png 512w, /toolkit/brand/dogs/dog-rescue.png 1024w" sizes="(max-width: 560px) 90vw, 300px" alt="Tracker, full body pose" width="512" height="512" loading="lazy"><div class="pose-ctl"><div class="pose-tabs" role="tablist" aria-label="Tracker poses"><button type="button" role="tab" aria-selected="true" data-pose="dog-rescue" data-use="Trotting forward with the document cylinder. Best for reminders on their way and recovery emails.">Full body</button><button type="button" role="tab" aria-selected="false" data-pose="dog-rescue-nudging" data-use="Sitting at a warm three-quarter angle, one paw raised beside a ribboned agreement. Best for stalled-package cards and gentle reminder prompts.">Nudging</button><button type="button" role="tab" aria-selected="false" data-pose="dog-rescue-resting" data-use="Lying comfortably, paws forward, with the document cylinder beside it. Best for “waiting” and “all reminders sent” states.">Resting</button></div><div class="pose-thumbs"><button type="button" class="pose-thumb" aria-pressed="true" data-pose="dog-rescue" aria-label="Tracker: Full body pose"><img src="/toolkit/brand/dogs/dog-rescue-512.png" alt="" width="512" height="512" loading="lazy"></button><button type="button" class="pose-thumb" aria-pressed="false" data-pose="dog-rescue-nudging" aria-label="Tracker: Nudging pose"><img src="/toolkit/brand/dogs/dog-rescue-nudging-512.png" alt="" width="512" height="512" loading="lazy"></button><button type="button" class="pose-thumb" aria-pressed="false" data-pose="dog-rescue-resting" aria-label="Tracker: Resting pose"><img src="/toolkit/brand/dogs/dog-rescue-resting-512.png" alt="" width="512" height="512" loading="lazy"></button></div></div></div>
+      <div class="dog-body">
+        <h3>Tracker</h3>
+        <div class="breed">St. Bernard · classic mountain rescue</div>
+        <div class="bubble"><b>Says to people</b>“Thabo opened the link yesterday but hasn’t signed yet. Want me to send a gentle nudge?”</div>
+        <dl>
+          <dt>Outfit</dt><dd>Seal Green rescue harness carrying an Ink Navy document cylinder with a ribboned agreement</dd>
+          <dt>Role</dt><dd>Rescues stalled signing links, nudges overdue signers by WhatsApp or email, and brings unsigned agreements safely home.</dd>
+          <dt>Where to use</dt><dd>Stalled-package cards, overdue reminders, expired-link recovery. Offer the nudge; never send it without the sender’s OK.</dd>
+        </dl>
+        <p class="pose-use"><b>Full body.</b> Trotting forward with the document cylinder. Best for reminders on their way and recovery emails.</p><div class="dl-row"><a class="dl dl1024" href="/toolkit/brand/dogs/dog-rescue.png" download><svg><use href="#i-dl"/></svg>Download PNG 1024</a><a class="dl dl512" href="/toolkit/brand/dogs/dog-rescue-512.png" download><svg><use href="#i-dl"/></svg>PNG 512</a></div>
+      </div>
+    </article>
+<article class="dog-card">
+      <div class="dog-art" data-dog="guardian"><span class="role-no">03</span><img class="pose-img" src="/toolkit/brand/dogs/dog-guardian-512.png" srcset="/toolkit/brand/dogs/dog-guardian-512.png 512w, /toolkit/brand/dogs/dog-guardian.png 1024w" sizes="(max-width: 560px) 90vw, 300px" alt="Protector, full body pose" width="512" height="512" loading="lazy"><div class="pose-ctl"><div class="pose-tabs" role="tablist" aria-label="Protector poses"><button type="button" role="tab" aria-selected="true" data-pose="dog-guardian" data-use="Sitting beside the sealed document and AATL seal stamp. Best for seal confirmations and trust sections.">Full body</button><button type="button" role="tab" aria-selected="false" data-pose="dog-guardian-verifying" data-use="Standing tall in a proud three-quarter stance beside a PDF with a Seal Green seal. Best for the /verify dropzone and tamper-evident proof.">Verifying</button><button type="button" role="tab" aria-selected="false" data-pose="dog-guardian-lying" data-use="Lying neatly on guard, ears up, beside a sealed document. Best for audit-trail panels and secure footers.">On guard</button></div><div class="pose-thumbs"><button type="button" class="pose-thumb" aria-pressed="true" data-pose="dog-guardian" aria-label="Protector: Full body pose"><img src="/toolkit/brand/dogs/dog-guardian-512.png" alt="" width="512" height="512" loading="lazy"></button><button type="button" class="pose-thumb" aria-pressed="false" data-pose="dog-guardian-verifying" aria-label="Protector: Verifying pose"><img src="/toolkit/brand/dogs/dog-guardian-verifying-512.png" alt="" width="512" height="512" loading="lazy"></button><button type="button" class="pose-thumb" aria-pressed="false" data-pose="dog-guardian-lying" aria-label="Protector: On guard pose"><img src="/toolkit/brand/dogs/dog-guardian-lying-512.png" alt="" width="512" height="512" loading="lazy"></button></div></div></div>
+      <div class="dog-body">
+        <h3>Protector</h3>
+        <div class="breed">German Shepherd · precision and trust</div>
+        <div class="bubble"><b>Says to people</b>“Everything matches. This PDF was sealed by Thought (Pty) Ltd and hasn’t been altered.”</div>
+        <dl>
+          <dt>Outfit</dt><dd>Ink Navy notary vest with a collar badge; Seal Green seal stamp beside a sealed PDF</dd>
+          <dt>Role</dt><dd>Looks after local browser SHA-256 hashing, GlobalSign AATL sealing by Thought (Pty) Ltd, and zero-storage PDF verification.</dd>
+          <dt>Where to use</dt><dd>Verification results, seal confirmations, the public Seal &amp; Verify page. Calm and factual.</dd>
+        </dl>
+        <p class="pose-use"><b>Full body.</b> Sitting beside the sealed document and AATL seal stamp. Best for seal confirmations and trust sections.</p><div class="dl-row"><a class="dl dl1024" href="/toolkit/brand/dogs/dog-guardian.png" download><svg><use href="#i-dl"/></svg>Download PNG 1024</a><a class="dl dl512" href="/toolkit/brand/dogs/dog-guardian-512.png" download><svg><use href="#i-dl"/></svg>PNG 512</a></div>
+      </div>
+    </article>
+<article class="dog-card">
+      <div class="dog-art" data-dog="concierge"><span class="role-no">04</span><img class="pose-img" src="/toolkit/brand/dogs/dog-concierge-512.png" srcset="/toolkit/brand/dogs/dog-concierge-512.png 512w, /toolkit/brand/dogs/dog-concierge.png 1024w" sizes="(max-width: 560px) 90vw, 300px" alt="Helper, full body pose" width="512" height="512" loading="lazy"><div class="pose-ctl"><div class="pose-tabs" role="tablist" aria-label="Helper poses"><button type="button" role="tab" aria-selected="true" data-pose="dog-concierge" data-use="Sitting front-facing beside the signed paper and fountain pen. Best for signer welcomes and guidance.">Full body</button><button type="button" role="tab" aria-selected="false" data-pose="dog-concierge-celebrating" data-use="Standing happily, tail up, one paw lifted beside a freshly sealed document. Best for “Signed & Sealed!” completion screens.">Celebrating</button><button type="button" role="tab" aria-selected="false" data-pose="dog-concierge-resting" data-use="Lying relaxed with paws crossed beside a desk pad and pen. Best for empty states: “All caught up, no agreements waiting on your desk”.">Resting</button></div><div class="pose-thumbs"><button type="button" class="pose-thumb" aria-pressed="true" data-pose="dog-concierge" aria-label="Helper: Full body pose"><img src="/toolkit/brand/dogs/dog-concierge-512.png" alt="" width="512" height="512" loading="lazy"></button><button type="button" class="pose-thumb" aria-pressed="false" data-pose="dog-concierge-celebrating" aria-label="Helper: Celebrating pose"><img src="/toolkit/brand/dogs/dog-concierge-celebrating-512.png" alt="" width="512" height="512" loading="lazy"></button><button type="button" class="pose-thumb" aria-pressed="false" data-pose="dog-concierge-resting" aria-label="Helper: Resting pose"><img src="/toolkit/brand/dogs/dog-concierge-resting-512.png" alt="" width="512" height="512" loading="lazy"></button></div></div></div>
+      <div class="dog-body">
+        <h3>Helper</h3>
+        <div class="breed">Golden Retriever · warmth and welcome</div>
+        <div class="bubble"><b>Says to people</b>“Just two spots left: your initials on page 1 and full signature at the bottom.”</div>
+        <dl>
+          <dt>Outfit</dt><dd>Ink Navy waistcoat with a Seal Green neckerchief; fountain pen beside a freshly signed document</dd>
+          <dt>Role</dt><dd>Welcomes signers, guides first-time users through Signature vs Initials, fills empty states, and celebrates completed signing.</dd>
+          <dt>Where to use</dt><dd>Signer welcome and progress hints, empty states (“All caught up”), “Signed &amp; Sealed!” confirmations.</dd>
+        </dl>
+        <p class="pose-use"><b>Full body.</b> Sitting front-facing beside the signed paper and fountain pen. Best for signer welcomes and guidance.</p><div class="dl-row"><a class="dl dl1024" href="/toolkit/brand/dogs/dog-concierge.png" download><svg><use href="#i-dl"/></svg>Download PNG 1024</a><a class="dl dl512" href="/toolkit/brand/dogs/dog-concierge-512.png" download><svg><use href="#i-dl"/></svg>PNG 512</a></div>
+      </div>
+    </article>
+  </div>
+  <div class="card dog-guide"><img src="/toolkit/brand/dogs/dog-concierge-512.png" alt="" loading="lazy"><p><b>Design guidance.</b> The dogs tell people what the checks behind the scenes have found, in everyday words. Keep their messages short, kind and specific, with one dog per message. Never use a dog to deliver errors, blame or pressure. Use the transparent PNGs as-is on both light and dark surfaces.</p></div>
+ </div>
+</section>
+
+<!-- ============ 2 COLORS ============ -->
+<section class="sec" id="colors">
+ <div class="wrap">
+  <div class="sec-head"><div><div class="num">03 / Colour</div><h2>Colour system</h2><p>Anchored in Ink Navy <span class="mono">#112034</span>, Seal Green <span class="mono">#017D47</span> and Pure Paper <span class="mono">#FFFFFF</span>. The Signing.co.za interface is dark-only; printed and A4 document surfaces stay Pure Paper <span class="mono">#FFFFFF</span> with Ink Navy <span class="mono">#112034</span> text. Click any swatch to copy its hex value. Contrast badges show WCAG 2.x ratios against the colour's usual background.</p></div></div>
+  <div id="swatches"></div>
+  <div class="sw-group">
+    <div class="sub">Document status colours · light | dark</div>
+    <div class="status-grid" id="statusSwatches"></div>
+  </div>
+  <details class="code">
+    <summary><span class="mono">brand-tokens.css</span><button class="btn btn-sm code-copy" type="button" id="copyCss"><svg><use href="#i-copy"/></svg>Copy CSS</button></summary>
+    <pre id="cssSnippet"></pre>
+  </details>
+ </div>
+</section>
+
+<!-- ============ 3 TYPE ============ -->
+<section class="sec" id="typography">
+ <div class="wrap">
+  <div class="sec-head"><div><div class="num">04 / Typography</div><h2>Typography &amp; spacing</h2><p><b>Plus Jakarta Sans</b> for interface text; <b>JetBrains Mono</b> for hashes, timestamps, short links and document IDs, where character-by-character comparison matters.</p></div></div>
+  <div class="grid-2">
+    <div class="card card-pad">
+      <div class="type-row"><div class="type-label"><b>Display</b>56 / 800 / -3.5%</div><div class="t-display">Sign with trust.</div></div>
+      <div class="type-row"><div class="type-label"><b>H1</b>40 / 700 / -3%</div><div class="t-h1">Employment Contract Renewal</div></div>
+      <div class="type-row"><div class="type-label"><b>H2</b>28 / 700 / -2%</div><div class="t-h2">Awaiting your signature</div></div>
+      <div class="type-row"><div class="type-label"><b>H3</b>20 / 700 / -1%</div><div class="t-h3">Mutual Non-Disclosure Agreement</div></div>
+      <div class="type-row"><div class="type-label"><b>Body</b>16 / 400 / 1.6</div><div class="t-body">Please read the agreement carefully. Your signature and initials are recorded with a tamper-evident audit trail.</div></div>
+      <div class="type-row"><div class="type-label"><b>Caption</b>13 / 400</div><div class="t-caption">Sent by Thought (Pty) Ltd · expires in 7 days</div></div>
+      <div class="type-row"><div class="type-label"><b>Monospace</b>JetBrains Mono 13.5</div><div class="mono-samples mono">
+        <div><span class="k">SHA-256</span><span>9f2c4a7e1b8d3c6e5a0f7b2d9c4e1a8f6b3d0c7e2a5f8b1c4d7e0a3f6b9c2d5e</span></div>
+        <div><span class="k">Audit time</span><span>2026-12-20 14:32:08 SAST</span></div>
+        <div><span class="k">Short link</span><span>https://signing.co.za/s/k8m2p9x4v1q7</span></div>
+        <div><span class="k">Document ID</span><span>DOC-2026-001284</span></div>
+      </div></div>
+    </div>
+    <div class="stack">
+      <div class="card card-pad">
+        <div class="sub">Spacing scale</div>
+        <div class="space-scale" id="spaceScale"></div>
+        <p class="small muted" style="margin-top:16px">4 px base unit. Use 8–12 px inside controls, 16–24 px inside cards, 32–48 px between sections.</p>
+      </div>
+      <div class="card card-pad">
+        <div class="sub">Border radius</div>
+        <div class="radii">
+          <div><i style="border-radius:6px"></i>6px · inputs</div>
+          <div><i style="border-radius:8px"></i>8px · buttons</div>
+          <div><i style="border-radius:12px"></i>12px · cards</div>
+          <div><i style="border-radius:999px"></i>999px · pills</div>
+        </div>
+      </div>
+      <div class="card card-pad">
+        <div class="sub">Elevation</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <div style="width:110px;height:64px;border-radius:12px;background:var(--signing-bg-elevated);border:1px solid var(--signing-border);box-shadow:var(--tk-shadow-sm)"></div>
+          <div style="width:110px;height:64px;border-radius:12px;background:var(--signing-bg-elevated);border:1px solid var(--signing-border);box-shadow:var(--tk-shadow-md)"></div>
+          <div style="width:110px;height:64px;border-radius:12px;background:var(--signing-bg-elevated);border:1px solid var(--signing-border);box-shadow:var(--tk-shadow-lg)"></div>
+        </div>
+        <p class="small muted" style="margin-top:12px">Hairline border + soft shadow. Documents (A4) get the large shadow so they read as paper above the canvas.</p>
+      </div>
+    </div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 4 COMPONENTS ============ -->
+<section class="sec" id="components">
+ <div class="wrap">
+  <div class="sec-head"><div><div class="num">05 / Components</div><h2>Core UI components &amp; usage</h2><p>Every control is keyboard reachable, shows a visible Seal Green focus ring, and meets touch-target sizing on phones.</p></div></div>
+  <div class="comp">
+
+    <div class="card comp-card">
+      <h3>Buttons</h3>
+      <p class="desc">One primary action per view. Height 42 px (34 px small, 50 px large), 8 px radius.</p>
+      <div class="btn-grid">
+        <div class="spec"><button class="btn btn-primary" type="button"><svg><use href="#i-send"/></svg>Send for signature</button><span class="use"><b>Primary Navy.</b> Main non-signing actions: send, create, continue.</span></div>
+        <div class="spec"><button class="btn btn-seal" type="button"><svg><use href="#i-shield"/></svg>Sign &amp; Seal</button><span class="use"><b>Seal Green Trust CTA.</b> Only for signing, sealing and verification.</span></div>
+        <div class="spec"><button class="btn btn-secondary" type="button"><svg><use href="#i-eye"/></svg>Preview</button><span class="use"><b>Secondary outline.</b> Supporting actions next to a primary.</span></div>
+        <div class="spec"><button class="btn btn-ghost" type="button">Cancel</button><span class="use"><b>Ghost.</b> Low-emphasis actions: cancel, back, dismiss.</span></div>
+        <div class="spec"><button class="btn btn-danger" type="button">Revoke</button><span class="use"><b>Danger.</b> Destructive actions; always confirm first.</span></div>
+        <div class="spec"><button class="btn btn-primary" type="button" disabled>Send for signature</button><span class="use"><b>Disabled.</b> Until required fields are complete.</span></div>
+        <div class="spec"><button class="btn btn-seal" type="button" aria-busy="true"><span class="spin"></span>Sealing…</button><span class="use"><b>Loading.</b> Keep the label's verb in progress form.</span></div>
+      </div>
+      <div class="note"><b>Rule:</b> reserve Seal Green exclusively for signing, sealing and verification actions, so signers instantly recognise the moment of commitment.</div>
+    </div>
+
+    <div class="card comp-card">
+      <h3>Form inputs</h3>
+      <p class="desc">6 px radius, 42 px height, labels always visible. Try the OTP boxes. They auto-advance, and Backspace moves back.</p>
+      <div class="form-grid">
+        <div class="field"><label for="f-name">Full name</label><input class="input" id="f-name" placeholder="e.g. Thandi Mokoena" autocomplete="off"><span class="hint">As it appears on the agreement.</span></div>
+        <div class="field"><label for="f-email">Email address</label><input class="input is-ok" id="f-email" value="thandi@example.co.za" autocomplete="off"><span class="ok">✓ Verified</span></div>
+        <div class="field"><label for="f-phone">Mobile number (WhatsApp)</label><div class="phone"><span class="pfx">🇿🇦 +27</span><input id="f-phone" inputmode="tel" placeholder="82 123 4567" autocomplete="off"></div><span class="hint">E.164 format, South Africa +27 by default.</span></div>
+        <div class="field"><label for="f-code">Invitation code</label><input class="input code-input" id="f-code" placeholder="K8M2-P9X4" maxlength="9" autocomplete="off"><span class="hint">From the email or WhatsApp invitation.</span></div>
+        <div class="field field-full"><span class="lbl" id="otpLbl">6-digit code (email / WhatsApp OTP)</span><div class="otp" id="otp" role="group" aria-labelledby="otpLbl"></div><span class="hint" id="otpHint">Enter the code we sent to your WhatsApp.</span></div>
+        <div class="field"><label for="f-type">Agreement template</label><select class="input" id="f-type"><option>Employment Contract Renewal</option><option>Mutual NDA</option><option>Equipment Handover</option><option>Supplier Agreement</option></select></div>
+        <div class="field"><label for="f-id">South African ID number</label><input class="input is-error" id="f-id" value="900101500908" aria-invalid="true" autocomplete="off"><span class="err">ID number must be 13 digits.</span></div>
+        <div class="field" style="gap:12px;justify-content:center">
+          <label class="check"><input type="checkbox" checked> I have read and agree to sign electronically</label>
+          <label class="check"><input type="checkbox"> Send me a copy on WhatsApp</label>
+        </div>
+        <div class="field" style="gap:12px;justify-content:center">
+          <label class="switch"><input type="checkbox" checked> Require OTP before signing</label>
+          <label class="switch"><input type="checkbox"> Remind signer after 3 days</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card comp-card">
+        <h3>Badges &amp; pills</h3>
+        <p class="desc">Status is always shown with a label and a dot, never by colour alone.</p>
+        <div class="sub">Document status</div>
+        <div class="pill-row">
+          <span class="pill pill-signed"><i class="dot"></i>Verified &amp; Sealed</span>
+          <span class="pill pill-pending"><i class="dot"></i>Awaiting Signature</span>
+          <span class="pill pill-draft"><i class="dot"></i>Draft</span>
+          <span class="pill pill-expired"><i class="dot"></i>Expired / Revoked</span>
+        </div>
+        <div class="sub" style="margin-top:20px">Workspace roles</div>
+        <div class="pill-row">
+          <span class="pill pill-role admin">Admin</span>
+          <span class="pill pill-role">Manager</span>
+          <span class="pill pill-role">Filer</span>
+          <span class="pill pill-role">Clerk</span>
+        </div>
+      </div>
+      <div class="card comp-card">
+        <h3>Banners &amp; alerts</h3>
+        <p class="desc">Banners explain state and the next step in one sentence.</p>
+        <div class="stack" style="gap:10px">
+          <div class="alert al-ok"><span class="ic"><svg><use href="#i-shield"/></svg></span><div><b>Verified AATL seal</b><p>Sealed by Thought (Pty) Ltd via GlobalSign AATL. The document has not changed since sealing.</p></div></div>
+          <div class="alert al-warn"><span class="ic"><svg><use href="#i-clock"/></svg></span><div><b>Pending signer</b><p>Waiting for Sipho Dlamini to sign the Employment Contract Renewal. Reminder scheduled.</p></div></div>
+          <div class="alert al-dog"><span class="av"><img src="/toolkit/brand/dogs/dog-watchdog-inspecting-512.png" alt="Security" loading="lazy"></span><div><b>Security · advisory</b><p>“Quick heads-up: page 3 still has a blank notice period before you send.” Clause 7 differs from your approved template.</p></div></div>
+          <div class="alert al-dog"><span class="av"><img src="/toolkit/brand/dogs/dog-rescue-nudging-512.png" alt="Tracker" loading="lazy"></span><div><b>Tracker · stalled package</b><p>2 signers haven’t opened their link yet. “Thabo opened the link yesterday but hasn’t signed yet. Want me to send a gentle nudge?”</p><div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" type="button">Send gentle nudge</button><button class="btn btn-ghost btn-sm" type="button">Not now</button></div></div></div>
+          <div class="alert al-err"><span class="ic"><svg><use href="#i-alert"/></svg></span><div><b>Revoked</b><p>This Equipment Handover was revoked by the sender on 2026-12-18 09:14 SAST.</p></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card comp-card">
+      <h3>File dropzone · Drop &amp; Seal / Verify PDF</h3>
+      <p class="desc">Drag a PDF here or click to choose one. Works the same for uploading an agreement and for public verification.</p>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Drop a PDF or click to choose">
+        <div class="dz-ic"><svg width="22" height="22"><use href="#i-up"/></svg></div>
+        <b>Drop a PDF here to verify, or click to browse</b>
+        <p>PDF up to 25 MB</p>
+        <span class="privacy"><svg><use href="#i-lock"/></svg>SHA-256 computed locally, so your PDF never leaves your browser</span>
+        <input type="file" id="dropFile" accept="application/pdf,.pdf" hidden>
+      </div>
+      <div class="hash-out" id="hashOut"></div>
+    </div>
+
+    <div class="grid-2 grid-table">
+      <div>
+        <h3 style="font-size:18px;margin-bottom:12px">Document table</h3>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>Document</th><th>Status</th><th>Short link</th><th>Updated (SAST)</th></tr></thead>
+            <tbody>
+              <tr><td><div class="t">Employment Contract Renewal</div><div class="s mono">DOC-2026-001284 · Sipho Dlamini</div></td><td><span class="pill pill-pending"><i class="dot"></i>Awaiting Signature</span></td><td><span class="short">signing.co.za/s/k8m2p9x4v1q7<button class="copy-mini" type="button" data-copy="https://signing.co.za/s/k8m2p9x4v1q7" aria-label="Copy short link"><svg><use href="#i-copy"/></svg></button></span></td><td class="mono" style="font-size:12.5px">2026-12-20 14:02</td></tr>
+              <tr><td><div class="t">Mutual NDA: Kalahari Logistics</div><div class="s mono">DOC-2026-001271 · 2 signers</div></td><td><span class="pill pill-signed"><i class="dot"></i>Verified &amp; Sealed</span></td><td><span class="short">signing.co.za/s/q3v8n1t6z2hd<button class="copy-mini" type="button" data-copy="https://signing.co.za/s/q3v8n1t6z2hd" aria-label="Copy short link"><svg><use href="#i-copy"/></svg></button></span></td><td class="mono" style="font-size:12.5px">2026-12-19 16:47</td></tr>
+              <tr><td><div class="t">Equipment Handover: Laptop &amp; Phone</div><div class="s mono">DOC-2026-001266 · Lerato Nkosi</div></td><td><span class="pill pill-draft"><i class="dot"></i>Draft</span></td><td><span class="short">None</span></td><td class="mono" style="font-size:12.5px">2026-12-19 11:20</td></tr>
+              <tr><td><div class="t">Supplier Agreement: Cape Print Supplies</div><div class="s mono">DOC-2026-001203 · 2 signers</div></td><td><span class="pill pill-expired"><i class="dot"></i>Expired / Revoked</span></td><td><span class="short">signing.co.za/s/b7x4m2r9c5we<button class="copy-mini" type="button" data-copy="https://signing.co.za/s/b7x4m2r9c5we" aria-label="Copy short link"><svg><use href="#i-copy"/></svg></button></span></td><td class="mono" style="font-size:12.5px">2026-12-15 08:55</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3 style="font-size:18px;margin-bottom:12px">Immutable audit trail</h3>
+        <div class="card card-pad">
+          <ol class="tl">
+            <li><span class="m neutral"><svg><use href="#i-check"/></svg></span><b>Created</b><div class="when">2026-12-19 10:12:04 SAST · by Naledi (Manager)</div></li>
+            <li><span class="m neutral"><svg><use href="#i-send"/></svg></span><b>Sent for signature</b><div class="when">2026-12-19 10:14:31 SAST · WhatsApp + email</div></li>
+            <li><span class="m neutral"><svg><use href="#i-eye"/></svg></span><b>Viewed</b><div class="when">2026-12-20 14:29:50 SAST · IP 102.xxx.xxx.41</div></li>
+            <li><span class="m"><svg><use href="#i-lock"/></svg></span><b>OTP verified via WhatsApp</b><div class="when">2026-12-20 14:31:12 SAST · +27 •• ••• 4567</div></li>
+            <li><span class="m"><svg><use href="#i-check"/></svg></span><b>Signed</b><div class="when">2026-12-20 14:32:08 SAST · 3 of 3 fields completed</div></li>
+            <li><span class="m"><svg><use href="#i-shield"/></svg></span><b>AATL sealed</b><div class="when">2026-12-20 14:32:11 SAST · GlobalSign AATL</div><p class="mono" style="font-size:11px">SHA-256 9f2c4a7e1b8d3c6e5a0f7b2d9c4e1a8f…</p></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+
+    <div>
+      <h3 style="font-size:18px;margin-bottom:4px">Helper cards · empty state, stalled package &amp; success</h3>
+      <p class="desc" style="font-size:14px;color:var(--signing-text-secondary);margin-bottom:16px">The dogs speak in short, friendly sentences and always offer a clear next step.</p>
+      <div class="dogcards">
+        <div class="dogcard">
+          <div class="top"><img src="/toolkit/brand/dogs/dog-concierge-resting-512.png" alt="Helper" loading="lazy"><div><b>All caught up</b><span>Empty state · Helper</span></div></div>
+          <div class="bubble"><b>Helper</b>“All caught up, no agreements waiting on your desk. Shall I prepare the next renewal?”</div>
+          <div class="acts"><button class="btn btn-primary btn-sm" type="button">+ New package</button></div>
+        </div>
+        <div class="dogcard">
+          <div class="top"><img src="/toolkit/brand/dogs/dog-rescue-nudging-512.png" alt="Tracker" loading="lazy"><div><b>Stalled package</b><span>Equipment Handover · Tracker</span></div></div>
+          <div class="bubble"><b>Tracker</b>“2 signers haven’t opened their link yet. Want me to send a gentle reminder?”</div>
+          <div class="acts"><button class="btn btn-primary btn-sm" type="button">Send reminder</button><button class="btn btn-ghost btn-sm" type="button">Copy link</button></div>
+        </div>
+        <div class="dogcard ok">
+          <div class="top"><img src="/toolkit/brand/dogs/dog-guardian-verifying-512.png" alt="Protector" loading="lazy"><div><b>Signed &amp; Sealed!</b><span>Verified &amp; Sealed · Protector</span></div></div>
+          <div class="bubble"><b>Protector</b>“Everything matches. This document was sealed with the Thought (Pty) Ltd AATL certificate and hasn’t been altered.”</div>
+          <div class="acts"><span class="pill pill-signed"><i class="dot"></i>Verified &amp; Sealed</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 5 SIGNATURE ============ -->
+<section class="sec" id="signature">
+ <div class="wrap">
+  <div class="sec-head"><div><div class="num">06 / Signature</div><h2>Signature, initials &amp; document fields</h2><p>Draw with a mouse, finger or stylus, or upload a transparent PNG. Then apply it to the sample document to see exactly how it lands in the field.</p></div></div>
+  <div class="sig-layout">
+    <div class="card card-pad">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+        <div class="tabs" role="tablist" aria-label="Signature or initials">
+          <button role="tab" id="tabSig" aria-selected="true" type="button">Signature</button>
+          <button role="tab" id="tabIni" aria-selected="false" type="button">Initials</button>
+        </div>
+        <div class="seg" role="group" aria-label="Draw or upload">
+          <button type="button" id="modeDraw" aria-pressed="true">Draw</button>
+          <button type="button" id="modeUpload" aria-pressed="false">Upload PNG</button>
+        </div>
+      </div>
+      <p class="purpose" id="purpose"><b>Signature</b>: your full signing mark, used once at the end of the agreement to sign it.</p>
+
+      <div id="drawPane">
+        <div class="sig-toolbar">
+          <div class="inks" role="group" aria-label="Ink colour">
+            <span class="small muted">Ink</span>
+            <button class="ink" type="button" data-ink="#112034" aria-pressed="true" style="background:#112034" aria-label="Ink Navy" title="Ink Navy #112034"></button>
+            <button class="ink" type="button" data-ink="#000000" aria-pressed="false" style="background:#000000" aria-label="Classic Black" title="Classic Black #000000"></button>
+            <button class="ink" type="button" data-ink="#1D4ED8" aria-pressed="false" style="background:#1D4ED8" aria-label="Ballpoint Blue" title="Ballpoint Blue #1D4ED8"></button>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-secondary btn-sm" type="button" id="undoBtn"><svg><use href="#i-undo"/></svg>Undo</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="clearBtn">Clear</button>
+          </div>
+        </div>
+        <div class="pad-wrap sig" id="padWrap">
+          <canvas id="pad" aria-label="Drawing area"></canvas>
+          <div class="x">✕</div><div class="base"></div>
+          <div class="ph" id="padPh">Draw your signature here</div>
+          <span class="tag" id="padTag">SIGNATURE · 16:5</span>
+        </div>
+      </div>
+
+      <div class="upload-pane" id="uploadPane">
+        <img id="uploadPreview" alt="Uploaded signature preview" hidden>
+        <b id="uploadTitle">Upload a transparent PNG</b>
+        <p class="small muted" style="margin:4px 0 12px">PNG with a transparent background works best on the document.</p>
+        <label class="btn btn-secondary btn-sm" for="uploadFile" style="cursor:pointer"><svg><use href="#i-up"/></svg>Choose PNG</label>
+        <input type="file" id="uploadFile" accept="image/png" hidden>
+      </div>
+
+      <div class="sig-actions">
+        <button class="btn btn-seal" type="button" id="applyBtn"><svg><use href="#i-check"/></svg>Apply to Sample Document</button>
+        <button class="btn btn-ghost" type="button" id="resetDocBtn">Reset document</button>
+      </div>
+    </div>
+
+    <div class="card card-pad" style="background:var(--signing-bg-subtle)">
+      <div class="sub">Sample document preview · A4</div>
+      <div class="a4" id="sampleDoc" style="max-width:380px;margin:0 auto;font-size:10px">
+        <div class="doc-h"><img src="/toolkit/brand/signing-icon-navy.svg" alt=""><span class="ref">DOC-2026-001284</span></div>
+        <h4>Employment Contract Renewal</h4>
+        <p>Between <b>Thought (Pty) Ltd</b> ("the Employer") and <b>Sipho Dlamini</b> ("the Employee").</p>
+        <div class="clause">1. Renewal period</div>
+        <p>The Employee's fixed-term contract is renewed for a further twelve (12) months, commencing 1 February 2027.</p>
+        <div class="ln" style="width:92%"></div><div class="ln" style="width:85%"></div>
+        <div class="clause">2. Position and duties</div>
+        <p>The Employee continues in the position of Installation Technician, reporting to the Operations Manager.</p>
+        <div class="ln" style="width:88%"></div><div class="ln" style="width:70%"></div>
+        <div class="clause">3. Electronic signature</div>
+        <p>The parties agree that this renewal may be signed electronically in terms of the Electronic Communications and Transactions Act 25 of 2002.</p>
+        <div style="position:absolute;left:8%;right:8%;bottom:16.5%;display:grid;grid-template-columns:1fr 1fr;gap:6%">
+          <div><div style="font-size:.9em;color:#64748B;margin-bottom:3px">Employee ID number</div><div class="fld fld-inp req" id="docInp" style="position:relative;height:2.4em">Enter ID number</div></div>
+          <div><div style="font-size:.9em;color:#64748B;margin-bottom:3px">Date</div><div class="fld fld-date" style="position:relative;height:2.4em">2026-12-20</div></div>
+        </div>
+        <div class="fld fld-sig" id="docSig" style="left:8%;bottom:5%;width:50%;height:8%">Sign here</div>
+        <div class="fld fld-ini" id="docIni" style="right:7%;bottom:5%;width:15%;height:8%">Initials</div>
+      </div>
+      <p class="small muted" style="text-align:center;margin-top:12px" id="docStatus">Initials go bottom-right of each page; the signature goes in the signature block.</p>
+    </div>
+  </div>
+
+  <div style="margin-top:36px">
+    <h3 style="font-size:18px;margin-bottom:14px">Document field anchors</h3>
+    <div class="anchor-grid">
+      <div class="anchor"><div class="demo"><div class="fld fld-sig" style="inset:22% 12%">✍ Sign here</div></div><b>Signature Box<span class="req-tag r">Required</span></b><p>Seal Green accent. Full signature, placed once in the signature block.</p></div>
+      <div class="anchor"><div class="demo"><div class="fld fld-ini" style="top:18%;bottom:18%;right:10%;width:26%">SD</div></div><b>Initials Box<span class="req-tag r">Required</span></b><p>Navy accent. Compact box, usually bottom-right of each page. A separate purpose from the signature.</p></div>
+      <div class="anchor"><div class="demo"><div class="fld fld-inp req" style="inset:32% 10%">ID number</div></div><b>Client Input Field<span class="req-tag o">Optional / required</span></b><p>Text, date or ID number the signer completes before signing.</p></div>
+      <div class="anchor"><div class="demo"><div class="fld fld-date" style="inset:32% 14%">2026-12-20 SAST</div></div><b>Auto-Date Stamp</b><p>Filled automatically with the signing date and time in SAST. Not editable.</p></div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-top:36px;align-items:start">
+    <div>
+      <h3 style="font-size:18px;margin-bottom:14px">Thought (Pty) Ltd AATL Trust Seal</h3>
+      <div class="seal-card">
+        <div class="top"><span class="badge"><svg width="22" height="22"><use href="#i-shield"/></svg></span><div><b>Tamper-Evident · Valid</b><span>Digital signature verified against the Adobe Approved Trust List</span></div></div>
+        <dl>
+          <dt>Signer</dt><dd>Sipho Dlamini</dd>
+          <dt>Timestamp</dt><dd class="mono">2026-12-20 14:32:11 SAST</dd>
+          <dt>Certificate Authority</dt><dd>GlobalSign AATL · Thought (Pty) Ltd</dd>
+          <dt>SHA-256 Digest</dt><dd class="mono" style="font-size:12px">9f2c4a7e1b8d3c6e5a0f7b2d9c4e1a8f6b3d0c7e2a5f8b1c4d7e0a3f6b9c2d5e</dd>
+          <dt>Document</dt><dd>Employment Contract Renewal · <span class="mono">DOC-2026-001284</span></dd>
+        </dl>
+      </div>
+    </div>
+    <div>
+      <h3 style="font-size:18px;margin-bottom:14px">Signature vs initials</h3>
+      <div class="card card-pad">
+        <p class="small muted"><b style="color:var(--signing-text-primary)">Initials and Signature are two separate purposes.</b> Keep them as separate saved marks and separate field types: initials acknowledge each page, the signature executes the agreement. Never reuse one in place of the other, and never auto-fill a signature into an initials box.</p>
+      </div>
+    </div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 6 PREVIEW ============ -->
+<section class="sec" id="preview">
+ <div class="wrap">
+  <div class="sec-head"><div><div class="num">07 / Preview</div><h2>Sample layouts: PC &amp; phone</h2><p>The same screen rendered in a desktop browser and a 390 px phone frame, so you can compare how Signing.co.za looks and feels on each.</p></div></div>
+  <div class="switcher" role="tablist" aria-label="Screen">
+    <button role="tab" type="button" data-screen="signer" aria-selected="true">1. Signer View: Read &amp; Sign</button>
+    <button role="tab" type="button" data-screen="dash" aria-selected="false">2. Workspace Dashboard</button>
+    <button role="tab" type="button" data-screen="verify" aria-selected="false">3. Public Seal &amp; Verify</button>
+  </div>
+  <div class="preview-stage">
+    <div>
+      <div class="frame-label">PC / Desktop <span class="mono">1440 × 900</span></div>
+      <div class="browser">
+        <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="url"><svg width="11" height="11" style="flex:none"><use href="#i-lock"/></svg><span id="pcUrl">signing.co.za/s/k8m2p9x4v1q7</span></div></div>
+        <div class="screen" id="pcScreen"></div>
+      </div>
+    </div>
+    <div class="phone-col">
+      <div class="frame-label">Phone <span class="mono">390 × 844</span></div>
+      <div class="phone-frame"><div class="notch"></div><div class="screen m" id="mScreen"></div></div>
+    </div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 8 CANONICAL LAYOUTS ============ -->
+<section class="sec" id="layouts">
+ <div class="wrap">
+  <div class="sec-head"><div><div class="num">08 / Canonical Layouts</div><h2>Material 3 Canonical Layouts</h2><p>Signing.co.za adopts Material 3 window size classes and its three canonical layouts (List-Detail, Supporting Pane, and Feed) across every page. Header, body, and footer share one 1280 px container with 16 px outer margins on Compact screens and 24 px margins and pane gaps from Medium upwards.</p></div></div>
+
+  <div class="m3-bp-grid" aria-label="Material 3 window size classes">
+    <div class="m3-bp-card"><div class="m3-bp-name">Compact</div><div class="m3-bp-range">0 to 599 px</div><p class="m3-bp-note">Phones in portrait. 16 px outer margins, 1 visible pane, 1-column Feed, supporting pane stacked below.</p></div>
+    <div class="m3-bp-card"><div class="m3-bp-name">Medium</div><div class="m3-bp-range">600 to 839 px</div><p class="m3-bp-note">Tablets in portrait and foldables. 24 px margins, 1 pane for List-Detail, supporting pane below, 2-column Feed.</p></div>
+    <div class="m3-bp-card"><div class="m3-bp-name">Expanded</div><div class="m3-bp-range">840 to 1199 px</div><p class="m3-bp-note">Laptops and landscape tablets. 24 px pane gap, 2 side-by-side panes with a 360 px supporting or list pane.</p></div>
+    <div class="m3-bp-card"><div class="m3-bp-name">Large</div><div class="m3-bp-range">1200 to 1599 px</div><p class="m3-bp-note">Desktop monitors. 2 panes side-by-side, 3-column Feed grids, 1280 px aligned container.</p></div>
+    <div class="m3-bp-card"><div class="m3-bp-name">Extra-large</div><div class="m3-bp-range">1600 px and up</div><p class="m3-bp-note">Wide monitors. Centered 1280 px aligned container keeps line lengths comfortable and edges consistent.</p></div>
+  </div>
+
+  <div class="m3-canon-grid">
+    <article class="m3-canon-card">
+      <div class="m3-wire m3-wire-ld" aria-hidden="true">
+        <div class="m3-wbox"><span>List pane</span><span style="opacity:.7">380 px</span></div>
+        <div class="m3-wbox m3-wbox-accent"><span>Detail pane</span><span style="opacity:.8">Flexible 1fr</span></div>
+      </div>
+      <h3>1. List-Detail</h3>
+      <p><strong>Class:</strong> <code class="mono">.sg-m3-list-detail</code>. Single-pane drill-in on Compact and Medium screens (under 840 px), two side-by-side panes on Expanded and larger with a 24 px gap.</p>
+      <p><strong>Used on:</strong> Clients directory, Packages, Templates, Team, and API Keys.</p>
+    </article>
+
+    <article class="m3-canon-card">
+      <div class="m3-wire m3-wire-sp" aria-hidden="true">
+        <div class="m3-wbox m3-wbox-paper"><span>Focus pane</span><span style="opacity:.7">~65-70% (White A4 paper for docs)</span></div>
+        <div class="m3-wbox"><span>Supporting</span><span style="opacity:.7">360 px sticky</span></div>
+      </div>
+      <h3>2. Supporting Pane</h3>
+      <p><strong>Class:</strong> <code class="mono">.sg-m3-supporting-pane</code>. Primary focus pane alongside a sticky 360 px supporting pane on Expanded and larger, stacked cleanly below on Compact and Medium.</p>
+      <p><strong>Used on:</strong> Client Signing, Package Detail, Template Editor, Template Preview, Duplicate Package, Dashboard, Create Business, Login, Sign Up, Profile, Security, Sessions, Business Settings, Docs, and Whitepaper.</p>
+    </article>
+
+    <article class="m3-canon-card">
+      <div class="m3-wire m3-wire-feed" aria-hidden="true">
+        <div class="m3-wbox m3-wbox-span2 m3-wbox-accent"><span>Featured card</span></div>
+        <div class="m3-wbox"><span>Card</span></div>
+        <div class="m3-wbox"><span>Card</span></div>
+        <div class="m3-wbox"><span>Card</span></div>
+        <div class="m3-wbox"><span>Card</span></div>
+      </div>
+      <h3>3. Feed</h3>
+      <p><strong>Class:</strong> <code class="mono">.sg-m3-feed</code>. Adaptive multi-column card grid scaling cleanly from 1 column on Compact to 2 on Medium and 3 on Large screens, using CSS container queries on each card.</p>
+      <p><strong>Used on:</strong> Dashboard businesses grid, Features, Help guides, Homepage sections, and UI Toolkit showcase.</p>
+    </article>
+  </div>
+
+  <div class="m3-map-wrap">
+    <table class="m3-map-table">
+      <thead>
+        <tr><th>Signing.co.za Screen</th><th>Canonical Layout</th><th>Compact / Medium (&lt;840 px)</th><th>Expanded / Large (&gt;=840 px)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Clients directory</strong></td><td>List-Detail</td><td>Single-pane drill-in with Back button</td><td>380 px searchable list + flexible client detail</td></tr>
+        <tr><td><strong>Client Signing &amp; Template Preview</strong></td><td>Supporting Pane</td><td>Status/info stacked with Pure Paper A4 doc</td><td>Pure Paper A4 doc + sticky 360 px status/guide pane</td></tr>
+        <tr><td><strong>Template Editor &amp; Package Detail</strong></td><td>Supporting Pane</td><td>Document paper first, settings/actions below</td><td>Pure Paper document + sticky 360 px settings/countersign pane</td></tr>
+        <tr><td><strong>Dashboard</strong></td><td>Supporting Pane + Feed</td><td>1 or 2-col business feed, checklist below</td><td>2-col business feed + sticky 360 px Getting Started pane</td></tr>
+        <tr><td><strong>Login, Sign Up, Profile, Security, Sessions, Settings</strong></td><td>Supporting Pane</td><td>Primary form card, guide/links below</td><td>Primary form card + sticky 360 px context pane</td></tr>
+        <tr><td><strong>Features, Help Guides, Homepage</strong></td><td>Feed</td><td>1-col Compact (&lt;600 px), 2-col Medium</td><td>2 to 3-col adaptive card grids with 24 px gap</td></tr>
+        <tr><td><strong>Docs &amp; Whitepaper</strong></td><td>Supporting Pane (Leading)</td><td>Single-column prose with collapsible index</td><td>Leading Table of Contents pane + primary prose pane</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin:0 0 14px;font-size:17px;color:var(--signing-text-primary)">Standard UI Details</h3>
+  <div class="m3-details-grid">
+    <div class="m3-detail-item"><strong>Focus the next input after Resend</strong><span>After a verification code is resent, focus moves straight into the code input so the user can type right away.</span></div>
+    <div class="m3-detail-item"><strong>"Get the answers now"</strong><span>Question boxes use the heading "Get the answers now" rather than "Ask a question", with the input directly below.</span></div>
+    <div class="m3-detail-item"><strong>Locked "Current" reference boxes</strong><span>Saved read-only items (such as a saved signature) show a "Current" label on a slightly gray locked surface; white means editable.</span></div>
+    <div class="m3-detail-item"><strong>Size fields to their content</strong><span>Signature and initials placed side by side split 70% and 30%, matching their real proportions.</span></div>
+    <div class="m3-detail-item"><strong>No repeated instructions</strong><span>When two blocks work the same way on one screen, explain it in the first and give the second a short reminder.</span></div>
+    <div class="m3-detail-item"><strong>Unavailable options stay visible</strong><span>Options that cannot be used yet remain visible, grayed out, with a short reason explaining why.</span></div>
+  </div>
+ </div>
+</section>
+
+</main>
+
+<footer class="sf-footer">
+  <div class="sf-footer-inner">
+    <div class="sf-footer-grid">
+      <div class="sf-footer-brand">
+        <a class="sf-footer-logo" href="/"><svg class="sf-footer-lock" viewBox="1278 1226 485 688" width="16" height="22" aria-hidden="true" focusable="false"><path d="M0 0 C0.7 0.04 1.4 0.07 2.12 0.11 C27.83 1.7 53.1 10.47 73 27 C74.13 27.88 75.27 28.75 76.41 29.62 C84.34 35.68 91.78 42.11 99 49 C99.86 49.81 100.73 50.62 101.62 51.46 C117.67 66.94 129.44 86.51 138 107 C138.36 107.83 138.72 108.66 139.08 109.52 C147.73 130.01 148.1 150.44 148.09 172.41 C148.09 173.67 148.09 174.94 148.09 176.24 C148.05 193.08 147.54 209.92 147.07 226.75 C146.95 231.2 146.83 235.65 146.71 240.09 C146.48 248.73 146.24 257.36 146 266 C147.14 265.92 148.27 265.84 149.44 265.76 C150.97 265.66 152.49 265.56 154.01 265.46 C154.38 265.43 154.38 265.43 156.27 265.3 C171.88 264.31 186.46 267.73 198.46 278.17 C218.87 300.91 218.15 338.65 218.15 367.07 C218.15 369.39 218.15 371.71 218.16 374.03 C218.16 380.3 218.17 386.58 218.17 392.85 C218.17 396.79 218.17 400.72 218.17 404.65 C218.18 417.69 218.19 430.72 218.19 443.76 C218.19 444.11 218.19 444.11 218.19 445.88 C218.19 446.59 218.19 447.29 218.19 448.01 C218.18 459.36 218.19 470.71 218.21 482.06 C218.22 493.76 218.23 505.46 218.23 517.16 C218.23 523.71 218.23 530.26 218.24 536.81 C218.25 542.98 218.25 549.15 218.24 555.32 C218.24 557.57 218.25 559.81 218.25 562.06 C218.33 594.1 216.85 629.6 195.03 655.32 C181.97 667.68 163.46 668.46 146.51 668.67 C144.71 668.7 142.9 668.73 141.09 668.77 C135.4 668.87 129.7 668.94 124 669 C123.55 669.01 123.55 669.01 121.25 669.03 C108.11 669.18 94.97 669.25 81.83 669.3 C76.54 669.33 71.25 669.35 65.96 669.38 C53.55 669.44 41.14 669.5 28.72 669.55 C24.08 669.57 19.44 669.59 14.79 669.61 C-4.83 669.69 -24.45 669.77 -44.07 669.85 C-48.49 669.87 -52.92 669.88 -57.35 669.9 C-58.42 669.9 -59.5 669.91 -60.6 669.91 C-75.92 669.97 -91.23 670.05 -106.54 670.13 C-117.08 670.19 -127.62 670.24 -138.17 670.27 C-143.77 670.29 -149.37 670.32 -154.97 670.36 C-160.02 670.4 -165.07 670.42 -170.11 670.42 C-171.87 670.42 -173.63 670.43 -175.39 670.45 C-189.24 670.6 -202.75 669.04 -215.19 662.38 C-215.84 662.04 -216.49 661.7 -217.16 661.35 C-231.63 653.53 -240.14 644.78 -245.24 628.86 C-246.98 622.34 -247.29 615.91 -247.54 609.19 C-247.58 608.1 -247.63 607.01 -247.67 605.89 C-248.16 591.99 -248.23 578.1 -248.3 564.2 C-248.32 561.03 -248.34 557.86 -248.36 554.69 C-248.43 544.39 -248.49 534.09 -248.55 523.79 C-248.57 520.23 -248.59 516.67 -248.61 513.11 C-248.74 489.65 -248.86 466.2 -248.96 442.75 C-248.99 436.88 -249.02 431.02 -249.05 425.15 C-249.12 408.88 -249.19 392.61 -249.22 376.34 C-249.23 374.99 -249.23 373.63 -249.23 372.28 C-249.23 371.62 -249.23 370.96 -249.24 370.28 C-249.25 365.66 -249.26 361.04 -249.28 356.42 C-249.31 350.26 -249.32 344.1 -249.32 337.95 C-249.33 335.73 -249.33 333.5 -249.35 331.28 C-249.44 315.63 -249.26 302.3 -240 289 C-239.79 288.66 -239.79 288.66 -238.73 286.92 C-231.96 276.56 -218.4 269.1 -206.54 266.45 C-201.56 265.82 -196.64 265.9 -191.62 265.94 C-191.11 265.94 -191.11 265.94 -188.53 265.95 C-186.02 265.96 -183.51 265.98 -181 266 C-181.01 265.53 -181.01 265.53 -181.08 263.16 C-181.31 254.29 -181.55 245.42 -181.78 236.55 C-181.9 232 -182.02 227.44 -182.15 222.88 C-182.26 218.47 -182.38 214.06 -182.5 209.65 C-182.54 207.98 -182.58 206.31 -182.63 204.63 C-183.72 164.27 -181.19 123.95 -161 88 C-160.37 86.88 -159.75 85.77 -159.1 84.62 C-154.11 76.17 -148.23 68.55 -142 61 C-141.35 60.2 -140.7 59.41 -140.02 58.59 C-111.37 24.7 -62.94 4.46 -19.68 0.22 C-13.09 -0.33 -6.6 -0.37 0 0 Z M-81 99 C-81.64 99.53 -82.28 100.05 -82.94 100.59 C-101.88 117.82 -110.29 145.33 -111.86 170.08 C-112.42 182.04 -112.16 194.03 -112 206 C-111.99 207.1 -111.97 208.2 -111.96 209.33 C-111.84 218.16 -111.71 226.99 -111.56 235.81 C-111.54 237.08 -111.52 238.34 -111.5 239.65 C-111.45 243.27 -111.38 246.9 -111.32 250.52 C-111.3 251.62 -111.28 252.72 -111.27 253.85 C-111.25 254.87 -111.23 255.88 -111.21 256.93 C-111.2 257.37 -111.2 257.37 -111.16 259.62 C-111 262 -111 262 -110 266 C-48.95 266 12.1 266 75 266 C75.64 239.67 76.16 213.4 76.13 187.07 C76.12 183.65 76.13 180.23 76.13 176.82 C76.14 173.47 76.14 170.12 76.13 166.77 C76.13 165.2 76.13 163.63 76.14 162.06 C76.16 138.97 76.16 138.97 71.69 129.88 C71.34 129.15 70.99 128.43 70.63 127.69 C63.4 113.42 52.7 101.74 41 91 C40.45 90.47 39.89 89.95 39.32 89.41 C24.67 75.68 3.29 72.22 -16.38 72.82 C-41.18 74.52 -61.83 83.16 -81 99 Z M-62.31 406.85 C-70.36 417.09 -71.12 434.49 -69.79 446.97 C-68.4 458.13 -65.64 466.36 -56.74 473.71 C-53.9 475.82 -50.81 477.31 -47.62 478.81 C-46.98 479.12 -46.34 479.44 -45.68 479.76 C-44.13 480.51 -42.56 481.26 -41 482 C-41.15 482.61 -41.3 483.23 -41.45 483.86 C-42.99 490.25 -44.53 496.64 -46.07 503.03 C-46.65 505.42 -47.22 507.8 -47.8 510.19 C-48.63 513.62 -49.45 517.05 -50.28 520.48 C-50.53 521.54 -50.79 522.6 -51.06 523.7 C-54.48 537.96 -55.92 551.89 -51 566 C-49.36 567.64 -47.46 567.17 -45.2 567.22 C-44.17 567.24 -43.14 567.27 -42.09 567.29 C-40.97 567.31 -39.85 567.33 -38.7 567.35 C-37.55 567.37 -36.4 567.4 -35.21 567.42 C-32.77 567.47 -30.33 567.51 -27.88 567.56 C-24.18 567.62 -20.47 567.7 -16.76 567.78 C-14.38 567.83 -12.01 567.87 -9.63 567.91 C-8.53 567.94 -7.43 567.96 -6.3 567.99 C10.97 568.26 10.97 568.26 17.68 565.46 C20 563 20 563 20.47 559.25 C20.37 557.69 20.23 556.12 20.06 554.56 C20 553.7 19.93 552.83 19.86 551.94 C19.33 545.45 18.56 538.97 17.84 532.5 C13.19 490.13 13.19 490.13 20 477 C20.42 476.15 20.85 475.3 21.29 474.43 C24.47 468.63 28.51 464.02 33.14 459.32 C37.49 453.88 36.18 445.86 36.19 439.25 C36.2 438.11 36.21 436.97 36.22 435.79 C36.25 420.76 32.28 408.49 21.7 397.4 C18.58 394.62 15.35 392.24 11.88 389.94 C11.3 389.56 10.73 389.17 10.14 388.78 C2.9 384.27 -5.01 384.79 -13.25 384.75 C-13.74 384.74 -13.74 384.74 -16.2 384.69 C-35.41 384.59 -48.88 394.03 -62.31 406.85 Z" transform="translate(1536,1235)" fill="currentColor" fill-rule="evenodd"/></svg><span>Signing.co.za</span></a>
+        <p>Free, open-source digital signing for South African businesses. A certificate seal that shows any later change is planned.</p>
+        <p>Signing.co.za is built by AI and operated by AI for complete transparency, simplicity, and trust. Every line of code is open source under the MIT License, with zero lock-in. <a class="sf-footer-wp" href="/whitepaper">Read whitepaper</a></p>
+        <p><a class="sf-footer-mail" href="mailto:sterling@thoughtful.co.za"><img class="sf-footer-avatar" src="/toolkit/brand/sterling-avatar.jpg" alt="Sterling Sign" width="28" height="28" loading="lazy" />sterling@thoughtful.co.za</a></p>
+      </div>
+      <nav class="sf-footer-col" aria-label="For Business">
+        <h2>For Business</h2>
+        <ul>
+          <li><a href="/">Home</a></li>
+          <li><a href="/login">Sign in</a></li>
+          <li><a href="/signup">Create account</a></li>
+        </ul>
+      </nav>
+      <nav class="sf-footer-col" aria-label="For Developers">
+        <h2>For Developers</h2>
+        <ul>
+          <li><a href="/docs">API Docs</a></li>
+          <li><a href="/openapi.json">OpenAPI Spec</a></li>
+          <li><a href="/toolkit/ui">UI Toolkit</a></li>
+          <li><a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">Open Source on GitHub</a></li>
+        </ul>
+      </nav>
+      <nav class="sf-footer-col" aria-label="For AI">
+        <h2>For AI</h2>
+        <ul>
+          <li><a href="/docs.md">Markdown Docs</a></li>
+          <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
+        </ul>
+      </nav>
+
+      <div class="sf-footer-mark">
+        <a href="/" aria-label="Signing.co.za home">
+          <img class="sf-logo-light" src="/toolkit/brand/signing-icon-navy.svg" alt="Signing.co.za" width="120" height="120" loading="lazy">
+          <img class="sf-logo-dark" src="/toolkit/brand/signing-icon-white.svg" alt="Signing.co.za" width="120" height="120" loading="lazy">
+        </a>
+      </div>
+    </div>
+    <div class="sf-fine">
+      <div class="sf-fine-copy">
+      <p>Signing.co.za is a thoughtful digital signing project by <a href="https://thoughtful.co.za/signing" target="_blank" rel="noopener noreferrer">Thought (Pty) Ltd</a>.</p>
+      <p>© 2026 <a href="https://thoughtful.co.za/" target="_blank" rel="noopener">Thought (Pty) Ltd</a> (Reg: 2011/113295/07). All Rights Reserved. Source code licensed under the MIT License.</p>
+      <p>Designed for South African electronic agreements under the ECT Act (Act 25 of 2002).</p>
+      </div>
+      <a class="sf-footer-gh" href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener noreferrer" aria-label="thoughtful-za/signing on GitHub">
+        <svg class="sf-footer-gh-icon" viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.66-.93-.09-.3-.48-1.01-.88-1.22-.3-.16-.72-.38-.12-.39.66-.01 1.13.61 1.29.84.75.87 2.15.6 2.98.33.09-.52.36-.87.65-1.07-1.61-.18-3.29-.8-3.29-2.5 0-1.09.39-1.99 1.02-2.67-.1-.25-.45-1.11.1-2.31 0 0 .84-.27 2.75 1.02A9.56 9.56 0 0 1 8 4.84c.85.004 1.71.115 2.5.337 1.91-1.3 2.74-1.02 2.75-1.02.55 1.2.2 2.06.1 2.31.63.68 1.02 1.57 1.02 2.67 0 1.7-1.68 2.31-3.3 2.49.38.33.71.96.71 2.06 0 1.49-.01 2.69-.01 3.07 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>thoughtful-za/signing</span>
+      </a>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- screen templates -->
+<template id="tpl-signer-pc">
+ <div class="scr signer-pc">
+  <div style="display:flex;flex-direction:column;min-width:0">
+   <div class="pv-head"><img src="/toolkit/brand/signing-icon-navy.svg" alt=""><span class="tt">Employment Contract Renewal</span><span class="sp"></span><span class="prog">1 of 3 fields</span></div>
+   <div class="pv-body docarea">DOC_A4_PROGRESS</div>
+  </div>
+  <aside class="rail">
+   <h5>Your steps</h5>
+   <ol class="steps"><li class="done"><span class="n">✓</span>Initial each page</li><li class="cur"><span class="n">2</span>Enter your ID number</li><li><span class="n">3</span>Sign the agreement</li></ol>
+   <div style="font-size:11.5px;color:#64748B">Signer<br><b style="color:#112034">Sipho Dlamini</b></div>
+   <div class="sp"></div>
+   <div class="pv-dog"><img src="/toolkit/brand/dogs/dog-concierge-512.png" alt=""><div><b>Helper</b>“Just two spots left: your ID number and full signature at the bottom.”</div></div>
+   <div class="pv-done"><img src="/toolkit/brand/dogs/dog-concierge-celebrating-512.png" alt=""><div><b>Signed &amp; Sealed!</b><span>We’ll email you the sealed copy.</span></div></div>
+   <div style="font-size:11px;color:#017D47;display:flex;gap:5px;align-items:center"><svg width="12" height="12"><use href="#i-lock"/></svg>Secured with OTP · AATL sealed</div>
+   <button class="pvbtn" type="button">Sign &amp; Seal Document</button>
+  </aside>
+ </div>
+</template>
+<template id="tpl-signer-m">
+ <div class="scr signer-m" style="flex-direction:column">
+  <div class="pv-head"><img src="/toolkit/brand/signing-icon-navy.svg" alt=""><span class="tt">Employment Contract Renewal</span><span class="sp"></span><span class="prog">1 of 3 fields</span></div>
+  <div class="pv-body docarea" style="align-items:flex-start">DOC_A4_PROGRESS</div>
+  <div class="pv-dog m-dog"><img src="/toolkit/brand/dogs/dog-concierge-512.png" alt=""><div><b>Helper</b>“Just two spots left: your ID number and full signature at the bottom.”</div></div>
+  <div class="bottom-bar"><button class="pvbtn" type="button">Sign &amp; Seal Document</button><div class="mini">2 fields left · your signature is legally recognised under the ECT Act</div></div>
+ </div>
+</template>
+<template id="tpl-dash-pc">
+ <div class="scr dash">
+  <div class="side">
+   <div class="biz"><span class="av">T</span><span style="flex:1">Thought (Pty) Ltd</span><span style="color:#64748B">⌄</span></div>
+   <div class="navi on">Packages</div><div class="navi">Templates</div><div class="navi">Audit trail</div><div class="navi">Team</div>
+   <div style="margin-top:auto;display:flex;align-items:center;gap:8px;font-size:12px"><span class="av" style="width:24px;height:24px;border-radius:50%;background:#E2E8F0;display:grid;place-items:center;font-size:10px">N</span>Naledi <span class="pill pill-role admin" style="height:20px;font-size:10.5px;margin-left:auto">Admin</span></div>
+  </div>
+  <div class="main">
+   <div style="display:flex;align-items:center;margin-bottom:14px"><div><div style="font-weight:800;font-size:18px">Packages</div><div style="font-size:12px;color:#64748B">Agreements sent by your business</div></div><button class="pvbtn navy" type="button" style="width:auto;padding:0 14px;height:36px;margin-left:auto">+ New package</button></div>
+   PK_LIST
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><div class="drawer"><h5>Audit trail · Mutual NDA</h5>AUDIT_MINI</div><div class="drawer"><h5>Needs attention</h5><div style="font-size:12px;color:#475569;display:grid;gap:8px"><div>⏳ Employment Contract Renewal, awaiting Sipho Dlamini (1 day)</div><div class="pv-dog sm"><img src="/toolkit/brand/dogs/dog-watchdog-sitting-512.png" alt=""><div><b>Security</b>“Supplier Agreement clause 4 differs from your template. Worth a look.”</div></div><div class="pv-dog sm"><img src="/toolkit/brand/dogs/dog-rescue-nudging-512.png" alt=""><div><b>Tracker</b>“Thabo hasn’t signed yet. Send a gentle nudge?”</div></div></div></div></div>
+  </div>
+ </div>
+</template>
+<template id="tpl-dash-m">
+ <div class="scr dash-m">
+  <div class="pv-head"><img src="/toolkit/brand/signing-icon-navy.svg" alt=""><div class="biz" style="margin:0;flex:1;padding:6px 8px"><span class="av">T</span><span style="flex:1">Thought (Pty) Ltd</span><span style="color:#64748B">⌄</span></div><span class="pill pill-role admin" style="height:22px;font-size:11px">Admin</span></div>
+  <div class="main">
+   <div style="display:flex;align-items:center;margin-bottom:12px"><div style="font-weight:800;font-size:18px">Packages</div><button class="pvbtn navy" type="button" style="width:auto;padding:0 12px;height:34px;margin-left:auto">+ New</button></div>
+   PK_LIST_M
+   <div class="drawer"><h5>Audit trail · Mutual NDA</h5>AUDIT_MINI</div>
+   <div class="drawer" style="display:grid;gap:8px"><div class="pv-dog sm"><img src="/toolkit/brand/dogs/dog-watchdog-sitting-512.png" alt=""><div><b>Security</b>“Supplier Agreement clause 4 differs from your template.”</div></div><div class="pv-dog sm"><img src="/toolkit/brand/dogs/dog-rescue-nudging-512.png" alt=""><div><b>Tracker</b>“Thabo hasn’t signed yet. Send a gentle nudge?”</div></div></div>
+  </div>
+  <div class="m-tabs"><span class="on">Packages</span><span>Templates</span><span>Audit</span><span>Team</span></div>
+ </div>
+</template>
+<template id="tpl-verify-pc">
+ <div class="scr"><div class="pv-head"><img src="/toolkit/brand/signing-icon-navy.svg" alt=""><span class="tt">Seal &amp; Verify</span><span class="sp"></span><span style="font-size:12px;color:#475569">Public verification</span></div><div class="verify">VERIFY_INNER</div></div>
+</template>
+<template id="tpl-verify-m">
+ <div class="scr"><div class="pv-head"><img src="/toolkit/brand/signing-icon-navy.svg" alt=""><span class="tt">Seal &amp; Verify</span></div><div class="verify" style="padding:18px 14px">VERIFY_INNER</div></div>
+</template>
+<script>
+(function(){
+'use strict';
+var $ = function(s, r){ return (r||document).querySelector(s); };
+var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+var root = document.documentElement;
+
+/* toast + clipboard */
+var toastEl = $('#toast'), toastT;
+function toast(msg, mono){
+  toastEl.innerHTML = '';
+  if (mono){ var s=document.createElement('span'); s.className='mono'; s.textContent=msg; toastEl.appendChild(s); }
+  else toastEl.textContent = msg;
+  toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function(){ toastEl.classList.remove('show'); }, 1800);
+}
+function copy(text, label){
+  function ok(){ toast((label||'Copied') + ' · ' + text, true); }
+  if (navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(ok, fallback); } else fallback();
+  function fallback(){ var ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy'); ok();}catch(e){ toast('Copy failed'); } document.body.removeChild(ta); }
+}
+
+
+/* mobile menu */
+var menuBtn = $('#menuBtn'), menu = $('#mobileMenu');
+menuBtn.addEventListener('click', function(){ var o = menu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', o); });
+$$('#mobileMenu a').forEach(function(a){ a.addEventListener('click', function(){ menu.classList.remove('open'); }); });
+
+/* active nav link */
+var links = $$('.nav-links a');
+if ('IntersectionObserver' in window){
+  var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ links.forEach(function(l){ l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id); }); } }); }, { rootMargin: '-40% 0px -55% 0px' });
+  ['logos','dogs','colors','typography','components','signature','preview'].forEach(function(id){ var el=document.getElementById(id); if(el) io.observe(el); });
+}
+
+/* colours */
+function lum(hex){ var c = hex.replace('#',''); if (c.length===3) c = c.split('').map(function(x){return x+x;}).join(''); var v=[0,2,4].map(function(i){ var x=parseInt(c.substr(i,2),16)/255; return x<=0.03928? x/12.92 : Math.pow((x+0.055)/1.055, 2.4); }); return 0.2126*v[0]+0.7152*v[1]+0.0722*v[2]; }
+function ratio(a,b){ var l1=lum(a), l2=lum(b); return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05); }
+function grade(r){ return r>=7?'AAA': r>=4.5?'AA': r>=3?'AA UI':'Fail'; }
+var groups = [
+ { title:'Ink Navy scale', items:[
+   ['Ink Navy','#112034','--signing-ink-navy','#FFFFFF','on white'],
+   ['Ink Navy Deep','#0B1523','--signing-ink-navy-deep','#FFFFFF','on white'],
+   ['Ink Navy Hover','#1C324E','--signing-ink-navy-hover','#FFFFFF','label'],
+   ['Ink Navy Muted','#334B68','--signing-ink-navy-muted','#FFFFFF','on white'] ]},
+ { title:'Seal Green scale', items:[
+   ['Seal Green','#017D47','--signing-seal-green','#FFFFFF','label'],
+   ['Seal Green Hover','#01663A','--signing-seal-green-hover','#FFFFFF','label'],
+   ['Seal Green Bright','#10B981','--signing-seal-green-bright','#0B1523','on dark'],
+   ['Seal Green Soft','#ECFDF5','--signing-seal-green-soft','#017D47','green text'],
+   ['Seal Green Border','#A7F3D0','--signing-seal-green-border',null] ]},
+ { title:'Document & printed paper surfaces (always white)', items:[
+   ['Pure Paper','#FFFFFF','--signing-paper-white','#112034','navy text'],
+   ['Paper Tint','#F8FAFC','--signing-paper-tint','#112034','navy text'],
+   ['Paper Subtle','#F1F5F9','--signing-paper-subtle','#475569','secondary'],
+   ['Border Hairline','#E2E8F0','--signing-border-hairline',null],
+   ['Border Strong','#CBD5E1','--signing-border-strong',null],
+   ['Text Secondary','#475569','--signing-text-secondary','#FFFFFF','on white'],
+   ['Text Muted','#64748B','--signing-text-muted','#FFFFFF','on white'] ]},
+ { title:'Dark UI chrome (dark-only)', items:[
+   ['Canvas','#0B1523','--signing-bg-canvas','#F8FAFC','text'],
+   ['Surface','#112034','--signing-bg-surface','#F8FAFC','text'],
+   ['Elevated','#192B44','--signing-bg-elevated','#F8FAFC','text'],
+   ['Border','#233A59','--signing-border',null],
+   ['Border Strong','#33507A','--signing-border-strong',null],
+   ['Text Secondary','#CBD5E1','--signing-text-secondary','#112034','on surface'],
+   ['Text Muted','#94A3B8','--signing-text-muted','#112034','on surface'],
+   ['Seal Green (dark)','#10B981','--signing-seal-green-dark','#04281A','on-green'] ]}
+];
+var host = $('#swatches');
+groups.forEach(function(g){
+  var wrap = document.createElement('div'); wrap.className='sw-group';
+  var h = document.createElement('div'); h.className='sub'; h.textContent = g.title; wrap.appendChild(h);
+  var grid = document.createElement('div'); grid.className='sw-grid';
+  g.items.forEach(function(it){
+    var b = document.createElement('button'); b.type='button'; b.className='sw'; b.setAttribute('aria-label','Copy ' + it[1] + ' (' + it[0] + ')');
+    var badge = '';
+    if (it[3]){ var r = ratio(it[1], it[3]); var gd = grade(r); badge = '<span class="wcag ' + (gd==='AAA'?'aaa':gd.indexOf('AA')===0?'aa':'') + '" title="Contrast ' + r.toFixed(2) + ':1 vs ' + it[3] + ' (' + (it[4]||'') + ')">' + r.toFixed(1) + ' ' + gd + '</span>'; }
+    b.innerHTML = '<span class="chip" style="background:' + it[1] + '"><span class="copyhint">Copy</span></span><span class="info"><span class="name"><span>' + it[0] + '</span>' + badge + '</span><span class="hex">' + it[1] + '</span><span class="var">' + it[2] + '</span></span>';
+    b.addEventListener('click', function(){ copy(it[1], 'Copied'); });
+    grid.appendChild(b);
+  });
+  wrap.appendChild(grid); host.appendChild(wrap);
+});
+var statuses = [
+ ['Verified & Sealed','signed',{l:{fg:'#017D47',bg:'#ECFDF5',bd:'#A7F3D0'},d:{fg:'#34D399',bg:'#0B2E22',bd:'#17603F'}}],
+ ['Awaiting Signature','pending',{l:{fg:'#B45309',bg:'#FFFBEB',bd:'#FDE68A'},d:{fg:'#FBBF24',bg:'#2E2208',bd:'#6B4E10'}}],
+ ['Draft','draft',{l:{fg:'#1D4ED8',bg:'#EFF6FF',bd:'#BFDBFE'},d:{fg:'#93C5FD',bg:'#10243F',bd:'#1E3F73'}}],
+ ['Expired / Revoked','expired',{l:{fg:'#B91C1C',bg:'#FEF2F2',bd:'#FECACA'},d:{fg:'#FCA5A5',bg:'#331414',bd:'#7F1D1D'}}]
+];
+var sh = $('#statusSwatches');
+statuses.forEach(function(s){
+  var c = document.createElement('div'); c.className='status-card';
+  var pair = document.createElement('div'); pair.className='pair';
+  [['l','light'],['d','dark']].forEach(function(m){
+    var v = s[2][m[0]];
+    var btn = document.createElement('button'); btn.type='button'; btn.style.background = v.bg; btn.title = 'Copy ' + v.fg;
+    var r = ratio(v.fg, v.bg);
+    btn.innerHTML = '<span class="pill" style="color:' + v.fg + ';background:' + v.bg + ';border-color:' + v.bd + '"><i class="dot"></i>' + s[0] + '</span>';
+    btn.setAttribute('aria-label', s[0] + ' ' + m[1] + ', copy ' + v.fg);
+    btn.addEventListener('click', function(){ copy(v.fg, 'Copied'); });
+    btn.dataset.ratio = r.toFixed(2) + ' ' + grade(r);
+    pair.appendChild(btn);
+  });
+  c.appendChild(pair);
+  var meta = document.createElement('div'); meta.className='meta';
+  var L=s[2].l, D=s[2].d;
+  meta.innerHTML = '<div style="font-weight:600;margin-bottom:4px">' + s[0] + '</div>' +
+    '<div class="mono" style="color:var(--signing-text-secondary)">L <button class="copy-mini" style="width:auto;padding:0 4px;font:inherit" data-copy="' + L.fg + '">' + L.fg + '</button> / ' + L.bg + ' · ' + pair.children[0].dataset.ratio + '</div>' +
+    '<div class="mono" style="color:var(--signing-text-secondary)">D <button class="copy-mini" style="width:auto;padding:0 4px;font:inherit" data-copy="' + D.fg + '">' + D.fg + '</button> / ' + D.bg + ' · ' + pair.children[1].dataset.ratio + '</div>' +
+    '<div class="mono" style="color:var(--signing-text-muted);font-size:11px">--signing-status-' + s[1] + '-*</div>';
+  c.appendChild(meta); sh.appendChild(c);
+});
+document.addEventListener('click', function(e){ var t = e.target.closest('[data-copy]'); if (t){ e.preventDefault(); copy(t.getAttribute('data-copy'), 'Copied'); } });
+
+/* css snippet */
+fetch('/toolkit/brand/brand-tokens.css').then(function(r){ return r.ok ? r.text() : Promise.reject(); }).then(function(t){ $('#cssSnippet').textContent = t; }).catch(function(){ $('#cssSnippet').textContent = '/* Download brand-tokens.css from /toolkit/brand/brand-tokens.css */'; });
+$('#copyCss').addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); copy($('#cssSnippet').textContent, 'Copied CSS'); });
+
+/* spacing */
+var sp = $('#spaceScale');
+[4,8,12,16,24,32,48].forEach(function(n){ var d=document.createElement('div'); d.innerHTML = '<i style="width:' + n + 'px"></i>' + n; sp.appendChild(d); });
+
+/* OTP */
+var otp = $('#otp'), boxes = [];
+for (var i=0;i<6;i++){ var inp=document.createElement('input'); inp.type='text'; inp.inputMode='numeric'; inp.maxLength=1; inp.autocomplete = i===0?'one-time-code':'off'; inp.setAttribute('aria-label','Digit ' + (i+1)); otp.appendChild(inp); boxes.push(inp); }
+function otpCheck(){ var full = boxes.every(function(b){ return b.value !== ''; }); otp.classList.toggle('filled', full); $('#otpHint').textContent = full ? '✓ Code complete, verifying…' : 'Enter the code we sent to your WhatsApp.'; $('#otpHint').className = full ? 'ok' : 'hint'; }
+boxes.forEach(function(b, idx){
+  b.addEventListener('input', function(){ b.value = b.value.replace(/\D/g,'').slice(-1); if (b.value && idx < 5) boxes[idx+1].focus(); otpCheck(); });
+  b.addEventListener('keydown', function(e){ if (e.key === 'Backspace' && !b.value && idx > 0){ boxes[idx-1].focus(); boxes[idx-1].value=''; otpCheck(); e.preventDefault(); } if (e.key==='ArrowLeft' && idx>0) boxes[idx-1].focus(); if (e.key==='ArrowRight' && idx<5) boxes[idx+1].focus(); });
+  b.addEventListener('paste', function(e){ var t=(e.clipboardData||window.clipboardData).getData('text').replace(/\D/g,'').slice(0,6); if(!t) return; e.preventDefault(); t.split('').forEach(function(ch,k){ if (boxes[idx+k]) boxes[idx+k].value = ch; }); boxes[Math.min(idx+t.length,5)].focus(); otpCheck(); });
+  b.addEventListener('focus', function(){ b.select(); });
+});
+
+/* phone + code formatting */
+$('#f-phone').addEventListener('input', function(){ var d=this.value.replace(/\D/g,'').replace(/^0/,'').slice(0,9); this.value = d.replace(/(\d{2})(\d{0,3})(\d{0,4}).*/, function(_,a,b,c){ return [a,b,c].filter(Boolean).join(' '); }); });
+$('#f-code').addEventListener('input', function(){ var d=this.value.replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,8); this.value = d.length>4 ? d.slice(0,4)+'-'+d.slice(4) : d; });
+
+/* dropzone */
+var drop = $('#drop'), dropFile = $('#dropFile'), hashOut = $('#hashOut');
+function handlePdf(f){
+  if (!f) return;
+  hashOut.classList.add('show'); hashOut.innerHTML = '<span class="k">Computing SHA-256 locally…</span>';
+  f.arrayBuffer().then(function(buf){ return crypto.subtle.digest('SHA-256', buf); }).then(function(h){
+    var hex = Array.prototype.map.call(new Uint8Array(h), function(x){ return x.toString(16).padStart(2,'0'); }).join('');
+    hashOut.innerHTML = '<span class="k">File</span> ' + f.name.replace(/[<>&]/g,'') + ' · ' + (f.size/1024).toFixed(1) + ' KB<br><span class="k">SHA-256</span> ' + hex + '<br><span class="k">Checked</span> ' + new Date().toLocaleString('en-ZA', { timeZone:'Africa/Johannesburg', hour12:false }) + ' SAST · local only, nothing uploaded';
+  }).catch(function(){ hashOut.textContent = 'Could not read this file in your browser.'; });
+}
+drop.addEventListener('click', function(){ dropFile.click(); });
+drop.addEventListener('keydown', function(e){ if (e.key==='Enter' || e.key===' '){ e.preventDefault(); dropFile.click(); } });
+dropFile.addEventListener('change', function(){ handlePdf(dropFile.files[0]); });
+['dragenter','dragover'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('over'); }); });
+['dragleave','drop'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('over'); }); });
+drop.addEventListener('drop', function(e){ handlePdf(e.dataTransfer.files[0]); });
+
+/* ===== signature pad ===== */
+var canvas = $('#pad'), ctx = canvas.getContext('2d'), padWrap = $('#padWrap');
+var state = { kind:'sig', mode:'draw', ink:'#112034', strokes:{ sig:[], ini:[] }, uploads:{ sig:null, ini:null } };
+var current = null;
+function resizePad(){
+  var r = padWrap.getBoundingClientRect(); if (!r.width) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  redraw();
+}
+function drawStroke(s, w, h){
+  if (!s.pts.length) return;
+  ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineCap='round'; ctx.lineJoin='round';
+  var base = Math.max(1.8, w * 0.006);
+  if (s.pts.length === 1){ var p=s.pts[0]; ctx.beginPath(); ctx.arc(p.x*w, p.y*h, base*0.7, 0, Math.PI*2); ctx.fill(); return; }
+  for (var i=1;i<s.pts.length;i++){
+    var a = s.pts[i-1], b = s.pts[i];
+    var pr = b.p || 0.5;
+    ctx.lineWidth = base * (0.7 + pr*0.9);
+    ctx.beginPath();
+    var mx = (a.x+b.x)/2*w, my=(a.y+b.y)/2*h;
+    ctx.moveTo(a.x*w, a.y*h);
+    ctx.quadraticCurveTo(a.x*w, a.y*h, mx, my);
+    ctx.lineTo(b.x*w, b.y*h);
+    ctx.stroke();
+  }
+}
+function redraw(){
+  var r = padWrap.getBoundingClientRect();
+  ctx.clearRect(0,0,r.width,r.height);
+  state.strokes[state.kind].forEach(function(s){ drawStroke(s, r.width, r.height); });
+  padWrap.classList.toggle('has', state.strokes[state.kind].length > 0);
+}
+function pos(e){ var r = canvas.getBoundingClientRect(); return { x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height, p: e.pressure && e.pointerType !== 'mouse' ? e.pressure : 0.5 }; }
+canvas.addEventListener('pointerdown', function(e){ e.preventDefault(); canvas.setPointerCapture(e.pointerId); current = { color: state.ink, pts:[pos(e)] }; state.strokes[state.kind].push(current); redraw(); });
+canvas.addEventListener('pointermove', function(e){ if (!current) return; e.preventDefault(); var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; if (!evs.length) evs=[e]; evs.forEach(function(ev){ current.pts.push(pos(ev)); }); redraw(); });
+function endStroke(){ current = null; }
+canvas.addEventListener('pointerup', endStroke); canvas.addEventListener('pointercancel', endStroke); canvas.addEventListener('pointerleave', function(){ if (current && !canvas.hasPointerCapture) endStroke(); });
+$('#undoBtn').addEventListener('click', function(){ state.strokes[state.kind].pop(); redraw(); });
+$('#clearBtn').addEventListener('click', function(){ state.strokes[state.kind] = []; redraw(); });
+$$('.ink').forEach(function(b){ b.addEventListener('click', function(){ state.ink = b.dataset.ink; $$('.ink').forEach(function(x){ x.setAttribute('aria-pressed', x===b); }); }); });
+
+function setKind(k){
+  state.kind = k;
+  $('#tabSig').setAttribute('aria-selected', k==='sig'); $('#tabIni').setAttribute('aria-selected', k==='ini');
+  padWrap.classList.toggle('sig', k==='sig'); padWrap.classList.toggle('ini', k==='ini');
+  $('#padPh').textContent = k==='sig' ? 'Draw your signature here' : 'Draw your initials here';
+  $('#padTag').textContent = k==='sig' ? 'SIGNATURE · 16:5' : 'INITIALS · 1:1';
+  $('#purpose').innerHTML = k==='sig' ? '<b>Signature</b>: your full signing mark, used once at the end of the agreement to sign it.' : '<b>Initials</b>: a short mark (e.g. “SD”) placed on each page to acknowledge it. Initials and Signature are two separate purposes, so each has its own box.';
+  updateUploadPane();
+  requestAnimationFrame(resizePad);
+}
+$('#tabSig').addEventListener('click', function(){ setKind('sig'); });
+$('#tabIni').addEventListener('click', function(){ setKind('ini'); });
+function setMode(m){
+  state.mode = m;
+  $('#modeDraw').setAttribute('aria-pressed', m==='draw'); $('#modeUpload').setAttribute('aria-pressed', m==='upload');
+  $('#drawPane').style.display = m==='draw' ? '' : 'none';
+  $('#uploadPane').classList.toggle('show', m==='upload');
+  if (m==='draw') requestAnimationFrame(resizePad);
+}
+$('#modeDraw').addEventListener('click', function(){ setMode('draw'); });
+$('#modeUpload').addEventListener('click', function(){ setMode('upload'); });
+function updateUploadPane(){
+  var u = state.uploads[state.kind], img = $('#uploadPreview');
+  $('#uploadTitle').textContent = u ? (state.kind==='sig' ? 'Uploaded signature' : 'Uploaded initials') : 'Upload a transparent PNG for your ' + (state.kind==='sig' ? 'signature' : 'initials');
+  if (u){ img.src = u; img.hidden = false; } else { img.hidden = true; }
+}
+$('#uploadFile').addEventListener('change', function(){
+  var f = this.files[0]; if (!f) return;
+  if (f.type !== 'image/png'){ toast('Please choose a PNG file'); return; }
+  var rd = new FileReader(); rd.onload = function(){ state.uploads[state.kind] = rd.result; updateUploadPane(); toast('PNG loaded. Click Apply to Sample Document'); }; rd.readAsDataURL(f);
+});
+
+function exportDrawing(kind){
+  var strokes = state.strokes[kind]; if (!strokes.length) return null;
+  var W = kind==='sig' ? 960 : 400, H = kind==='sig' ? 300 : 400;
+  var c = document.createElement('canvas'); c.width=W; c.height=H; var g=c.getContext('2d');
+  var minX=1,minY=1,maxX=0,maxY=0; strokes.forEach(function(s){ s.pts.forEach(function(p){ minX=Math.min(minX,p.x); maxX=Math.max(maxX,p.x); minY=Math.min(minY,p.y); maxY=Math.max(maxY,p.y); }); });
+  var tmp = document.createElement('canvas'); var aspect = (padWrap.classList.contains('sig') === (kind==='sig')) ? padWrap.getBoundingClientRect() : null;
+  // render at normalised coords using same proportions as pad
+  var r = padWrap.getBoundingClientRect(); var pw = r.width, ph = r.height;
+  if (kind !== state.kind){ pw = kind==='sig' ? 640 : 300; ph = kind==='sig' ? 200 : 300; }
+  tmp.width = Math.round(pw*2); tmp.height = Math.round(ph*2);
+  var tg = tmp.getContext('2d'); tg.setTransform(2,0,0,2,0,0);
+  var save = ctx; ctx = tg; strokes.forEach(function(s){ drawStroke(s, pw, ph); }); ctx = save;
+  var pad = 12;
+  var sx = Math.max(0, minX*tmp.width - pad), sy = Math.max(0, minY*tmp.height - pad);
+  var sw = Math.min(tmp.width - sx, (maxX-minX)*tmp.width + pad*2), shh = Math.min(tmp.height - sy, (maxY-minY)*tmp.height + pad*2);
+  if (sw < 2) sw = 2; if (shh < 2) shh = 2;
+  c.width = Math.round(sw); c.height = Math.round(shh); g = c.getContext('2d');
+  g.drawImage(tmp, sx, sy, sw, shh, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+function stamp(el, src){ el.innerHTML = ''; var im = document.createElement('img'); im.src = src; im.alt = ''; el.appendChild(im); el.classList.add('done'); }
+$('#applyBtn').addEventListener('click', function(){
+  var k = state.kind, src = null;
+  if (state.mode === 'upload'){ src = state.uploads[k]; if (!src){ toast('Choose a PNG first'); return; } }
+  else { src = exportDrawing(k); if (!src){ toast(k==='sig' ? 'Draw your signature first' : 'Draw your initials first'); return; } }
+  var target = k==='sig' ? $('#docSig') : $('#docIni');
+  stamp(target, src);
+  $('#docStatus').textContent = (k==='sig' ? 'Signature' : 'Initials') + ' applied to the sample ' + (k==='sig' ? 'signature block' : 'initials box') + '.';
+  toast((k==='sig' ? 'Signature' : 'Initials') + ' applied to sample document');
+});
+$('#resetDocBtn').addEventListener('click', function(){ var s=$('#docSig'), n=$('#docIni'); s.textContent='Sign here'; n.textContent='Initials'; s.classList.remove('done'); n.classList.remove('done'); $('#docStatus').textContent = 'Initials go bottom-right of each page; the signature goes in the signature block.'; });
+window.addEventListener('resize', function(){ if (state.mode==='draw') resizePad(); });
+if ('ResizeObserver' in window) new ResizeObserver(function(){ if (state.mode==='draw') resizePad(); }).observe(padWrap);
+resizePad();
+
+
+
+/* ===== preview screens ===== */
+function docA4(progress){
+  return '<div class="a4"><div class="doc-h"><img src="/toolkit/brand/signing-icon-navy.svg" alt=""><span class="ref">DOC-2026-001284</span></div>' +
+   '<h4>Employment Contract Renewal</h4><p>Between <b>Thought (Pty) Ltd</b> ("the Employer") and <b>Sipho Dlamini</b> ("the Employee").</p>' +
+   '<div class="clause">1. Renewal period</div><p>The fixed-term contract is renewed for twelve (12) months from 1 February 2027.</p><div class="ln" style="width:90%"></div><div class="ln" style="width:76%"></div>' +
+   '<div class="clause">2. Position</div><p>Installation Technician, reporting to the Operations Manager.</p><div class="ln" style="width:84%"></div><div class="ln" style="width:66%"></div>' +
+   '<div class="clause">3. Electronic signature</div><p>Signed electronically under the ECT Act 25 of 2002.</p>' +
+   '<div style="position:absolute;left:8%;right:8%;bottom:16.5%;display:grid;grid-template-columns:1fr 1fr;gap:6%"><div><div style="font-size:.9em;color:#64748B">Employee ID number</div><div class="fld fld-inp req" style="position:relative;height:2.4em">Enter ID number</div></div><div><div style="font-size:.9em;color:#64748B">Date</div><div class="fld fld-date" style="position:relative;height:2.4em">2026-12-20</div></div></div>' +
+   '<div class="fld fld-sig" style="left:8%;bottom:5%;width:50%;height:8%">Sign here</div>' +
+   '<div class="fld fld-ini done" style="right:7%;bottom:5%;width:15%;height:8%;font-family:Georgia,serif;font-style:italic;font-size:1.3em">SD</div>' +
+   '</div>';
+}
+function pkRow(title, who, cls, label, link){
+  return '<div class="row"><div style="min-width:0"><div class="tt">' + title + '</div><div class="ss">' + who + (link ? ' · <span class="mono">' + link + '</span> <button class="copy-mini" type="button" data-copy="https://' + link + '" aria-label="Copy short link"><svg><use href="#i-copy"/></svg></button>' : '') + '</div></div><span class="sp"></span><span class="pill ' + cls + '"><i class="dot"></i>' + label + '</span></div>';
+}
+var pk = '<div class="pk">' +
+  pkRow('Employment Contract Renewal','Sipho Dlamini','pill-pending','Awaiting Signature','signing.co.za/s/k8m2p9x4v1q7') +
+  pkRow('Mutual NDA: Kalahari Logistics','2 signers','pill-signed','Verified &amp; Sealed','signing.co.za/s/q3v8n1t6z2hd') +
+  pkRow('Equipment Handover: Laptop &amp; Phone','Lerato Nkosi','pill-draft','Draft','') +
+  pkRow('Supplier Agreement: Cape Print Supplies','2 signers','pill-expired','Expired / Revoked','signing.co.za/s/b7x4m2r9c5we') + '</div>';
+var pkM = '<div class="pk">' +
+  pkRow('Employment Contract Renewal','Sipho Dlamini','pill-pending','Awaiting','signing.co.za/s/k8m2p9x4v1q7') +
+  pkRow('Mutual NDA','2 signers','pill-signed','Sealed','signing.co.za/s/q3v8n1t6z2hd') +
+  pkRow('Equipment Handover','Lerato Nkosi','pill-draft','Draft','') + '</div>';
+var audit = '<ol class="tl"><li><span class="m neutral"><svg><use href="#i-eye"/></svg></span><b>Viewed</b><div class="when">2026-12-19 16:40 SAST</div></li><li><span class="m"><svg><use href="#i-lock"/></svg></span><b>OTP verified via WhatsApp</b><div class="when">2026-12-19 16:45 SAST</div></li><li><span class="m"><svg><use href="#i-shield"/></svg></span><b>Signed &amp; AATL sealed</b><div class="when">2026-12-19 16:47 SAST</div></li></ol>';
+var verify = '<div class="inner"><h4>Verify a signed PDF</h4><div class="sub2">Drop the signed document to check its seal and integrity.</div>' +
+  '<div class="v-dog"><img src="/toolkit/brand/dogs/dog-guardian-verifying-512.png" alt="Protector"><div class="pv-dog"><div><b>Protector</b>“Drop your signed PDF here and I’ll check the seal for you. It never leaves your browser.”</div></div></div><div class="vdrop"><div style="color:#017D47;margin-bottom:6px"><svg width="22" height="22"><use href="#i-up"/></svg></div><b>Drop PDF here or click to browse</b><div style="font-size:11.5px;color:#017D47;margin-top:6px;font-weight:600">🔒 SHA-256 computed locally, zero storage</div></div>' +
+  '<div class="vreport"><div class="vh"><svg width="18" height="18"><use href="#i-shield"/></svg>Verification Report · Tamper-Evident · Valid</div><dl><dt>Document</dt><dd>Mutual NDA: Kalahari Logistics</dd><dt>Sealed by</dt><dd>GlobalSign AATL · Thought (Pty) Ltd</dd><dt>Timestamp</dt><dd class="mono">2026-12-19 16:47:22 SAST</dd><dt>SHA-256</dt><dd class="mono" style="font-size:10.5px">3a7e9c1d5b2f8e4a6c0d9b7e1f3a5c8d2e4b6f0a9c7d5e3b1f8a6c4d2e0b9f7a</dd><dt>Signers</dt><dd>2 of 2 signed · OTP verified</dd></dl><div class="pv-dog sm" style="margin:0 14px 12px"><img src="/toolkit/brand/dogs/dog-guardian-lying-512.png" alt=""><div><b>Protector</b>“Everything matches. This PDF was sealed by Thought (Pty) Ltd and hasn’t been altered.”</div></div></div></div>';
+var urls = { signer:'signing.co.za/s/k8m2p9x4v1q7', dash:'signing.co.za/app/packages', verify:'signing.co.za/verify' };
+function fill(id){
+  return $('#'+id).innerHTML.replace('DOC_A4_PROGRESS', docA4()).replace('PK_LIST_M', pkM).replace('PK_LIST', pk).replace('AUDIT_MINI', audit).replace('VERIFY_INNER', verify);
+}
+function showScreen(name){
+  $('#pcScreen').innerHTML = fill('tpl-' + name + '-pc');
+  $('#mScreen').innerHTML = fill('tpl-' + name + '-m');
+  $$('#pcScreen .scr, #mScreen .scr').forEach(function(s){ s.classList.add('on'); });
+  $('#pcUrl').textContent = urls[name];
+  $$('.switcher button').forEach(function(b){ b.setAttribute('aria-selected', b.dataset.screen === name); });
+}
+$$('.switcher button').forEach(function(b){ b.addEventListener('click', function(){ showScreen(b.dataset.screen); }); });
+showScreen('signer');
+})();
+</script>
+<script>
+// pose switcher
+(function(){
+'use strict';
+var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+$$('.dog-art[data-dog]').forEach(function(art){
+  var card = art.closest('.dog-card'), img = art.querySelector('.pose-img');
+  var dl1 = card.querySelector('.dl1024'), dl5 = card.querySelector('.dl512'), use = card.querySelector('.pose-use');
+  function pick(btn){
+    var pose = btn.dataset.pose;
+    img.src = '/toolkit/brand/dogs/' + pose + '-512.png';
+    img.srcset = '/toolkit/brand/dogs/' + pose + '-512.png 512w, /toolkit/brand/dogs/' + pose + '.png 1024w';
+    var tab = art.querySelector('.pose-tabs button[data-pose="' + pose + '"]');
+    img.alt = img.alt.split(',')[0] + ', ' + tab.textContent.toLowerCase() + ' pose';
+    dl1.href = '/toolkit/brand/dogs/' + pose + '.png';
+    dl5.href = '/toolkit/brand/dogs/' + pose + '-512.png';
+    dl1.setAttribute('download', pose + '.png'); dl5.setAttribute('download', pose + '-512.png');
+    use.innerHTML = '<b>' + tab.textContent + '.</b> ' + tab.dataset.use;
+    art.querySelectorAll('.pose-tabs button').forEach(function(b){ b.setAttribute('aria-selected', b.dataset.pose === pose); });
+    art.querySelectorAll('.pose-thumb').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.pose === pose); });
+  }
+  art.querySelectorAll('.pose-tabs button, .pose-thumb').forEach(function(b){ b.addEventListener('click', function(){ pick(b); }); });
+});
+})();
+</script>
+</body>
+</html>

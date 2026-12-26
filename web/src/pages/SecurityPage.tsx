@@ -509,7 +509,7 @@ export function SecurityPage({
       </ol>
 
       {!secret ? (
-        <div className="sa-grid-main-aside">
+        <div className="sg-m3-supporting-pane">
           <section className="sa-card">
             <h2 className="sa-card-title">Step 1: Get a free authenticator app</h2>
             <p className="sa-card-sub">

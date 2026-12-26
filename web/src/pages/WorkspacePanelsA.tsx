@@ -797,7 +797,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
         </div>
       )}
 
-      <div className={panel ? "sa-grid-main-aside" : ""}>
+      <div className={panel ? "sg-m3-supporting-pane" : ""}>
         <div data-sg-control="tpl.editor"><Suspense fallback={<div className="sa-paper" aria-busy="true">Loading the document editor…</div>}>
           <TemplateEditor
             value={{ headerHtml: current.headerHtml, bodyHtml: current.bodyHtml, footerHtml: current.footerHtml }}
@@ -816,7 +816,7 @@ export function TemplatesPanel({ businessId }: { businessId: string }) {
           />
         </Suspense></div>
 
-        <aside className="sa-card" id="template-settings-panel" hidden={!panel}>
+        <aside className="sa-card sg-m3-pane-sticky" id="template-settings-panel" hidden={!panel}>
             <div className="sa-tpl-settings-head">
               <h2 className="sa-card-title">Template settings</h2>
               <button

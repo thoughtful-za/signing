@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, resetCSRF } from "../api";
@@ -100,6 +101,7 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut?: () => void }) {
         </div>
       )}
 
+      <div className="sg-m3-supporting-pane">
       <section className="sa-card" data-sg-control="sess.list">
         <div className="sa-between" style={{ marginBottom: 14 }}>
           <div>
@@ -171,6 +173,18 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut?: () => void }) {
           </div>
         )}
       </section>
+
+      <aside className="sa-card sg-m3-pane-sticky" aria-label="Session security tips">
+        <h2 className="sa-card-title">Keep your account safe</h2>
+        <p className="sa-card-sub">
+          If you signed in on a shared computer or see a browser you do not recognise, log it out right away and change your password.
+        </p>
+        <div className="sa-row">
+          <Link className="sa-btn sa-btn-secondary sa-btn-sm" to="/app/security">Security and 2FA</Link>
+          <Link className="sa-btn sa-btn-ghost sa-btn-sm" to="/app/profile">Profile</Link>
+        </div>
+      </aside>
+      </div>
 
       <ConfirmDialog
         open={confirmAllOpen}

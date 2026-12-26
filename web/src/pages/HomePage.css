@@ -1101,7 +1101,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 599px) {
   .s3-track {
     height: auto;
   }

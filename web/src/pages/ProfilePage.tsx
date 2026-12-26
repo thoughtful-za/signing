@@ -158,6 +158,8 @@ export function ProfilePage({
         role="concierge-resting"
       />
 
+      <div className="sg-m3-supporting-pane">
+      <div className="sg-m3-pane-primary">
       <section className="sa-card" aria-labelledby="profile-name-heading">
         <h2 id="profile-name-heading" className="sa-card-title">
           Your name
@@ -339,6 +341,19 @@ export function ProfilePage({
           </ul>
         )}
       </section>
+
+      </div>
+      <aside className="sa-card sg-m3-pane-sticky" aria-label="Account links">
+        <h2 className="sa-card-title">Account and security</h2>
+        <p className="sa-card-sub">
+          Keep your sign-in method and active devices up to date. Your name and job titles appear on agreements you sign for a company.
+        </p>
+        <div className="sa-row">
+          <Link className="sa-btn sa-btn-secondary sa-btn-sm" to="/app/security">Security and 2FA</Link>
+          <Link className="sa-btn sa-btn-ghost sa-btn-sm" to="/app/sessions">Active sessions</Link>
+        </div>
+      </aside>
+      </div>
 
       <EditTitleDialog
         businessId={editRow?.member.businessId || ""}

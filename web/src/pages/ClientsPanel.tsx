@@ -557,18 +557,16 @@ export function ClientsPanel({
 
   const visibleSuggestions = suggestions.filter((s) => !ignoredSugs.includes(s.id));
 
-  // --- Detail View ---
-  if (selectedId) {
-    const currentFields = (detail?.fields || []).filter((f) => f.current);
-    const earlierFields = (detail?.fields || []).filter((f) => !f.current);
-    const mergeCandidates = clients.filter((c) => c.id !== detail?.id);
-
-    return (
-      <section className="sa-card" data-guide="client-detail">
+  // --- Detail Pane (M3 List-Detail) ---
+  const currentFields = (detail?.fields || []).filter((f) => f.current);
+  const earlierFields = (detail?.fields || []).filter((f) => !f.current);
+  const mergeCandidates = clients.filter((c) => c.id !== detail?.id);
+  const detailPane = selectedId ? (
+      <section className="sa-card sg-m3-pane-detail" data-guide="client-detail">
         <div className="sa-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <button
             type="button"
-            className="sa-btn sa-btn-secondary sa-btn-sm"
+            className="sa-btn sa-btn-secondary sa-btn-sm sg-m3-back-compact"
             onClick={() => openClient("")}
             data-guide="client-back"
           >
@@ -930,12 +928,19 @@ export function ClientsPanel({
           </>
         )}
       </section>
-    );
-  }
+  ) : (
+    <section className="sa-card sg-m3-pane-detail" data-empty-hide="true" aria-label="Client details">
+      <h2 className="sa-card-title">Select a client</h2>
+      <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+        Pick any client on the left to inspect their details, linked agreements, history and AI suggestions, or click <strong>Add client</strong> to create a new record.
+      </p>
+    </section>
+  );
 
-  // --- List View ---
+  // --- List Pane + Detail Pane (Material 3 List-Detail) ---
   return (
-    <section className="sa-card" data-guide="clients-panel">
+    <div className="sg-m3-list-detail" data-detail-open={selectedId ? "true" : "false"}>
+    <section className="sa-card sg-m3-pane-list cli-m3-list-pane" data-guide="clients-panel">
       <div className="sa-row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 10 }}>
         <div>
           <h2 className="sa-card-title" style={{ marginBottom: 4 }}>Clients</h2>
@@ -1215,5 +1220,7 @@ export function ClientsPanel({
         </>
       )}
     </section>
+    {detailPane}
+    </div>
   );
 }

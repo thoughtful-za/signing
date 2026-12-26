@@ -413,21 +413,48 @@ body {
 .sa-grid-2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--m3-pane-gap, 24px);
   align-items: start;
+}
+
+@media (min-width: 840px) {
+  .sa-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .sa-grid-3 {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
+@media (min-width: 600px) {
+  .sa-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .sa-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--m3-pane-gap, 24px);
+  }
+}
+
+/* M3 Supporting Pane: primary focus pane + 360px supporting pane on Expanded+ (>=840px) */
 .sa-grid-main-aside {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m3-pane-gap, 24px);
   align-items: start;
+}
+
+@media (min-width: 840px) {
+  .sa-grid-main-aside {
+    grid-template-columns: minmax(0, 1fr) var(--m3-supporting-pane-width, 360px);
+  }
 }
 
 /* Template settings: Hide settings sits at the top right of the panel heading.
@@ -1137,13 +1164,7 @@ body {
 }
 
 /* Responsive (mobile 390px clean fit) */
-@media (max-width: 900px) {
-  .sa-grid-2,
-  .sa-grid-3,
-  .sa-grid-main-aside {
-    grid-template-columns: 1fr;
-  }
-
+@media (max-width: 839px) {
   .sa-banner {
     grid-template-columns: 1fr;
     padding: 22px 20px;
@@ -1166,13 +1187,13 @@ body {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 599px) {
   .sa-main {
     padding: 20px var(--signing-gutter) 56px;
   }
 
   .sa-card {
-    padding: 18px;
+    padding: 16px;
   }
 
   .sa-check-item {

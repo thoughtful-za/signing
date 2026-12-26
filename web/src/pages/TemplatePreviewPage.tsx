@@ -311,8 +311,8 @@ export function TemplatePreviewPage() {
   const doc = state.doc;
   const hasBlocks = doc.fields.length > 0;
   return shell(
-    <div className="sp-container tp-container">
-      <section className="sa-card tp-intro" aria-labelledby="tp-title">
+    <div className="sp-container tp-container tp-m3-layout">
+      <aside className="sa-card tp-intro tp-m3-info" aria-labelledby="tp-title">
         <div className="tp-badges">
           <span className="tp-badge">Preview only</span>
           <span className="tp-badge tp-badge-muted">Cannot be filled in or signed</span>
@@ -333,7 +333,8 @@ export function TemplatePreviewPage() {
             </span>
           </p>
         )}
-      </section>
+      </aside>
+      <div className="tp-m3-paper">
       <div className="sp-docs-stack">
         {doc.layout && doc.layout.pages && doc.layout.pages.length > 0 ? (
           <PreviewPages layout={doc.layout} fields={doc.fields} />
@@ -347,6 +348,7 @@ export function TemplatePreviewPage() {
           every page{doc.excludeFinalSignaturePage ? ", except the final signature page" : ""}.
         </p>
       )}
+      </div>
     </div>,
   );
 }

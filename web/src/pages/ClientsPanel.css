@@ -262,7 +262,7 @@
   margin-top: 18px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 599px) {
   .cli-toolbar {
     flex-direction: column;
     align-items: stretch;
@@ -277,5 +277,22 @@
   }
   .cli-select {
     flex: 1 1 140px;
+  }
+}
+
+/* M3 List-Detail active item highlight & empty detail pane */
+.cli-row.is-active {
+  border-color: var(--signing-seal-green-dark, #10B981);
+  background: rgba(16, 185, 129, 0.1);
+}
+.cli-m3-list-pane {
+  max-height: calc(100svh - 120px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+@media (max-width: 839px) {
+  .cli-m3-list-pane {
+    max-height: none;
+    overflow-y: visible;
   }
 }

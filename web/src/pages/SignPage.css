@@ -32,9 +32,10 @@
 .sp-main {
   flex: 1 0 auto;
   width: 100%;
-  max-width: 960px;
+  max-width: var(--signing-container, 1280px);
   margin-inline: auto;
-  padding: var(--sp-space-6) var(--sp-space-4) 56px;
+  padding: var(--sp-space-6) var(--signing-gutter, 24px) 56px;
+  box-sizing: border-box;
 }
 
 .sp-main.is-embed {
@@ -1056,7 +1057,7 @@
 }
 
 /* Mobile phone-first adjustments (360px - 640px) */
-@media (max-width: 640px) {
+@media (max-width: 599px) {
   .sp-main {
     padding: var(--sp-space-3) var(--sp-space-3) 40px;
   }
@@ -1751,7 +1752,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 599px) {
   .sp-agree-list-card {
     padding: 18px;
   }

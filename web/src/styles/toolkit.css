@@ -51,9 +51,14 @@
   --sh-shadow-md: 0 8px 24px rgba(17, 32, 52, 0.08);
   --sh-shadow-lg: 0 20px 50px rgba(17, 32, 52, 0.14);
 
-  /* Shared page container (header / body / flow band / footer align to the same edges) */
+  /* Shared page container & Material 3 Window Size Class tokens */
   --signing-container: 1280px;
   --signing-gutter: 24px;
+  --m3-pane-gap: 24px;
+  --m3-supporting-pane-width: 360px;
+  --m3-list-pane-width: 380px;
+  --m3-pane-radius: 16px;
+  --m3-pane-padding: 24px;
 }
 
 [data-theme="dark"] {
@@ -352,10 +357,12 @@
   }
 }
 
-/* Shared container gutter on small screens */
-@media (max-width: 640px) {
+/* Material 3 Compact window size class (<600px): 16px margins and pane spacing */
+@media (max-width: 599px) {
   :root {
     --signing-gutter: 16px;
+    --m3-pane-gap: 16px;
+    --m3-pane-padding: 16px;
   }
 }
 

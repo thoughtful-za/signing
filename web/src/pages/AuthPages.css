@@ -1,12 +1,13 @@
 /* signing.co.za Auth Pages (Signup, Login, Inline Per-Row Verification) */
 .sh-auth-main {
-  max-width: 1080px;
+  max-width: var(--signing-container, 1280px);
   margin: 0 auto;
-  padding: 44px 24px 72px;
+  padding: 40px var(--signing-gutter, 24px) 72px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 28px;
+  grid-template-columns: minmax(0, 1fr) var(--m3-supporting-pane-width, 360px);
+  gap: var(--m3-pane-gap, 24px);
   align-items: start;
+  box-sizing: border-box;
 }
 
 .sh-auth-card {
@@ -403,7 +404,7 @@
   color: #34D399;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 839px) {
   .sh-auth-main {
     grid-template-columns: 1fr;
     padding: 24px 16px 56px;

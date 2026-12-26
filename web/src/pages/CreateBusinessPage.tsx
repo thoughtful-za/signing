@@ -13,7 +13,7 @@ import { collapseSpace, validateTitle } from "../validate";
 
 export function StructureGuideCard() {
   return (
-    <aside className="sa-card">
+    <aside className="sa-card sg-m3-pane-sticky">
       <div className="sa-between" style={{ marginBottom: 10 }}>
         <h2 className="sa-card-title" style={{ marginBottom: 0 }}>
           How to structure your business
@@ -174,7 +174,7 @@ export function CreateBusinessPage({
         badge={<StatusBadge tone="enabled">2FA verified</StatusBadge>}
       />
 
-      <div className="sa-grid-main-aside">
+      <div className="sg-m3-supporting-pane">
         <section className="sa-card">
           <h2 className="sa-card-title">Business details</h2>
           <p className="sa-card-sub">

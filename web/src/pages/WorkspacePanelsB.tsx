@@ -620,7 +620,7 @@ export function SettingsPanel({
   }
 
   return (
-    <div className="sa-grid-main-aside">
+    <div className="sg-m3-supporting-pane">
       <section className="sa-card">
         <h2 className="sa-card-title">Business settings</h2>
         <p className="sa-card-sub">

@@ -24,7 +24,7 @@
 .dup-flag { display: block; font-size: 13px; color: #f6c76b; }
 .dup-confirm { margin-top: 12px; }
 .dup-list-btn { white-space: nowrap; }
-@media (max-width: 600px) {
+@media (max-width: 599px) {
   .dup-grid { grid-template-columns: 1fr; }
   .dup-summary { grid-template-columns: 1fr; gap: 2px; }
   .dup-summary dd { margin-bottom: 8px; }

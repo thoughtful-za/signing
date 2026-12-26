@@ -1,0 +1,2030 @@
+<!doctype html>
+<html lang="en-ZA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signing.co.za Technical Whitepaper</title>
+<meta name="description" content="Technical whitepaper for Signing.co.za by Thought (Pty) Ltd: the Part 1 signing platform, Part 2 Seal &amp; Verify, ECT Act and POPIA foundation, AATL hardware sealing, AWS af-south-1 architecture and security model. Open source (MIT).">
+<meta name="theme-color" content="#112034">
+<link rel="canonical" href="https://signing.co.za/whitepaper">
+<meta property="og:title" content="Signing.co.za Technical Whitepaper">
+<meta property="og:description" content="Open-source, tamper-evident electronic signing and PDF verification for South Africa.">
+<meta property="og:url" content="https://signing.co.za/whitepaper">
+<meta property="og:type" content="article">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<style>
+  :root{--navy:#112034;--navy-2:#1b2e48;--green:#017D47;--green-2:#16A34A;--ink:#1f2a3a;--muted:#52607a;--line:#e3e8ef;--bg:#f6f8fb;--card:#fff}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:20px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16.5px;line-height:1.66;-webkit-font-smoothing:antialiased}
+  a{color:var(--green)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:#eef1f6;padding:1px 5px;border-radius:5px;word-break:break-word}
+  header.top{background:var(--navy)}
+  header.top .wrap{max-width:1280px;margin:0 auto;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header.top img{display:block;height:40px;width:auto}
+  header.top .tag{color:#b9c5d6;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+  header.top nav a{color:#dbe4ef;text-decoration:none;margin-left:16px;font-size:14.5px}
+  header.top nav a:hover{color:#fff}
+  .hero{background:linear-gradient(180deg,var(--navy),var(--navy-2));color:#fff;border-bottom:4px solid var(--green);padding:26px 0 38px}
+  .hero .wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+  .badge{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:rgba(22,163,74,.14);border:1px solid rgba(22,163,74,.55);color:#b7f0cf;font-size:13.5px;font-weight:600}
+  .badge .dot{width:8px;height:8px;border-radius:50%;background:var(--green-2)}
+  h1{margin:16px 0 8px;font-size:clamp(28px,5vw,44px);line-height:1.14;letter-spacing:-.02em}
+  .hero .sub{font-size:clamp(17px,2.4vw,21px);color:#dbe4ef;margin:0 0 14px;max-width:820px}
+  .hero .meta{color:#aebcd0;font-size:14.5px}
+  .hero .meta a{color:#b7f0cf}
+  .layout{max-width:1280px;margin:0 auto;padding:28px 24px 60px;display:grid;grid-template-columns:290px minmax(0,1fr);gap:32px;align-items:start}
+  .toc{position:sticky;top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 14px;max-height:calc(100vh - 36px);overflow:auto;font-size:14px}
+  .toch{font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.06em;font-size:12px;margin:0 6px 8px}
+  .toc ol{list-style:none;margin:0;padding:0}
+  .toc li a{display:block;padding:4px 8px;border-radius:7px;color:#33415a;text-decoration:none;line-height:1.35}
+  .toc li.l2 a{font-weight:650;color:var(--navy);margin-top:6px}
+  .toc li.l3 a{padding-left:20px;font-size:13.5px}
+  .toc li a:hover{background:#eaf6ef;color:var(--green)}
+  article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:34px 40px;min-width:0;box-shadow:0 1px 2px rgba(17,32,52,.04)}
+  article h2{color:var(--navy);font-size:clamp(23px,3.2vw,30px);line-height:1.25;margin:46px 0 14px;padding-top:18px;border-top:2px solid var(--line);letter-spacing:-.01em}
+  article h2:first-child{margin-top:0;padding-top:0;border-top:0}
+  article h3{color:var(--navy);font-size:clamp(18px,2.4vw,22px);margin:32px 0 10px}
+  article h4{color:var(--navy-2);font-size:17.5px;margin:22px 0 8px}
+  article h2::before{content:"";display:inline-block;width:6px;height:.9em;background:var(--green);border-radius:3px;margin-right:10px;vertical-align:-.08em}
+  p,li{overflow-wrap:break-word}
+  blockquote{margin:18px 0;padding:14px 18px;background:#eef8f2;border-left:4px solid var(--green);border-radius:0 10px 10px 0}
+  blockquote p{margin:0}
+  .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:16px 0 22px;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;font-size:14.8px;line-height:1.5}
+  th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+  th{background:var(--navy);color:#fff;font-weight:650;white-space:nowrap}
+  tbody tr:nth-child(even){background:#f8fafc}
+  tbody tr:last-child td{border-bottom:0}
+  pre{background:#0f1b2d;color:#e6edf6;padding:16px 18px;border-radius:10px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+  pre code{background:none;color:inherit;padding:0;word-break:normal}
+  pre.diagram{background:#f3f6fa;color:#1f2a3a;border:1px dashed #c5d0de}
+  hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+  footer{background:var(--navy);color:#b9c5d6;padding:26px 20px;font-size:14px}
+  footer .wrap{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+  footer img{height:32px;width:auto;display:block}
+  footer a{color:#b7f0cf}
+  @media (max-width:839px){
+    .layout{grid-template-columns:1fr;padding:18px 24px 40px;gap:16px}
+    .toc{position:static;max-height:none}
+    article{padding:22px 16px;border-radius:12px}
+    header.top nav a{margin-left:10px}
+  }
+  @media print{.toc,header.top nav{display:none}.layout{display:block}article{border:0;box-shadow:none;padding:0}}
+  /* ===== shared signing.co.za site footer ===== */
+/* ===== signing.co.za shared site footer (keep in sync with web/src/components/BrandFooter.css) ===== */
+.sf-footer{border-top:1px solid var(--signing-border,#e3e8ef);background:var(--signing-bg-surface,#fff);color:var(--signing-text-secondary,#475569);font-size:14.5px;line-height:1.6;text-align:left}
+.sf-footer-inner{max-width:1280px;margin:0 auto;padding:56px 24px 32px;box-sizing:border-box}
+.sf-footer-grid{display:grid;grid-template-columns:minmax(240px,1.6fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1fr) auto;gap:40px 36px}
+.sf-footer-logo{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:800;font-size:22px;letter-spacing:-.03em;color:var(--signing-text-primary,#112034)}
+.sf-footer-logo:hover{text-decoration:none}
+.sf-footer-logo .sf-footer-lock{width:auto;height:22px;flex:none;display:block;color:#017D47}
+[data-theme="dark"] .sf-footer-logo .sf-footer-lock{color:#34D399}
+.sf-footer-brand a.sf-footer-wp{color:var(--signing-text-secondary,#475569);text-decoration:underline;text-underline-offset:2px;font-weight:600;white-space:nowrap}
+.sf-footer-brand a.sf-footer-wp:hover{color:var(--signing-seal-green,#017D47)}
+[data-theme="dark"] .sf-footer-brand a.sf-footer-wp:hover{color:#34D399}
+.sf-footer-mark{display:flex;justify-content:flex-end;align-items:flex-start}
+.sf-footer-mark a{display:block;line-height:0}
+.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:120px;height:auto;display:block}
+.sf-footer .sf-logo-dark{display:none}
+.sf-footer .sf-footer-mark img.sf-logo-dark{display:none}
+[data-theme="dark"] .sf-footer .sf-footer-mark img.sf-logo-light{display:none}
+[data-theme="dark"] .sf-footer .sf-footer-mark img.sf-logo-dark{display:block}
+[data-theme="dark"] .sf-footer .sf-logo-light{display:none}
+[data-theme="dark"] .sf-footer .sf-logo-dark{display:block}
+.sf-footer-brand p{margin:14px 0 0;max-width:36em;color:var(--signing-text-secondary,#475569)}
+.sf-footer a{color:inherit}
+.sf-footer-brand a.sf-footer-mail{color:var(--signing-seal-green,#017D47);font-weight:600;text-decoration:none}
+[data-theme="dark"] .sf-footer-brand a.sf-footer-mail{color:#34D399}
+.sf-footer-brand a.sf-footer-mail:hover{text-decoration:underline}
+.sf-footer-col h2{margin:6px 0 14px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--signing-text-primary,#112034);line-height:1.4;padding:0;border:0}
+.sf-footer-col h2::before{content:none;display:none}
+.sf-footer-col ul{list-style:none;margin:0;padding:0}
+.sf-footer-col li{margin:0 0 9px;padding:0}
+.sf-footer-col a{color:var(--signing-text-secondary,#475569);text-decoration:none;font-weight:500}
+.sf-footer-col a:hover,.sf-footer-logo:hover{color:var(--signing-seal-green,#017D47)}
+[data-theme="dark"] .sf-footer-col a:hover,[data-theme="dark"] .sf-footer-logo:hover{color:#34D399}
+.sf-footer .sf-fine{margin-top:40px;padding-top:22px;border-top:1px solid var(--signing-border,#e3e8ef);font-size:13px;color:var(--signing-text-muted,#64748B)}
+.sf-fine p{margin:0 0 6px}
+.sf-fine a{color:var(--signing-text-secondary,#475569);text-decoration:underline;text-underline-offset:2px}
+.sf-fine a:hover{color:var(--signing-text-primary,#112034)}
+.sf-footer-brand a.sf-footer-mail{display:inline-flex;align-items:center;gap:10px}
+.sf-footer-avatar{width:28px;height:28px;border-radius:999px;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(1,125,71,.35);background:#fff;display:block;box-sizing:content-box}
+[data-theme="dark"] .sf-footer-avatar{border-color:rgba(52,211,153,.6);box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.sf-footer img.sf-footer-avatar,.sf-footer .sf-footer-avatar{width:28px;height:28px}
+.sf-footer .sf-fine{display:flex;justify-content:space-between;align-items:flex-end;gap:16px 24px;flex-wrap:wrap}
+.sf-fine-copy{flex:1 1 320px;min-width:0}
+.sf-fine-copy p:last-child{margin-bottom:0}
+.sf-footer .sf-fine a.sf-footer-gh{display:inline-flex;align-items:center;gap:8px;margin-left:auto;padding:6px 12px 6px 10px;border:1px solid var(--signing-border,#e3e8ef);border-radius:999px;background:var(--signing-surface,#fff);color:var(--signing-text-secondary,#475569);font-size:13px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;transition:color .15s ease,border-color .15s ease,background-color .15s ease}
+.sf-footer .sf-fine a.sf-footer-gh:hover{color:var(--signing-seal-green,#017D47);border-color:rgba(1,125,71,.45);text-decoration:none}
+.sf-footer-gh-icon{display:block;flex-shrink:0}
+[data-theme="dark"] .sf-footer .sf-fine a.sf-footer-gh{background:rgba(255,255,255,.04);border-color:rgba(148,163,184,.32);color:#cbd5e1}
+[data-theme="dark"] .sf-footer .sf-fine a.sf-footer-gh:hover{color:#34D399;border-color:rgba(52,211,153,.55)}
+@media (max-width:560px){.sf-footer .sf-fine{align-items:flex-start}.sf-footer .sf-fine a.sf-footer-gh{margin-left:0}}
+.sf-footer a:focus-visible{outline:2px solid var(--signing-seal-green,#017D47);outline-offset:2px;border-radius:3px}
+@media (max-width:1100px){.sf-footer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 28px}.sf-footer-brand{grid-column:1 / -1}.sf-footer-mark{grid-column:1 / -1;justify-content:flex-start}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:96px}}
+@media (max-width:860px){.sf-footer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 28px}.sf-footer-brand{grid-column:1 / -1}.sf-footer-mark{grid-column:1 / -1;justify-content:flex-start}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:96px}}
+@media (max-width:620px){.sf-footer-grid{grid-template-columns:minmax(0,1fr);gap:28px}}
+@media (max-width:599px){.sf-footer-inner{padding:40px 16px 28px}.sf-footer-grid{grid-template-columns:minmax(0,1fr);gap:28px}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:88px}}
+.sf-footer{padding:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.sf-footer img{height:48px;width:48px}
+.sf-footer p{margin-bottom:0}
+  header.top img{height:56px}
+  @media (max-width:560px){header.top img{height:44px}header.top .wrap{padding:12px 16px;gap:8px}header.top nav{white-space:nowrap}header.top nav a{margin-left:10px}header.top nav .tag{margin-left:10px!important}}
+  @media (max-width:380px){header.top .wrap{flex-wrap:wrap;row-gap:6px}header.top img{height:44px}header.top nav a{margin-left:8px}header.top nav .tag{margin-left:8px!important}}
+
+  /* ===== Header logo icon: standard inline size (restored, Eric 2026-12-22) ===== */
+  header.top a.wp-brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:#fff;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:800;font-size:22px;letter-spacing:-.03em;line-height:1}
+  header.top a.wp-brand img.wp-brand-icon{display:block;width:52px;height:52px}
+  header.top .wp-brand-tld{color:#34D399}
+  @media (max-width:960px){header.top a.wp-brand img.wp-brand-icon{width:40px;height:40px}header.top a.wp-brand{font-size:19px}}
+
+  /* ===== Dark-only whitepaper (Eric 2026-12-22): dark chrome, white document sheet ===== */
+  :root{color-scheme:dark;--line:#233A59;--bg:#0B1523;--card:#112034;--ink:#E2E8F0;--muted:#94A3B8;--signing-border:#233A59}
+  body{background:#0B1523;color:#E2E8F0}
+  header.top{background:rgba(11,21,35,.92);border-bottom:1px solid #233A59}
+  .toc{background:#112034;border-color:#233A59;color:#CBD5E1}
+  .toch{color:#F8FAFC}
+  .toc li a{color:#CBD5E1}
+  .toc li.l2 a{color:#F8FAFC}
+  .toc li a:hover{background:#192B44;color:#34D399}
+  /* The whitepaper article is a document: Pure Paper #FFFFFF with Ink Navy text */
+  article{background:#FFFFFF;color:#1F2A3A;border-color:#CBD5E1;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+  article a{color:#017D47}
+  .sf-footer{background:#112034;border-top-color:#233A59;color:#CBD5E1}
+  .sf-footer .sf-fine{border-top-color:#233A59}
+  .sf-footer .sf-logo-light,.sf-footer .sf-footer-mark img.sf-logo-light{display:none!important}
+  .sf-footer .sf-logo-dark,.sf-footer .sf-footer-mark img.sf-logo-dark{display:block!important}
+  @media print{body{background:#fff;color:#1f2a3a}article{box-shadow:none}}
+  @media (max-width:560px){header.top nav .tag{display:none}}
+
+/* shared container gutter on small screens */
+@media (max-width:640px){header.top .wrap,.hero .wrap,.layout{padding-left:16px;padding-right:16px}.sf-footer-inner{padding-left:16px;padding-right:16px}}
+
+/* Shared patterned backdrop, same as the signed-in pages and the homepage waves. */
+body{background-color:#0B1523;background-image:radial-gradient(900px 540px at 78% 12%, rgba(16,185,129,.14), transparent 66%),radial-gradient(760px 520px at 14% 72%, rgba(56,189,248,.09), transparent 68%),linear-gradient(155deg,#0d1828 0%,#0b1523 52%,#091422 100%);background-attachment:fixed;background-repeat:no-repeat}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;background-image:repeating-linear-gradient(0deg,rgba(226,232,240,.035) 0px,rgba(226,232,240,.035) 1px,transparent 1px,transparent 4px),repeating-linear-gradient(90deg,rgba(226,232,240,.03) 0px,rgba(226,232,240,.03) 1px,transparent 1px,transparent 4px)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80' viewBox='0 0 160 80'%3E%3Cpath d='M0 40 Q40 8 80 40 T160 40' fill='none' stroke='%2394A3B8' stroke-opacity='0.2' stroke-width='1'/%3E%3Cpath d='M0 40 Q40 72 80 40 T160 40' fill='none' stroke='%2310B981' stroke-opacity='0.24' stroke-width='1'/%3E%3Cpath d='M0 20 Q40 52 80 20 T160 20' fill='none' stroke='%2394A3B8' stroke-opacity='0.09' stroke-width='0.8'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%2334D399' stroke-width='0.9' stroke-opacity='0.2'%3E%3Ccircle cx='300' cy='300' r='245' stroke-dasharray='4 6'/%3E%3Ccircle cx='300' cy='300' r='210'/%3E%3Ccircle cx='300' cy='300' r='175' stroke-dasharray='2 5'/%3E%3Ccircle cx='300' cy='300' r='135'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(30 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(60 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(90 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(120 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(150 300 300)'/%3E%3C/g%3E%3C/svg%3E");background-size:160px 80px,min(62vw,720px) min(62vw,720px);background-position:0 0,calc(100% + 6%) center;background-repeat:repeat,no-repeat}
+@media print{body{background:#fff}body::before,body::after{display:none}}
+
+/* Whitepaper footer: the shared footer colours rely on variables this page does not
+   define, so text fell back to dark grey (#475569) and headings to navy (#112034)
+   on the dark #112034 background. Use the same light colours as the other pages. */
+.sf-footer .sf-footer-logo,
+.sf-footer .sf-footer-col h2 {
+  color: #F8FAFC;
+}
+.sf-footer .sf-footer-brand p,
+.sf-footer .sf-footer-col a,
+.sf-footer .sf-footer-brand a.sf-footer-wp {
+  color: #CBD5E1;
+}
+.sf-footer .sf-fine,
+.sf-footer .sf-fine p {
+  color: #94A3B8;
+}
+.sf-footer .sf-footer-brand a.sf-footer-mail {
+  color: #34D399;
+}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@800&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="wp-brand" href="/" aria-label="Signing.co.za home"><img class="wp-brand-icon" src="/toolkit/brand/signing-icon-white.svg" alt="" width="52" height="52"><span class="wp-brand-word">Signing<span class="wp-brand-tld">.co.za</span></span></a>
+    <nav aria-label="Site"><a href="/">Home</a><a href="https://github.com/thoughtful-za/signing" rel="noopener">GitHub</a><span class="tag" style="margin-left:16px">Whitepaper</span></nav>
+  </div>
+</header>
+<section class="hero">
+  <div class="wrap">
+    <span class="badge"><span class="dot" aria-hidden="true"></span>Version 1.2 · 20 December 2026 · MIT License</span>
+    <h1>Signing.co.za Technical Whitepaper</h1>
+    <p class="sub">Open-source, tamper-evident electronic signing and PDF verification for South Africa, including the finalised design of the Part 1 signing platform now live on Signing.co.za.</p>
+    <div class="meta">Built and operated by Thought (Pty) Ltd · <a href="https://github.com/thoughtful-za/signing" rel="noopener">github.com/thoughtful-za/signing</a></div>
+  </div>
+</section>
+<div class="layout">
+<nav class="toc" aria-label="Contents"><div class="toch">Contents</div><ol><li class="l2"><a href="#1-executive-summary-mission">1. Executive Summary &amp; Mission</a></li><li class="l3"><a href="#why-100-open-source-mit-is-the-foundation-of-trust">Why everything is open source (MIT)</a></li><li class="l3"><a href="#core-principles">Core principles</a></li><li class="l2"><a href="#2-south-african-legal-compliance-foundation">2. South African Legal &amp; Compliance Foundation</a></li><li class="l3"><a href="#21-electronic-communications-and-transactions-act-ect-act-25-of-2002">2.1 Electronic Communications and Transactions Act (ECT Act 25 of 2002)</a></li><li class="l3"><a href="#22-pades-sealing-and-long-term-validation-ltv">2.2 PAdES sealing and Long-Term Validation (LTV)</a></li><li class="l3"><a href="#23-popia-and-data-residency">2.3 POPIA and data residency</a></li><li class="l3"><a href="#24-zero-storage-design-for-public-tools">2.4 Zero-storage design for public tools</a></li><li class="l2"><a href="#3-part-1-the-signing-platform">3. Part 1: The Signing Platform</a></li><li class="l3"><a href="#31-invitation-code-onboarding-and-registration">3.1 Invitation-code onboarding and registration</a></li><li class="l3"><a href="#32-two-factor-authentication-and-business-setup">3.2 Two-factor authentication and business setup</a></li><li class="l3"><a href="#33-inviting-members">3.3 Inviting members</a></li><li class="l3"><a href="#34-name-title-and-the-four-roles">3.4 Name, Title, and the four roles</a></li><li class="l3"><a href="#35-specimen-a-signing-profile-not-a-role">3.5 Specimen: a signing profile, not a role</a></li><li class="l3"><a href="#36-document-templates">3.6 Document Templates</a></li><li class="l3"><a href="#37-ai-watchdogs-flagship-business-risk-prevention">3.7 AI Security: catching risky contracts before they are sent</a></li><li class="l3"><a href="#38-creating-documents-package-signing-links-and-client-signing">3.8 Creating documents, Package signing links, and client signing</a></li><li class="l3"><a href="#39-audit-trail-visibility-and-deletion">3.9 Audit trail, visibility, and deletion</a></li><li class="l3"><a href="#310-rest-api-and-embeddable-signing-widget">3.10 REST API and embeddable signing widget</a></li><li class="l3"><a href="#311-public-zero-storage-tools-part-2-seal-verify">3.11 Public zero-storage tools (Part 2: Seal &amp; Verify)</a></li><li class="l3"><a href="#312-desktop-folder-auto-sealer">3.12 Desktop Folder Auto-Sealer</a></li><li class="l2"><a href="#4-cryptographic-aatl-hardware-signing-architecture">4. Cryptographic &amp; AATL Hardware Signing Architecture</a></li><li class="l3"><a href="#41-components">4.1 Components</a></li><li class="l3"><a href="#42-outbound-sqs-hash-bridge">4.2 Outbound-SQS hash bridge</a></li><li class="l3"><a href="#43-capacity-scaling">4.3 Capacity &amp; scaling</a></li><li class="l2"><a href="#5-aws-serverless-nosql-architecture-af-south-1-cape-town">5. AWS Serverless &amp; NoSQL Architecture (af-south-1, Cape Town)</a></li><li class="l3"><a href="#51-overview">5.1 Overview</a></li><li class="l3"><a href="#52-frontend">5.2 Frontend</a></li><li class="l3"><a href="#53-api-asynchronous-processing">5.3 API &amp; asynchronous processing</a></li><li class="l3"><a href="#54-pdf-verify-compute">5.4 PDF &amp; verify compute</a></li><li class="l3"><a href="#55-database-dynamodb-single-table-design">5.5 Database: DynamoDB single-table design</a></li><li class="l3"><a href="#56-environments-and-infrastructure-as-code">5.6 Environments and infrastructure as code</a></li><li class="l2"><a href="#6-security-privacy-threat-model">6. Security, Privacy &amp; Threat Model</a></li><li class="l3"><a href="#61-zero-storage-proof-for-drop-seal-and-verify">6.1 Zero-storage proof for Drop &amp; Seal and /verify</a></li><li class="l3"><a href="#62-hash-only-usb-bridge-isolation">6.2 Hash-only USB bridge isolation</a></li><li class="l3"><a href="#63-least-privilege-iam-boundaries">6.3 Least-privilege IAM boundaries</a></li><li class="l3"><a href="#64-credentials-webhooks-and-abuse-controls">6.4 Credentials, webhooks, and abuse controls</a></li><li class="l3"><a href="#65-audit-immutability">6.5 Audit immutability</a></li><li class="l3"><a href="#66-threat-summary">6.6 Threat summary</a></li><li class="l2"><a href="#7-open-source-governance-phased-roadmap">7. Open-Source Governance &amp; Phased Roadmap</a></li><li class="l3"><a href="#71-licence-and-ownership">7.1 Licence and ownership</a></li><li class="l3"><a href="#72-repository-structure">7.2 Repository structure</a></li><li class="l3"><a href="#73-governance">7.3 Governance</a></li><li class="l3"><a href="#74-roadmap">7.4 Roadmap</a></li><li class="l2"><a href="#8-appendix-least-privilege-aws-iam-permissions">8. Appendix: Least-Privilege AWS IAM Permissions</a></li><li class="l3"><a href="#81-signingdeploypolicy-ci-iac-deployment">8.1 SigningDeployPolicy (CI / IaC deployment)</a></li><li class="l3"><a href="#82-signingapilambdarolepolicy-api-runtime">8.2 SigningApiLambdaRolePolicy (API runtime)</a></li><li class="l3"><a href="#83-signingpdfworkerlambdarolepolicy-pyhanko-worker-runtime">8.3 SigningPdfWorkerLambdaRolePolicy (pyHanko worker runtime)</a></li><li class="l3"><a href="#84-signingusbtokenbridgepolicy-office-daemon">8.4 SigningUsbTokenBridgePolicy (office daemon)</a></li><li class="l3"><a href="#85-policies">8.5 Policies</a></li></ol></nav>
+<article>
+<h2 id="1-executive-summary-mission">1. Executive Summary &amp; Mission</h2>
+<blockquote>
+<p><strong>What works today (25 December 2026).</strong> Live now: invitation-code sign-up with email and WhatsApp verification, sign-in with 2FA, businesses, members, roles and Titles, Specimens, document templates, packages with short signing links, client signing, Company Auto-Sign and countersigning, the append-only hash-chained audit trail, the REST API with API keys, webhook registration, and the embeddable signing widget (<code>embed.js</code>).</p>
+<p style="margin-top:10px"><strong>Sealing today:</strong> when everyone has signed, the server builds the finished PDF containing the full signed agreement, filled-in details, initials and signatures, any company countersignature, and a signing record on the last page showing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail.</p>
+<p style="margin-top:10px"><strong>Designed but not built yet:</strong> the AATL certificate seal with PAdES, timestamps and LTV, and locking the PDF; hash-only local signing and the locally attached last page; public PDF verification (today <code>/verify</code> is the page where a user confirms their email and WhatsApp); browser Drop &amp; Seal; the desktop Folder Auto-Sealer; the multi-language SDKs; the office USB token bridge; outbound webhook delivery; reminders; API key scope checks; AI Security; and Paying.</p>
+</blockquote>
+<p><strong>Signing.co.za</strong> is a free, open-source electronic document signing and PDF verification platform built and operated by <strong>Thought (Pty) Ltd</strong> in South Africa. It lets an organisation prepare a document, send a signing link, collect legally attributable electronic signatures, and, in the design, receive back a tamper-evident PDF sealed with an Adobe Approved Trust List (AATL) certificate. In the design, anyone, without an account, will also be able to seal a PDF with <strong>Drop &amp; Seal</strong> or check any PDF's signatures with <strong><code>/verify</code></strong> (Part 2: Seal &amp; Verify). The box below says which parts work today.</p>
+<p><strong>Mission.</strong> Make electronic signing that people can rely on available to anyone in South Africa. It should be free to use and simple to integrate, and open enough that any lawyer, auditor, bank or developer can inspect exactly how a signature is created, stored and verified.</p>
+<h3 id="why-100-open-source-mit-is-the-foundation-of-trust">Why everything is open source (MIT)</h3>
+<p>An electronic signature is only as credible as the evidence behind it. With a closed signing service, users have to trust the provider without seeing how it works. Signing.co.za instead publishes every component under the <strong>MIT License</strong> in the public <code>thoughtful-za</code> GitHub organisation:</p>
+<ul>
+<li><strong>Auditable claims.</strong> Anyone can read the code that proves the Part 2 public tools and <code>/verify</code> store no PDFs, and that only a 32-byte hash ever reaches the office USB token.</li>
+<li><strong>Reproducible verification.</strong> <code>/verify</code> relies on open standards (PAdES, CMS, RFC 3161, OCSP/CRL), so a signed PDF can be verified by Adobe Acrobat Reader or any independent PAdES validator, not only by Signing.co.za.</li>
+<li><strong>No lock-in.</strong> Signed documents remain standard PDFs that outlive the service. Organisations can self-host the stack if they choose.</li>
+<li><strong>Community scrutiny.</strong> Security researchers can review, test, and responsibly disclose issues against the real code.</li>
+</ul>
+<h3 id="core-principles">Core principles</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Principle</th>
+<th>What it means in practice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Free to use</td>
+<td>Signing, Drop &amp; Seal, and <code>/verify</code> are free.</td>
+</tr>
+<tr>
+<td>Open source</td>
+<td>Every service, the web app, the embed widget, the token bridge, and the desktop app are MIT licensed.</td>
+</tr>
+<tr>
+<td>Zero storage for public tools</td>
+<td>Drop &amp; Seal keeps a file only for the seconds needed to seal it, then deletes it; <code>/verify</code> never writes the file to disk or storage.</td>
+</tr>
+<tr>
+<td>Hash-only hardware signing</td>
+<td>The private key never leaves the FIPS USB token; only 32-byte hashes travel to it.</td>
+</tr>
+<tr>
+<td>South African data residency</td>
+<td>All application data and documents stay in AWS <code>af-south-1</code> (Cape Town).</td>
+</tr>
+<tr>
+<td>No AI in the signing path</td>
+<td>Optional AI assistance only helps draft templates; the bytes that get signed are frozen and hashed before any signer sees them.</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="2-south-african-legal-compliance-foundation">2. South African Legal &amp; Compliance Foundation</h2>
+<h3 id="21-electronic-communications-and-transactions-act-ect-act-25-of-2002">2.1 Electronic Communications and Transactions Act (ECT Act 25 of 2002)</h3>
+<p>The ECT Act gives electronic signatures legal recognition. Section 13 distinguishes an ordinary <strong>electronic signature</strong> (data attached to or logically associated with other data and intended by the user to serve as a signature) from an <strong>advanced electronic signature</strong> (AES), which must be accredited by the Accreditation Authority. Signing.co.za Step 1 produces <strong>electronic signatures</strong> under section 13(3), which provides that where the law requires a signature and the parties have not specified its type, an electronic signature satisfies the requirement only if the method used identifies the person and indicates their approval of the information, and was reliable and appropriate for the purpose, or is proven in fact to have done so. The platform is designed to make those signatures strongly attributable and tamper-evident:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ECT Act concern</th>
+<th>How Signing.co.za addresses it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Identification of the signatory and indication of intent</strong> (s 13(3)(a))</td>
+<td>Each signer receives a unique, unguessable signing link delivered to their own email (optionally with an email one-time code). The signer must explicitly adopt and apply each <strong>Initials</strong> or <strong>Signature</strong> field; initials and signatures are separate field types with distinct intent. Consent to sign electronically is recorded.</td>
+</tr>
+<tr>
+<td><strong>Reliability for the purpose</strong> (s 13(3)(b))</td>
+<td>Unique links, optional OTP, IP address, user agent, and timestamps at each step; the sealed PDF is bound to these events by its audit certificate.</td>
+</tr>
+<tr>
+<td><strong>Integrity of the data message</strong> (s 14, and evidential weight under s 15)</td>
+<td>In the design, the completed PDF is sealed with a PAdES digital signature, so that any later change to the bytes invalidates the signature and is reported by <code>/verify</code> and Adobe Acrobat Reader. This is not built yet. Today no certificate signature is applied, so the file itself does not show a later change.</td>
+</tr>
+<tr>
+<td><strong>Evidence and audit trail</strong></td>
+<td>An append-only audit log records package creation, link delivery, views, field completion, consent, signing, sealing, and download, with timestamps. In the design, a human-readable audit certificate page summarising these events is appended to the final PDF before sealing. Today the server builds the finished PDF containing the full signed agreement, filled-in details, signatures, and a signing record of these events on the last page.</td>
+</tr>
+<tr>
+<td><strong>Advanced electronic signatures</strong> (s 13(1))</td>
+<td>Signing.co.za does not claim to produce accredited AES. Where the law requires a specific signature type (for example documents that must be signed before witnesses or a notary), parties should follow those requirements.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="22-pades-sealing-and-long-term-validation-ltv">2.2 PAdES sealing and Long-Term Validation (LTV)</h3>
+<p>The platform seal is designed to be applied with <strong>PAdES</strong> (PDF Advanced Electronic Signatures, ETSI EN 319 142), the PDF-native profile of CMS signatures:</p>
+<ul>
+<li><strong>PAdES-B-T</strong>: the signature plus an RFC 3161 trusted timestamp from a public Time-Stamping Authority, proving the signature existed at that time.</li>
+<li><strong>PAdES-B-LT (LTV)</strong>: a Document Security Store (DSS) embeds the certificate chain, OCSP responses, and/or CRLs, so the signature can still be validated years later, even after the signing certificate expires.</li>
+<li><strong>PAdES-B-LTA</strong>: an optional document timestamp over the DSS extends validation further; planned as a configuration option.</li>
+</ul>
+<h3 id="23-popia-and-data-residency">2.3 POPIA and data residency</h3>
+<p>The Protection of Personal Information Act (POPIA, Act 4 of 2013) requires responsible parties to secure personal information and restricts cross-border transfers (section 72). Signing.co.za is designed so that:</p>
+<ul>
+<li>All databases, queues, logs, and document storage run in <strong>AWS <code>af-south-1</code> (Cape Town)</strong>, keeping personal information in South Africa.</li>
+<li>Organisations using Signing.co.za act as responsible parties for their signers' data; Thought (Pty) Ltd acts as operator and processes data only to deliver the signing service.</li>
+<li>Public tools minimise processing: Drop &amp; Seal and <code>/verify</code> require no account and collect no signer identity.</li>
+<li>Retention is configurable per organisation; transient files expire automatically through S3 lifecycle rules and DynamoDB TTL.</li>
+</ul>
+<h3 id="24-zero-storage-design-for-public-tools">2.4 Zero-storage design for public tools</h3>
+<p>Drop &amp; Seal and <code>/verify</code> are deliberately designed to hold as little as possible:</p>
+<ul>
+<li><strong><code>/verify</code></strong>: the uploaded PDF is processed in memory inside the Lambda invocation and discarded when the response is returned. Nothing is written to S3 or DynamoDB; only an anonymous rate-limit counter keyed by a hashed IP is stored, with TTL.</li>
+<li><strong>Drop &amp; Seal</strong>: for files above the direct upload limit, the browser uploads to a short-lived S3 prefix through a presigned URL. The sealed output is returned to the browser (or via a presigned download that expires in minutes), and both input and output objects are deleted immediately after delivery, with an S3 lifecycle rule of one day as a backstop.</li>
+</ul>
+<hr />
+<h2 id="3-part-1-the-signing-platform">3. Part 1: The Signing Platform</h2>
+<p>Part 1 is the logged-in signing platform, <strong>live on https://signing.co.za</strong> and published as MIT open source at <strong>https://github.com/thoughtful-za/signing</strong>. It takes a business from invitation code to account, business, people and roles, templates, documents, client signing, and a final sealed PDF. Every design decision below was reviewed and finalised before build.</p>
+<p>The model is simple on purpose:</p>
+<blockquote>
+<p><strong>Business → Document Templates → Package.</strong> There is no separate "services" layer: <strong>Titles</strong> already group documents, through each template's <em>Viewable by Title(s)</em> setting. When drafting a Package, a user picks one or more Document Templates, fills in per-client fields, and all chosen documents are bundled into <strong>one Package with one signing link</strong>. The client reads, initials and signs each document in order, and the Package is complete only when every document is done.</p>
+</blockquote>
+<pre class="diagram">flowchart LR
+  I[Shared invitation code] --&gt; R[Registration: Email OTP + WhatsApp OTP]
+  R --&gt; D[Personal dashboard]
+  D --&gt; B[Create Business: 2FA + Title]
+  B --&gt; M[Invite members: one role + one Title + optional Specimen]
+  M --&gt; T[Document Templates]
+  T --&gt; P[Package from one or more templates]
+  P --&gt; W{AI Security}
+  W --&gt; L[Short link signing.co.za/s/code12]
+  L --&gt; C[Client reads, fills, initials, signs]
+  C --&gt; S[Company side: Auto-Sign, manual sign, or Pending Review]
+  S --&gt; F[Last page + AATL seal + LTV]
+</pre>
+<h3 id="31-invitation-code-onboarding-and-registration">3.1 Invitation-code onboarding and registration</h3>
+<p><strong>Invitation code gate.</strong> Sign-up at <code>signing.co.za/signup</code> starts behind <strong>one shared invitation code</strong> (configurable, for example <code>13579</code>). Only when the right code is entered do the rest of the sign-up steps appear; a wrong code shows a clear error and nothing else.</p>
+<ul>
+<li><strong>Never stored in plain text.</strong> The code is not in the open-source repository or the browser. Only a salted hash is kept in AWS configuration, and the entered code is checked server-side against that hash.</li>
+<li><strong>Brute-force protection.</strong> Attempts are IP rate-limited, so even a short numeric code cannot be guessed by repeated trying.</li>
+<li><strong>Changing the code</strong> simply means updating the hash in AWS configuration.</li>
+</ul>
+<p><strong>Sign-up form.</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Rules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Full name</strong></td>
+<td>Shown on memberships and in audit records. Checked to be a real person's name (see 3.4), so entries like <em>Erc 9922</em> are rejected.</td>
+</tr>
+<tr>
+<td><strong>Email</strong></td>
+<td>A 6-digit one-time code is sent by <strong>Amazon SES</strong> from <strong><code>noreply@signing.co.za</code></strong>.</td>
+</tr>
+<tr>
+<td><strong>Phone number</strong></td>
+<td>Entered in two parts: a <strong>country-code selector</strong> (default <strong>+27</strong> South Africa) and a local number. A leading <strong>0</strong> is stripped automatically and the number is normalised to <strong>E.164</strong> before the WhatsApp code is sent (for example <code>+27</code> + <code>071 777 2233</code> → <code>+27717772233</code>). Spaces and dashes are ignored. The code is sent by <strong>WhatsApp</strong> through <strong>Respond.io</strong> (channel <code>590854</code>, template <code>sys_auth_copy</code>).</td>
+</tr>
+<tr>
+<td><strong>Password</strong></td>
+<td><strong>Optional</strong>, because users can log in with an email magic link instead. If set, it is stored only as an Argon2id hash; a user without a password can set one later in their profile.</td>
+</tr>
+</tbody>
+</table></div>
+<p>One-time codes are stored only as hashes, expire after a few minutes, allow a small number of wrong attempts, and work only once.</p>
+<p><strong>Half-done registration and the dashboard gate.</strong></p>
+<ul>
+<li>As soon as <strong>either</strong> the email code <strong>or</strong> the WhatsApp code is completed, the user's progress is saved. If they close the tab, they can come back later and continue without starting over.</li>
+<li>The user <strong>cannot enter the dashboard until both</strong> the email code <strong>and</strong> the WhatsApp code are verified.</li>
+<li>A returning or logging-in user with only one verification done is sent straight to the remaining verification screen.</li>
+<li>Once both are verified, the new user lands on their personal dashboard (no business yet).</li>
+</ul>
+<p><strong>Login.</strong> Returning users sign in with <strong>email + password</strong>, or with a <strong>5-minute email magic link</strong> from <code>noreply@signing.co.za</code> (single-use, stored only as a hash). If 2FA is enabled, the authenticator code is asked for after either method.</p>
+<p><strong>Persistent, secure sessions.</strong> No matter how the user logged in, the browser session stays alive and keeps renewing itself while in use, <strong>until the user explicitly logs out or revokes the session</strong>. Protections:</p>
+<ul>
+<li><strong>No tokens in <code>localStorage</code> or <code>sessionStorage</code></strong>, so injected JavaScript cannot steal them.</li>
+<li><strong><code>__Host-</code> prefixed cookies</strong> marked <code>HttpOnly</code>, <code>Secure</code> and <code>SameSite=Lax</code>: locked to the exact HTTPS origin <code>signing.co.za</code>, unreadable by JavaScript, and protected against subdomain cookie injection and cross-site request forgery. The web app therefore calls the API <strong>same-origin</strong> at <code>https://signing.co.za/api/...</code>.</li>
+<li><strong>Short-lived access token + rotating refresh token.</strong> The opaque refresh token is stored server-side in DynamoDB only as a SHA-256 hash and is replaced on every refresh. If an already-replaced token is used again, the whole session family is revoked immediately.</li>
+<li><strong>Server-side session control.</strong> Every session is recorded (browser/device label, last active time); the user can <em>Log out</em> or <em>Log out all devices</em>.</li>
+<li><strong>Defence in depth:</strong> strict Content-Security-Policy, CSRF origin/token checks on every state-changing request, and step-up 2FA before sensitive actions (changing 2FA, adding or removing Admins or Managers, managing API keys).</li>
+</ul>
+<h3 id="32-two-factor-authentication-and-business-setup">3.2 Two-factor authentication and business setup</h3>
+<p><strong>TOTP 2FA.</strong></p>
+<ul>
+<li>A user <strong>must enable 2FA before creating a Business</strong>.</li>
+<li>A user must have 2FA enabled before being given, or keeping, an elevated role (<strong>Admin</strong>, <strong>Manager</strong> or <strong>Filer</strong>), or before registering a <strong>Specimen</strong>.</li>
+<li>By default the base <strong>Clerk</strong> role can work without 2FA.</li>
+<li><strong>Per-business "Require 2FA for all members":</strong> a business Admin can turn this on. Every member of that business, including Clerks, must then set up 2FA before accessing that business's workspace or documents. It applies per business, so a user in several businesses follows each business's own setting.</li>
+<li>Setup: scan a QR code with any standard authenticator app and confirm a 6-digit code. One-time recovery codes are shown once and stored only as hashes; the TOTP secret is encrypted at rest.</li>
+</ul>
+<p><strong>Disabling 2FA (block rule).</strong> If a user disables 2FA, they <strong>cannot access any business</strong> where their role (Admin, Manager or Filer), their registered Specimen, or the business's "Require 2FA for all members" setting requires 2FA. Their roles and Specimen <strong>stay intact</strong> (not stripped), and access unlocks again as soon as they re-enable 2FA. Every change is written to the audit log.</p>
+<p><strong>Creating a business.</strong> A user with 2FA enabled taps <em>Create Business</em> and becomes its first <strong>Admin</strong>. The founder must also have a <strong>Title</strong>: the field is pre-filled as <em>Administrator</em>, can be edited, and cannot be left blank.</p>
+<ul>
+<li><strong>Business profile:</strong> company name, registration number, VAT number (optional), address, contact email and phone, website.</li>
+<li><strong>Logo and branding:</strong> logo and brand colour, used on signing pages, emails and the audit last page.</li>
+<li><strong>Defaults:</strong> signing-link expiry (30 days by default, up to 90; see 3.8), time zone (SAST), reminders, optional redirect URL after signing, and <strong>deleted-document retention of N months</strong> (default 12).</li>
+</ul>
+<p><strong>Multi-business model and the Business Structure Guide.</strong> One user account can belong to several Businesses and switch cleanly between them. Each Business has its own roles, Titles, 2FA policy, templates, Filers, API keys and isolated documents.</p>
+<ul>
+<li>Within one Business, <strong>Titles give lightweight, flexible grouping</strong>: a business that wants things easy uses a few Titles; one that wants fine control creates more.</li>
+<li>If a company wants two divisions, for example <strong>Sales and Service</strong>, totally separated, the recommended approach is <strong>two separate Businesses</strong>, keeping access control simple and airtight without sub-organisation layers.</li>
+<li>The web app's business-creation and business-settings screens include a short <strong>Business Structure Guide</strong> with three patterns: <em>Simple setup</em> (1 Business, 2–3 broad Titles such as Director, HR, Sales); <em>Fine-grained control</em> (1 Business, specific Titles such as JHB Sales or CPT Branch Manager, combined with per-template <em>Viewable by Title(s)</em>); and <em>Total separation</em> (separate Businesses, one login switching between them).</li>
+</ul>
+<h3 id="33-inviting-members">3.3 Inviting members</h3>
+<ul>
+<li>An Admin opens <em>Team → Invite member</em> and enters the person's name and email, their <strong>Title</strong>, and their <strong>Role</strong> (Admin, Manager, Filer or Clerk).</li>
+<li>The system sends a personal invite link <strong>by email only</strong>, from <code>noreply@signing.co.za</code>.</li>
+<li>Opening the link verifies the email. <strong>Before becoming a member, the invitee must still enter their WhatsApp number and verify it with a WhatsApp OTP</strong>, entered as country code (default +27) + local number with the leading 0 handled automatically.</li>
+<li>An existing user opens the link and logs in; if their WhatsApp is not yet verified they verify it first. They join once their 2FA status satisfies the assigned role and the business setting.</li>
+<li>A new user goes straight to registration (full name, then WhatsApp verification). A business invite acts as their invitation.</li>
+<li><strong>The Role is fixed by the Admin</strong>; the invited user cannot change it. <strong>Title is required</strong> when joining: pre-filled if the Admin set one, editable by the user when accepting, never blank.</li>
+<li>The Admin can change Titles and Roles at any time, and can <strong>pause</strong> (temporarily suspend business access) or <strong>remove</strong> any member. Removals never delete past signatures or audit records: because every audit entry snapshots the member's Name and Title, their name stays visible on all past entries.</li>
+<li><strong>Last-Admin guardrail:</strong> a Business must always have at least one active Admin. Pausing, removing, or changing the role of the last active Admin is blocked until another member is made an Admin.</li>
+</ul>
+<h3 id="34-name-title-and-the-four-roles">3.4 Name, Title, and the four roles</h3>
+<p>Each member has three things:</p>
+<ul>
+<li><strong>Name</strong>, e.g. <em>Thandi Mokoena</em>. It must look like a real person's name because it is printed on legal agreements and audit trails: at least two words; only letters (including accented and other Unicode letters), spaces, <code>-</code>, <code>'</code> and <code>.</code>; no digits, emojis, URLs or other symbols. Rejected examples: <em>Erc 9922</em>, <em>aaaa</em>, placeholder junk like <em>test</em>.</li>
+<li><strong>Title</strong>, e.g. <em>HR Manager</em>, <em>Director</em>, <em>Sales Lead</em>. <strong>The Title itself acts as a group</strong>: a template can say "signed on the company side by HR Manager", and whoever currently holds that Title can do it, without editing templates. A Title must look like a real job title: letters, spaces and standard punctuation (<code>-</code>, <code>/</code>, <code>&amp;</code>, <code>.</code>, <code>,</code>, <code>(</code>, <code>)</code>), no digits, emojis, URLs or random symbols, 2–60 characters. Spaces are trimmed and repeated spaces collapsed, so <em>HR  Manager</em> is saved as <em>HR Manager</em> and causes no false mismatch. <strong>Each member has one Title per Business</strong>, which keeps the signature block clean and the Title Matcher a one-to-one match; people who wear two hats are covered because a template can select multiple Titles for viewing or signing.</li>
+<li><strong>Role. One person has one role in the same Business</strong>: one of <strong>Admin</strong>, <strong>Manager</strong>, <strong>Filer</strong> or <strong>Clerk</strong>, never several. In another Business the same user can hold a different role. <strong>Specimen is not a role</strong> (see 3.5).</li>
+</ul>
+<p>Name and Title checks run both in the browser and on the server, at registration, on invites, at business creation, and on profile edits.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Role</th>
+<th>2FA</th>
+<th>What it can do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Admin</strong></td>
+<td>Required</td>
+<td>Business profile and settings, including "Require 2FA for all members"; inviting, pausing and removing members; assigning Roles and Titles; enabling and disabling members' Specimens; the Title Matcher; REST API keys and webhooks; viewing and downloading all business documents and audit logs; deleting documents (draft or signed); restoring soft-deleted documents; plus all Manager and Clerk actions.</td>
+</tr>
+<tr>
+<td><strong>Manager</strong></td>
+<td>Required</td>
+<td>Creates, edits and archives Document Templates; configures Initials, Signature, Client Input and Auto-Sign rules and who signs on the company side (a specific member with an enabled Specimen, or a Title group); views and downloads every contract generated from their templates, whether draft, half-signed / pending, or fully signed; plus all Clerk actions.</td>
+</tr>
+<tr>
+<td><strong>Filer</strong></td>
+<td>Required</td>
+<td>The records and archive role. Views and downloads <strong>all historical business documents</strong> (draft, half-signed / pending, and signed) and their audit trails, and can delete documents. Cannot change business settings, invite or remove members, manage API keys, or edit templates.</td>
+</tr>
+<tr>
+<td><strong>Clerk</strong></td>
+<td>Optional by default; required if the business enforces 2FA for all members, or if the Clerk has an enabled Specimen</td>
+<td>Generates customised documents from templates, creates Package signing links, and tracks and downloads the documents they created. Can view and use the templates allowed for their Title.</td>
+</tr>
+<tr>
+<td><strong>+ Specimen</strong> (not a role)</td>
+<td>Required</td>
+<td>Adds, on top of any role: registering and editing the member's own signature and initials, counter-signing Pending Review documents, and viewing everything signed with their Specimen or waiting for them or their Title group.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Never blind people from their own work.</strong> Even if a template's <em>Viewable by Title(s)</em> permission later changes, or the user's Title changes, so a Clerk can no longer view or create new documents from that template, they can <strong>always view and download every document they already drafted, created or signed</strong>. The same holds for a Specimen's past signed documents.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Admin</th>
+<th>Manager</th>
+<th>Filer</th>
+<th>Clerk</th>
+<th>+ Specimen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2FA required</td>
+<td>Required</td>
+<td>Required</td>
+<td>Required</td>
+<td>Optional*</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Edit business profile, logo and defaults</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>Invite / pause / remove members, assign Role and Title</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>Enable / disable a member's Specimen</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>Create / revoke REST API keys and webhooks</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>Create / edit / archive Document Templates</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>Configure Initials, Signature, Client Input and Auto-Sign rules</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>Register / edit own Specimen (versioned, never deleted)</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Review and counter-sign Pending Review documents</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>View audit log of every document signed with own Specimen</td>
+<td>Yes</td>
+<td>No</td>
+<td>Yes</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Generate documents and create Package signing links</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>Track status and download PDFs of documents they created</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>View and download business documents and audit trails</td>
+<td>All</td>
+<td>Own + all contracts from their templates + templates where their Title is granted view</td>
+<td>All (draft, half-signed, signed)</td>
+<td>Everything they drafted / created + templates and documents where their Title is granted view</td>
+<td>Signed with own Specimen (incl. Auto-Sign) + waiting for them or their Title group</td>
+</tr>
+<tr>
+<td>Delete business documents (logged)</td>
+<td>Yes</td>
+<td>No</td>
+<td>Yes</td>
+<td>No</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>Undo / restore soft-deleted documents (within N months)</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>Resolve Title mismatches (Title Matcher)</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>By role</td>
+</tr>
+<tr>
+<td>Configure AI Security rules and receive risk alerts</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+<td>By role</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>In the + Specimen column, "By role" means the Specimen adds nothing there. Whether the person can do it depends on their role (Admin, Manager, Filer or Clerk).</em></p>
+<p><em>Clerk 2FA becomes required if a business Admin requires 2FA for all members, or if the Clerk has an enabled Specimen. Clients who sign a link are external and need no account.</em></p>
+<p><strong>Title Mismatch Alert and Title Matcher.</strong> Because members can edit their own Title, a template's required Title can end up spelled differently from a member's actual Title, or have no matching active member with an enabled Specimen.</p>
+<ul>
+<li><strong>Automatic Admin alert:</strong> whenever any template requires a Title that no active member with an enabled Specimen holds, the Admin is notified with a dashboard alert and an email from <code>noreply@signing.co.za</code>.</li>
+<li><strong>Side-by-side Title Matcher:</strong> people and their Titles on the left, templates and their required Titles on the right. The Admin resolves a mismatch in one step, either by renaming the person's Title to match the template, or by updating the template's required Title.</li>
+<li>The matcher checks both the <strong>signing Titles</strong> a template requires and the <strong>viewer Titles</strong> under <em>Viewable by Title(s)</em>, so a rename never leaves a template pointing at a missing Title.</li>
+<li>Only a member with an <strong>enabled Specimen</strong> can sign on behalf of a Title group, so editing a Title alone never grants signing power. If a member should no longer sign on the company side, the Admin disables their Specimen (it is never deleted), and any template Title that relied on them shows up as a mismatch.</li>
+</ul>
+<h3 id="35-specimen-a-signing-profile-not-a-role">3.5 Specimen: a signing profile, not a role</h3>
+<ul>
+<li><strong>Anyone can have a Specimen</strong>: an Admin, Manager, Filer or Clerk, if an Admin enables it and they have <strong>2FA enabled and a valid Title</strong>.</li>
+<li><strong>Admin-only enable / disable.</strong> Once enabled, the member registers their own signature and initials.</li>
+<li><strong>Never deleted, only disabled</strong>, so historical signatures, documents and audit trails stay permanently intact, even if the person changes role or leaves.</li>
+<li><strong>Editable, with an immutable version history.</strong> Each edit saves a new immutable version (<code>v1</code>, <code>v2</code>, <code>v3</code> …), and a full change history keeps the version number, timestamp and who made the change.</li>
+<li><strong>Swap back:</strong> the holder can swap back to any earlier version, making it active for future documents; the swap is recorded too.</li>
+<li><strong>Business Specimen capture is stricter than a client's:</strong> only <strong>drawing/signing on screen</strong>, or <strong>uploading a signature/initials image</strong>. The upload should be a <strong>transparent PNG</strong>; if it is not, the white/light background is removed automatically and a preview is shown. <strong>Typed cursive fonts are not allowed</strong> for a Business Specimen. (Clients may draw, upload, or choose a typed font.)</li>
+<li><strong>Past signed documents never change.</strong> Every already-signed PDF and its audit trail permanently keeps the exact Specimen version stamped when it was signed; editing or swapping back affects only future signings.</li>
+<li><strong>What it unlocks:</strong> signing or counter-signing Pending Review documents routed to them or their Title group, Company Auto-Sign when the template allows it, and viewing and downloading everything signed with their Specimen (including by Company Auto-Sign) and everything waiting for them or their Title group.</li>
+<li>If a member disables 2FA, their Specimen cannot be used until 2FA is re-enabled.</li>
+</ul>
+<h3 id="36-document-templates">3.6 Document Templates</h3>
+<p>Templates are created by a Manager (or Admin), either as an <strong>HTML template</strong> with named merge fields (client name, dates, terms) or by <strong>uploading an existing PDF</strong> and placing fields on it.</p>
+<ul>
+<li><strong>Header, Body and Footer.</strong> An HTML template stores optional <strong>Header HTML</strong> (e.g. logo and document title), the <strong>Body HTML</strong> with per-client placeholders, and optional <strong>Footer HTML</strong> (e.g. company details, <em>Page X of Y</em>, and reserved corner space for per-page Initials).</li>
+<li><strong>True WYSIWYG on real A4 pages.</strong> The backend renders HTML templates into <strong>real paginated A4 PDF pages</strong> with headless Chromium (<code>@page</code> CSS and native header/footer templates), when creating or previewing a template, when drafting a Package, and before the client opens the link. Every user always sees real A4 pages stacked page after page (via PDF.js). What you preview is byte-for-byte what gets sealed, and per-page Initials land in the same spot on every page.</li>
+<li><strong>MS Word-style inline A4 editor.</strong> Users edit <strong>directly on the paginated A4 document</strong> (text, Header, Footer, placeholders, Signature/Initials boxes). Only <strong>non-document elements</strong>, things that will never be part of the final PDF, are split out into a visually distinct panel: the <strong>toolbars</strong>, the user-to-AI chat / editing instructions, template settings and Title visibility. On desktop this is a side-by-side split; on a phone, a clean switch or collapsible drawer. The interface stays simple.</li>
+<li><strong>Optional AI drafting assistant</strong> with live side-by-side preview. <strong>No AI is used in the signing path</strong>: once a signing link is generated the PDF is frozen and hashed.</li>
+<li><strong>Template settings:</strong> company-side signer (a specific member with an enabled Specimen or a Title group), Company Auto-Sign on/off, and default expiry (can only shorten the Business expiry).</li>
+<li><strong>Viewable by Title(s):</strong> the Manager or Admin selects one or more Titles that may view the template and the contracts generated from it, whatever their role. Every view or download is recorded in the audit trail.</li>
+</ul>
+<p><strong>Field rules.</strong></p>
+<ul>
+<li><strong>Initials and Signature are strictly separate field types.</strong> Initials = "I have read / acknowledge this page or clause". Signature = "I agree to this document". Each needs its own action.</li>
+<li><strong>"Require Initials on every page"</strong> automatically places an Initials box on every page, at a configurable corner (e.g. bottom-right), with an option to exclude the final signature page.</li>
+<li><strong>"Sign all remaining" / "Apply initials to all remaining":</strong> after a signer places their first Signature, one click stamps it onto all remaining Signature boxes; likewise for Initials. The two never mix, and each box filled this way is still recorded separately in the audit trail.</li>
+<li><strong>Typed, length-limited Input Blocks.</strong> Every input block defines an <strong>Input Type</strong> and a <strong>Max Length</strong>:</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Range</th>
+<th>Input types</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wide open</td>
+<td>Multi-line Text (freeform notes or terms)</td>
+</tr>
+<tr>
+<td>Single line</td>
+<td>Short Text</td>
+</tr>
+<tr>
+<td>Structured / validated</td>
+<td>Full Name, Location / City, Date (optional auto-fill with the signing date), ID / Passport Number, Phone, Email, Number</td>
+</tr>
+<tr>
+<td>Strictly limited choices</td>
+<td>Dropdown / Select, Single-choice Radio, Tick / Checkbox</td>
+</tr>
+</tbody>
+</table></div>
+<p>The character limit (or option rules for choice types) keeps text inside the box and stops anyone smuggling clauses into a routine field. Each field is assigned to <strong>Client</strong> or <strong>Company</strong>, and a Manager can mark routine identity/metadata blocks (Signer Name, Location, auto Date, ID, Phone) as <strong>"Safe for Auto-Sign"</strong>.</p>
+<p><strong>Company Auto-Sign: three states.</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>What the Clerk does with contract fields</th>
+<th>Company Auto-Sign</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Leaves only fields marked <strong>Safe for Auto-Sign</strong> for the client (type and length limits enforced)</td>
+<td>Stays <strong>on</strong></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Fills contract-terms fields and <strong>locks</strong> them (read-only for the client)</td>
+<td>Stays <strong>on</strong></td>
+</tr>
+<tr>
+<td>3</td>
+<td>Leaves any non-safe field <strong>unlocked</strong> for the client</td>
+<td><strong>Disabled</strong>, with a clear warning: <em>"Client input on this field disables Company Auto-Sign, so a [Title] Specimen will need to review and countersign after the client signs. Fill and lock it now to keep Auto-Sign."</em></td>
+</tr>
+</tbody>
+</table></div>
+<p>The Specimen whose signature is used by Auto-Sign still sees every document signed with it, with a full audit trail.</p>
+<h3 id="37-ai-watchdogs-flagship-business-risk-prevention">3.7 AI Security: catching risky contracts before they are sent</h3>
+<p>AI Security is designed but not built yet. It will watch over what staff draft, so an out-of-line contract is caught before it reaches a client.</p>
+<ul>
+<li><strong>Multiple AI Security checks.</strong> A Business can create and assign several Security checks, for example different Security checks watching different Templates, rules or risk levels. A Security check can be assigned to any Business or Template.</li>
+<li><strong>Optional</strong>, turned on per Business or per Template by an Admin or Manager, who also configure the rules and receive the alerts.</li>
+<li><strong>How it knows where the line is:</strong> <strong>plain-English watch rules</strong> written by an Admin or Manager (e.g. flag unusual contract durations, non-standard conditions, unexpected custom promises, odd quantities, or missing required details), plus an <strong>automatic baseline from past documents</strong>: each new Package's fields are compared with the business's own recent signed documents from the same template, so outliers are spotted even without a hand-written rule.</li>
+<li><strong>Live alert and optional hold.</strong> A normal result is silent, so the Clerk is not held up. An out-of-line result sends a live alert to Admin and Manager highlighting the exact unusual field or value and why it stood out, and can optionally pause Company Auto-Sign until approved.</li>
+<li><strong>Configurable circuit breakers</strong> for an out-of-line result, applied automatically by severity or with one click from the alert:
+  1. <strong>Alert only</strong>: notify Admin and Manager immediately with the exact field and reason.
+  2. <strong>Stop signing / freeze the signing link</strong>: hold the Package and pause Company Auto-Sign until cleared.
+  3. <strong>Pause editing</strong>: temporarily block further edits or new Package drafts on that template, or by that user.
+  4. <strong>Temporarily disable the member's business access</strong>: an emergency pause until an Admin re-enables them, respecting the Last-Admin guardrail.</li>
+</ul>
+<p>Every action and every release is recorded in the audit trail.
+- <strong>Lightweight and private.</strong> It runs asynchronously with a fast, low-cost AI model that checks only the rules, the baseline summary and the field values entered.
+- <strong>Identity.</strong> AI Security is presented as a friendly <strong>guard dog wearing an <code>AI</code> tag</strong>, with a companion <strong>AI Search / Tracker</strong> that helps Managers write and rescue templates. AI Security is featured on the public website.
+- <strong>Web-only.</strong> Like registration, AI features are not exposed through the REST API.</p>
+<p><strong>Notifications are WhatsApp-first and cost-controlled.</strong></p>
+<ul>
+<li><strong>WhatsApp (Respond.io)</strong> carries urgent alerts (AI Security flags, emergency holds, urgent Specimen countersigns, Title mismatches) as <strong>at most one short ping</strong>: <em>"Alert on [Business]: [1-line summary]. Reply for full details or open Signing.co.za."</em> Once the Admin or Manager replies, the free 24-hour customer-service window opens, so full details, follow-ups and quick reply actions run without extra outbound template messages. Without a reply, no extra outbound template messages are sent.</li>
+<li><strong>In-app / browser push (PWA)</strong> runs instantly alongside WhatsApp.</li>
+<li><strong>Email</strong> (<code>noreply@signing.co.za</code>) is kept for member invites, magic-link login, permanent signed/audit records and non-urgent summaries, never for urgent alerts.</li>
+</ul>
+<h3 id="38-creating-documents-package-signing-links-and-client-signing">3.8 Creating documents, Package signing links, and client signing</h3>
+<p><strong>Creating the document and link</strong> (Clerk, or an external system through the API):</p>
+<ol>
+<li>Pick one or more Document Templates visible to your Title.</li>
+<li>Fill dynamic variables and per-client fields. For each input block, fill and lock it, or leave it for the client. The Auto-Sign check warns if a non-safe field is left open.</li>
+<li>AI Security checks the draft if enabled.</li>
+<li>Set link options: expiry (can only be shortened), optional PIN or WhatsApp verification before opening, optional redirect URL, optional client message.</li>
+<li>Generate the link. The template is rendered to PDF, frozen, and its <strong>SHA-256</strong> recorded, so the PDF that was sent for signing stays stored unchanged.</li>
+<li>Share anywhere: the link can be copied into WhatsApp, email, SMS or a CRM. No forced emails are sent to clients.</li>
+</ol>
+<p><strong>Short signing links:</strong> <code>https://signing.co.za/s/&lt;code12&gt;</code>, e.g. <code>https://signing.co.za/s/k7m9p2x4q8r3</code>. The code is 12–16 random base62 characters, with no business handle and no query strings, unguessable and IP rate-limited. Pasted into WhatsApp, it shows a clean link preview such as <em>"AM.CO.ZA: Document ready to sign on signing.co.za"</em>, without leaking private contract details.</p>
+<p><strong>Link expiry: shorten-only cascade.</strong> The default is <strong>30 days</strong> and the platform maximum is <strong>90 days</strong>. It is set at <strong>Business</strong> level (Admin, up to 90 days) → <strong>Template</strong> level (Manager) → <strong>Package</strong> level (Clerk). Each lower level can only shorten the expiry set above it, never lengthen it. Expired links show a clear message and the Clerk can issue a new link.</p>
+<p><strong>Client experience (no account needed).</strong></p>
+<ul>
+<li>Opens the link in any mobile or desktop browser; enters the PIN or WhatsApp code if enabled.</li>
+<li>Reads each document as real A4 pages, exactly as previewed, and agrees to sign electronically (consent recorded).</li>
+<li>Fills Client Input fields as overlays on the rendered pages with no layout shift; each block accepts only its Input Type and Max Length; locked fields are read-only; auto-fill dates use the signing date.</li>
+<li>Applies each Initials and Signature field. <strong>Client signing is flexible:</strong> draw on screen, upload a picture (made transparent if needed), or choose a typed cursive font, separately for Signature and Initials.</li>
+<li>Uses <em>Sign all remaining</em> / <em>Apply initials to all remaining</em> after the first of each.</li>
+<li>Submits and sees an immediate "Signed. Thank you" confirmation.</li>
+</ul>
+<p>Recorded at each step: time (SAST/UTC), IP address, browser/device, consent, each field action, and link delivery/open events.</p>
+<p><strong>After the client signs.</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Route</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A non-safe field was left open for client input, or manual company review was chosen</td>
+<td><strong>Pending Review</strong>: queue of the assigned member with an enabled Specimen, or the Title group</td>
+</tr>
+<tr>
+<td>Company Auto-Sign on, and client input only in safe or locked fields</td>
+<td>The enabled Specimen's signature and initials are applied automatically</td>
+</tr>
+<tr>
+<td>Company Auto-Sign off (no client input needing review)</td>
+<td>Waits for the assigned member with an enabled Specimen to sign</td>
+</tr>
+<tr>
+<td>Client-only document</td>
+<td>Straight to sealing</td>
+</tr>
+</tbody>
+</table></div>
+<p>In Pending Review the Specimen checks the client's inputs, then approves and counter-signs, or declines with a reason, which notifies the Clerk.</p>
+<p><strong>Today:</strong> once all parties are done, the server builds the finished PDF containing the full signed agreement, filled-in details, initials and signatures, any company countersignature, and a signing record on the last page showing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked. The SHA-256 fingerprint of this PDF is written in the audit trail. It is stored in S3 in Cape Town.</p>
+<p><strong>Finalise, seal, lock, store (design, not built yet).</strong> Once all parties are done, the backend flattens the visual signatures and initials, builds the audit trail, and <strong>always appends the <code>signing.co.za</code> last page</strong> before the final AATL sealing, so it is tamper-evident. The last page does more than carry the branding. It is a <strong>permanent track record</strong>, a <strong>signing audit summary</strong> (who signed, when, how verified) and a <strong>document statistics</strong> page, so every Part 1 signed agreement is sealed and verifiable like a Part 2 seal. The PDF is sealed with Thought (Pty) Ltd's GlobalSign AATL certificate through the office USB token, plus an RFC 3161 timestamp and LTV data (about 0.3–1 s, hidden inside the confirmation screen), and locked with DocMDP P=1. It is stored in S3 in Cape Town with no automatic deletion, and completion webhooks notify connected systems.</p>
+<h3 id="39-audit-trail-visibility-and-deletion">3.9 Audit trail, visibility, and deletion</h3>
+<ul>
+<li><strong>Immutable View &amp; Download Audit Trail.</strong> Every time a document is viewed or downloaded, in any state (draft, half-signed / pending, or signed), an immutable, append-only, hash-chained entry is written.</li>
+<li><strong>Who:</strong> for a logged-in member, their snapshotted Full Name, User ID, Title and role; for an external client, the client session, IP address and browser/device. <strong>When:</strong> exact server timestamp (UTC, shown in SAST). <strong>What:</strong> the document state and the action.</li>
+<li><strong>Permanently snapshotted member names.</strong> Removing a member only disables them, so even after a member is disabled or removed, their name stays visible forever on every past view, download, review and signature entry.</li>
+<li>Audit-trail visibility follows the same rules as the document itself.</li>
+<li><strong>Deletion is accountable.</strong> Admin and Filer can delete documents; every deletion records the deleter's snapshotted Name, User ID and Title, the document ID and title, its state, and the time. The deletion record is never removed.</li>
+<li><strong>Soft delete with N-month retention.</strong> A deleted document moves to Trash and is kept for <strong>N months</strong>, set per business by the Admin, <strong>default 12 months</strong>. During that window an Admin can <strong>undo / restore</strong> it, and the restore is logged. After N months the PDF is purged from S3, while the audit log stays forever.</li>
+</ul>
+<h3 id="310-rest-api-and-embeddable-signing-widget">3.10 REST API and embeddable signing widget</h3>
+<ul>
+<li><strong>External REST API at <code>https://s.thought.bz</code></strong>, authenticated with API keys. The web app itself uses <strong>same-origin <code>https://signing.co.za/api/...</code></strong>, so session cookies stay on <code>signing.co.za</code>.</li>
+<li><strong>Full parity: everything except Registration and AI.</strong> User sign-up is human-only through the web form (invitation code, Email OTP, WhatsApp OTP), and AI features (AI Security and the drafting assistant) are web-only. Included, through per-business API keys that enforce Roles and Titles: business settings (expiry cap, 2FA policy, retention); members (invite, list, pause/remove, Role and Title, Title mismatch check); Document Templates; Packages (draft, fill/lock fields, set expiry, generate the short <code>/s/&lt;code12&gt;</code> link, status, freeze/cancel, download, soft-delete/restore); the View &amp; Download Audit Trail; webhooks; and Part 2 hash-only Seal &amp; Verify.</li>
+<li>An Admin creates API keys, each tied to one business. A key is shown once, stored only as a hash, and revocable at any time. A <code>scopes</code> list (for example create documents, create signing links, read status, download) can be saved on a key, but scopes are not enforced yet. Today a key's access follows its role and Title.</li>
+<li>External systems such as <strong>he3</strong>, ERPs and CRMs can do everything a Clerk can. Example: he3 stores each employee's contract expiry date and contract template type; before expiry it creates the renewal document through the API, sends the signing link, and checks the package status through the API. Receiving a completion webhook is planned, because outbound webhook delivery is not active yet.</li>
+<li><strong>Webhooks</strong> (<code>package.sent</code>, <code>package.viewed</code>, <code>signer.completed</code>, <code>package.pending_review</code>, <code>package.sealed</code>, <code>package.declined</code>) carry an <code>X-Signing-Signature</code> header: HMAC-SHA256 of <code>timestamp.payload</code>, with the timestamp preventing replay, and are retried if the receiver is down. This is the planned design. Today webhook endpoints can be registered and listed, and each registration returns a secret once, but the backend does not send outbound webhook requests yet. Until delivery is live, check progress by polling the package status and the audit trail through the API.</li>
+<li><strong>Part 1 embeddable signing widget:</strong> one line on any website, <code>&lt;script src="https://signing.co.za/embed.js" async&gt;&lt;\/script&gt;</code>. It opens the client signing flow for a Package (created by the site's backend through the API) inside the site's own page, with the same read, fill, initial and sign experience, and tells the page when signing is complete. The separate Part 2 <em>Drop &amp; Seal</em> widget uses the word "Seal".</li>
+</ul>
+<h3 id="311-public-zero-storage-tools-part-2-seal-verify">3.11 Public zero-storage tools (Part 2: Seal &amp; Verify)</h3>
+<p>The tools in this section are designed but not built yet.</p>
+<p><strong>Drop &amp; Seal.</strong> Anyone seals a PDF with the Thought (Pty) Ltd AATL certificate and an RFC 3161 timestamp. A last page is added with a QR code linking to <code>signing.co.za/verify</code>, Signing.co.za branding, and a short note that the seal proves integrity and time, not the truth of the contents. No login is required.</p>
+<p><strong><code>/verify</code>.</strong> Anyone checks any PDF and receives a report on signature validity, modification after signing, signer identity and AATL trust, the trusted timestamp, and revocation/LTV data.</p>
+<h3 id="312-desktop-folder-auto-sealer">3.12 Desktop Folder Auto-Sealer</h3>
+<p>This app is designed but not built yet. A desktop tray app built with <strong>Tauri v2</strong> for Windows and macOS:</p>
+<ul>
+<li>No login and no API key are needed. It has a <strong>Run at Startup</strong> option.</li>
+<li>Watches one or more folders; when a new <code>.pdf</code> appears, it waits until the file has finished writing, confirms it is not already sealed, seals it, and writes the sealed PDF back.</li>
+<li>The original is renamed to <code>filename (backup).pdf</code> by default. The suffix is customisable, and settings can instead keep the original in a backup folder.</li>
+<li><strong>Loop-safe</strong>: backup files and already-sealed PDFs are skipped.</li>
+<li>Public distribution will use Windows code signing and macOS notarisation.</li>
+</ul>
+<hr />
+<h2 id="4-cryptographic-aatl-hardware-signing-architecture">4. Cryptographic &amp; AATL Hardware Signing Architecture</h2>
+<h3 id="41-components">4.1 Components</h3>
+<ul>
+<li><strong>Sealing library:</strong> <code>pyHanko</code> (Python), which implements PAdES signatures, timestamps, and LTV.</li>
+<li><strong>Certificate:</strong> a <strong>GlobalSign AATL Organisation Certificate</strong> issued to <strong>Thought (Pty) Ltd</strong>. AATL membership lets Adobe Acrobat Reader show the seal as trusted without manual configuration.</li>
+<li><strong>Key storage:</strong> a <strong>SafeNet eToken 5110</strong>, a <strong>FIPS 140-2 Level 3</strong> USB token. The private key is generated inside the token and cannot be exported.</li>
+<li><strong>Timestamp:</strong> GlobalSign's RFC 3161 Time-Stamping Authority, with a second trusted TSA configured as fallback.</li>
+<li><strong>Revocation:</strong> OCSP responses and CRLs from GlobalSign, embedded for LTV.</li>
+</ul>
+<h3 id="42-outbound-sqs-hash-bridge">4.2 Outbound-SQS hash bridge</h3>
+<p>The USB token sits on an office machine. Rather than exposing that machine to the internet, the bridge works <strong>outbound only</strong>:</p>
+<pre class="diagram">sequenceDiagram
+  participant W as PDF worker (Lambda, af-south-1)
+  participant Q1 as SQS signing-hash-requests
+  participant B as Token bridge (office daemon)
+  participant T as SafeNet eToken 5110
+  participant Q2 as SQS signing-hash-responses
+  participant X as TSA / OCSP (GlobalSign)
+  W-&gt;&gt;W: Prepare PDF, reserve signature slot, compute byte-range digest and CMS SignedAttributes
+  W-&gt;&gt;Q1: Send job_id + 32-byte SHA-256 hash (~1 KB JSON)
+  B-&gt;&gt;Q1: Long-poll outbound (HTTPS, no inbound ports)
+  Q1--&gt;&gt;B: job_id + 32-byte hash
+  B-&gt;&gt;T: Sign hash (PIN via local secure config)
+  T--&gt;&gt;B: Raw signature (256-384 bytes)
+  B-&gt;&gt;Q2: Send job_id + raw signature
+  W-&gt;&gt;Q2: Receive signature
+  W-&gt;&gt;W: Verify signature against public certificate
+  W-&gt;&gt;X: Request RFC 3161 timestamp, OCSP/CRL
+  X--&gt;&gt;W: Timestamp token, revocation data
+  W-&gt;&gt;W: Embed signature, cert chain, timestamp, DSS (LTV); write sealed PDF to S3
+</pre>
+<p>Key properties:</p>
+<ul>
+<li><strong>Input to the token:</strong> a 32-byte SHA-256 hash (the digest of the CMS <code>SignedAttributes</code>, which themselves contain the digest of the PDF byte range).</li>
+<li><strong>Output from the token:</strong> the raw signature, 256 bytes for RSA-2048 or 384 bytes for RSA-3072 (about 64–96 bytes for ECDSA).</li>
+<li><strong>No PDF leaves AWS.</strong> Only ~1 KB of JSON travels each way per document, so 10,000 documents a day is roughly 20 MB of office traffic.</li>
+<li><strong>No inbound ports, VPN, or static IP</strong> at the office. The daemon opens outbound HTTPS connections to SQS only.</li>
+<li><strong>Resilience.</strong> If the office connection drops, SQS retains requests until the daemon reconnects; visibility timeouts return unprocessed jobs to the queue.</li>
+<li><strong>Verification on return.</strong> The worker checks every returned signature against the public certificate before embedding it, so a corrupted or mismatched response is rejected.</li>
+</ul>
+<h3 id="43-capacity-scaling">4.3 Capacity &amp; scaling</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Estimate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RSA-3072 signing speed per token</td>
+<td>~2–4 signatures per second (~0.25–0.5 s each)</td>
+</tr>
+<tr>
+<td>Peak hourly capacity per token</td>
+<td>~7,000–14,000 seals</td>
+</tr>
+<tr>
+<td>Daily capacity per token</td>
+<td>~170,000–345,000 seals</td>
+</tr>
+<tr>
+<td>ECDSA key (if issued by GlobalSign)</td>
+<td>roughly 2× faster per token</td>
+</tr>
+<tr>
+<td>Office bandwidth</td>
+<td>not a constraint (about 1 KB each way per document)</td>
+</tr>
+<tr>
+<td>Traffic at 10,000 seals/day</td>
+<td>~20 MB per day total</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Horizontal scaling.</strong> Additional USB tokens, each on its own bridge (or several on one host), poll the <strong>same</strong> SQS request queue, giving linear capacity and active-active failover. Two or three tokens cover roughly 500,000–1,000,000 seals per day.</li>
+<li><strong>HSM upgrade path.</strong> At very high volume (millions per month), the certificate can move to a FIPS 140-2 Level 3 HSM such as AWS CloudHSM or a network HSM, which signs far faster on one certificate. The worker's signing interface stays the same; only the hash-signing backend changes.</li>
+<li><strong>Asynchronous UX.</strong> The signer sees an immediate "Signed" confirmation. Sealing runs in the background and the sealed PDF is ready for download and email moments later, so the sub-second seal time is never visible to the user.</li>
+</ul>
+<hr />
+<h2 id="5-aws-serverless-nosql-architecture-af-south-1-cape-town">5. AWS Serverless &amp; NoSQL Architecture (af-south-1, Cape Town)</h2>
+<h3 id="51-overview">5.1 Overview</h3>
+<pre class="diagram">flowchart LR
+  U[Browser / embed widget / Folder Watcher / API client] --&gt; CF[CloudFront]
+  CF --&gt; WEB[S3 signing-web: static Next.js + embed.js]
+  U --&gt; API[API Gateway HTTP API]
+  API --&gt; L[Lambda API: Go or TypeScript]
+  L --&gt; DDB[(DynamoDB signing-main)]
+  L --&gt; S3D[S3 signing-documents]
+  L --&gt; S3T[S3 signing-transient]
+  L --&gt; SJ[SQS signing-jobs]
+  SJ --&gt; P[PDF worker Lambda: Python pyHanko image from ECR]
+  P --&gt; DDB
+  P --&gt; S3D
+  P --&gt; S3T
+  P --&gt; HQ[SQS signing-hash-requests]
+  HQ -. outbound poll .-&gt; B[Office token bridge + SafeNet eToken 5110]
+  B -. signature .-&gt; HR[SQS signing-hash-responses]
+  HR --&gt; P
+  P --&gt; WH[SQS signing-webhooks]
+  WH --&gt; WL[Webhook delivery Lambda]
+  L --&gt; WH
+</pre>
+<h3 id="52-frontend">5.2 Frontend</h3>
+<ul>
+<li><strong>Next.js / React + Tailwind CSS</strong>, exported as a static build and hosted on <strong>Amazon S3</strong> behind <strong>Amazon CloudFront</strong>.</li>
+<li><strong><code>embed.js</code></strong>, a standalone vanilla TypeScript bundle, served from the same CloudFront distribution with long-lived caching and versioned filenames.</li>
+<li>Static hosting costs pennies at idle and scales to large traffic without servers.</li>
+</ul>
+<h3 id="53-api-asynchronous-processing">5.3 API &amp; asynchronous processing</h3>
+<ul>
+<li><strong>Amazon API Gateway HTTP API</strong> routes requests to <strong>AWS Lambda</strong> functions written in Go or TypeScript.</li>
+<li><strong>Amazon SQS</strong> decouples slow or external work:</li>
+<li><code>signing-jobs</code>: sealing jobs from the API to the PDF worker.</li>
+<li><code>signing-hash-requests</code> / <code>signing-hash-responses</code>: the token bridge.</li>
+<li><code>signing-webhooks</code>: outbound webhook delivery with retries and exponential backoff.</li>
+<li>A dead-letter queue (<code>*-dlq</code>) for each queue.</li>
+<li>Everything in the API layer is stateless, so capacity grows automatically with demand.</li>
+</ul>
+<h3 id="54-pdf-verify-compute">5.4 PDF &amp; verify compute</h3>
+<ul>
+<li>The <strong>Python <code>pyHanko</code> worker</strong> runs as a <strong>Lambda container image</strong> stored in <strong>Amazon ECR</strong>, with separate functions for workspace sealing, Drop &amp; Seal, and <code>/verify</code> so each has its own permissions and concurrency.</li>
+<li><strong>Large PDFs</strong> bypass API Gateway's payload limit by uploading directly to S3 with <strong>presigned URLs</strong>; the worker reads and writes S3 directly.</li>
+<li>Transient Drop &amp; Seal objects use a short lifecycle expiry; <code>/verify</code> keeps nothing.</li>
+</ul>
+<h3 id="55-database-dynamodb-single-table-design">5.5 Database: DynamoDB single-table design</h3>
+<p><strong>Amazon DynamoDB (On-Demand)</strong> stores all structured data in one table, <code>signing-main</code>, with partition key <code>PK</code>, sort key <code>SK</code>, and global secondary indexes. Nearly every access is by key (organisation, package, signing token, API key, invite code), which suits a key-value design. DynamoDB TTL expires invites, signing links, sessions, email and WhatsApp OTPs, 5-minute magic links, and rate-limit buckets automatically, removing the need for a separate cache. <code>TransactWriteItems</code> keeps multi-item changes (for example completing a signer and appending its audit event) atomic.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Entity</th>
+<th>PK</th>
+<th>SK</th>
+<th>GSI / index keys</th>
+<th>TTL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Account</strong> (user)</td>
+<td><code>USER#&lt;user_id&gt;</code></td>
+<td><code>PROFILE</code></td>
+<td>GSI1: <code>EMAIL#&lt;email&gt;</code> / <code>USER#&lt;user_id&gt;</code> (login lookup). Attributes: full name, email + <code>email_verified</code>, phone + <code>phone_verified</code>, password hash, <code>totp_enabled</code>, encrypted TOTP secret, recovery code hashes</td>
+<td>None</td>
+</tr>
+<tr>
+<td><strong>Org</strong> (business)</td>
+<td><code>ORG#&lt;org_id&gt;</code></td>
+<td><code>META</code></td>
+<td>None</td>
+<td>None</td>
+</tr>
+<tr>
+<td><strong>Member</strong></td>
+<td><code>ORG#&lt;org_id&gt;</code></td>
+<td><code>MEMBER#&lt;user_id&gt;</code></td>
+<td>GSI1: <code>USER#&lt;user_id&gt;</code> / <code>ORG#&lt;org_id&gt;</code> (businesses a user belongs to); GSI4: <code>ORG#&lt;org_id&gt;#TITLE#&lt;title_slug&gt;</code> / <code>MEMBER#&lt;user_id&gt;</code> (Title group routing). Attributes: name, title, role (Admin, Manager, Filer or Clerk), specimen_enabled, status (active, paused, removed)</td>
+<td>None</td>
+</tr>
+<tr>
+<td><strong>Title</strong> (signing group)</td>
+<td><code>ORG#&lt;org_id&gt;</code></td>
+<td><code>TITLE#&lt;title_slug&gt;</code></td>
+<td>None (members resolved through GSI4)</td>
+<td>None</td>
+</tr>
+<tr>
+<td><strong>Specimen</strong></td>
+<td><code>ORG#&lt;org_id&gt;</code></td>
+<td><code>SPECIMEN#&lt;user_id&gt;</code></td>
+<td>Attributes: S3 keys of signature and initials images, version, created_at</td>
+<td>None</td>
+</tr>
+<tr>
+<td><strong>SpecimenUse</strong></td>
+<td><code>SPECIMEN#&lt;org_id&gt;#&lt;user_id&gt;</code></td>
+<td><code>USED#&lt;ts&gt;#&lt;package_id&gt;</code></td>
+<td>Lists every document signed with a specimen, for the Specimen's audit view</td>
+<td>None</td>
+</tr>
+<tr>
+<td><strong>MemberInvite</strong></td>
+<td><code>ORG#&lt;org_id&gt;</code></td>
+<td><code>MINVITE#&lt;invite_id&gt;</code></td>
+<td>GSI1: <code>MINVITE#&lt;token_hash&gt;</code> / <code>META</code>. Attributes: email, name, title, role (one of Admin, Manager, Filer, Clerk)</td>
+<td><code>expires_at</code></td>
+</tr>
+<tr>
+<td><strong>Otp</strong> (email or WhatsApp)</td>
+<td><code>OTP#&lt;channel&gt;#&lt;target_hash&gt;</code></td>
+<td><code>PURPOSE#&lt;purpose&gt;</code></td>
+<td>Attributes: code hash, attempts, verified flag</td>
+<td>short (minutes)</td>
+</tr>
+<tr>
+<td><strong>MagicLink</strong></td>
+<td><code>MAGIC#&lt;token_hash&gt;</code></td>
+<td><code>META</code></td>
+<td>Attributes: user_id, used flag (single-use)</td>
+<td>5 minutes</td>
+</tr>
+<tr>
+<td><strong>Session</strong></td>
+<td><code>SESSION#&lt;session_hash&gt;</code></td>
+<td><code>META</code></td>
+<td>None</td>
+<td><code>expires_at</code></td>
+</tr>
+<tr>
+<td><strong>Invite</strong> (registration code)</td>
+<td><code>INVITE#&lt;code_hash&gt;</code></td>
+<td><code>META</code></td>
+<td>GSI1: <code>INVITES</code> / <code>CREATED#&lt;ts&gt;</code> (admin listing)</td>
+<td><code>expires_at</code></td>
+</tr>
+<tr>
+<td><strong>Template</strong></td>
+<td><code>ORG#&lt;org_id&gt;</code></td>
+<td><code>TEMPLATE#&lt;template_id&gt;</code></td>
+<td>Attributes: company signer rule <code>MEMBER#&lt;user_id&gt;</code> or <code>TITLE#&lt;title_slug&gt;</code></td>
+<td>None</td>
+</tr>
+<tr>
+<td><strong>Package</strong></td>
+<td><code>ORG#&lt;org_id&gt;</code></td>
+<td><code>PKG#&lt;package_id&gt;</code></td>
+<td>GSI2: <code>ORG#&lt;org_id&gt;#STATUS#&lt;status&gt;</code> / <code>UPDATED#&lt;ts&gt;</code> (status lists); GSI4: <code>ORG#&lt;org_id&gt;#PENDING#&lt;MEMBER#user_id or TITLE#title_slug&gt;</code> / <code>UPDATED#&lt;ts&gt;</code> (Pending Review queue per Specimen or Title group)</td>
+<td>optional retention</td>
+</tr>
+<tr>
+<td><strong>Signer</strong></td>
+<td><code>PKG#&lt;package_id&gt;</code></td>
+<td><code>SIGNER#&lt;signer_id&gt;</code></td>
+<td>GSI3: <code>TOKEN#&lt;signing_token_hash&gt;</code> / <code>SIGNER#&lt;signer_id&gt;</code> (open signing link)</td>
+<td>link <code>expires_at</code></td>
+</tr>
+<tr>
+<td><strong>AuditEvent</strong></td>
+<td><code>PKG#&lt;package_id&gt;</code></td>
+<td><code>EVT#&lt;ts&gt;#&lt;event_id&gt;</code></td>
+<td>None</td>
+<td>None (append-only)</td>
+</tr>
+<tr>
+<td><strong>APIKey</strong></td>
+<td><code>ORG#&lt;org_id&gt;</code></td>
+<td><code>APIKEY#&lt;key_id&gt;</code></td>
+<td>GSI1: <code>APIKEY#&lt;key_hash&gt;</code> / <code>META</code> (authenticate request)</td>
+<td>None</td>
+</tr>
+<tr>
+<td><strong>Webhook</strong></td>
+<td><code>ORG#&lt;org_id&gt;</code></td>
+<td><code>WEBHOOK#&lt;webhook_id&gt;</code></td>
+<td>None</td>
+<td>None</td>
+</tr>
+<tr>
+<td><strong>WebhookDelivery</strong></td>
+<td><code>WEBHOOK#&lt;webhook_id&gt;</code></td>
+<td><code>DELIVERY#&lt;ts&gt;#&lt;id&gt;</code></td>
+<td>None</td>
+<td>30 days</td>
+</tr>
+<tr>
+<td><strong>DropLockJob</strong></td>
+<td><code>DL#&lt;job_id&gt;</code></td>
+<td><code>META</code></td>
+<td>None</td>
+<td>1 day</td>
+</tr>
+<tr>
+<td><strong>RateLimit</strong></td>
+<td><code>RL#&lt;scope&gt;#&lt;ip_hash&gt;#&lt;window&gt;</code></td>
+<td><code>META</code></td>
+<td>None</td>
+<td>end of window</td>
+</tr>
+</tbody>
+</table></div>
+<p>Indexes: <strong>GSI1</strong> (<code>GSI1PK</code>, <code>GSI1SK</code>) for lookups by email, a user's businesses, member invites, registration invite listing, and API key hash; <strong>GSI2</strong> for package status; <strong>GSI3</strong> for signing tokens; <strong>GSI4</strong> for Title group membership and Pending Review routing to a Specimen member or Title group. PDF bytes are never stored in DynamoDB; they live in S3 and items hold only object keys and SHA-256 hashes.</p>
+<h3 id="56-environments-and-infrastructure-as-code">5.6 Environments and infrastructure as code</h3>
+<ul>
+<li>All infrastructure is defined as code (AWS SAM / CloudFormation or AWS CDK) in <code>infra/</code>. There is <strong>one live environment only</strong>: <code>signing.co.za</code> is the only version, and each release is tested locally first, deployed in small steps, checked on <code>signing.co.za</code> straight after, and can be rolled back to the previous version.</li>
+<li>Secrets (webhook signing secrets, session keys, the TOTP encryption key, the Respond.io API token, and the salted hash of the shared sign-up invitation code) live in AWS Secrets Manager or SSM Parameter Store under <code>/signing/*</code>.</li>
+<li>Transactional email (email verification codes and 5-minute login magic links) is sent through <strong>Amazon SES</strong> in <code>af-south-1</code> from the <code>signing.co.za</code> identity. WhatsApp verification codes and urgent alerts are sent through Respond.io (channel <code>590854</code>). The external REST API is served for API-key callers at <code>https://s.thought.bz</code>; the web app calls the same API same-origin at <code>https://signing.co.za/api/...</code> so <code>__Host-</code> session cookies stay on <code>signing.co.za</code>.</li>
+<li>DNS and TLS certificates for <code>signing.co.za</code> are managed separately from this stack.</li>
+</ul>
+<hr />
+<h2 id="6-security-privacy-threat-model">6. Security, Privacy &amp; Threat Model</h2>
+<h3 id="61-zero-storage-proof-for-drop-seal-and-verify">6.1 Zero-storage proof for Drop &amp; Seal and <code>/verify</code></h3>
+<ul>
+<li>The code paths are public, so anyone can confirm that <code>/verify</code> writes no file to S3 or DynamoDB and that Drop &amp; Seal deletes its objects after delivery.</li>
+<li>Infrastructure-level evidence: the <code>/verify</code> function's IAM role has <strong>no S3 permission at all</strong>; the Drop &amp; Seal prefix has a one-day lifecycle rule; S3 access logs can be published for independent review.</li>
+<li>The report states whether anything was retained (nothing).</li>
+</ul>
+<h3 id="62-hash-only-usb-bridge-isolation">6.2 Hash-only USB bridge isolation</h3>
+<ul>
+<li>The bridge IAM user can only receive from <code>signing-hash-requests</code> and send to <code>signing-hash-responses</code>. It has no access to S3, DynamoDB, Lambda, or any document.</li>
+<li>A compromised office machine therefore sees only 32-byte hashes and cannot read, alter, or exfiltrate any PDF.</li>
+<li>The token requires its PIN and enforces its own lockout after repeated failures; the key cannot be exported.</li>
+<li>Every returned signature is verified against the public certificate before use.</li>
+</ul>
+<h3 id="63-least-privilege-iam-boundaries">6.3 Least-privilege IAM boundaries</h3>
+<p>Each runtime has its own role with only the actions it needs, scoped to <code>signing-*</code> resources in <code>af-south-1</code>. Deployment uses a separate CI role. See the Appendix.</p>
+<h3 id="64-credentials-webhooks-and-abuse-controls">6.4 Credentials, webhooks, and abuse controls</h3>
+<ul>
+<li><strong>API keys</strong>: generated from a cryptographically secure random source, stored as salted SHA-256 (or HMAC) hashes, shown once, revocable, optionally restricted by allowed origin for embed use.</li>
+<li><strong>Signing links</strong>: 256-bit random tokens, stored hashed, with expiry; optional email OTP.</li>
+<li><strong>Account verification and login</strong>: email codes (SES) and WhatsApp codes are stored hashed, expire within minutes, are single-use, and allow a small number of attempts. Magic links are 256-bit, single-use, stored hashed, and expire after 5 minutes. Passwords are hashed with Argon2id.</li>
+<li><strong>2FA rules</strong>: TOTP 2FA is required to create a business and to be given or keep the Admin, Manager or Filer role, or a Specimen. The base Clerk role can work without 2FA unless the business turns on "Require 2FA for all members" or the Clerk has an enabled Specimen. Disabling 2FA blocks access to any business that requires it, while roles and Specimen stay intact, until 2FA is re-enabled.</li>
+<li><strong>Sessions</strong>: <code>__Host-</code> cookies (<code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Lax</code>), no tokens in browser storage, rotating refresh tokens stored only as SHA-256 hashes with reuse detection, and server-side revocation.</li>
+<li><strong>Sign-up gate</strong>: one shared invitation code, stored only as a salted hash and checked server-side with IP rate limiting; the dashboard stays locked until both the email and WhatsApp codes are verified.</li>
+<li><strong>Webhooks</strong>: HMAC-SHA256 signatures with timestamp, constant-time comparison on the receiver, retries with backoff, dead-letter queue.</li>
+<li><strong>Rate limiting</strong>: per-IP and per-key limits using DynamoDB counters with TTL, plus file-size and page-count limits on public tools; PDF parsing hardened against malformed files (workers reach only the AWS, TSA, and OCSP endpoints they need).</li>
+<li><strong>Transport and storage encryption</strong>: TLS everywhere; S3 and DynamoDB encrypted at rest.</li>
+</ul>
+<h3 id="65-audit-immutability">6.5 Audit immutability</h3>
+<ul>
+<li>Audit events are append-only: application code writes each event with a conditional <code>PutItem</code> (<code>attribute_not_exists</code>) so an existing event can never be overwritten, and no code path updates or deletes audit events. Because audit items share the single table, IAM cannot single them out; moving audit events to a dedicated <code>signing-audit</code> table whose role has only <code>PutItem</code> and <code>Query</code> gives an IAM-enforced guarantee and is recommended for production.</li>
+<li>Each event stores the hash of the previous event for its package, forming a hash chain that reveals deletion or reordering.</li>
+<li>The final audit certificate and the document hash are covered by the PAdES seal, so the trail is tamper-evident outside the database as well.</li>
+<li>Optional S3 Object Lock on sealed documents for organisations that require write-once retention.</li>
+<li>Specimen signature and initials images are stored in the private <code>signing-documents-*</code> bucket, readable only by the API and worker roles, and every use is recorded as a SpecimenUse item and an audit event.</li>
+</ul>
+<h3 id="66-threat-summary">6.6 Threat summary</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Document altered after signing</td>
+<td>PAdES signature over byte range; <code>/verify</code> and Acrobat report changes</td>
+</tr>
+<tr>
+<td>Forged signing link</td>
+<td>256-bit hashed tokens, expiry, optional OTP</td>
+</tr>
+<tr>
+<td>Stolen API key</td>
+<td>Hashed storage, revocation, scoped keys, rate limits</td>
+</tr>
+<tr>
+<td>Forged webhook</td>
+<td>HMAC signature with timestamp</td>
+</tr>
+<tr>
+<td>Compromised office bridge</td>
+<td>Hash-only queues, no S3/DynamoDB access, non-exportable key</td>
+</tr>
+<tr>
+<td>Account takeover by email or phone</td>
+<td>Email and WhatsApp verification at registration; TOTP 2FA required for business creation and all elevated roles</td>
+</tr>
+<tr>
+<td>Magic link interception or reuse</td>
+<td>Single-use, hashed, 5-minute expiry, 2FA step when enabled</td>
+</tr>
+<tr>
+<td>Privilege escalation</td>
+<td>Role grants checked server-side; elevated roles refused unless the member has 2FA enabled; all grants audited</td>
+</tr>
+<tr>
+<td>Abuse of free public tools</td>
+<td>File-size, page, and per-IP limits; DLQs and alarms</td>
+</tr>
+<tr>
+<td>Insider tampering with audit log</td>
+<td>Conditional append-only writes, hash chain, sealed audit certificate</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="7-open-source-governance-phased-roadmap">7. Open-Source Governance &amp; Phased Roadmap</h2>
+<h3 id="71-licence-and-ownership">7.1 Licence and ownership</h3>
+<p>Signing.co.za is a <strong>Thought (Pty) Ltd</strong> project. All code is released under the <strong>MIT License</strong> in the public GitHub organisation <strong><code>thoughtful-za</code></strong>.</p>
+<h3 id="72-repository-structure">7.2 Repository structure</h3>
+<pre><code>signing-co-za/
+├── apps/
+│   ├── web/              # Next.js / React + Tailwind static web app
+│   ├── embed/            # embed.js vanilla TypeScript widget
+│   └── folder-watcher/   # Tauri v2 Windows/Mac tray app
+├── services/
+│   ├── api/              # Lambda REST API (Go or TypeScript)
+│   ├── pdf-worker/       # Python pyHanko sealing, Drop &amp; Seal, /verify
+│   └── token-bridge/     # Office daemon polling SQS and signing on the USB token
+├── infra/                # IaC stacks, IAM policies, alarms
+├── docs/                 # Whitepaper, API reference, security notes
+├── LICENSE               # MIT
+└── SECURITY.md           # Responsible disclosure
+</code></pre>
+<h3 id="73-governance">7.3 Governance</h3>
+<ul>
+<li>Public issues and pull requests; signed releases with published checksums and build provenance so users can verify that distributed binaries match the source.</li>
+<li>A <code>SECURITY.md</code> disclosure policy and prompt advisories.</li>
+<li>Changes to cryptographic or storage behaviour are documented in the changelog and reflected in this whitepaper.</li>
+</ul>
+<h3 id="74-roadmap">7.4 Roadmap</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Part 1: Signing platform (live)</strong></td>
+<td>Shared invitation-code sign-up with Email OTP (SES) and WhatsApp OTP (Respond.io), optional password or 5-minute magic-link login, persistent secure sessions, TOTP 2FA with per-business enforcement, multiple Businesses, four roles (Admin, Manager, Filer, Clerk) plus optional Admin-enabled Specimen with version history, Title groups and Title Matcher, Document Templates with the inline A4 editor, typed Input Blocks, 3-state Company Auto-Sign, AI Security, short <code>/s/&lt;code12&gt;</code> signing links, the Signing.co.za last page, immutable view &amp; download audit trail, soft delete with N-month retention, REST API at <code>s.thought.bz</code>, and the <code>embed.js</code> signing widget.</td>
+</tr>
+<tr>
+<td><strong>Part 2: Seal &amp; Verify</strong></td>
+<td>Drop &amp; Seal, <code>/verify</code>, the office USB token bridge, zero-storage, rate-limited.</td>
+</tr>
+<tr>
+<td><strong>Ecosystem</strong></td>
+<td>Embeddable Drop &amp; Seal widget, Windows/Mac Desktop Folder Auto-Sealer, multi-language SDKs and integration guides.</td>
+</tr>
+<tr>
+<td><strong>Phase 3: Enterprise &amp; scale</strong></td>
+<td>SSO, organisation retention policies and S3 Object Lock, additional USB tokens and HSM backend option, independent security audit, self-hosting guide.</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="8-appendix-least-privilege-aws-iam-permissions">8. Appendix: Least-Privilege AWS IAM Permissions</h2>
+<p>All policies are scoped to <code>signing-*</code> resources in <code>af-south-1</code> (account placeholder <code>&lt;ACCOUNT_ID&gt;</code>). DNS and TLS certificates are managed separately and are not included. Replace <code>&lt;ACCOUNT_ID&gt;</code> with the AWS account ID before attaching. The machine-readable copy is <code>aws-iam-policies.json</code>.</p>
+<h3 id="81-signingdeploypolicy-ci-iac-deployment">8.1 SigningDeployPolicy (CI / IaC deployment)</h3>
+<p>Lets the deployment pipeline create and update the CloudFormation stacks, Lambda functions, HTTP API, DynamoDB table, SQS queues, S3 buckets, CloudFront distribution, ECR repository, log groups, the Amazon SES <code>signing.co.za</code> identity, <code>signing-*</code> configuration sets and email templates, and <code>/signing/*</code> parameters and secrets, and create and pass IAM roles named <code>signing-*</code>. It cannot create users or access keys, and cannot touch stacks, roles, or data resources outside the <code>signing-*</code> prefix. A few list, validation, and CloudFront actions that AWS does not allow to be resource-scoped use <code>Resource: "*"</code>.</p>
+<h3 id="82-signingapilambdarolepolicy-api-runtime">8.2 SigningApiLambdaRolePolicy (API runtime)</h3>
+<p>Read/write on <code>signing-main</code> and its indexes, object and presigned-URL operations on the <code>signing-documents-*</code> and <code>signing-transient-*</code> buckets, send to the jobs and webhook queues, read <code>/signing/*</code> parameters and secrets (including the WhatsApp Cloud API token), write logs, and send email through Amazon SES (<code>ses:SendEmail</code>, <code>ses:SendRawEmail</code>) from the <code>signing.co.za</code> identity for email verification codes and 5-minute magic links.</p>
+<h3 id="83-signingpdfworkerlambdarolepolicy-pyhanko-worker-runtime">8.3 SigningPdfWorkerLambdaRolePolicy (pyHanko worker runtime)</h3>
+<p>Read/write objects on the <code>signing-documents-*</code> and <code>signing-transient-*</code> buckets, consume <code>signing-jobs</code>, send to <code>signing-hash-requests</code>, receive/delete on <code>signing-hash-responses</code>, send to <code>signing-webhooks</code>, update package status in <code>signing-main</code>, read <code>/signing/*</code> parameters (TSA URLs, certificate chain), write logs. The <code>/verify</code> function uses a reduced variant with no S3 access at all.</p>
+<h3 id="84-signingusbtokenbridgepolicy-office-daemon">8.4 SigningUsbTokenBridgePolicy (office daemon)</h3>
+<p>Only <code>sqs:ReceiveMessage</code>, <code>sqs:DeleteMessage</code>, <code>sqs:ChangeMessageVisibility</code>, and <code>sqs:GetQueueAttributes</code> on <code>signing-hash-requests</code>, and <code>sqs:SendMessage</code> on <code>signing-hash-responses</code>. No access to S3, DynamoDB, Lambda, or any PDF.</p>
+<h3 id="85-policies">8.5 Policies</h3>
+<h4 id="signingdeploypolicy">SigningDeployPolicy</h4>
+<pre><code class="language-json">{
+  &quot;Version&quot;: &quot;2012-10-17&quot;,
+  &quot;Statement&quot;: [
+    {
+      &quot;Sid&quot;: &quot;CloudFormationStacks&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;cloudformation:CreateStack&quot;,
+        &quot;cloudformation:UpdateStack&quot;,
+        &quot;cloudformation:DeleteStack&quot;,
+        &quot;cloudformation:DescribeStacks&quot;,
+        &quot;cloudformation:DescribeStackEvents&quot;,
+        &quot;cloudformation:DescribeStackResource&quot;,
+        &quot;cloudformation:DescribeStackResources&quot;,
+        &quot;cloudformation:GetTemplate&quot;,
+        &quot;cloudformation:GetTemplateSummary&quot;,
+        &quot;cloudformation:ListStackResources&quot;,
+        &quot;cloudformation:CreateChangeSet&quot;,
+        &quot;cloudformation:DescribeChangeSet&quot;,
+        &quot;cloudformation:ExecuteChangeSet&quot;,
+        &quot;cloudformation:DeleteChangeSet&quot;,
+        &quot;cloudformation:ListChangeSets&quot;,
+        &quot;cloudformation:ValidateTemplate&quot;,
+        &quot;cloudformation:TagResource&quot;,
+        &quot;cloudformation:UntagResource&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:cloudformation:af-south-1:&lt;ACCOUNT_ID&gt;:stack/signing-*/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;CloudFormationValidate&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;cloudformation:ValidateTemplate&quot;
+      ],
+      &quot;Resource&quot;: &quot;*&quot;
+    },
+    {
+      &quot;Sid&quot;: &quot;IamRolesForSigningOnly&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;iam:CreateRole&quot;,
+        &quot;iam:DeleteRole&quot;,
+        &quot;iam:GetRole&quot;,
+        &quot;iam:UpdateRole&quot;,
+        &quot;iam:UpdateRoleDescription&quot;,
+        &quot;iam:UpdateAssumeRolePolicy&quot;,
+        &quot;iam:TagRole&quot;,
+        &quot;iam:UntagRole&quot;,
+        &quot;iam:ListRoleTags&quot;,
+        &quot;iam:PutRolePolicy&quot;,
+        &quot;iam:GetRolePolicy&quot;,
+        &quot;iam:DeleteRolePolicy&quot;,
+        &quot;iam:ListRolePolicies&quot;,
+        &quot;iam:AttachRolePolicy&quot;,
+        &quot;iam:DetachRolePolicy&quot;,
+        &quot;iam:ListAttachedRolePolicies&quot;,
+        &quot;iam:PutRolePermissionsBoundary&quot;,
+        &quot;iam:ListInstanceProfilesForRole&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:iam::&lt;ACCOUNT_ID&gt;:role/signing-*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;PassSigningRolesToServices&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;iam:PassRole&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:iam::&lt;ACCOUNT_ID&gt;:role/signing-*&quot;
+      ],
+      &quot;Condition&quot;: {
+        &quot;StringEquals&quot;: {
+          &quot;iam:PassedToService&quot;: [
+            &quot;lambda.amazonaws.com&quot;,
+            &quot;apigateway.amazonaws.com&quot;
+          ]
+        }
+      }
+    },
+    {
+      &quot;Sid&quot;: &quot;LambdaFunctions&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;lambda:CreateFunction&quot;,
+        &quot;lambda:DeleteFunction&quot;,
+        &quot;lambda:GetFunction&quot;,
+        &quot;lambda:GetFunctionConfiguration&quot;,
+        &quot;lambda:UpdateFunctionCode&quot;,
+        &quot;lambda:UpdateFunctionConfiguration&quot;,
+        &quot;lambda:PublishVersion&quot;,
+        &quot;lambda:ListVersionsByFunction&quot;,
+        &quot;lambda:CreateAlias&quot;,
+        &quot;lambda:UpdateAlias&quot;,
+        &quot;lambda:DeleteAlias&quot;,
+        &quot;lambda:GetAlias&quot;,
+        &quot;lambda:AddPermission&quot;,
+        &quot;lambda:RemovePermission&quot;,
+        &quot;lambda:GetPolicy&quot;,
+        &quot;lambda:TagResource&quot;,
+        &quot;lambda:UntagResource&quot;,
+        &quot;lambda:ListTags&quot;,
+        &quot;lambda:PutFunctionConcurrency&quot;,
+        &quot;lambda:DeleteFunctionConcurrency&quot;,
+        &quot;lambda:PutFunctionEventInvokeConfig&quot;,
+        &quot;lambda:GetFunctionEventInvokeConfig&quot;,
+        &quot;lambda:CreateEventSourceMapping&quot;,
+        &quot;lambda:UpdateEventSourceMapping&quot;,
+        &quot;lambda:DeleteEventSourceMapping&quot;,
+        &quot;lambda:GetEventSourceMapping&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:lambda:af-south-1:&lt;ACCOUNT_ID&gt;:function:signing-*&quot;,
+        &quot;arn:aws:lambda:af-south-1:&lt;ACCOUNT_ID&gt;:function:signing-*:*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;LambdaEventSourceMappings&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;lambda:CreateEventSourceMapping&quot;,
+        &quot;lambda:UpdateEventSourceMapping&quot;,
+        &quot;lambda:DeleteEventSourceMapping&quot;,
+        &quot;lambda:GetEventSourceMapping&quot;,
+        &quot;lambda:ListEventSourceMappings&quot;
+      ],
+      &quot;Resource&quot;: &quot;*&quot;,
+      &quot;Condition&quot;: {
+        &quot;StringEquals&quot;: {
+          &quot;aws:RequestedRegion&quot;: &quot;af-south-1&quot;
+        }
+      }
+    },
+    {
+      &quot;Sid&quot;: &quot;ApiGatewayHttpApi&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;apigateway:GET&quot;,
+        &quot;apigateway:POST&quot;,
+        &quot;apigateway:PUT&quot;,
+        &quot;apigateway:PATCH&quot;,
+        &quot;apigateway:DELETE&quot;,
+        &quot;apigateway:TagResource&quot;,
+        &quot;apigateway:UntagResource&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:apigateway:af-south-1::/apis&quot;,
+        &quot;arn:aws:apigateway:af-south-1::/apis/*&quot;,
+        &quot;arn:aws:apigateway:af-south-1::/tags/*&quot;
+      ],
+      &quot;Condition&quot;: {
+        &quot;StringEquals&quot;: {
+          &quot;aws:RequestedRegion&quot;: &quot;af-south-1&quot;
+        }
+      }
+    },
+    {
+      &quot;Sid&quot;: &quot;DynamoDbTables&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;dynamodb:CreateTable&quot;,
+        &quot;dynamodb:DeleteTable&quot;,
+        &quot;dynamodb:DescribeTable&quot;,
+        &quot;dynamodb:UpdateTable&quot;,
+        &quot;dynamodb:DescribeTimeToLive&quot;,
+        &quot;dynamodb:UpdateTimeToLive&quot;,
+        &quot;dynamodb:DescribeContinuousBackups&quot;,
+        &quot;dynamodb:UpdateContinuousBackups&quot;,
+        &quot;dynamodb:TagResource&quot;,
+        &quot;dynamodb:UntagResource&quot;,
+        &quot;dynamodb:ListTagsOfResource&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:dynamodb:af-south-1:&lt;ACCOUNT_ID&gt;:table/signing-*&quot;,
+        &quot;arn:aws:dynamodb:af-south-1:&lt;ACCOUNT_ID&gt;:table/signing-*/index/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SqsQueues&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;sqs:CreateQueue&quot;,
+        &quot;sqs:DeleteQueue&quot;,
+        &quot;sqs:GetQueueAttributes&quot;,
+        &quot;sqs:SetQueueAttributes&quot;,
+        &quot;sqs:GetQueueUrl&quot;,
+        &quot;sqs:TagQueue&quot;,
+        &quot;sqs:UntagQueue&quot;,
+        &quot;sqs:ListQueueTags&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:sqs:af-south-1:&lt;ACCOUNT_ID&gt;:signing-*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;S3Buckets&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;s3:CreateBucket&quot;,
+        &quot;s3:DeleteBucket&quot;,
+        &quot;s3:ListBucket&quot;,
+        &quot;s3:GetBucketLocation&quot;,
+        &quot;s3:GetBucketPolicy&quot;,
+        &quot;s3:PutBucketPolicy&quot;,
+        &quot;s3:DeleteBucketPolicy&quot;,
+        &quot;s3:GetBucketPublicAccessBlock&quot;,
+        &quot;s3:PutBucketPublicAccessBlock&quot;,
+        &quot;s3:GetEncryptionConfiguration&quot;,
+        &quot;s3:PutEncryptionConfiguration&quot;,
+        &quot;s3:GetBucketVersioning&quot;,
+        &quot;s3:PutBucketVersioning&quot;,
+        &quot;s3:GetLifecycleConfiguration&quot;,
+        &quot;s3:PutLifecycleConfiguration&quot;,
+        &quot;s3:GetBucketCors&quot;,
+        &quot;s3:PutBucketCors&quot;,
+        &quot;s3:GetBucketTagging&quot;,
+        &quot;s3:PutBucketTagging&quot;,
+        &quot;s3:GetBucketLogging&quot;,
+        &quot;s3:PutBucketLogging&quot;,
+        &quot;s3:GetBucketObjectLockConfiguration&quot;,
+        &quot;s3:PutBucketObjectLockConfiguration&quot;,
+        &quot;s3:GetBucketOwnershipControls&quot;,
+        &quot;s3:PutBucketOwnershipControls&quot;,
+        &quot;s3:GetAccelerateConfiguration&quot;,
+        &quot;s3:GetBucketWebsite&quot;,
+        &quot;s3:GetBucketNotification&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:s3:::signing-*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;S3DeployArtifacts&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;s3:GetObject&quot;,
+        &quot;s3:PutObject&quot;,
+        &quot;s3:DeleteObject&quot;,
+        &quot;s3:ListBucket&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:s3:::signing-deploy-*&quot;,
+        &quot;arn:aws:s3:::signing-deploy-*/*&quot;,
+        &quot;arn:aws:s3:::signing-web-*&quot;,
+        &quot;arn:aws:s3:::signing-web-*/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;CloudFrontDistributions&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;cloudfront:CreateDistribution&quot;,
+        &quot;cloudfront:GetDistribution&quot;,
+        &quot;cloudfront:GetDistributionConfig&quot;,
+        &quot;cloudfront:UpdateDistribution&quot;,
+        &quot;cloudfront:DeleteDistribution&quot;,
+        &quot;cloudfront:TagResource&quot;,
+        &quot;cloudfront:UntagResource&quot;,
+        &quot;cloudfront:ListTagsForResource&quot;,
+        &quot;cloudfront:CreateInvalidation&quot;,
+        &quot;cloudfront:GetInvalidation&quot;,
+        &quot;cloudfront:CreateOriginAccessControl&quot;,
+        &quot;cloudfront:GetOriginAccessControl&quot;,
+        &quot;cloudfront:UpdateOriginAccessControl&quot;,
+        &quot;cloudfront:DeleteOriginAccessControl&quot;,
+        &quot;cloudfront:CreateFunction&quot;,
+        &quot;cloudfront:DescribeFunction&quot;,
+        &quot;cloudfront:UpdateFunction&quot;,
+        &quot;cloudfront:PublishFunction&quot;,
+        &quot;cloudfront:DeleteFunction&quot;,
+        &quot;cloudfront:CreateResponseHeadersPolicy&quot;,
+        &quot;cloudfront:GetResponseHeadersPolicy&quot;,
+        &quot;cloudfront:UpdateResponseHeadersPolicy&quot;,
+        &quot;cloudfront:DeleteResponseHeadersPolicy&quot;
+      ],
+      &quot;Resource&quot;: &quot;*&quot;
+    },
+    {
+      &quot;Sid&quot;: &quot;CloudFrontList&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;cloudfront:ListDistributions&quot;,
+        &quot;cloudfront:ListOriginAccessControls&quot;,
+        &quot;cloudfront:ListFunctions&quot;
+      ],
+      &quot;Resource&quot;: &quot;*&quot;
+    },
+    {
+      &quot;Sid&quot;: &quot;EcrRepositories&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;ecr:CreateRepository&quot;,
+        &quot;ecr:DeleteRepository&quot;,
+        &quot;ecr:DescribeRepositories&quot;,
+        &quot;ecr:PutLifecyclePolicy&quot;,
+        &quot;ecr:GetLifecyclePolicy&quot;,
+        &quot;ecr:SetRepositoryPolicy&quot;,
+        &quot;ecr:GetRepositoryPolicy&quot;,
+        &quot;ecr:PutImageScanningConfiguration&quot;,
+        &quot;ecr:PutImageTagMutability&quot;,
+        &quot;ecr:TagResource&quot;,
+        &quot;ecr:UntagResource&quot;,
+        &quot;ecr:ListTagsForResource&quot;,
+        &quot;ecr:BatchCheckLayerAvailability&quot;,
+        &quot;ecr:InitiateLayerUpload&quot;,
+        &quot;ecr:UploadLayerPart&quot;,
+        &quot;ecr:CompleteLayerUpload&quot;,
+        &quot;ecr:PutImage&quot;,
+        &quot;ecr:BatchGetImage&quot;,
+        &quot;ecr:GetDownloadUrlForLayer&quot;,
+        &quot;ecr:DescribeImages&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:ecr:af-south-1:&lt;ACCOUNT_ID&gt;:repository/signing-*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;EcrAuth&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;ecr:GetAuthorizationToken&quot;
+      ],
+      &quot;Resource&quot;: &quot;*&quot;
+    },
+    {
+      &quot;Sid&quot;: &quot;CloudWatchLogs&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;logs:CreateLogGroup&quot;,
+        &quot;logs:DeleteLogGroup&quot;,
+        &quot;logs:DescribeLogGroups&quot;,
+        &quot;logs:PutRetentionPolicy&quot;,
+        &quot;logs:DeleteRetentionPolicy&quot;,
+        &quot;logs:TagResource&quot;,
+        &quot;logs:UntagResource&quot;,
+        &quot;logs:ListTagsForResource&quot;,
+        &quot;logs:AssociateKmsKey&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:logs:af-south-1:&lt;ACCOUNT_ID&gt;:log-group:/aws/lambda/signing-*&quot;,
+        &quot;arn:aws:logs:af-south-1:&lt;ACCOUNT_ID&gt;:log-group:/aws/lambda/signing-*:*&quot;,
+        &quot;arn:aws:logs:af-south-1:&lt;ACCOUNT_ID&gt;:log-group:/signing/*&quot;,
+        &quot;arn:aws:logs:af-south-1:&lt;ACCOUNT_ID&gt;:log-group:/signing/*:*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;CloudWatchAlarms&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;cloudwatch:PutMetricAlarm&quot;,
+        &quot;cloudwatch:DeleteAlarms&quot;,
+        &quot;cloudwatch:DescribeAlarms&quot;,
+        &quot;cloudwatch:TagResource&quot;,
+        &quot;cloudwatch:ListTagsForResource&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:cloudwatch:af-south-1:&lt;ACCOUNT_ID&gt;:alarm:signing-*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SsmParameters&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;ssm:PutParameter&quot;,
+        &quot;ssm:GetParameter&quot;,
+        &quot;ssm:GetParameters&quot;,
+        &quot;ssm:GetParametersByPath&quot;,
+        &quot;ssm:DeleteParameter&quot;,
+        &quot;ssm:AddTagsToResource&quot;,
+        &quot;ssm:ListTagsForResource&quot;,
+        &quot;ssm:DescribeParameters&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:ssm:af-south-1:&lt;ACCOUNT_ID&gt;:parameter/signing/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SecretsManager&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;secretsmanager:CreateSecret&quot;,
+        &quot;secretsmanager:DeleteSecret&quot;,
+        &quot;secretsmanager:DescribeSecret&quot;,
+        &quot;secretsmanager:PutSecretValue&quot;,
+        &quot;secretsmanager:UpdateSecret&quot;,
+        &quot;secretsmanager:GetSecretValue&quot;,
+        &quot;secretsmanager:TagResource&quot;,
+        &quot;secretsmanager:UntagResource&quot;,
+        &quot;secretsmanager:GetResourcePolicy&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:secretsmanager:af-south-1:&lt;ACCOUNT_ID&gt;:secret:signing/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SesIdentitiesAndConfigurationSets&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;ses:CreateEmailIdentity&quot;,
+        &quot;ses:DeleteEmailIdentity&quot;,
+        &quot;ses:GetEmailIdentity&quot;,
+        &quot;ses:PutEmailIdentityDkimSigningAttributes&quot;,
+        &quot;ses:PutEmailIdentityMailFromAttributes&quot;,
+        &quot;ses:PutEmailIdentity*Attributes&quot; (DKIM, MAIL FROM, and bounce/complaint notification settings),
+        &quot;ses:CreateConfigurationSet&quot;,
+        &quot;ses:DeleteConfigurationSet&quot;,
+        &quot;ses:GetConfigurationSet&quot;,
+        &quot;ses:CreateConfigurationSetEventDestination&quot;,
+        &quot;ses:UpdateConfigurationSetEventDestination&quot;,
+        &quot;ses:DeleteConfigurationSetEventDestination&quot;,
+        &quot;ses:GetConfigurationSetEventDestinations&quot;,
+        &quot;ses:PutConfigurationSetSendingOptions&quot;,
+        &quot;ses:PutConfigurationSetReputationOptions&quot;,
+        &quot;ses:PutConfigurationSetSuppressionOptions&quot;,
+        &quot;ses:TagResource&quot;,
+        &quot;ses:UntagResource&quot;,
+        &quot;ses:ListTagsForResource&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:ses:af-south-1:&lt;ACCOUNT_ID&gt;:identity/signing.co.za&quot;,
+        &quot;arn:aws:ses:af-south-1:&lt;ACCOUNT_ID&gt;:identity/*.signing.co.za&quot;,
+        &quot;arn:aws:ses:af-south-1:&lt;ACCOUNT_ID&gt;:configuration-set/signing-*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SesTemplatesAndAccountRead&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;ses:CreateEmailTemplate&quot;,
+        &quot;ses:UpdateEmailTemplate&quot;,
+        &quot;ses:DeleteEmailTemplate&quot;,
+        &quot;ses:GetEmailTemplate&quot;,
+        &quot;ses:ListEmailTemplates&quot;,
+        &quot;ses:GetAccount&quot;,
+        &quot;ses:ListEmailIdentities&quot;,
+        &quot;ses:ListConfigurationSets&quot;
+      ],
+      &quot;Resource&quot;: &quot;*&quot;,
+      &quot;Condition&quot;: {
+        &quot;StringEquals&quot;: {
+          &quot;aws:RequestedRegion&quot;: &quot;af-south-1&quot;
+        }
+      }
+    }
+  ]
+}
+</code></pre>
+<h4 id="signingapilambdarolepolicy">SigningApiLambdaRolePolicy</h4>
+<pre><code class="language-json">{
+  &quot;Version&quot;: &quot;2012-10-17&quot;,
+  &quot;Statement&quot;: [
+    {
+      &quot;Sid&quot;: &quot;DynamoSingleTable&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;dynamodb:GetItem&quot;,
+        &quot;dynamodb:BatchGetItem&quot;,
+        &quot;dynamodb:Query&quot;,
+        &quot;dynamodb:PutItem&quot;,
+        &quot;dynamodb:UpdateItem&quot;,
+        &quot;dynamodb:DeleteItem&quot;,
+        &quot;dynamodb:BatchWriteItem&quot;,
+        &quot;dynamodb:ConditionCheckItem&quot;,
+        &quot;dynamodb:TransactGetItems&quot;,
+        &quot;dynamodb:TransactWriteItems&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:dynamodb:af-south-1:&lt;ACCOUNT_ID&gt;:table/signing-main&quot;,
+        &quot;arn:aws:dynamodb:af-south-1:&lt;ACCOUNT_ID&gt;:table/signing-main/index/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;S3Objects&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;s3:GetObject&quot;,
+        &quot;s3:GetObjectVersion&quot;,
+        &quot;s3:PutObject&quot;,
+        &quot;s3:DeleteObject&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:s3:::signing-documents-*/*&quot;,
+        &quot;arn:aws:s3:::signing-transient-*/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;S3List&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;s3:ListBucket&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:s3:::signing-documents-*&quot;,
+        &quot;arn:aws:s3:::signing-transient-*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SqsSendJobsAndWebhooks&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;sqs:SendMessage&quot;,
+        &quot;sqs:GetQueueAttributes&quot;,
+        &quot;sqs:GetQueueUrl&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:sqs:af-south-1:&lt;ACCOUNT_ID&gt;:signing-jobs&quot;,
+        &quot;arn:aws:sqs:af-south-1:&lt;ACCOUNT_ID&gt;:signing-webhooks&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;ReadConfig&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;ssm:GetParameter&quot;,
+        &quot;ssm:GetParameters&quot;,
+        &quot;ssm:GetParametersByPath&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:ssm:af-south-1:&lt;ACCOUNT_ID&gt;:parameter/signing/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;ReadSecrets&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;secretsmanager:GetSecretValue&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:secretsmanager:af-south-1:&lt;ACCOUNT_ID&gt;:secret:signing/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;Logs&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;logs:CreateLogStream&quot;,
+        &quot;logs:PutLogEvents&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:logs:af-south-1:&lt;ACCOUNT_ID&gt;:log-group:/aws/lambda/signing-api*:*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SesSendVerificationAndMagicLinks&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;ses:SendEmail&quot;,
+        &quot;ses:SendRawEmail&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:ses:af-south-1:&lt;ACCOUNT_ID&gt;:identity/signing.co.za&quot;,
+        &quot;arn:aws:ses:af-south-1:&lt;ACCOUNT_ID&gt;:identity/*.signing.co.za&quot;,
+        &quot;arn:aws:ses:af-south-1:&lt;ACCOUNT_ID&gt;:configuration-set/signing-*&quot;
+      ]
+    }
+  ]
+}
+</code></pre>
+<h4 id="signingpdfworkerlambdarolepolicy">SigningPdfWorkerLambdaRolePolicy</h4>
+<pre><code class="language-json">{
+  &quot;Version&quot;: &quot;2012-10-17&quot;,
+  &quot;Statement&quot;: [
+    {
+      &quot;Sid&quot;: &quot;S3ReadWritePdfs&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;s3:GetObject&quot;,
+        &quot;s3:GetObjectVersion&quot;,
+        &quot;s3:PutObject&quot;,
+        &quot;s3:DeleteObject&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:s3:::signing-documents-*/*&quot;,
+        &quot;arn:aws:s3:::signing-transient-*/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;S3List&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;s3:ListBucket&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:s3:::signing-documents-*&quot;,
+        &quot;arn:aws:s3:::signing-transient-*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SqsConsumeJobs&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;sqs:ReceiveMessage&quot;,
+        &quot;sqs:DeleteMessage&quot;,
+        &quot;sqs:ChangeMessageVisibility&quot;,
+        &quot;sqs:GetQueueAttributes&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:sqs:af-south-1:&lt;ACCOUNT_ID&gt;:signing-jobs&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SqsHashRequests&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;sqs:SendMessage&quot;,
+        &quot;sqs:GetQueueAttributes&quot;,
+        &quot;sqs:GetQueueUrl&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:sqs:af-south-1:&lt;ACCOUNT_ID&gt;:signing-hash-requests&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SqsHashResponses&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;sqs:ReceiveMessage&quot;,
+        &quot;sqs:DeleteMessage&quot;,
+        &quot;sqs:ChangeMessageVisibility&quot;,
+        &quot;sqs:GetQueueAttributes&quot;,
+        &quot;sqs:GetQueueUrl&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:sqs:af-south-1:&lt;ACCOUNT_ID&gt;:signing-hash-responses&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;SqsWebhooks&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;sqs:SendMessage&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:sqs:af-south-1:&lt;ACCOUNT_ID&gt;:signing-webhooks&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;DynamoPackageStatus&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;dynamodb:GetItem&quot;,
+        &quot;dynamodb:Query&quot;,
+        &quot;dynamodb:PutItem&quot;,
+        &quot;dynamodb:UpdateItem&quot;,
+        &quot;dynamodb:TransactWriteItems&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:dynamodb:af-south-1:&lt;ACCOUNT_ID&gt;:table/signing-main&quot;,
+        &quot;arn:aws:dynamodb:af-south-1:&lt;ACCOUNT_ID&gt;:table/signing-main/index/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;ReadConfig&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;ssm:GetParameter&quot;,
+        &quot;ssm:GetParameters&quot;,
+        &quot;ssm:GetParametersByPath&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:ssm:af-south-1:&lt;ACCOUNT_ID&gt;:parameter/signing/*&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;Logs&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;logs:CreateLogStream&quot;,
+        &quot;logs:PutLogEvents&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:logs:af-south-1:&lt;ACCOUNT_ID&gt;:log-group:/aws/lambda/signing-pdf*:*&quot;,
+        &quot;arn:aws:logs:af-south-1:&lt;ACCOUNT_ID&gt;:log-group:/aws/lambda/signing-drop-lock*:*&quot;
+      ]
+    }
+  ]
+}
+</code></pre>
+<h4 id="signingusbtokenbridgepolicy">SigningUsbTokenBridgePolicy</h4>
+<pre><code class="language-json">{
+  &quot;Version&quot;: &quot;2012-10-17&quot;,
+  &quot;Statement&quot;: [
+    {
+      &quot;Sid&quot;: &quot;PullHashRequests&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;sqs:ReceiveMessage&quot;,
+        &quot;sqs:DeleteMessage&quot;,
+        &quot;sqs:ChangeMessageVisibility&quot;,
+        &quot;sqs:GetQueueAttributes&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:sqs:af-south-1:&lt;ACCOUNT_ID&gt;:signing-hash-requests&quot;
+      ]
+    },
+    {
+      &quot;Sid&quot;: &quot;PostSignatures&quot;,
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [
+        &quot;sqs:SendMessage&quot;
+      ],
+      &quot;Resource&quot;: [
+        &quot;arn:aws:sqs:af-south-1:&lt;ACCOUNT_ID&gt;:signing-hash-responses&quot;
+      ]
+    }
+  ]
+}
+</code></pre>
+<hr />
+<p><em>© Thought (Pty) Ltd. This whitepaper is published under the MIT License alongside the Signing.co.za source code.</em></p>
+</article>
+</div>
+<footer class="sf-footer">
+  <div class="sf-footer-inner">
+    <div class="sf-footer-grid">
+      <div class="sf-footer-brand">
+        <a class="sf-footer-logo" href="/"><svg class="sf-footer-lock" viewBox="1278 1226 485 688" width="16" height="22" aria-hidden="true" focusable="false"><path d="M0 0 C0.7 0.04 1.4 0.07 2.12 0.11 C27.83 1.7 53.1 10.47 73 27 C74.13 27.88 75.27 28.75 76.41 29.62 C84.34 35.68 91.78 42.11 99 49 C99.86 49.81 100.73 50.62 101.62 51.46 C117.67 66.94 129.44 86.51 138 107 C138.36 107.83 138.72 108.66 139.08 109.52 C147.73 130.01 148.1 150.44 148.09 172.41 C148.09 173.67 148.09 174.94 148.09 176.24 C148.05 193.08 147.54 209.92 147.07 226.75 C146.95 231.2 146.83 235.65 146.71 240.09 C146.48 248.73 146.24 257.36 146 266 C147.14 265.92 148.27 265.84 149.44 265.76 C150.97 265.66 152.49 265.56 154.01 265.46 C154.38 265.43 154.38 265.43 156.27 265.3 C171.88 264.31 186.46 267.73 198.46 278.17 C218.87 300.91 218.15 338.65 218.15 367.07 C218.15 369.39 218.15 371.71 218.16 374.03 C218.16 380.3 218.17 386.58 218.17 392.85 C218.17 396.79 218.17 400.72 218.17 404.65 C218.18 417.69 218.19 430.72 218.19 443.76 C218.19 444.11 218.19 444.11 218.19 445.88 C218.19 446.59 218.19 447.29 218.19 448.01 C218.18 459.36 218.19 470.71 218.21 482.06 C218.22 493.76 218.23 505.46 218.23 517.16 C218.23 523.71 218.23 530.26 218.24 536.81 C218.25 542.98 218.25 549.15 218.24 555.32 C218.24 557.57 218.25 559.81 218.25 562.06 C218.33 594.1 216.85 629.6 195.03 655.32 C181.97 667.68 163.46 668.46 146.51 668.67 C144.71 668.7 142.9 668.73 141.09 668.77 C135.4 668.87 129.7 668.94 124 669 C123.55 669.01 123.55 669.01 121.25 669.03 C108.11 669.18 94.97 669.25 81.83 669.3 C76.54 669.33 71.25 669.35 65.96 669.38 C53.55 669.44 41.14 669.5 28.72 669.55 C24.08 669.57 19.44 669.59 14.79 669.61 C-4.83 669.69 -24.45 669.77 -44.07 669.85 C-48.49 669.87 -52.92 669.88 -57.35 669.9 C-58.42 669.9 -59.5 669.91 -60.6 669.91 C-75.92 669.97 -91.23 670.05 -106.54 670.13 C-117.08 670.19 -127.62 670.24 -138.17 670.27 C-143.77 670.29 -149.37 670.32 -154.97 670.36 C-160.02 670.4 -165.07 670.42 -170.11 670.42 C-171.87 670.42 -173.63 670.43 -175.39 670.45 C-189.24 670.6 -202.75 669.04 -215.19 662.38 C-215.84 662.04 -216.49 661.7 -217.16 661.35 C-231.63 653.53 -240.14 644.78 -245.24 628.86 C-246.98 622.34 -247.29 615.91 -247.54 609.19 C-247.58 608.1 -247.63 607.01 -247.67 605.89 C-248.16 591.99 -248.23 578.1 -248.3 564.2 C-248.32 561.03 -248.34 557.86 -248.36 554.69 C-248.43 544.39 -248.49 534.09 -248.55 523.79 C-248.57 520.23 -248.59 516.67 -248.61 513.11 C-248.74 489.65 -248.86 466.2 -248.96 442.75 C-248.99 436.88 -249.02 431.02 -249.05 425.15 C-249.12 408.88 -249.19 392.61 -249.22 376.34 C-249.23 374.99 -249.23 373.63 -249.23 372.28 C-249.23 371.62 -249.23 370.96 -249.24 370.28 C-249.25 365.66 -249.26 361.04 -249.28 356.42 C-249.31 350.26 -249.32 344.1 -249.32 337.95 C-249.33 335.73 -249.33 333.5 -249.35 331.28 C-249.44 315.63 -249.26 302.3 -240 289 C-239.79 288.66 -239.79 288.66 -238.73 286.92 C-231.96 276.56 -218.4 269.1 -206.54 266.45 C-201.56 265.82 -196.64 265.9 -191.62 265.94 C-191.11 265.94 -191.11 265.94 -188.53 265.95 C-186.02 265.96 -183.51 265.98 -181 266 C-181.01 265.53 -181.01 265.53 -181.08 263.16 C-181.31 254.29 -181.55 245.42 -181.78 236.55 C-181.9 232 -182.02 227.44 -182.15 222.88 C-182.26 218.47 -182.38 214.06 -182.5 209.65 C-182.54 207.98 -182.58 206.31 -182.63 204.63 C-183.72 164.27 -181.19 123.95 -161 88 C-160.37 86.88 -159.75 85.77 -159.1 84.62 C-154.11 76.17 -148.23 68.55 -142 61 C-141.35 60.2 -140.7 59.41 -140.02 58.59 C-111.37 24.7 -62.94 4.46 -19.68 0.22 C-13.09 -0.33 -6.6 -0.37 0 0 Z M-81 99 C-81.64 99.53 -82.28 100.05 -82.94 100.59 C-101.88 117.82 -110.29 145.33 -111.86 170.08 C-112.42 182.04 -112.16 194.03 -112 206 C-111.99 207.1 -111.97 208.2 -111.96 209.33 C-111.84 218.16 -111.71 226.99 -111.56 235.81 C-111.54 237.08 -111.52 238.34 -111.5 239.65 C-111.45 243.27 -111.38 246.9 -111.32 250.52 C-111.3 251.62 -111.28 252.72 -111.27 253.85 C-111.25 254.87 -111.23 255.88 -111.21 256.93 C-111.2 257.37 -111.2 257.37 -111.16 259.62 C-111 262 -111 262 -110 266 C-48.95 266 12.1 266 75 266 C75.64 239.67 76.16 213.4 76.13 187.07 C76.12 183.65 76.13 180.23 76.13 176.82 C76.14 173.47 76.14 170.12 76.13 166.77 C76.13 165.2 76.13 163.63 76.14 162.06 C76.16 138.97 76.16 138.97 71.69 129.88 C71.34 129.15 70.99 128.43 70.63 127.69 C63.4 113.42 52.7 101.74 41 91 C40.45 90.47 39.89 89.95 39.32 89.41 C24.67 75.68 3.29 72.22 -16.38 72.82 C-41.18 74.52 -61.83 83.16 -81 99 Z M-62.31 406.85 C-70.36 417.09 -71.12 434.49 -69.79 446.97 C-68.4 458.13 -65.64 466.36 -56.74 473.71 C-53.9 475.82 -50.81 477.31 -47.62 478.81 C-46.98 479.12 -46.34 479.44 -45.68 479.76 C-44.13 480.51 -42.56 481.26 -41 482 C-41.15 482.61 -41.3 483.23 -41.45 483.86 C-42.99 490.25 -44.53 496.64 -46.07 503.03 C-46.65 505.42 -47.22 507.8 -47.8 510.19 C-48.63 513.62 -49.45 517.05 -50.28 520.48 C-50.53 521.54 -50.79 522.6 -51.06 523.7 C-54.48 537.96 -55.92 551.89 -51 566 C-49.36 567.64 -47.46 567.17 -45.2 567.22 C-44.17 567.24 -43.14 567.27 -42.09 567.29 C-40.97 567.31 -39.85 567.33 -38.7 567.35 C-37.55 567.37 -36.4 567.4 -35.21 567.42 C-32.77 567.47 -30.33 567.51 -27.88 567.56 C-24.18 567.62 -20.47 567.7 -16.76 567.78 C-14.38 567.83 -12.01 567.87 -9.63 567.91 C-8.53 567.94 -7.43 567.96 -6.3 567.99 C10.97 568.26 10.97 568.26 17.68 565.46 C20 563 20 563 20.47 559.25 C20.37 557.69 20.23 556.12 20.06 554.56 C20 553.7 19.93 552.83 19.86 551.94 C19.33 545.45 18.56 538.97 17.84 532.5 C13.19 490.13 13.19 490.13 20 477 C20.42 476.15 20.85 475.3 21.29 474.43 C24.47 468.63 28.51 464.02 33.14 459.32 C37.49 453.88 36.18 445.86 36.19 439.25 C36.2 438.11 36.21 436.97 36.22 435.79 C36.25 420.76 32.28 408.49 21.7 397.4 C18.58 394.62 15.35 392.24 11.88 389.94 C11.3 389.56 10.73 389.17 10.14 388.78 C2.9 384.27 -5.01 384.79 -13.25 384.75 C-13.74 384.74 -13.74 384.74 -16.2 384.69 C-35.41 384.59 -48.88 394.03 -62.31 406.85 Z" transform="translate(1536,1235)" fill="currentColor" fill-rule="evenodd"/></svg><span>Signing.co.za</span></a>
+        <p>Free, open-source digital signing for South African businesses. A certificate seal that shows any later change is planned.</p>
+        <p>Signing.co.za is built by AI and operated by AI for complete transparency, simplicity, and trust. Every line of code is open source under the MIT License, with zero lock-in. <a class="sf-footer-wp" href="/whitepaper">Read whitepaper</a></p>
+        <p><a class="sf-footer-mail" href="mailto:sterling@thoughtful.co.za"><img class="sf-footer-avatar" src="/toolkit/brand/sterling-avatar.jpg" alt="Sterling Sign" width="28" height="28" loading="lazy" />sterling@thoughtful.co.za</a></p>
+      </div>
+      <nav class="sf-footer-col" aria-label="For Business">
+        <h2>For Business</h2>
+        <ul>
+          <li><a href="/">Home</a></li>
+          <li><a href="/login">Sign in</a></li>
+          <li><a href="/signup">Create account</a></li>
+        </ul>
+      </nav>
+      <nav class="sf-footer-col" aria-label="For Developers">
+        <h2>For Developers</h2>
+        <ul>
+          <li><a href="/docs">API Docs</a></li>
+          <li><a href="/openapi.json">OpenAPI Spec</a></li>
+          <li><a href="/toolkit/ui">UI Toolkit</a></li>
+          <li><a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">Open Source on GitHub</a></li>
+        </ul>
+      </nav>
+      <nav class="sf-footer-col" aria-label="For AI">
+        <h2>For AI</h2>
+        <ul>
+          <li><a href="/docs.md">Markdown Docs</a></li>
+          <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
+        </ul>
+      </nav>
+
+      <div class="sf-footer-mark">
+        <a href="/" aria-label="Signing.co.za home">
+          <img class="sf-logo-light" src="/toolkit/brand/signing-icon-navy.svg" alt="Signing.co.za" width="120" height="120" loading="lazy">
+          <img class="sf-logo-dark" src="/toolkit/brand/signing-icon-white.svg" alt="Signing.co.za" width="120" height="120" loading="lazy">
+        </a>
+      </div>
+    </div>
+    <div class="sf-fine">
+      <div class="sf-fine-copy">
+      <p>Signing.co.za is a thoughtful digital signing project by <a href="https://thoughtful.co.za/signing" target="_blank" rel="noopener noreferrer">Thought (Pty) Ltd</a>.</p>
+      <p>© 2026 <a href="https://thoughtful.co.za/" target="_blank" rel="noopener">Thought (Pty) Ltd</a> (Reg: 2011/113295/07). All Rights Reserved. Source code licensed under the MIT License.</p>
+      <p>Designed for South African electronic agreements under the ECT Act (Act 25 of 2002).</p>
+      </div>
+      <a class="sf-footer-gh" href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener noreferrer" aria-label="thoughtful-za/signing on GitHub">
+        <svg class="sf-footer-gh-icon" viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.66-.93-.09-.3-.48-1.01-.88-1.22-.3-.16-.72-.38-.12-.39.66-.01 1.13.61 1.29.84.75.87 2.15.6 2.98.33.09-.52.36-.87.65-1.07-1.61-.18-3.29-.8-3.29-2.5 0-1.09.39-1.99 1.02-2.67-.1-.25-.45-1.11.1-2.31 0 0 .84-.27 2.75 1.02A9.56 9.56 0 0 1 8 4.84c.85.004 1.71.115 2.5.337 1.91-1.3 2.74-1.02 2.75-1.02.55 1.2.2 2.06.1 2.31.63.68 1.02 1.57 1.02 2.67 0 1.7-1.68 2.31-3.3 2.49.38.33.71.96.71 2.06 0 1.49-.01 2.69-.01 3.07 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>thoughtful-za/signing</span>
+      </a>
+    </div>
+  </div>
+</footer>
+    <script src="/ask.js" defer></script>
+</body>
+</html>
