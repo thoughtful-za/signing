@@ -36,6 +36,7 @@
   var API = "/api/v1";
   var CONTACT = "sterling@thoughtful.co.za";
   var HEADING = "Get the answers now";
+  var SUBTITLE = "or ask AI do it for you";
   var RUN_STORAGE_KEY = "sg_guide_run_v1";
 
   // Hard-coded safety lists (second defense layer; server validates first).
@@ -82,13 +83,15 @@
   var css = [
     ".sga[hidden],.sga [hidden]{display:none!important}",
     ".sga-launch{position:fixed;right:16px;bottom:16px;z-index:900;display:flex;align-items:center;gap:8px;padding:6px 16px 6px 6px;border-radius:999px;border:1px solid #33507A;background:#112034;color:#F8FAFC;font:600 15px/1.2 'Plus Jakarta Sans',system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}",
-    ".sga-launch img{width:40px;height:40px;border-radius:50%;background:#192B44;object-fit:cover;object-position:50% 20%}",
+    ".sga-launch img{width:40px;height:40px;border-radius:50%;background:#F6F2EA;object-fit:cover;object-position:center}",
     ".sga-launch:hover{background:#1C324E}",
     ".sga-panel{position:fixed;right:16px;bottom:16px;z-index:901;width:min(400px,calc(100vw - 32px));max-height:min(640px,calc(100dvh - 32px));display:flex;flex-direction:column;background:#112034;color:#F8FAFC;border:1px solid #33507A;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.45);font:400 15px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;overflow:hidden}",
     ".sga-inline{display:block;background:#112034;color:#F8FAFC;border:1px solid #233A59;border-radius:16px;padding:20px;font:400 15px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;margin:24px 0}",
     ".sga-head{display:flex;align-items:center;gap:12px;padding:14px 16px 6px}",
     ".sga-inline .sga-head{padding:0 0 6px}",
-    ".sga-dog{width:64px;height:72px;flex:0 0 auto;object-fit:contain;object-position:bottom center}",
+    ".sga-dog{width:56px;height:56px;flex:0 0 auto;border-radius:50%;background:#F6F2EA;object-fit:cover;object-position:center}",
+    ".sga-titles{flex:1;min-width:0}",
+    ".sga-sub{margin:2px 0 0;font-size:13px;line-height:1.3;font-weight:500;color:#CBD5E1}",
     ".sga-title{margin:0;font-size:20px;line-height:1.25;font-weight:800;color:#F8FAFC;flex:1}",
     ".sga-close{flex:0 0 auto;width:40px;height:40px;border-radius:10px;border:1px solid #33507A;background:#192B44;color:#F8FAFC;font-size:22px;line-height:1;cursor:pointer}",
     ".sga-body{padding:6px 16px 14px;overflow:auto}",
@@ -127,7 +130,7 @@
     ".sgg-ring{position:fixed;pointer-events:none;z-index:921;border-radius:10px;box-shadow:0 0 0 3px #10B981,0 0 0 8px rgba(16,185,129,.28);transition:top .22s ease,left .22s ease,width .22s ease,height .22s ease}",
     ".sgg-card{position:fixed;z-index:925;width:min(350px,calc(100vw - 24px));background:#112034;color:#F8FAFC;border:1px solid #33507A;border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.52);padding:12px 14px;font:400 14px/1.45 'Plus Jakarta Sans',system-ui,sans-serif;transition:top .24s ease,left .24s ease}",
     ".sgg-top{display:flex;align-items:center;gap:10px}",
-    ".sgg-dog{width:46px;height:52px;flex:0 0 auto;object-fit:contain;object-position:bottom center}",
+    ".sgg-dog{width:44px;height:44px;flex:0 0 auto;border-radius:50%;background:#F6F2EA;object-fit:cover;object-position:center}",
     ".sgg-meta{flex:1;min-width:0}",
     ".sgg-step{font-size:12px;font-weight:700;color:#34D399;letter-spacing:.01em}",
     ".sgg-title{font-size:15px;font-weight:800;color:#F8FAFC;margin:1px 0 0}",
@@ -141,7 +144,7 @@
     ".sgg-reply::placeholder{color:#94A3B8}",
     ".sgg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}",
     "@media (max-width:960px){.sga-launch{left:0;right:0;bottom:0;top:auto!important;width:100%;box-sizing:border-box;justify-content:flex-start;gap:12px;min-height:52px;padding:6px 16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));border-radius:0;border:0;border-top:1px solid #33507A;background:#112034;box-shadow:0 -6px 18px rgba(0,0,0,.28);font-size:15px}.sga-launch img{width:38px;height:38px}.sga-launch.sga-kbd{display:none!important}.sga-spacer{display:none!important}.sgg-card{left:8px!important;right:8px!important;width:auto!important;max-width:none;border-radius:14px}}",
-    "@media (max-width:480px){.sga-panel{right:8px;left:8px;bottom:8px;width:auto;max-height:calc(100dvh - 16px)}.sga-dog{width:52px;height:60px}.sga-title{font-size:18px}.sga-row{flex-wrap:wrap}.sga-btn{width:100%}}",
+    "@media (max-width:480px){.sga-panel{right:8px;left:8px;bottom:8px;width:auto;max-height:calc(100dvh - 16px)}.sga-dog{width:48px;height:48px}.sga-title{font-size:18px}.sga-row{flex-wrap:wrap}.sga-btn{width:100%}}",
     "@media (prefers-reduced-motion:reduce){.sgg-ring,.sgg-card{transition:none!important}}",
     "@media (prefers-reduced-motion:no-preference){.sga-panel{animation:sga-in .16s ease-out}@keyframes sga-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}"
   ].join("\n");
@@ -371,7 +374,7 @@
     var sr = el("div", { "class": "sgg-sr", role: "status", "aria-live": "polite", "aria-atomic": "true" });
     document.body.appendChild(sr);
 
-    var dog = el("img", { "class": "sgg-dog", src: ASSET_BASE + "guide-working.png", alt: "", "aria-hidden": "true", width: "46", height: "52" });
+    var dog = el("img", { "class": "sgg-dog", src: ASSET_BASE + "helper-avatar.png", alt: "", "aria-hidden": "true", width: "44", height: "44" });
     var stepLabel = el("div", { "class": "sgg-step" });
     var titleEl = el("div", { "class": "sgg-title" });
     var meta = el("div", { "class": "sgg-meta" }, [stepLabel, titleEl]);
@@ -561,7 +564,6 @@
     var ui = ensureGuideUI();
     ui.card.hidden = false;
     var modeText = mode === "do" ? "Doing it for you" : "Showing you";
-    ui.dog.src = ASSET_BASE + (mode === "do" && !waitingMsg ? "guide-working.png" : "guide-ready.png");
     ui.stepLabel.textContent = "Step " + (idx + 1) + " of " + total + " · " + modeText;
     ui.titleEl.textContent = activeRun ? activeRun.plan.title : "";
     ui.noteEl.textContent = step.note || "";
@@ -937,9 +939,11 @@
       "aria-labelledby": this.id + "-title"
     });
     this.root = root;
-    this.dog = el("img", { "class": "sga-dog", src: ASSET_BASE + "guide-ready.png", alt: "", "aria-hidden": "true", width: "64", height: "72", decoding: "async" });
+    this.dog = el("img", { "class": "sga-dog", src: ASSET_BASE + "helper-avatar.png", alt: "", "aria-hidden": "true", width: "56", height: "56", decoding: "async" });
     this.title = el("h2", { "class": "sga-title", id: this.id + "-title", text: HEADING });
-    var head = el("div", { "class": "sga-head" }, [this.dog, this.title]);
+    this.sub = el("p", { "class": "sga-sub", text: SUBTITLE });
+    var titles = el("div", { "class": "sga-titles" }, [this.title, this.sub]);
+    var head = el("div", { "class": "sga-head" }, [this.dog, titles]);
     if (this.kind === "panel") {
       this.closeBtn = el("button", { "class": "sga-close", type: "button", "aria-label": "Close", text: "×" });
       this.closeBtn.addEventListener("click", function () { self.close(); });
@@ -991,9 +995,8 @@
     this.body.appendChild(this.starters);
   };
 
-  Box.prototype.setDog = function (state) {
-    var file = state === "working" ? "guide-working.png" : state === "answered" ? "guide-answer.png" : "guide-ready.png";
-    this.dog.src = ASSET_BASE + file;
+  Box.prototype.setDog = function () {
+    // The Helper portrait stays the same in every state.
   };
 
   Box.prototype.addSystemNote = function (text) {
@@ -1225,7 +1228,7 @@
 
   function mountLauncher() {
     launcher = el("button", { "class": "sga sga-launch", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" });
-    launcher.appendChild(el("img", { src: ASSET_BASE + "guide-head.png", alt: "", "aria-hidden": "true", width: "40", height: "40", decoding: "async" }));
+    launcher.appendChild(el("img", { src: ASSET_BASE + "helper-avatar.png", alt: "", "aria-hidden": "true", width: "40", height: "40", decoding: "async" }));
     launcher.appendChild(el("span", { text: HEADING }));
     launcher.addEventListener("click", openPanel);
     document.body.appendChild(launcher);
