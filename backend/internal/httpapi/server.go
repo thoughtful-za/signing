@@ -95,6 +95,9 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok"})
 	})
+	// "/{$}" matches only the root path, so unknown routes still get the 404.
+	// signing.co.za/api and /api/ arrive here as "/" after stripAPIPrefix.
+	m.HandleFunc("GET /{$}", s.handleRootIndex)
 	m.HandleFunc("GET /v1/auth/csrf", s.handleCSRF)
 	m.HandleFunc("POST /v1/auth/signup/gate", s.handleSignupGate)
 	m.HandleFunc("POST /v1/auth/signup", s.handleSignup)
@@ -2859,3 +2862,38 @@ func (s *Server) handleSealHash(w http.ResponseWriter, r *http.Request) {
 
 // silence unused import if context helpers expand later
 var _ = context.Background
+
+// rootIndex is the JSON shown at the API root to clients, curl and AI agents.
+type rootIndex struct {
+	Service           string `json:"service"`
+	Status            string `json:"status"`
+	Health            string `json:"health"`
+	Docs              string `json:"docs"`
+	DocsMarkdown      string `json:"docs_markdown"`
+	OpenAPI           string `json:"openapi"`
+	UserGuide         string `json:"user_guide"`
+	UserGuideMarkdown string `json:"user_guide_markdown"`
+	LLMs              string `json:"llms"`
+}
+
+// handleRootIndex answers GET and HEAD on the API root (s.thought.bz/ and
+// signing.co.za/api/). A browser visit is sent to the API docs; everything
+// else gets a small JSON index of the health check and documentation.
+func (s *Server) handleRootIndex(w http.ResponseWriter, r *http.Request) {
+	if strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/html") {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, r, "https://signing.co.za/docs", http.StatusFound)
+		return
+	}
+	writeJSON(w, http.StatusOK, rootIndex{
+		Service:           "Signing.co.za REST API",
+		Status:            "ok",
+		Health:            "https://s.thought.bz/health",
+		Docs:              "https://signing.co.za/docs",
+		DocsMarkdown:      "https://signing.co.za/docs.md",
+		OpenAPI:           "https://signing.co.za/openapi.json",
+		UserGuide:         "https://signing.co.za/help",
+		UserGuideMarkdown: "https://signing.co.za/help.md",
+		LLMs:              "https://signing.co.za/llms.txt",
+	})
+}
