@@ -1,0 +1,248 @@
+# Signing.co.za User Guide
+
+This guide explains how to use Signing.co.za, step by step, from creating an account to downloading the signed PDF. It names the exact page, tab and button a person sees.
+
+Human version with screenshots: https://signing.co.za/help
+This Markdown version for AI assistants: https://signing.co.za/help.md
+API Reference for developers: https://signing.co.za/docs and https://signing.co.za/docs.md
+Index for AI agents: https://signing.co.za/llms.txt
+
+Screenshots use made-up sample data, such as Acme Trading (Pty) Ltd and Thabo Mokoena.
+
+## URL map
+
+| Page | URL | What it is |
+| --- | --- | --- |
+| Home | https://signing.co.za/ | Public home page |
+| Features | https://signing.co.za/features | What Signing.co.za does |
+| Create account | https://signing.co.za/signup | Invitation code, details, email and WhatsApp codes |
+| Sign in | https://signing.co.za/login | Password or email magic link |
+| Dashboard | https://signing.co.za/app | Your businesses |
+| Security and 2FA | https://signing.co.za/app/security | Turn on two-factor authentication |
+| Business workspace | https://signing.co.za/app/b/{businessId} | Opens on the Packages tab |
+| Packages | https://signing.co.za/app/b/{businessId}?tab=packages | Create, send and track packages |
+| Clients | https://signing.co.za/app/b/{businessId}?tab=clients | Saved clients |
+| Templates list | https://signing.co.za/app/b/{businessId}?tab=templates | List first, with the Helper guide |
+| New template | https://signing.co.za/app/b/{businessId}?tab=templates&template=new | Template editor for a new template |
+| One template | https://signing.co.za/app/b/{businessId}?tab=templates&template={templateId} | Template editor |
+| Team | https://signing.co.za/app/b/{businessId}?tab=team | Invite people, roles, job titles, Specimen |
+| Specimen | https://signing.co.za/app/b/{businessId}?tab=specimen | Saved company signature and initials |
+| Title Matcher | https://signing.co.za/app/b/{businessId}?tab=titles | Job title warnings |
+| Settings | https://signing.co.za/app/b/{businessId}?tab=settings | Business settings |
+| API Keys | https://signing.co.za/app/b/{businessId}?tab=keys | REST API keys |
+| Trash | https://signing.co.za/app/b/{businessId}?tab=trash | Deleted packages |
+| Client signing | https://signing.co.za/s/{code} | The link a client opens to sign |
+| Template preview | https://signing.co.za/p/{token} | Read-only preview, no sign-in |
+| User Guide | https://signing.co.za/help | This guide for people |
+| Turn on 2FA | https://signing.co.za/help/enable-2fa | Picture guide for 2FA |
+| Roles | https://signing.co.za/help/roles | Which role to give someone |
+| API Reference | https://signing.co.za/docs | Developer reference |
+
+Workspace tabs: Packages, Clients, Templates, Team, Specimen, Title Matcher, Settings, API Keys, Trash.
+
+## 1. Getting started
+
+You need an invitation code to create an account. If you do not have one, email sterling@thoughtful.co.za. If someone invited you to their business by email, use the link in that email instead.
+
+### Create your account
+
+1. Open https://signing.co.za/signup.
+2. Type your Invitation code and press Continue.
+3. Fill in Full name (first name and surname), Email address and WhatsApp phone number. A password is optional. You can also sign in with an email link.
+4. Press Create account & send codes.
+5. Type the code from your email in the Email row and press Verify. Then type the code from WhatsApp in the WhatsApp row and press Verify. If an address or number is wrong, press Edit next to it.
+
+![The Sign up page at signing.co.za/signup](https://signing.co.za/help/shots/signup.png)
+
+### Sign in
+
+1. Open https://signing.co.za/login.
+2. Type your email and password, or press Email me a magic link. The link works for 5 minutes.
+3. If 2FA is on, type the 6-digit code from your authenticator app.
+
+### Create your business
+
+Prerequisite: turn on 2FA first. You need it before you can create a business. See section 2.
+
+1. On the Dashboard (https://signing.co.za/app), choose Create business.
+2. Type the Company or organisation name and Your job title in this business, then create it. You become the first Admin.
+3. Choose Open workspace on the business card.
+
+![A business workspace, opened on the Packages tab](https://signing.co.za/help/shots/workspace-overview.png)
+
+A good order for a new business: turn on 2FA, save and enable your Specimen, invite your team, make a template, then send your first package.
+
+## 2. Specimen and 2FA
+
+### Turn on 2FA
+
+2FA means signing in needs a 6-digit code from an authenticator app, as well as your password or email link. Admin, Manager and Filer roles need 2FA, and so does anyone whose Specimen is enabled.
+
+1. Open https://signing.co.za/app/security, or choose Security in the top bar.
+2. Install an authenticator app, scan the QR code, then type the 6 numbers.
+3. Save your recovery codes somewhere safe.
+
+Picture guide: https://signing.co.za/help/enable-2fa
+
+### Save your Specimen
+
+A Specimen is your saved signature and initials for one business. When you sign for the company, Signing.co.za places them on the document.
+
+1. Open your business and choose the Specimen tab (?tab=specimen).
+2. Under Signature, draw on the white pad, or press Upload signature image to use a PNG or JPG. Press Save signature.
+3. Under Initials, draw or upload the first letters of your names, then press Save initials. A typed signature is not used for a Specimen.
+4. If you belong to another business, Copy from my other business can reuse a signature or initials saved there.
+5. Turn it on: an Admin presses Enable my Specimen on this tab, or Enable Specimen next to the person on the Team tab. Until then the page says "Your Specimen is not enabled for this business yet." You can still save your signature and initials before that.
+
+![The Specimen tab. Signature and initials are saved separately.](https://signing.co.za/help/shots/specimen.png)
+
+A saved signature shows a lock because it cannot be edited in place. To change it, draw or upload a new one and save it. The older version stays in Version history, where you can press Swap back.
+
+## 3. Team and roles
+
+Each person has a role: Admin, Manager, Filer or Clerk. The role decides what they can manage. Their job title decides which templates they can use and which agreements they can sign for the company.
+
+1. Open your business and choose the Team tab (?tab=team).
+2. Under Invite a team member, fill in Full name, Work email, Job title and Role, then press Invite member.
+3. In the Current team table, an Admin can use Edit role, Edit job title, Pause, and Enable Specimen or Disable Specimen.
+
+Role guide: https://signing.co.za/help/roles
+
+The Title Matcher tab (Admin only) warns when a template needs a job title that nobody on the team has, or when that person's Specimen is off.
+
+## 4. Clients
+
+The Clients tab keeps a record of the people and companies you send packages to. Anyone you send a package to is added automatically. Each business has its own Clients list.
+
+1. Open your business and choose the Clients tab (?tab=clients).
+2. Use Search clients or the filters to find someone, then select their name to see their details and agreements.
+3. To add someone yourself, press Add client, type at least their name, and press Save client.
+4. ID, passport, tax and bank numbers stay hidden until you press Show.
+
+![The Clients tab. Select a client on the left to see their details.](https://signing.co.za/help/shots/clients.png)
+
+## 5. Templates
+
+A template is a reusable agreement. It holds the standard wording plus the boxes where people fill in details, initial or sign. The Templates tab shows the list of templates first.
+
+### Find and open a template
+
+1. Open your business and choose the Templates tab (?tab=templates).
+2. Templates are listed under Document templates. If there are more than five, use Find a template to search by name.
+3. Select a template, or Open, to see its details and editor. Press Back to templates to return to the list.
+4. The Helper guide beside the list explains what a template is, how to create one, and how AI can help.
+
+![The Templates tab shows the list first, with the Helper guide beside it.](https://signing.co.za/help/shots/templates-list.png)
+
+### Create or edit a template
+
+1. Press + New template. Only an Admin or Manager can make or edit templates.
+2. Type a Template name in Template settings on the right. If the settings are hidden, press Show settings.
+3. Click into the white A4 page and type or paste the agreement. The toolbar has Document and HTML code views, bold, italic, underline, lists, alignment, Table and Insert block.
+4. Under Add fillable input blocks, choose who the new block is for in Assign new blocks to, then press the block type, for example + Short Text, + Signature or + Initials.
+5. Click where the block should go, then choose Insert block and pick the block.
+6. Set Viewable by job title(s) and Signing job title(s). Tick Company Auto-Sign if the company signature should be added automatically once the client signs.
+7. If more than one client signs, set How many clients sign? (1 to 10) and optionally name each role under Client role names (optional).
+8. Press Save template.
+
+![A template opened from the list. The document is on the left, Template settings on the right.](https://signing.co.za/help/shots/template-editor.png)
+
+If a yellow warning says the template uses a code such as {{client_name}} but has no block with that name, add the block or remove the code. A package cannot be sent while a code has no matching block.
+
+### Share a preview, or archive a template
+
+1. Open the saved template. Under Share a preview, press Share preview, then Copy. The link looks like https://signing.co.za/p/{token}. Anyone with the link can read the template, but cannot fill it in or sign it.
+2. Press Turn off link to stop the preview link working.
+3. To retire a template, press Archive template and confirm. It moves to Archived in the list. Open it and press Unarchive template to use it again.
+
+## 6. Packages and sending
+
+A package bundles one or more templates into a signing link for a client. Signing.co.za does not send the link for you. You copy it and share it yourself, for example by WhatsApp or email.
+
+1. Open your business. The Packages tab opens first (?tab=packages).
+2. Under Create a signing package, type a Package name.
+3. Under Templates visible to your job title, tick one or more templates.
+4. Under Client details, use Pick an existing client (optional) to search saved clients, or type the Full name, Email (optional) and Phone (optional).
+5. To protect the link, type a PIN (optional) and give the PIN to the client separately.
+6. Choose how long the link lasts under Signing links expire after, or leave Use the template or business setting ticked.
+7. Press Draft package.
+8. In Sent and drafted packages, press Create signing link on the draft. Then press Copy and share the link (https://signing.co.za/s/{code}).
+
+![The Packages tab: make a draft, then create the signing link.](https://signing.co.za/help/shots/packages-new.png)
+
+- More than one agreement: tick several templates. They go into one package.
+- 2 to 10 clients: you get one card per client. Each client needs a name before you create the links, and each client gets their own link.
+- Send the same package to someone else: press Duplicate, enter the new client's details, check the copied details, then create the new link.
+- Follow progress: press Open next to a package to see who has signed, copy or resend links, download PDFs and read the audit trail.
+- Company signature: if the company must sign and Company Auto-Sign did not sign, the package shows Review and sign. Open it, read it, tick the confirmation box and press Confirm and sign. You need an enabled Specimen, 2FA, and a job title that the template allows to sign for the company.
+
+## 7. How clients sign
+
+Clients do not need an account. They open the signing link in any browser on a phone or computer.
+
+1. Open the link, for example https://signing.co.za/s/{code}.
+2. If asked, type the PIN from the sender and press Unlock document.
+3. Read the agreement. Select each highlighted box to fill it in.
+4. Select Sign here or Initial here. In Add your signature, choose Draw, Upload or Typed. Apply signature to all remaining and Apply initials to all remaining fill the rest in one go.
+5. Tick I have read this agreement and I agree to sign it electronically under the South African Electronic Communications and Transactions Act (Act 25 of 2002).
+6. Press Submit signed agreement. When everything is signed, the client can open or download the signed PDF.
+
+![What the client sees when they open a signing link.](https://signing.co.za/help/shots/client-sign.png)
+
+If the link has expired, the client can ask the sender to send it again. The sender can send the same link again with a new expiry period.
+
+## 8. API keys and automation
+
+An API key lets software, or an AI tool, work with one business through the Signing.co.za API. Only an Admin can manage API keys.
+
+1. Open your business and choose the API Keys tab (?tab=keys).
+2. Under REST API keys, type a Key label, choose a Permission role, and press Create API key.
+3. Copy the secret straight away. It is shown only once.
+4. In Your API keys, you can rename, deactivate or delete a key.
+
+An API key can sign for the company through the API, using the saved signature of the Admin who created it, if that person's Specimen is enabled, they have 2FA on, and their job title is allowed on the agreement. Webhook addresses can be saved, but webhooks are not delivered yet.
+
+Every endpoint is in the API Reference: https://signing.co.za/docs and https://signing.co.za/docs.md.
+
+## 9. Settings, Trash and help
+
+### Settings
+
+On the Settings tab, an Admin can tick Require 2FA for all members, set Signing links expire after (1 to 90 days) and Deleted-document retention (months), then press Save settings.
+
+### Trash
+
+Packages moved to Trash appear on the Trash tab. An Admin can press Restore to bring one back. Duplicate also works from Trash.
+
+### Get the answers now
+
+Get the answers now is the help button in the corner of the page. Type a question such as "How do I send a package?". It explains the steps, and can show each step on the page ("show me") or do the safe steps for you ("do it for me"). It always stops before serious buttons such as Send, Sign or Delete, so the person presses those.
+
+### Your account
+
+Choose your name in the top right to open Profile, Security & 2FA or Active sessions.
+
+## Common questions
+
+### Why can't I send a package?
+
+- Every client needs a name before you create the signing link.
+- A Filer or Clerk can send only packages they made.
+- If the template shows a warning about a code with no matching block, fix the template first.
+- A package that is signed, declined, waiting for the company signature, or in the Trash cannot be sent again.
+
+### Why did the company signature not happen automatically?
+
+- Company Auto-Sign must be ticked on every agreement that needs the company.
+- A client box that is not marked Safe for Auto-Sign switches Auto-Sign off for that package. A person then signs for the company after review.
+- One person must be able to sign all the agreements that need the company, with an enabled Specimen and a matching job title.
+
+### Why is my Specimen not used?
+
+It may not be enabled yet. An Admin enables it on the Specimen tab or the Team tab, and 2FA must be on. You can save your signature and initials before it is enabled.
+
+### Why did a warning about a code appear in the template?
+
+The document contains a code such as {{client_name}} that does not match any block. Add the block with Insert block, or remove the code. Otherwise the code would print as plain text, so sending is blocked.
+
+Still stuck? Email sterling@thoughtful.co.za.

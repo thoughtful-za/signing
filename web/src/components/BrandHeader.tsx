@@ -42,7 +42,7 @@ export function BrandHeader({
           )}
           <a href="/features">Features</a>
           <a href="/pricing">Pricing</a>
-          <a href="/docs">API Docs</a>
+          <a href="/docs">API Reference</a>
           <a href="/whitepaper">Whitepaper</a>
           <a href="/toolkit/ui">UI Toolkit</a>
         </nav>

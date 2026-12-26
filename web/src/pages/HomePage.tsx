@@ -341,7 +341,7 @@ export function HomePage({ user, signedInHint = false }: { user: { id: string; f
                     {user ? "Open Workspace" : "Get started"}
                   </Link>
                   <a className="sh-btn sh-btn-outline s3-cta-secondary" href="/docs">
-                    Read API docs
+                    Read API Reference
                   </a>
                 </div>
 

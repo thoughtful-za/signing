@@ -854,7 +854,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
       <a href="/">Home</a>
       <a href="/features">Features</a>
       <a href="/pricing">Pricing</a>
-      <a href="/docs">API Docs</a>
+      <a href="/docs">API Reference</a>
       <a href="/whitepaper">Whitepaper</a>
       <a href="/toolkit/ui">UI Toolkit</a>
     </nav>
@@ -870,7 +870,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
     <a href="/">Home</a>
     <a href="/features">Features</a>
     <a href="/pricing">Pricing</a>
-    <a href="/docs">API Docs</a>
+    <a href="/docs">API Reference</a>
     <a href="/whitepaper">Whitepaper</a>
     <a href="/toolkit/ui">UI Toolkit</a>
     <a class="sh-guest-link" href="/login">Sign in</a>
@@ -1203,7 +1203,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
           <p>Yes. Each business keeps its own role, job title and Specimen for you.</p>
         </details>
       </div>
-      <p class="r-related">Related help: <a href="/help/enable-2fa">How to turn on 2FA</a></p>
+      <p class="r-related">Related help: <a href="/help">User Guide</a> and <a href="/help/enable-2fa">How to turn on 2FA</a></p>
     </div>
   </section>
 
@@ -1238,6 +1238,8 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
         <ul>
           <li><a href="/">Home</a></li>
           <li><a href="/pricing">Pricing</a></li>
+          <li><a href="/features">Features</a></li>
+          <li><a href="/help">User Guide</a></li>
           <li><a href="/login">Sign in</a></li>
           <li><a href="/signup">Create account</a></li>
         </ul>
@@ -1245,7 +1247,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
       <nav class="sf-footer-col" aria-label="For Developers">
         <h2>For Developers</h2>
         <ul>
-          <li><a href="/docs">API Docs</a></li>
+          <li><a href="/docs">API Reference</a></li>
           <li><a href="/openapi.json">OpenAPI Spec</a></li>
           <li><a href="/toolkit/ui">UI Toolkit</a></li>
           <li><a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">Open Source on GitHub</a></li>
@@ -1254,7 +1256,8 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
       <nav class="sf-footer-col" aria-label="For AI">
         <h2>For AI</h2>
         <ul>
-          <li><a href="/docs.md">Markdown Docs</a></li>
+          <li><a href="/help.md">User Guide (Markdown)</a></li>
+          <li><a href="/docs.md">API Reference (Markdown)</a></li>
           <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
         </ul>
       </nav>

@@ -1,0 +1,78 @@
+# Signing.co.za
+
+> Signing.co.za is an electronic signing platform for South African businesses (Part 1, live): businesses, roles and Titles, Specimens, document templates, signing packages with short links, client signing, an append-only hash-chained audit trail, API keys, webhook registration and an embeddable signing widget. Built by Thought (Pty) Ltd. Source: https://github.com/thoughtful-za/signing (MIT).
+
+## Documentation
+
+- [User Guide](https://signing.co.za/help): step-by-step guide for people, with screenshots of the live screens.
+- [User Guide (Markdown)](https://signing.co.za/help.md): the same User Guide for AI assistants, with the URL map, tab and button names, and common questions.
+- [API Reference (Markdown)](https://signing.co.za/docs.md): complete API Reference in Markdown, one entry per endpoint with auth, parameters, request and response examples, status codes, quickstart, webhooks and embed.js.
+- [OpenAPI 3.1 specification](https://signing.co.za/openapi.json): machine-readable spec covering every live Part 1 route.
+- [API Reference (HTML)](https://signing.co.za/docs): browsable docs with code samples in curl, JavaScript, Python and PHP.
+- [Whitepaper](https://signing.co.za/whitepaper): product and compliance background.
+- [UI toolkit](https://signing.co.za/toolkit/ui): design system, brand tokens, logos and components.
+- [Pricing](https://signing.co.za/pricing): Signing.co.za is R0 for signing (R0 per month, per document and per signer), because the running cost is very low. Payment collection right after signing is planned, not live yet; when it is released, the fee for our online card payment method will be 2.9% (VAT included) of what we collect.
+
+## Base URLs
+
+- https://s.thought.bz : dedicated external REST API host for integrations. Paths: /v1/... and /health.
+- https://signing.co.za/api : the same backend, same-origin for the Signing.co.za web app. Paths: /api/v1/... and /api/health.
+- Health checks: https://s.thought.bz/health and https://signing.co.za/api/health return {"status":"ok"}.
+
+## Authentication
+
+- Integrations: send an API key as `Authorization: Bearer sk_...`. Keys are created by a business Admin (POST /v1/businesses/{id}/apikeys), are scoped to one business, and act with the role and Title stored on the key. The secret is shown once.
+- Web app: browser sessions use __Host- cookies on Signing.co.za. Any POST, PUT, PATCH or DELETE without an Authorization header needs the `X-CSRF-Token` header (from GET /v1/auth/csrf), except public signing routes under /v1/sign/.
+- Public: GET /health, sign-up and sign-in routes, and the signer routes /v1/sign/{code} (the 12-character short code is the secret; optional PIN).
+- Errors are JSON: {"error": "message"}.
+
+## Quickstart
+
+1. Create an API key as an Admin and keep the `sk_...` secret safe.
+2. List or create a template: GET or POST /v1/businesses/{id}/templates.
+   Optional: share a read-only preview that opens without sign-in: POST /v1/businesses/{id}/templates/{tid}/preview-link returns url (https://signing.co.za/p/<token>, where the token is 16 characters from a-z and 0-9). POST .../preview-link/off turns it off.
+3. Create a draft package: POST /v1/businesses/{id}/packages with templateIds.
+4. Send it: POST /v1/businesses/{id}/packages/{pid}/send returns link, e.g. https://signing.co.za/s/<code12>.
+5. The signer opens the link, or your site opens it with embed.js: `SigningWidget.open(code, { onComplete })`.
+6. Track completion: webhook delivery is not active yet in this release, so poll GET /v1/businesses/{id}/packages/{pid} until status is `signed` (or `pending_review` when a company countersignature is needed).
+7. Download results: GET /v1/businesses/{id}/packages/{pid}/pdf (the PDF made when signing finished) and GET /v1/businesses/{id}/packages/{pid}/audit (audit trail).
+
+## Notes
+
+- Sealing today: when everyone has signed, Signing.co.za builds the finished PDF on its server containing the full signed agreement, filled-in details, initials and signatures, any company countersignature, and a Signing Record on the last page with the SHA-256 fingerprint of the document as sent and the SAST audit trail. There is no certificate-based digital seal yet.
+- Webhook endpoints can be registered and listed, but outbound delivery and signature headers are not active yet.
+
+## Recent API Updates (Signing, Password Proof, Disable Account)
+
+- Finished PDF: contains the full signed agreement, client details, initials and signatures, company countersignature (when applied), and a Signing Record on the last page with SAST timestamps, plain-English audit actions, human field labels, and the SHA-256 fingerprint of the document as sent (frozen.pdf). There is no certificate-based digital seal yet.
+- Public signing API:
+  - PINs are sent via the `X-Signing-Pin` request header or JSON `"pin"` body field only (URL query PINs are rejected).
+  - `GET /api/v1/sign/{code}` returns `package`, `templates`, `documents` (allowlist-sanitised HTML), `values`, `marks` (without internal storage keys), and `business`. Pre-snapshot packages return HTTP 410 with `code: "legacy_package"`.
+  - `GET /api/v1/sign/{code}/document.pdf` returns the PDF for the signer. Once the package is signed, this is the finished signed PDF. While the client has signed and the package is waiting for the company signature (pending_review), it is a copy made on request, with the client's saved details and signature filled in, which says on the page that the client has signed, the company has not signed yet, and it is not the final document (file name not-final-waiting-for-company-signature.pdf). Before the client finishes, and after a decline, it is the PDF exactly as it was sent. Add `?original=1` to get the PDF exactly as it was sent, in any state. The response header `X-Signing-Pdf-Kind` says which one you got: signed, waiting or sent. The same PIN rules apply.
+  - `GET /api/v1/sign/{code}` returns only what the signing page needs in `package`. The client's email and phone, who created the package, and internal storage keys are not returned.
+  - `POST /api/v1/sign/{code}/marks` and `/marks/all` require `imagePng` (`data:image/png;base64,...`), accept `method` `"draw"` (or `"drawn"`), `"upload"` (or `"uploaded"`), or `"typed"`, and reject client-supplied `imageKey`.
+- Password change: `POST /api/v1/auth/password` accepts `password`, `currentPassword`, `code` (2FA), and `forgot`, ends other sessions (`otherSessionsEnded`), and returns error codes `session_required`, `2fa_required`, `2fa_invalid`, `current_password_required`, `current_password_wrong`, `email_link_required`, or `too_many_tries`.
+- Disable and re-enable account (reversible, deletes nothing): `GET /api/v1/auth/account/disable`, `POST /api/v1/auth/account/disable`, `POST /api/v1/auth/account/re-enable/request`, `GET /api/v1/auth/account/re-enable/{token}`, `POST /api/v1/auth/account/re-enable`.
+
+## Package Sending Rules
+
+- Send: only a draft is sent for the first time. Sending again while the client can still sign returns the same link and keeps the same document. If that link expired, the same link gets a new expiry period. Sending is refused once the package is signed, waiting for the company signature, declined, cancelled, in the Trash, or from an older version.
+- Decline: only the creator, an Admin or a Manager may decline, and only a package that was sent and is not finished (sent, half-signed or pending_review). A signed package can never be declined.
+- Create: send an optional `Idempotency-Key` header to make retries safe. The same key with the same request returns the package created the first time.
+- Invitations: the job title set by the Admin on the invitation is kept when the invitee joins. A `title` sent on accept is ignored.
+
+## Separate PDFs Per Agreement (Multi-Agreement Packages)
+
+- Packages with 2 or more agreements sent after this release produce a separate PDF for each agreement (as sent, while waiting for company signature, and once signed). Each finished PDF has its own page numbers (Page 1 of N), its own signatures, initials and company signature where that agreement has them, its own Signing Record last page naming the agreement, package and signers, and its own stored SHA-256 hash.
+- Single-agreement packages and packages sent earlier keep their single PDF unchanged.
+- Team routes (same access rules as /pdf): GET /v1/businesses/{id}/packages/{pid}/documents (list agreements, filenames, hashes and paths), GET /v1/businesses/{id}/packages/{pid}/documents/{n}/pdf (1-based agreement PDF, supports ?original=1 and ?download=1, sets X-Signing-Pdf-Kind and X-Signing-Pdf-Scope: document), GET /v1/businesses/{id}/packages/{pid}/documents.zip (all agreements in one ZIP).
+- Public signer routes (same X-Signing-Pin, trash, expiry and rate-limit rules): GET /v1/sign/{code}/documents/{n}/pdf and GET /v1/sign/{code}/documents.zip.
+- Legacy package-level routes (GET /v1/businesses/{id}/packages/{pid}/pdf and GET /v1/sign/{code}/document.pdf) still work for all packages and return a combined PDF containing all agreements (X-Signing-Pdf-Scope: combined) so existing callers never silently receive only one agreement.
+
+## Duplicate a Package for a Different Client
+
+- POST /v1/businesses/{id}/packages/{pid}/duplicate makes a new draft for a new client from any package (any status, also in the Trash). Body: clientName, clientEmail, clientPhone (or clients: [{name, email, phone, pin, keepSame}]), optional pin (new PIN, only if the original used one), name, wording (original or latest). Optional Idempotency-Key header. Reply lists wordingUsed, teamValues (mentionsOldClient marks a value that still has the first client's details) and droppedValues.
+- GET /v1/businesses/{id}/packages/{pid}/duplicate shows whether the wording changed and whether a choice is needed. If the wording changed and no wording is given, POST returns 409 wording_choice_needed.
+- The duplicate never copies client-filled values, signatures, consent, PDFs, the signing record, the old PIN or the old client's details. It cannot be sent until checked: POST /v1/businesses/{id}/packages/{pid}/duplicate-check with {"confirm": true} (plus fields, name, message, pin, clientName to correct). Every client must have a name before confirming or sending; otherwise 400 client_name_missing, and the message says which name is missing. Then POST .../send. Packages with 2 to 10 clients: send clients with one entry per client; each client who had a PIN needs a new pin (clients[].pin, or in the check step); the check reply marks each client with pinNeeded. With wording latest the duplicate has as many clients as the latest template (see latestClients in the preview), which can differ from the original. When sent, each new client gets their own signing link, listed in links.
+
+- Clients directory: GET/POST /v1/businesses/{id}/clients, POST .../clients/sync, GET .../clients/suggestions, GET/PATCH/DELETE .../clients/{clientId}, POST .../reveal, .../merge, .../undo-merge, GET .../export. Pass clientId on POST /v1/businesses/{id}/packages to pick a saved client.

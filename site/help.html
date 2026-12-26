@@ -1,0 +1,1457 @@
+<!doctype html>
+<html lang="en-ZA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User Guide for Signing.co.za: step-by-step help with screenshots</title>
+<meta name="description" content="Step-by-step User Guide for Signing.co.za: create an account, set up your Specimen and 2FA, make templates, send packages, and see how clients sign. With screenshots.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://signing.co.za/help">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Signing.co.za">
+<meta property="og:title" content="User Guide for Signing.co.za: step-by-step help with screenshots">
+<meta property="og:description" content="Step-by-step User Guide for Signing.co.za: create an account, set up your Specimen and 2FA, make templates, send packages, and see how clients sign. With screenshots.">
+<meta property="og:url" content="https://signing.co.za/help">
+<meta property="og:image" content="https://signing.co.za/toolkit/brand/signing-icon-navy-padded-1024.png">
+<meta property="og:locale" content="en_ZA">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="User Guide for Signing.co.za: step-by-step help with screenshots">
+<meta name="twitter:description" content="Step-by-step User Guide for Signing.co.za: create an account, set up your Specimen and 2FA, make templates, send packages, and see how clients sign. With screenshots.">
+<meta name="twitter:image" content="https://signing.co.za/toolkit/brand/signing-icon-navy-padded-1024.png">
+<meta name="theme-color" content="#112034">
+<link rel="icon" href="/toolkit/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/toolkit/brand/signing-icon-navy.svg">
+<link rel="apple-touch-icon" href="/toolkit/brand/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>(function(){document.documentElement.setAttribute('data-theme','dark');try{localStorage.removeItem('signing-toolkit-theme');}catch(e){}})();</script>
+<script>
+/* Signed-in hint (no secret, only "1"): show Dashboard in the top bar from the first paint when this browser was signed in at the last check. */
+(function(){try{if(localStorage.getItem('signing-signed-in')==='1'){document.documentElement.classList.add('signing-signed-in');}}catch(e){}})();
+</script>
+<style>
+/* Top bar for a signed-in browser: one Dashboard button replaces Sign in and Get started. */
+.sh-header-actions .sh-dash-btn,.sh-mobile-menu .sh-dash-link{display:none}
+html.signing-signed-in .sh-header-actions .sh-guest-btn,html.signing-signed-in .sh-mobile-menu .sh-guest-link{display:none!important}
+html.signing-signed-in .sh-header-actions .sh-dash-btn{display:inline-flex}
+html.signing-signed-in .sh-mobile-menu .sh-dash-link{display:block}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://signing.co.za/"}, {"@type": "ListItem", "position": 2, "name": "User Guide", "item": "https://signing.co.za/help"}]}</script>
+<style>
+
+
+/* ===== signing.co.za brand tokens (exact copy of /toolkit/brand/brand-tokens.css) ===== */
+/* signing.co.za brand tokens. Light is default; set data-theme="dark" on <html> or a container. */
+/* Icon usage: Primary Navy icon on light surfaces; White-Framed icon on dark surfaces (or light paper headers where a lighter mark is preferred). */
+:root {
+  color-scheme: light;
+  --signing-ink-navy: #112034;
+  --signing-ink-navy-deep: #0B1523;
+  --signing-ink-navy-hover: #1C324E;
+  --signing-ink-navy-muted: #334B68;
+  --signing-seal-green: #017D47;
+  --signing-seal-green-hover: #01663A;
+  --signing-seal-green-bright: #10B981;
+  --signing-seal-green-soft: #ECFDF5;
+  --signing-seal-green-border: #A7F3D0;
+  --signing-paper-white: #FFFFFF;
+  --signing-paper-tint: #F8FAFC;
+  --signing-paper-subtle: #F1F5F9;
+  --signing-border-hairline: #E2E8F0;
+  --signing-border-strong: #CBD5E1;
+  --signing-text-primary: #112034;
+  --signing-text-secondary: #475569;
+  --signing-text-muted: #64748B;
+  --signing-status-signed-fg: #017D47;
+  --signing-status-signed-bg: #ECFDF5;
+  --signing-status-signed-border: #A7F3D0;
+  --signing-status-pending-fg: #B45309;
+  --signing-status-pending-bg: #FFFBEB;
+  --signing-status-pending-border: #FDE68A;
+  --signing-status-expired-fg: #B91C1C;
+  --signing-status-expired-bg: #FEF2F2;
+  --signing-status-expired-border: #FECACA;
+  --signing-status-draft-fg: #1D4ED8;
+  --signing-status-draft-bg: #EFF6FF;
+  --signing-status-draft-border: #BFDBFE;
+
+  /* semantic roles (light) */
+  --signing-bg-canvas: var(--signing-paper-tint);
+  --signing-bg-surface: var(--signing-paper-white);
+  --signing-bg-subtle: var(--signing-paper-subtle);
+  --signing-bg-elevated: var(--signing-paper-white);
+  --signing-border: var(--signing-border-hairline);
+  --signing-action-primary-bg: var(--signing-ink-navy);
+  --signing-action-primary-bg-hover: var(--signing-ink-navy-hover);
+  --signing-action-primary-fg: var(--signing-paper-white);
+  --signing-action-seal-bg: var(--signing-seal-green);
+  --signing-action-seal-bg-hover: var(--signing-seal-green-hover);
+  --signing-action-seal-fg: var(--signing-paper-white);
+  --signing-focus-ring: var(--signing-seal-green);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --signing-bg-canvas: #0B1523;
+  --signing-bg-surface: #112034;
+  --signing-bg-elevated: #192B44;
+  --signing-border: #233A59;
+  --signing-border-strong: #33507A;
+  --signing-text-primary: #F8FAFC;
+  --signing-text-secondary: #CBD5E1;
+  --signing-text-muted: #94A3B8;
+  --signing-seal-green-dark: #10B981;
+  --signing-seal-green-on: #04281A;
+  --signing-ink-navy: #112034;
+  --signing-status-signed-fg: #34D399;
+  --signing-status-signed-bg: #0B2E22;
+  --signing-status-signed-border: #17603F;
+  --signing-status-pending-fg: #FBBF24;
+  --signing-status-pending-bg: #2E2208;
+  --signing-status-pending-border: #6B4E10;
+  --signing-status-expired-fg: #FCA5A5;
+  --signing-status-expired-bg: #331414;
+  --signing-status-expired-border: #7F1D1D;
+  --signing-status-draft-fg: #93C5FD;
+  --signing-status-draft-bg: #10243F;
+  --signing-status-draft-border: #1E3F73;
+
+  --signing-bg-subtle: var(--signing-bg-elevated);
+  --signing-border-hairline: var(--signing-border);
+  --signing-action-primary-bg: var(--signing-seal-green);
+  --signing-action-primary-bg-hover: var(--signing-seal-green-hover);
+  --signing-action-seal-bg: var(--signing-seal-green);
+  --signing-action-seal-fg: var(--signing-paper-white);
+  --signing-focus-ring: var(--signing-seal-green-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --signing-bg-canvas: #0B1523;
+    --signing-bg-surface: #112034;
+    --signing-bg-elevated: #192B44;
+    --signing-border: #233A59;
+    --signing-border-strong: #33507A;
+    --signing-text-primary: #F8FAFC;
+    --signing-text-secondary: #CBD5E1;
+    --signing-text-muted: #94A3B8;
+    --signing-seal-green-dark: #10B981;
+    --signing-seal-green-on: #04281A;
+    --signing-ink-navy: #112034;
+    --signing-status-signed-fg: #34D399;
+    --signing-status-signed-bg: #0B2E22;
+    --signing-status-signed-border: #17603F;
+    --signing-status-pending-fg: #FBBF24;
+    --signing-status-pending-bg: #2E2208;
+    --signing-status-pending-border: #6B4E10;
+    --signing-status-expired-fg: #FCA5A5;
+    --signing-status-expired-bg: #331414;
+    --signing-status-expired-border: #7F1D1D;
+    --signing-status-draft-fg: #93C5FD;
+    --signing-status-draft-bg: #10243F;
+    --signing-status-draft-border: #1E3F73;
+
+    --signing-bg-subtle: var(--signing-bg-elevated);
+    --signing-border-hairline: var(--signing-border);
+    --signing-action-primary-bg: var(--signing-seal-green);
+    --signing-action-primary-bg-hover: var(--signing-seal-green-hover);
+    --signing-action-seal-bg: var(--signing-seal-green);
+    --signing-action-seal-fg: var(--signing-paper-white);
+    --signing-focus-ring: var(--signing-seal-green-dark);
+
+  }
+}
+
+:root{--tk-primary-bg:#112034;--tk-primary-bg-hover:#1C324E;--tk-primary-fg:#FFFFFF;--tk-shadow-sm:0 1px 2px rgba(17,32,52,.06);--tk-shadow-md:0 8px 24px -12px rgba(17,32,52,.18),0 2px 6px rgba(17,32,52,.05);--tk-shadow-lg:0 24px 60px -28px rgba(17,32,52,.35),0 4px 12px rgba(17,32,52,.06);--tk-code-bg:#0B1523;--font-sans:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+[data-theme="dark"]{--tk-primary-bg:#F8FAFC;--tk-primary-bg-hover:#E2E8F0;--tk-primary-fg:#112034;--tk-shadow-sm:0 1px 2px rgba(0,0,0,.3);--tk-shadow-md:0 8px 24px -12px rgba(0,0,0,.6);--tk-shadow-lg:0 24px 60px -28px rgba(0,0,0,.8);--tk-code-bg:#07101C}
+/* ===== base ===== */
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font-sans);font-size:15.5px;line-height:1.6;color:var(--signing-text-primary);background:var(--signing-bg-canvas);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img,svg{max-width:100%}
+img{display:block;height:auto}
+a{color:var(--signing-seal-green);text-decoration:none}
+[data-theme="dark"] a{color:var(--signing-seal-green-dark)}
+a:hover{text-decoration:underline}
+h1,h2,h3,h4{margin:0;letter-spacing:-.02em;line-height:1.2;font-weight:700}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--signing-focus-ring);outline-offset:2px;border-radius:6px}
+code,.mono{font-family:var(--font-mono);font-variant-ligatures:none}
+code{font-size:.88em;background:var(--signing-bg-subtle);border:1px solid var(--signing-border);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+
+[data-theme="dark"]{--signing-seal-green-soft:#0B2E22;--signing-seal-green-border:#17603F}
+
+/* shared header (web/src/styles/toolkit.css) */
+/* signing.co.za UI Toolkit Design Tokens & Shared Chrome */
+:root {
+  color-scheme: light;
+  --signing-ink-navy: #112034;
+  --signing-ink-navy-deep: #0B1523;
+  --signing-ink-navy-hover: #1C324E;
+  --signing-ink-navy-muted: #334B68;
+  --signing-seal-green: #017D47;
+  --signing-seal-green-hover: #01663A;
+  --signing-seal-green-bright: #10B981;
+  --signing-seal-green-soft: #ECFDF5;
+  --signing-seal-green-border: #A7F3D0;
+  --signing-paper-white: #FFFFFF;
+  --signing-paper-tint: #F8FAFC;
+  --signing-paper-subtle: #F1F5F9;
+  --signing-border-hairline: #E2E8F0;
+  --signing-border-strong: #CBD5E1;
+  --signing-text-primary: #112034;
+  --signing-text-secondary: #475569;
+  --signing-text-muted: #64748B;
+  --signing-status-signed-fg: #017D47;
+  --signing-status-signed-bg: #ECFDF5;
+  --signing-status-signed-border: #A7F3D0;
+  --signing-status-pending-fg: #B45309;
+  --signing-status-pending-bg: #FFFBEB;
+  --signing-status-pending-border: #FDE68A;
+  --signing-status-expired-fg: #B91C1C;
+  --signing-status-expired-bg: #FEF2F2;
+  --signing-status-expired-border: #FECACA;
+  --signing-status-draft-fg: #1D4ED8;
+  --signing-status-draft-bg: #EFF6FF;
+  --signing-status-draft-border: #BFDBFE;
+
+  --signing-bg-canvas: var(--signing-paper-tint);
+  --signing-bg-surface: var(--signing-paper-white);
+  --signing-bg-subtle: var(--signing-paper-subtle);
+  --signing-bg-elevated: var(--signing-paper-white);
+  --signing-border: var(--signing-border-hairline);
+  --signing-action-primary-bg: var(--signing-ink-navy);
+  --signing-action-primary-bg-hover: var(--signing-ink-navy-hover);
+  --signing-action-primary-fg: var(--signing-paper-white);
+  --signing-action-seal-bg: var(--signing-seal-green);
+  --signing-action-seal-bg-hover: var(--signing-seal-green-hover);
+  --signing-action-seal-fg: var(--signing-paper-white);
+  --signing-focus-ring: var(--signing-seal-green);
+
+  --sh-font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sh-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sh-header-bg: rgba(255, 255, 255, 0.86);
+  --sh-shadow-sm: 0 1px 2px rgba(17, 32, 52, 0.05);
+  --sh-shadow-md: 0 8px 24px rgba(17, 32, 52, 0.08);
+  --sh-shadow-lg: 0 20px 50px rgba(17, 32, 52, 0.14);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --signing-bg-canvas: #0B1523;
+  --signing-bg-surface: #112034;
+  --signing-bg-elevated: #192B44;
+  --signing-bg-subtle: #192B44;
+  --signing-border: #233A59;
+  --signing-border-hairline: #233A59;
+  --signing-border-strong: #33507A;
+  --signing-text-primary: #F8FAFC;
+  --signing-text-secondary: #CBD5E1;
+  --signing-text-muted: #94A3B8;
+  --signing-seal-green-dark: #10B981;
+  --signing-seal-green-soft: #0B2E22;
+  --signing-seal-green-border: #17603F;
+  --signing-status-signed-fg: #34D399;
+  --signing-status-signed-bg: #0B2E22;
+  --signing-status-signed-border: #17603F;
+  --signing-status-pending-fg: #FBBF24;
+  --signing-status-pending-bg: #2E2208;
+  --signing-status-pending-border: #6B4E10;
+  --signing-status-expired-fg: #FCA5A5;
+  --signing-status-expired-bg: #331414;
+  --signing-status-expired-border: #7F1D1D;
+  --signing-status-draft-fg: #93C5FD;
+  --signing-status-draft-bg: #10243F;
+  --signing-status-draft-border: #1E3F73;
+  --signing-action-primary-bg: #017D47;
+  --signing-action-primary-bg-hover: #01663A;
+  --signing-action-primary-fg: #FFFFFF;
+  --signing-focus-ring: #10B981;
+  --sh-header-bg: rgba(11, 21, 35, 0.86);
+  --sh-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --sh-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --sh-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* Brand Header (shared across Home, Login, Signup, Verify) */
+.sh-surface {
+  font-family: var(--sh-font-sans);
+  color: var(--signing-text-primary);
+  background: var(--signing-bg-canvas);
+  min-height: 100svh;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.sh-surface a:not(.sh-btn) {
+  color: inherit;
+}
+.sh-surface a.sh-btn-primary,
+.sh-surface a.sh-btn-seal,
+.sh-surface a.sh-btn-on-dark {
+  color: #FFFFFF;
+}
+
+.sh-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  background: var(--sh-header-bg);
+  border-bottom: 1px solid var(--signing-border);
+}
+
+.sh-header-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 24px;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sh-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  color: var(--signing-text-primary);
+  flex-shrink: 0;
+}
+
+.sh-brand-icon {
+  width: 52px;
+  height: 52px;
+  display: block;
+}
+
+.sh-logo-dark { display: none; }
+[data-theme="dark"] .sh-logo-light { display: none; }
+[data-theme="dark"] .sh-logo-dark { display: block; }
+
+.sh-brand-tld {
+  color: var(--signing-seal-green);
+}
+[data-theme="dark"] .sh-brand-tld {
+  color: #34D399;
+}
+
+.sh-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sh-nav a {
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--signing-text-secondary);
+  padding: 8px 12px;
+  border-radius: 8px;
+  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.sh-nav a:hover {
+  color: var(--signing-text-primary);
+  background: var(--signing-bg-subtle);
+}
+
+.sh-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.sh-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--signing-border-strong);
+  background: var(--signing-bg-surface);
+  color: var(--signing-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sh-theme-btn:hover {
+  background: var(--signing-bg-subtle);
+}
+
+/* Toolkit Buttons */
+.sh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.sh-btn:focus-visible,
+.sh-theme-btn:focus-visible {
+  outline: 2px solid var(--signing-focus-ring);
+  outline-offset: 2px;
+}
+
+.sh-btn-primary {
+  background: var(--signing-action-primary-bg);
+  color: var(--signing-action-primary-fg);
+}
+.sh-btn-primary:hover {
+  background: var(--signing-action-primary-bg-hover);
+}
+
+.sh-btn-seal {
+  background: var(--signing-seal-green);
+  color: #FFFFFF;
+}
+.sh-btn-seal:hover {
+  background: var(--signing-seal-green-hover);
+}
+
+.sh-btn-outline {
+  background: var(--signing-bg-surface);
+  color: var(--signing-text-primary);
+  border-color: var(--signing-border-strong);
+}
+.sh-btn-outline:hover {
+  background: var(--signing-bg-subtle);
+}
+
+.sh-btn-ghost {
+  background: transparent;
+  color: var(--signing-text-secondary);
+}
+.sh-btn-ghost:hover {
+  background: var(--signing-bg-subtle);
+  color: var(--signing-text-primary);
+}
+
+.sh-btn-sm {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.sh-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sh-mono {
+  font-family: var(--sh-font-mono);
+  font-variant-ligatures: none;
+}
+
+@media (max-width: 960px) {
+  .sh-nav {
+    display: none;
+  }
+  .sh-header-inner {
+    min-height: 64px;
+  }
+  .sh-brand-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .sh-brand {
+    font-size: 19px;
+  }
+  .sh-theme-label {
+    display: none;
+  }
+  .sh-btn {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
+
+
+
+/* ===== /help/enable-2fa page ===== */
+:root{--g-green-text:#34D399}
+html{scroll-padding-top:96px}
+.g-wrap{width:min(1280px,100%);margin-inline:auto;padding-inline:24px;box-sizing:border-box}
+.skip-link{position:absolute;left:-999px}
+.skip-link:focus{left:12px;top:12px;background:var(--signing-bg-surface);color:var(--signing-text-primary);padding:8px 12px;z-index:100}
+.g-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+main:focus{outline:none}
+.card{background:var(--signing-bg-elevated);border:1px solid var(--signing-border);border-radius:16px;padding:24px 26px;box-shadow:var(--sh-shadow-sm)}
+
+.sh-menu-btn{display:none}
+.sh-mobile-menu{display:none}
+@media (max-width:960px){
+  .sh-header-inner{gap:10px}
+  .sh-menu-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:9px;border:1px solid var(--signing-border-strong);background:var(--signing-bg-surface);color:var(--signing-text-primary);cursor:pointer}
+  .sh-mobile-menu.is-open{display:flex;flex-direction:column;gap:4px;padding:10px 16px 14px;border-top:1px solid var(--signing-border);background:var(--signing-bg-surface)}
+  .sh-mobile-menu a{padding:10px 12px;border-radius:8px;font-weight:600;font-size:15px;color:var(--signing-text-secondary);text-decoration:none}
+}
+@media (max-width:599px){
+  .sh-header-actions .sh-btn-outline{display:none}
+  .sh-brand{font-size:18px;gap:8px}
+}
+
+/* Hero with the guilloche pattern */
+.g-hero{position:relative;overflow:hidden;padding:56px 0 52px;border-bottom:1px solid var(--signing-border);background:
+  radial-gradient(900px 420px at 85% -10%,rgba(16,185,129,.14),transparent 60%),
+  radial-gradient(700px 380px at 0% 110%,rgba(148,163,184,.06),transparent 60%),
+  var(--signing-bg-canvas)}
+.g-hero::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80' viewBox='0 0 160 80'%3E%3Cpath d='M0 40 Q40 8 80 40 T160 40' fill='none' stroke='%2394A3B8' stroke-opacity='0.1' stroke-width='1'/%3E%3Cpath d='M0 40 Q40 72 80 40 T160 40' fill='none' stroke='%2310B981' stroke-opacity='0.12' stroke-width='1'/%3E%3C/svg%3E");background-size:160px 80px;
+  -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.9),rgba(0,0,0,.25));mask-image:linear-gradient(to bottom,rgba(0,0,0,.9),rgba(0,0,0,.25))}
+.g-hero-in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px;align-items:center}
+.g-crumbs ol{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px;padding:0;font-size:13.5px;color:var(--signing-text-muted)}
+.g-crumbs li+li::before{content:"/";margin-right:6px;color:var(--signing-text-muted)}
+.g-crumbs a{color:var(--signing-text-secondary);text-decoration:underline;text-underline-offset:2px}
+.g-crumbs a[aria-current="page"]{color:var(--signing-text-muted);text-decoration:none}
+.g-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--g-green-text);margin:0 0 16px}
+.g-dot{width:8px;height:8px;border-radius:50%;background:#10B981;box-shadow:0 0 0 4px rgba(16,185,129,.18)}
+.g-hero h1{font-size:clamp(32px,4.6vw,54px);font-weight:800;letter-spacing:-.035em;line-height:1.08;max-width:17em;margin:0 0 20px}
+.g-accent{color:var(--g-green-text)}
+.g-lead{font-size:clamp(16px,1.5vw,19px);line-height:1.65;color:var(--signing-text-secondary);max-width:40em;margin:0 0 28px}
+.g-hero-cta{display:flex;gap:12px;flex-wrap:wrap}
+.g-hero-cta .sh-btn,.g-cta .sh-btn{min-height:46px;padding:0 22px;font-size:15px}
+.g-hero-art{display:flex;flex-direction:column;align-items:center;gap:10px}
+.g-hero-art img{width:260px;height:260px;object-fit:contain}
+.g-hero-art-name{font-size:14px;font-weight:700;color:var(--signing-text-secondary);text-align:center}
+
+/* On this page */
+.g-toc{padding:22px 0;border-bottom:1px solid var(--signing-border);background:var(--signing-bg-surface)}
+.g-toc-title{font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--signing-text-muted);margin:0 0 12px}
+.g-toc-list{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0}
+.g-toc-list a{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px 6px 8px;border-radius:999px;border:1px solid var(--signing-border-strong);background:var(--signing-bg-canvas);color:var(--signing-text-secondary);font-weight:600;font-size:14px;text-decoration:none}
+.g-toc-list a:hover{border-color:#10B981;color:var(--signing-text-primary)}
+.g-toc-list span{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#0B2E22;border:1px solid #17603F;color:#34D399;font-size:12.5px;font-weight:700}
+
+/* Sections */
+.g-section{position:relative;padding:68px 0;scroll-margin-top:90px}
+.g-section::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80' viewBox='0 0 160 80'%3E%3Cpath d='M0 40 Q40 8 80 40 T160 40' fill='none' stroke='%2394A3B8' stroke-opacity='0.05' stroke-width='1'/%3E%3Cpath d='M0 40 Q40 72 80 40 T160 40' fill='none' stroke='%2310B981' stroke-opacity='0.06' stroke-width='1'/%3E%3C/svg%3E");background-size:160px 80px}
+.g-section>.g-wrap{position:relative}
+.g-section-alt{background:var(--signing-bg-surface);border-top:1px solid var(--signing-border);border-bottom:1px solid var(--signing-border)}
+.g-section-alt .card{background:var(--signing-bg-elevated)}
+.g-sec-head{margin:0 0 28px}
+.g-sec-head-dog{display:flex;align-items:center;gap:22px}
+.g-sec-head-dog img{width:88px;height:88px;object-fit:contain;flex:none}
+.g-kicker{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--g-green-text);margin:0 0 8px}
+.g-sec-head h2{font-size:clamp(27px,3.2vw,38px);font-weight:800;letter-spacing:-.03em}
+.g-sec-desc{margin:10px 0 0;color:var(--signing-text-secondary);font-size:16.5px}
+
+.g-split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:start}
+.g-prose{font-size:16.5px;line-height:1.7;color:var(--signing-text-secondary)}
+.g-prose p+p,.g-prose ol+p{margin-top:16px}
+.g-prose h3{font-size:20px;margin:28px 0 10px;color:var(--signing-text-primary)}
+.g-prose strong,.g-step-copy strong,.g-problem strong,.g-need strong,.g-tip strong,.g-faq-item strong{color:var(--signing-text-primary)}
+.g-prose .g-big{font-size:18.5px;color:var(--signing-text-secondary)}
+.g-prose a,.g-step-copy a,.g-problem a,.g-need a,.g-tip a,.g-faq a{color:#34D399;text-decoration:underline;text-underline-offset:2px;font-weight:600}
+.g-numbered{margin:0;padding-left:0;list-style:none;counter-reset:n}
+.g-numbered li{position:relative;padding:6px 0 6px 44px;counter-increment:n}
+.g-numbered li::before{content:counter(n);position:absolute;left:0;top:6px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#0B2E22;border:1px solid #17603F;color:#34D399;font-weight:700;font-size:14px}
+
+.g-figure{margin:0}
+.g-figure svg,.g-step-art svg{display:block;height:auto;margin:0 auto}
+.g-figure figcaption,.g-cap,.g-step-art figcaption{margin-top:12px;font-size:13.5px;color:var(--signing-text-muted);text-align:center}
+.g-locks{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.g-lock{flex:1 1 120px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:16px 10px;border-radius:14px;background:var(--signing-bg-canvas);border:1px solid var(--signing-border)}
+.g-lock-label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#34D399}
+.g-lock-text{font-size:14.5px;font-weight:600;color:var(--signing-text-primary)}
+.g-plus{font-size:28px;font-weight:800;color:#34D399}
+
+/* What you need */
+.g-need-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:22px}
+.g-need-num{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:#0B2E22;border:1px solid #17603F;color:#34D399;font-weight:800;margin:0 0 12px}
+.g-need h3{font-size:19px;margin:0 0 10px}
+.g-need p{color:var(--signing-text-secondary);font-size:15.5px;line-height:1.65}
+.g-apps{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px}
+.g-apps li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:var(--signing-bg-canvas);border:1px solid var(--signing-border)}
+.g-store-links{display:flex;gap:8px;flex-wrap:wrap}
+.g-app-name{display:flex;align-items:center;gap:12px;min-width:0}
+.g-apps .g-app-icon{width:38px;height:38px;flex:0 0 38px;border-radius:9px;object-fit:contain;background:#fff;box-shadow:0 0 0 1px rgba(148,163,184,.35)}
+.g-store-links a{display:inline-flex;align-items:center;min-height:38px;padding:4px 12px;border-radius:9px;border:1px solid var(--signing-border-strong);background:var(--signing-bg-elevated);color:var(--signing-text-primary);font-size:13.5px;font-weight:600;text-decoration:none}
+.g-store-links a:hover{border-color:#10B981;text-decoration:none}
+.g-note{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--signing-bg-canvas);border:1px dashed var(--signing-border-strong);font-size:14px!important;color:var(--signing-text-secondary)!important}
+.g-tip{margin:22px 0 0;padding:16px 18px;border-radius:12px;border-left:4px solid #10B981;background:var(--signing-bg-elevated);color:var(--signing-text-secondary);font-size:15.5px;line-height:1.65}
+
+/* Steps */
+.g-steps{list-style:none;margin:0;padding:0;display:grid;gap:22px}
+.g-step{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:center;padding:30px 32px;scroll-margin-top:96px}
+.g-step-num{display:inline-flex;align-items:center;padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:700;color:#34D399;background:#0B2E22;border:1px solid #17603F;margin:0 0 12px}
+.g-step-copy h3{font-size:22px;margin:0 0 12px;letter-spacing:-.02em}
+.g-step-copy p{color:var(--signing-text-secondary);font-size:16px;line-height:1.7}
+.g-step-copy p+p{margin-top:12px}
+.g-step-art{margin:0;padding:14px;border-radius:14px;background:var(--signing-bg-canvas);border:1px solid var(--signing-border)}
+.g-step-art svg{max-height:280px;width:auto;max-width:100%}
+.g-list{margin:10px 0 0;padding-left:22px;color:var(--signing-text-secondary);font-size:16px;line-height:1.65}
+.g-list li+li{margin-top:8px}
+.g-done{margin-top:16px!important;padding:12px 14px;border-radius:10px;background:#0B2E22;border:1px solid #17603F;color:#D1FAE5!important}
+.g-done strong{color:#6EE7B7!important}
+
+/* Problems */
+.g-problems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.g-problem{scroll-margin-top:96px}
+.g-problem h3{font-size:19px;margin:0 0 8px}
+.g-problem p{color:var(--signing-text-secondary);font-size:15.5px;line-height:1.65;margin-top:10px}
+.g-problem-warn{grid-column:1 / -1;border-color:#6B4E10;background:#1E1A10}
+.g-problem-warn h3{color:#FBBF24}
+
+/* FAQ */
+.g-faq{display:grid;gap:12px;max-width:900px}
+.g-faq-item{border:1px solid var(--signing-border);border-radius:14px;background:var(--signing-bg-elevated)}
+.g-faq-item summary{cursor:pointer;padding:16px 52px 16px 20px;font-weight:700;font-size:16.5px;color:var(--signing-text-primary);position:relative;list-style:none;border-radius:14px}
+.g-faq-item summary::-webkit-details-marker{display:none}
+.g-faq-item summary::after{content:"";position:absolute;right:22px;top:50%;width:10px;height:10px;border-right:2px solid #34D399;border-bottom:2px solid #34D399;transform:translateY(-70%) rotate(45deg);transition:transform .15s ease}
+.g-faq-item[open] summary::after{transform:translateY(-30%) rotate(225deg)}
+.g-faq-item summary:focus-visible{outline:2px solid var(--signing-focus-ring);outline-offset:2px}
+.g-faq-item p{margin:0;padding:0 20px 18px;color:var(--signing-text-secondary);font-size:15.5px;line-height:1.65}
+
+/* CTA */
+.g-cta-band{padding:64px 0 80px}
+.g-cta{display:flex;align-items:center;gap:24px;flex-wrap:wrap;padding:32px 36px;background:#0F2A22;border-color:#17603F;color:#fff;box-shadow:var(--sh-shadow-lg)}
+.g-cta img{width:110px;height:110px;object-fit:contain;flex:none}
+.g-cta-copy{flex:1 1 320px}
+.g-cta h2{color:#fff;font-size:clamp(24px,2.6vw,32px);font-weight:800}
+.g-cta p{margin:10px 0 0;color:#CBD5E1;font-size:16px}
+.g-cta-actions{display:flex;gap:12px;flex-wrap:wrap}
+.g-cta .sh-btn-seal,.sh-surface .g-cta a.sh-btn-seal{background:#fff;color:#017D47}
+.g-cta .sh-btn-seal:hover{background:#ECFDF5}
+
+@media (max-width:960px){
+  .g-hero-in{grid-template-columns:minmax(0,1fr)}
+  .g-hero-art{order:-1;flex-direction:row;justify-content:flex-start;gap:16px}
+  .g-hero-art img{width:120px;height:120px}
+  .g-hero-art-name{text-align:left}
+  .g-split,.g-need-grid,.g-step{grid-template-columns:minmax(0,1fr)}
+  .g-step-art{max-width:420px;width:100%}
+}
+@media (max-width:599px){
+  .g-wrap{padding-inline:16px}
+  .g-hero{padding:36px 0 36px}
+  .g-section{padding:48px 0}
+  .g-problems{grid-template-columns:minmax(0,1fr)}
+  .g-sec-head-dog{align-items:flex-start;gap:14px}
+  .g-sec-head-dog img{width:64px;height:64px}
+  .card{padding:22px 20px}
+  .g-step{padding:22px 20px}
+  .g-cta{padding:26px 22px}
+  .g-cta img{width:84px;height:84px}
+  .g-apps li{align-items:flex-start;flex-direction:column}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition-duration:.001ms!important;animation-duration:.001ms!important;animation-iteration-count:1!important}
+}
+
+/* ===== signing.co.za shared site footer (keep in sync with web/src/components/BrandFooter.css) ===== */
+.sf-footer{border-top:1px solid var(--signing-border,#e3e8ef);background:var(--signing-bg-surface,#fff);color:var(--signing-text-secondary,#475569);font-size:14.5px;line-height:1.6;text-align:left}
+.sf-footer-inner{max-width:1280px;margin:0 auto;padding:56px 24px 32px;box-sizing:border-box}
+.sf-footer-grid{display:grid;grid-template-columns:minmax(240px,1.6fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1fr) auto;gap:40px 36px}
+.sf-footer-logo{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:800;font-size:22px;letter-spacing:-.03em;color:var(--signing-text-primary,#112034)}
+.sf-footer-logo:hover{text-decoration:none}
+.sf-footer-logo .sf-footer-lock{width:auto;height:22px;flex:none;display:block;color:#017D47}
+[data-theme="dark"] .sf-footer-logo .sf-footer-lock{color:#34D399}
+.sf-footer-brand a.sf-footer-wp{color:var(--signing-text-secondary,#475569);text-decoration:underline;text-underline-offset:2px;font-weight:600;white-space:nowrap}
+.sf-footer-brand a.sf-footer-wp:hover{color:var(--signing-seal-green,#017D47)}
+[data-theme="dark"] .sf-footer-brand a.sf-footer-wp:hover{color:#34D399}
+.sf-footer-mark{display:flex;justify-content:flex-end;align-items:flex-start}
+.sf-footer-mark a{display:block;line-height:0}
+.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:120px;height:auto;display:block}
+.sf-footer{padding:0}
+.sf-footer img{height:48px;width:48px}
+.sf-footer .sf-logo-dark{display:none}
+.sf-footer .sf-footer-mark img.sf-logo-dark{display:none}
+[data-theme="dark"] .sf-footer .sf-footer-mark img.sf-logo-light{display:none}
+[data-theme="dark"] .sf-footer .sf-footer-mark img.sf-logo-dark{display:block}
+[data-theme="dark"] .sf-footer .sf-logo-light{display:none}
+[data-theme="dark"] .sf-footer .sf-logo-dark{display:block}
+.sf-footer-brand p{margin:14px 0 0;max-width:36em;color:var(--signing-text-secondary,#475569)}
+.sf-footer a{color:inherit}
+.sf-footer-brand a.sf-footer-mail{color:var(--signing-seal-green,#017D47);font-weight:600;text-decoration:none}
+[data-theme="dark"] .sf-footer-brand a.sf-footer-mail{color:#34D399}
+.sf-footer-brand a.sf-footer-mail:hover{text-decoration:underline}
+.sf-footer-col h2{margin:6px 0 14px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--signing-text-primary,#112034);line-height:1.4;padding:0;border:0}
+.sf-footer-col h2::before{content:none;display:none}
+.sf-footer-col ul{list-style:none;margin:0;padding:0}
+.sf-footer-col li{margin:0 0 9px;padding:0}
+.sf-footer-col a{color:var(--signing-text-secondary,#475569);text-decoration:none;font-weight:500}
+.sf-footer-col a:hover,.sf-footer-logo:hover{color:var(--signing-seal-green,#017D47)}
+[data-theme="dark"] .sf-footer-col a:hover,[data-theme="dark"] .sf-footer-logo:hover{color:#34D399}
+.sf-footer .sf-fine{margin-top:40px;padding-top:22px;border-top:1px solid var(--signing-border,#e3e8ef);font-size:13px;color:var(--signing-text-muted,#64748B)}
+.sf-fine p{margin:0 0 6px}
+.sf-fine a{color:var(--signing-text-secondary,#475569);text-decoration:underline;text-underline-offset:2px}
+.sf-fine a:hover{color:var(--signing-text-primary,#112034)}
+.sf-footer-brand a.sf-footer-mail{display:inline-flex;align-items:center;gap:10px}
+.sf-footer-avatar{width:28px;height:28px;border-radius:999px;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(1,125,71,.35);background:#fff;display:block;box-sizing:content-box}
+[data-theme="dark"] .sf-footer-avatar{border-color:rgba(52,211,153,.6);box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.sf-footer img.sf-footer-avatar,.sf-footer .sf-footer-avatar{width:28px;height:28px}
+.sf-footer .sf-fine{display:flex;justify-content:space-between;align-items:flex-end;gap:16px 24px;flex-wrap:wrap}
+.sf-fine-copy{flex:1 1 320px;min-width:0}
+.sf-fine-copy p:last-child{margin-bottom:0}
+.sf-footer .sf-fine a.sf-footer-gh{display:inline-flex;align-items:center;gap:8px;margin-left:auto;padding:6px 12px 6px 10px;border:1px solid var(--signing-border,#e3e8ef);border-radius:999px;background:var(--signing-surface,#fff);color:var(--signing-text-secondary,#475569);font-size:13px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;transition:color .15s ease,border-color .15s ease,background-color .15s ease}
+.sf-footer .sf-fine a.sf-footer-gh:hover{color:var(--signing-seal-green,#017D47);border-color:rgba(1,125,71,.45);text-decoration:none}
+.sf-footer-gh-icon{display:block;flex-shrink:0}
+[data-theme="dark"] .sf-footer .sf-fine a.sf-footer-gh{background:rgba(255,255,255,.04);border-color:rgba(148,163,184,.32);color:#cbd5e1}
+[data-theme="dark"] .sf-footer .sf-fine a.sf-footer-gh:hover{color:#34D399;border-color:rgba(52,211,153,.55)}
+@media (max-width:599px){.sf-footer .sf-fine{align-items:flex-start}.sf-footer .sf-fine a.sf-footer-gh{margin-left:0}}
+.sf-footer a:focus-visible{outline:2px solid var(--signing-seal-green,#017D47);outline-offset:2px;border-radius:3px}
+@media (max-width:1100px){.sf-footer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 28px}.sf-footer-brand{grid-column:1 / -1}.sf-footer-mark{grid-column:1 / -1;justify-content:flex-start}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:96px}}
+@media (max-width:860px){.sf-footer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 28px}.sf-footer-brand{grid-column:1 / -1}.sf-footer-mark{grid-column:1 / -1;justify-content:flex-start}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:96px}}
+@media (max-width:620px){.sf-footer-grid{grid-template-columns:minmax(0,1fr);gap:28px}}
+@media (max-width:599px){.sf-footer-inner{padding:40px 16px 28px}.sf-footer-grid{grid-template-columns:minmax(0,1fr);gap:28px}.sf-footer-mark img,.sf-footer .sf-footer-mark img{width:88px}}
+
+/* Light-mode dividing lines: crisp and visible (Eric t301u) */
+html[data-theme="light"]{--signing-border:#CBD5E1;--signing-border-hairline:#CBD5E1}
+html[data-theme="light"] .sh-header{border-bottom:1px solid #CBD5E1;box-shadow:0 1px 0 rgba(17,32,52,.06)}
+html[data-theme="light"] .fx-hero{border-bottom-color:#CBD5E1}
+html[data-theme="light"] .fx-section-alt{border-top-color:#CBD5E1;border-bottom-color:#CBD5E1}
+html[data-theme="light"] .card,
+html[data-theme="light"] .fx-flow-step,
+html[data-theme="light"] .fx-pill,
+html[data-theme="light"] .fx-chips li,
+html[data-theme="light"] .sh-btn-outline,
+html[data-theme="light"] .sh-theme-btn{border-color:#CBD5E1}
+html[data-theme="light"] .fx-card-soon{border-color:#CBB27A}
+html[data-theme="light"] .sf-footer{border-top:1px solid #CBD5E1}
+html[data-theme="light"] .sf-footer .sf-fine{border-top:1px solid #CBD5E1}
+html[data-theme="light"] .sf-footer .sf-fine a.sf-footer-gh{border-color:#CBD5E1}
+html[data-theme="light"] code{border-color:#CBD5E1}
+@media (max-width:599px){
+  .sh-header-inner{padding:0 16px;gap:8px}
+  .sh-header-actions{gap:6px}
+  .sh-brand{font-size:17px}
+}
+
+/* ===== Signing.co.za is dark-only (Eric 2026-12-22): Inverted White icon in header + footer ===== */
+.sh-logo-light,.logo-light,.sf-footer .sf-logo-light,.sf-footer .sf-footer-mark img.sf-logo-light{display:none!important}
+.sh-logo-dark,.logo-dark,.sf-footer .sf-logo-dark,.sf-footer .sf-footer-mark img.sf-logo-dark{display:block!important}
+
+/* shared container gutter on small screens */
+@media (max-width:640px){.sh-header-inner{padding:0 16px}.fx-wrap{padding-inline:16px}.sf-footer-inner{padding-left:16px;padding-right:16px}}
+
+/* ===== /help/roles page additions ===== */
+.r-cases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.r-case-q{font-size:17.5px;font-weight:700;color:var(--signing-text-primary);margin:0 0 12px;line-height:1.45}
+.r-case-a{color:var(--signing-text-secondary);font-size:15.5px;line-height:1.65;margin:0}
+.r-badge{display:inline-flex;align-items:center;padding:3px 11px;border-radius:999px;font-size:13.5px;font-weight:800;letter-spacing:.01em;border:1px solid transparent;white-space:nowrap;vertical-align:baseline}
+.r-case-a .r-badge{margin-right:6px}
+.r-badge-admin{background:#0B2E22;border-color:#17603F;color:#6EE7B7}
+.r-badge-manager{background:#0E2440;border-color:#2B4C78;color:#93C5FD}
+.r-badge-filer{background:#2A2110;border-color:#6B4E10;color:#FCD34D}
+.r-badge-clerk{background:#1E2230;border-color:#475569;color:#E2E8F0}
+.r-badge-any{background:#2A1533;border-color:#6B3A80;color:#E9D5FF}
+.r-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.r-role{scroll-margin-top:96px}
+.r-role-head{display:flex;align-items:center;gap:16px;margin:0 0 14px}
+.r-role-head img{width:76px;height:76px;object-fit:contain;flex:none}
+.r-role h3{margin:0 0 4px}
+.r-role h3 .r-badge{font-size:16px;padding:4px 14px}
+.r-role-for{margin:0;color:var(--signing-text-muted);font-size:14.5px;font-weight:600}
+.r-role>p{color:var(--signing-text-secondary);font-size:15.5px;line-height:1.65}
+.r-role-note{margin-top:14px!important;padding:10px 12px;border-radius:10px;background:var(--signing-bg-canvas);border:1px dashed var(--signing-border-strong);font-size:14.5px!important}
+.r-table-wrap{overflow-x:auto;border:1px solid var(--signing-border);border-radius:16px;background:var(--signing-bg-elevated)}
+.r-table-wrap:focus-visible{outline:2px solid var(--signing-focus-ring);outline-offset:2px}
+.r-table{width:100%;border-collapse:collapse;font-size:15px}
+.r-table th,.r-table td{padding:13px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--signing-border)}
+.r-table thead th{background:var(--signing-bg-surface);font-size:14px}
+.r-table tbody th{font-weight:600;color:var(--signing-text-primary);width:26%}
+.r-table td{color:var(--signing-text-secondary);line-height:1.5}
+.r-table tbody tr:last-child th,.r-table tbody tr:last-child td{border-bottom:0}
+.r-table td.r-yes{color:#D1FAE5}
+.r-table td.r-yes::before,.r-table td.r-no::before{font-weight:800;margin-right:6px}
+.r-table td.r-yes::before{content:""}
+.r-yes>.r-mark,.r-no>.r-mark{font-weight:800}
+.r-table td.r-no{color:var(--signing-text-muted)}
+.r-mark-yes{color:#34D399}
+.r-mark-no{color:#94A3B8}
+.r-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.r-three-q{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--g-green-text);margin:0 0 8px}
+.r-three-card h3{font-size:22px;margin:0 0 10px}
+.r-three-card p:last-child{color:var(--signing-text-secondary);font-size:15.5px;line-height:1.65;margin:0}
+.r-sub{font-size:20px;margin:0 0 12px}
+.r-sub+.g-numbered{margin-bottom:26px}
+.r-steps li{color:var(--signing-text-secondary);font-size:16px;line-height:1.65}
+.r-steps strong{color:var(--signing-text-primary)}
+.r-rules h3{font-size:19px;margin:0 0 6px}
+.r-rules a,.r-related a{color:#34D399;text-decoration:underline;text-underline-offset:2px;font-weight:600}
+.r-related{margin:22px 0 0;color:var(--signing-text-secondary);font-size:15.5px}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media (max-width:960px){
+  .r-cases,.r-three{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .r-roles{grid-template-columns:minmax(0,1fr)}
+  .r-table-wrap{overflow:visible;border:0;background:transparent;border-radius:0}
+  .r-table,.r-table tbody,.r-table tr,.r-table th,.r-table td{display:block;width:auto}
+  .r-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .r-table tbody tr{border:1px solid var(--signing-border);border-radius:14px;background:var(--signing-bg-elevated);margin:0 0 12px;padding:4px 0;overflow:hidden}
+  .r-table tbody th{width:auto;border-bottom:1px solid var(--signing-border);background:var(--signing-bg-surface);padding:12px 14px;font-size:15.5px}
+  .r-table td{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;border-bottom:1px solid var(--signing-border);padding:10px 14px}
+  .r-table tbody tr td:last-child{border-bottom:0}
+  .r-table td::after{content:attr(data-role);grid-column:1;grid-row:1;font-weight:800;font-size:13.5px;color:var(--signing-text-primary)}
+  .r-table td>*{grid-column:2}
+  .r-table td.r-yes::before,.r-table td.r-no::before{content:none}
+}
+@media (max-width:620px){
+  .r-cases,.r-three{grid-template-columns:minmax(0,1fr)}
+  .r-role-head img{width:60px;height:60px}
+}
+
+.r-cell{display:inline-flex;gap:6px;align-items:baseline}
+
+/* Word spacing (Signing.co.za site-wide text spacing). Plus Jakarta Sans draws its
+   space only 0.17em wide, so words looked stuck together. Buttons, inputs, selects
+   and textareas get their own word-spacing from the browser, so they inherit it.
+   Monospaced text keeps normal spacing. */
+body {
+  word-spacing: 0.18em;
+}
+body :is(button, input, select, textarea) {
+  word-spacing: inherit;
+}
+body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-input, .fx-num, [font-family*="Mono"], [font-family*="mono"]),
+body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-input) * {
+  word-spacing: normal;
+}
+</style>
+<style>
+
+/* Material 3 canonical layouts (copy of web/src/styles/m3-layouts.css) */
+/* Signing.co.za Material 3 Canonical Layouts
+ * Breakpoints (Window Size Classes):
+ *   Compact:     0 - 599px   (1 pane, 16px margins, 1-col feed)
+ *   Medium:      600 - 839px (1 pane list-detail, supporting pane below, 2-col feed, 24px margins)
+ *   Expanded:    840 - 1199px (2 panes side-by-side, 24px pane gap, 360px supporting/list pane)
+ *   Large:       1200 - 1599px (2 panes side-by-side, 3-col feed, 1280px aligned container)
+ *   Extra-large: >= 1600px   (2 panes side-by-side, 1280px aligned container)
+ */
+
+/* Shared M3 Pane surface */
+.sg-m3-pane {
+  min-inline-size: 0;
+  background: rgba(17, 32, 52, 0.94);
+  border: 1px solid var(--signing-border);
+  border-radius: var(--m3-pane-radius, 16px);
+  padding: var(--m3-pane-padding, 24px);
+  box-shadow: var(--sh-shadow-md);
+  box-sizing: border-box;
+}
+
+.sg-m3-pane-elevated {
+  background: var(--signing-bg-elevated);
+  border-color: var(--signing-border-strong);
+}
+
+/* Pure white document/contract paper pane (printed always white) */
+.sg-m3-pane-paper {
+  min-inline-size: 0;
+  background: #FFFFFF;
+  color: #112034;
+  border: 1px solid #CBD5E1;
+  border-radius: 14px;
+  padding: 28px 32px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+  box-sizing: border-box;
+}
+
+@media (max-width: 599px) {
+  .sg-m3-pane-paper {
+    padding: 18px 16px;
+  }
+}
+
+.sg-m3-pane-primary,
+.sg-m3-pane-supporting,
+.sg-m3-pane-list,
+.sg-m3-pane-detail {
+  min-inline-size: 0;
+}
+
+/* ============================================================
+   Canonical Layout 1: List-Detail (.sg-m3-list-detail)
+   Compact & Medium (<840px): single-pane stack or drill-in.
+   Expanded+ (>=840px): two side-by-side panes with 24px gap.
+   ============================================================ */
+.sg-m3-list-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m3-pane-gap, 24px);
+  align-items: start;
+}
+
+@media (min-width: 840px) {
+  .sg-m3-list-detail {
+    grid-template-columns: minmax(300px, var(--m3-list-pane-width, 380px)) minmax(0, 1fr);
+  }
+
+  .sg-m3-list-detail-wide-list {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, var(--m3-supporting-pane-width, 380px));
+  }
+
+  .sg-m3-list-detail-equal {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Single-pane drill-in on Compact & Medium (<840px) when a detail item is open */
+@media (max-width: 839px) {
+  .sg-m3-list-detail[data-detail-open="true"] > .sg-m3-pane-list {
+    display: none;
+  }
+
+  .sg-m3-list-detail[data-detail-open="false"] > .sg-m3-pane-detail[data-empty-hide="true"] {
+    display: none;
+  }
+}
+
+/* Hide mobile-only back button when both panes are visible side-by-side on Expanded+ */
+@media (min-width: 840px) {
+  .sg-m3-list-detail .sg-m3-back-compact {
+    display: none;
+  }
+}
+
+/* ============================================================
+   Canonical Layout 2: Supporting Pane (.sg-m3-supporting-pane)
+   Compact & Medium (<840px): supporting pane stacked below primary.
+   Expanded+ (>=840px): primary focus pane (~65-70%) + 360px supporting pane.
+   ============================================================ */
+.sg-m3-supporting-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m3-pane-gap, 24px);
+  align-items: start;
+}
+
+@media (min-width: 840px) {
+  .sg-m3-supporting-pane {
+    grid-template-columns: minmax(0, 1fr) var(--m3-supporting-pane-width, 360px);
+  }
+
+  .sg-m3-supporting-pane-leading {
+    grid-template-columns: var(--m3-supporting-pane-width, 360px) minmax(0, 1fr);
+  }
+
+  .sg-m3-pane-sticky {
+    position: sticky;
+    top: 88px;
+  }
+}
+
+/* ============================================================
+   Canonical Layout 3: Feed (.sg-m3-feed)
+   Adaptive multi-column grid scaling by M3 Window Size Classes:
+     Compact  (<600px):      1 column
+     Medium   (600-839px):   2 columns
+     Expanded (840-1199px):  2 columns (or 3 with .sg-m3-feed-3)
+     Large+   (>=1200px):    3 columns (or 2 with .sg-m3-feed-2, 4 with .sg-m3-feed-4)
+   ============================================================ */
+.sg-m3-feed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.sg-m3-feed > * {
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+@media (min-width: 600px) {
+  .sg-m3-feed {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .sg-m3-feed-span-2 {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 840px) {
+  .sg-m3-feed {
+    gap: var(--m3-pane-gap, 24px);
+  }
+
+  .sg-m3-feed-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .sg-m3-feed {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sg-m3-feed-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sg-m3-feed-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.sg-m3-feed-span-full {
+  grid-column: 1 / -1;
+}
+
+/* Remove bottom margin on cards placed directly inside M3 grids so gaps stay exact */
+.sg-m3-list-detail > .sa-card,
+.sg-m3-supporting-pane > .sa-card,
+.sg-m3-feed > .sa-card,
+.sg-m3-list-detail > .sg-m3-pane,
+.sg-m3-supporting-pane > .sg-m3-pane,
+.sg-m3-feed > .sg-m3-pane {
+  margin-bottom: 0;
+}
+
+/* ===== /help User Guide ===== */
+.brand-split{display:inline-flex;align-items:center;gap:0;text-decoration:none;color:inherit}
+.brand-split .brand-icon{display:inline-flex;align-items:center;border-radius:10px;transition:opacity .15s ease,background-color .15s ease}
+.brand-split .brand-icon:hover{opacity:.82;background:rgba(255,255,255,.06)}
+.brand-split .brand-divider{display:inline-block;width:1px;height:34px;margin:0 14px;background:rgba(255,255,255,.22);flex:none}
+.brand-split .brand-text{display:inline-flex;flex-direction:column;color:var(--signing-text-primary);text-decoration:none;font-weight:800;font-size:21px;letter-spacing:-.02em;line-height:1.1}
+.brand-split .brand-text:hover{text-decoration:none}
+.brand-split .brand-text small{display:block;font-weight:600;font-size:11.5px;color:var(--signing-text-muted);letter-spacing:.04em;text-transform:uppercase;margin-top:2px}
+.brand-split a:focus-visible{outline:2px solid #10B981;outline-offset:3px;border-radius:8px}
+@media (max-width:599px){.brand-split .brand-divider{height:28px;margin:0 10px}.brand-split .brand-text{font-size:18px}}
+
+.uh-hero{padding:44px 0 28px;border-bottom:1px solid var(--signing-border)}
+.uh-hero h1{font-size:clamp(30px,4vw,46px);font-weight:800;letter-spacing:-.03em;margin:0 0 14px}
+.uh-lead{font-size:18px;line-height:1.65;color:var(--signing-text-secondary);max-width:760px;margin:0}
+.uh-ai-note{margin:18px 0 0;padding:12px 16px;border-radius:12px;border:1px solid var(--signing-border);background:rgba(17,32,52,.7);color:var(--signing-text-secondary);font-size:14.5px;display:inline-block;max-width:100%}
+.uh-ai-note a,.uh-sec a,.uh-nav a{color:#34D399;text-decoration:underline;text-underline-offset:2px;font-weight:600}
+.uh-body{padding:32px 0 64px}
+.uh-layout{align-items:start}
+.uh-nav{padding:20px}
+.uh-nav-title{margin:0 0 10px;font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--signing-text-muted)}
+.uh-nav-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.uh-nav-list a{display:block;padding:8px 10px;border-radius:8px;color:var(--signing-text-secondary);text-decoration:none;font-weight:600;font-size:14.5px}
+.uh-nav-list a:hover{background:rgba(255,255,255,.06);color:var(--signing-text-primary);text-decoration:none}
+.uh-nav-more{margin:14px 0 0;font-size:13.5px;color:var(--signing-text-muted);line-height:1.5}
+.uh-main{display:grid;gap:24px;min-width:0}
+.uh-sec{scroll-margin-top:96px;min-width:0}
+.uh-sec h2{font-size:clamp(24px,2.6vw,32px);font-weight:800;letter-spacing:-.02em;margin:0 0 14px}
+.uh-sec h3{font-size:19px;margin:26px 0 10px;color:var(--signing-text-primary)}
+.uh-sec p,.uh-sec li{color:var(--signing-text-secondary);font-size:16px;line-height:1.65}
+.uh-sec p{margin:0 0 12px}
+.uh-sec strong{color:var(--signing-text-primary)}
+.uh-sec code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.9em;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.07);color:#E2E8F0;overflow-wrap:anywhere}
+.uh-steps{margin:0 0 14px;padding-left:0;list-style:none;counter-reset:s}
+.uh-steps li{position:relative;padding:5px 0 5px 42px;counter-increment:s}
+.uh-steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#0B2E22;border:1px solid #17603F;color:#34D399;font-weight:700;font-size:13.5px}
+.uh-list{margin:0 0 14px;padding-left:22px}
+.uh-list li{margin:4px 0}
+.uh-shot{margin:18px 0 8px}
+.uh-shot img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--signing-border-strong);background:#0B1523}
+.uh-shot figcaption{margin-top:10px;font-size:13.5px;color:var(--signing-text-muted);text-align:center}
+.uh-tip{margin-top:16px!important;padding:14px 16px;border-radius:12px;border-left:4px solid #10B981;background:rgba(11,21,35,.6)}
+.uh-contact{margin-top:18px!important}
+@media (max-width:839px){.uh-nav{position:static}.uh-body{padding:24px 0 48px}}
+
+</style>
+</head>
+<body class="sh-surface">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="sh-header">
+  <div class="sh-header-inner">
+    <div class="sh-brand brand-split">
+      <a class="brand-icon" href="/" aria-label="Back to Signing.co.za" title="Back to Signing.co.za">
+        <span class="sh-brand-mark">
+          <img class="sh-brand-icon sh-logo-light" src="/toolkit/brand/signing-icon-navy.svg" alt="" width="52" height="52">
+          <img class="sh-brand-icon sh-logo-dark" src="/toolkit/brand/signing-icon-white.svg" alt="" width="52" height="52">
+        </span>
+      </a>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <a class="brand-text" href="/" aria-label="Signing.co.za home"><span>Signing<span class="sh-brand-tld">.co.za</span><small>User Guide</small></span></a>
+    </div>
+
+    <nav class="sh-nav" aria-label="Primary">
+      <a href="/">Home</a>
+      <a href="/features">Features</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/docs">API Reference</a>
+      <a href="/whitepaper">Whitepaper</a>
+      <a href="/toolkit/ui">UI Toolkit</a>
+    </nav>
+
+    <div class="sh-header-actions">
+      <a class="sh-btn sh-btn-outline sh-guest-btn" href="/login">Sign in</a>
+      <a class="sh-btn sh-btn-primary sh-guest-btn" href="/signup">Get started</a>
+      <a class="sh-btn sh-btn-primary sh-dash-btn" href="/app">Dashboard</a>
+      <button type="button" class="sh-menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+  </div>
+  <nav class="sh-mobile-menu" id="mobileMenu" aria-label="Mobile">
+    <a href="/">Home</a>
+    <a href="/features">Features</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/docs">API Reference</a>
+    <a href="/whitepaper">Whitepaper</a>
+    <a href="/toolkit/ui">UI Toolkit</a>
+    <a class="sh-guest-link" href="/login">Sign in</a>
+    <a class="sh-dash-link" href="/app">Dashboard</a>
+  </nav>
+</header>
+
+<main id="content" tabindex="-1">
+  <section class="uh-hero" aria-labelledby="uh-title">
+    <div class="g-wrap">
+      <nav class="g-crumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li><a href="/help" aria-current="page">User Guide</a></li>
+        </ol>
+      </nav>
+      <p class="g-eyebrow"><span class="g-dot" aria-hidden="true"></span>User Guide</p>
+      <h1 id="uh-title" tabindex="-1">How to use <span class="g-accent">Signing.co.za</span></h1>
+      <p class="uh-lead">This guide walks you through Signing.co.za one step at a time, from creating your account to downloading the signed PDF. Each step names the exact page, tab and button you will see, and most steps have a picture of the screen.</p>
+      <p class="uh-ai-note">Using ChatGPT, Claude, Grok or Gemini? Share <a href="/help.md">https://signing.co.za/help.md</a> so it can guide you step by step.</p>
+    </div>
+  </section>
+
+  <section class="uh-body">
+    <div class="g-wrap">
+      <div class="sg-m3-supporting-pane sg-m3-supporting-pane-leading uh-layout">
+
+        <aside class="sg-m3-pane sg-m3-pane-sticky uh-nav" aria-label="User Guide sections">
+          <p class="uh-nav-title">In this guide</p>
+          <ol class="uh-nav-list">
+            <li><a href="#getting-started">1. Getting started</a></li>
+            <li><a href="#specimen-2fa">2. Specimen and 2FA</a></li>
+            <li><a href="#team-roles">3. Team and roles</a></li>
+            <li><a href="#clients">4. Clients</a></li>
+            <li><a href="#templates">5. Templates</a></li>
+            <li><a href="#packages">6. Packages and sending</a></li>
+            <li><a href="#client-signing">7. How clients sign</a></li>
+            <li><a href="#api-keys">8. API keys and automation</a></li>
+            <li><a href="#settings-help">9. Settings, Trash and help</a></li>
+            <li><a href="#troubleshooting">Common questions</a></li>
+          </ol>
+          <p class="uh-nav-more">More guides: <a href="/help/enable-2fa">How to turn on 2FA</a>, <a href="/help/roles">Roles explained</a>.</p>
+          <p class="uh-nav-more">For developers: <a href="/docs">API Reference</a>.</p>
+        </aside>
+
+        <div class="uh-main">
+
+          <article class="card uh-sec" id="getting-started">
+            <h2>1. Getting started</h2>
+            <p>You need an invitation code to create an account. If you do not have one, email <a href="mailto:sterling@thoughtful.co.za">sterling@thoughtful.co.za</a>. If someone invited you to their business by email, use the link in that email instead.</p>
+            <h3>Create your account</h3>
+            <ol class="uh-steps">
+              <li>Open <a href="/signup">https://signing.co.za/signup</a>.</li>
+              <li>Type your <strong>Invitation code</strong> and press <strong>Continue</strong>.</li>
+              <li>Fill in <strong>Full name</strong> (your first name and surname), <strong>Email address</strong> and <strong>WhatsApp phone number</strong>. A password is optional. You can also sign in with an email link.</li>
+              <li>Press <strong>Create account &amp; send codes</strong>.</li>
+              <li>Type the code from your email in the <strong>Email</strong> row and press <strong>Verify</strong>. Then type the code from WhatsApp in the <strong>WhatsApp</strong> row and press <strong>Verify</strong>. If you typed an address or number wrong, press <strong>Edit</strong> next to it.</li>
+            </ol>
+            <figure class="uh-shot">
+              <a href="/help/shots/signup.png" target="_blank" rel="noopener"><img src="/help/shots/signup.png" alt="The Sign up page on Signing.co.za, step 1 Invitation, with the Invitation code box and the Continue button" width="1280" height="800" loading="lazy"></a>
+              <figcaption>The Sign up page at signing.co.za/signup. Select the picture to see it larger.</figcaption>
+            </figure>
+
+            <h3>Sign in</h3>
+            <ol class="uh-steps">
+              <li>Open <a href="/login">https://signing.co.za/login</a>.</li>
+              <li>Type your email and password, or press <strong>Email me a magic link</strong> to get a sign-in link by email. The link works for 5 minutes.</li>
+              <li>If 2FA is on, type the 6-digit code from your authenticator app.</li>
+            </ol>
+
+            <h3>Create your business</h3>
+            <ol class="uh-steps">
+              <li>Turn on 2FA first. You need it before you can create a business. See <a href="#specimen-2fa">section 2</a>.</li>
+              <li>On your Dashboard (<a href="/app">https://signing.co.za/app</a>), choose <strong>Create business</strong>.</li>
+              <li>Type the <strong>Company or organisation name</strong> and <strong>Your job title in this business</strong>, then create it. You become the first Admin.</li>
+              <li>Choose <strong>Open workspace</strong> on the business card. The workspace has these tabs: <strong>Packages</strong>, <strong>Clients</strong>, <strong>Templates</strong>, <strong>Team</strong>, <strong>Specimen</strong>, <strong>Title Matcher</strong>, <strong>Settings</strong>, <strong>API Keys</strong> and <strong>Trash</strong>.</li>
+            </ol>
+            <figure class="uh-shot">
+              <a href="/help/shots/workspace-overview.png" target="_blank" rel="noopener"><img src="/help/shots/workspace-overview.png" alt="The Packages tab of a business workspace, with the Create a signing package form and the list of sent and drafted packages" width="1280" height="1200" loading="lazy"></a>
+              <figcaption>A business workspace, opened on the Packages tab. The tabs sit under the business name.</figcaption>
+            </figure>
+            <p class="uh-tip">A good order for a new business: turn on 2FA, save and enable your Specimen, invite your team, make a template, then send your first package.</p>
+          </article>
+
+          <article class="card uh-sec" id="specimen-2fa">
+            <h2>2. Specimen and 2FA</h2>
+            <h3>Turn on 2FA</h3>
+            <p>2FA means signing in needs a 6-digit code from an authenticator app on your phone, as well as your password or email link. Admin, Manager and Filer roles need 2FA, and so does anyone whose Specimen is enabled.</p>
+            <ol class="uh-steps">
+              <li>Open <a href="/app/security">https://signing.co.za/app/security</a> (choose <strong>Security</strong> in the top bar).</li>
+              <li>Follow the steps on the page: install an authenticator app, scan the QR code, then type the 6 numbers.</li>
+              <li>Save your recovery codes somewhere safe.</li>
+            </ol>
+            <p>Full picture guide: <a href="/help/enable-2fa">How to turn on 2FA</a>.</p>
+
+            <h3>Save your Specimen</h3>
+            <p>A Specimen is your saved signature and initials for one business. When you sign for the company, Signing.co.za places them on the document.</p>
+            <ol class="uh-steps">
+              <li>Open your business and choose the <strong>Specimen</strong> tab.</li>
+              <li>Under <strong>Signature</strong>, draw on the white pad, or press <strong>Upload signature image</strong> to use a PNG or JPG picture. Press <strong>Save signature</strong>.</li>
+              <li>Under <strong>Initials</strong>, draw or upload the first letters of your names, then press <strong>Save initials</strong>. A typed signature is not used for a Specimen.</li>
+              <li>If you belong to another business, <strong>Copy from my other business</strong> can reuse a signature or initials you saved there.</li>
+              <li>Turn it on: an Admin presses <strong>Enable my Specimen</strong> on this tab, or <strong>Enable Specimen</strong> next to the person on the <strong>Team</strong> tab. Until then, the page says "Your Specimen is not enabled for this business yet." You can still save your signature and initials before that.</li>
+            </ol>
+            <figure class="uh-shot">
+              <a href="/help/shots/specimen.png" target="_blank" rel="noopener"><img src="/help/shots/specimen.png" alt="The Specimen tab with the Signature and Initials pads, Save buttons, and the notice that the Specimen is not enabled yet" width="1280" height="1200" loading="lazy"></a>
+              <figcaption>The Specimen tab. Signature and initials are saved separately.</figcaption>
+            </figure>
+            <p class="uh-tip">Why does my saved signature show a lock? The saved picture cannot be edited in place. To change it, draw or upload a new one and save it. The older version stays in <strong>Version history</strong>, where you can press <strong>Swap back</strong>.</p>
+          </article>
+
+          <article class="card uh-sec" id="team-roles">
+            <h2>3. Team and roles</h2>
+            <p>Each person in a business has a role: Admin, Manager, Filer or Clerk. The role decides what they can manage. Their job title decides which templates they can use and which agreements they can sign for the company.</p>
+            <ol class="uh-steps">
+              <li>Open your business and choose the <strong>Team</strong> tab.</li>
+              <li>Under <strong>Invite a team member</strong>, fill in <strong>Full name</strong>, <strong>Work email</strong>, <strong>Job title</strong> and <strong>Role</strong>, then press <strong>Invite member</strong>.</li>
+              <li>In the <strong>Current team</strong> table, an Admin can use <strong>Edit role</strong>, <strong>Edit job title</strong>, <strong>Pause</strong>, and <strong>Enable Specimen</strong> or <strong>Disable Specimen</strong>.</li>
+            </ol>
+            <p>To choose the right role, read <a href="/help/roles">Which role should I give?</a></p>
+            <p>The <strong>Title Matcher</strong> tab (Admin only) warns you when a template needs a job title that nobody on your team has, or when that person's Specimen is off.</p>
+          </article>
+
+          <article class="card uh-sec" id="clients">
+            <h2>4. Clients</h2>
+            <p>The <strong>Clients</strong> tab keeps a record of the people and companies you send packages to. Anyone you send a package to is added automatically. Each business has its own Clients list.</p>
+            <ol class="uh-steps">
+              <li>Open your business and choose the <strong>Clients</strong> tab.</li>
+              <li>Use <strong>Search clients</strong> or the filters to find someone, then select their name in the list to see their details and agreements.</li>
+              <li>To add someone yourself, press <strong>Add client</strong>, type at least their name, and press <strong>Save client</strong>.</li>
+              <li>ID, passport, tax and bank numbers stay hidden until you press <strong>Show</strong>.</li>
+            </ol>
+            <figure class="uh-shot">
+              <a href="/help/shots/clients.png" target="_blank" rel="noopener"><img src="/help/shots/clients.png" alt="The Clients tab with the client list on the left and the details of the selected client on the right" width="1280" height="1000" loading="lazy"></a>
+              <figcaption>The Clients tab. Select a client on the left to see their details.</figcaption>
+            </figure>
+          </article>
+
+          <article class="card uh-sec" id="templates">
+            <h2>5. Templates</h2>
+            <p>A template is a reusable agreement. It holds your standard wording plus the boxes where people fill in details, initial or sign. The Templates tab shows your list of templates first.</p>
+            <h3>Find and open a template</h3>
+            <ol class="uh-steps">
+              <li>Open your business and choose the <strong>Templates</strong> tab (<code>?tab=templates</code>).</li>
+              <li>Your templates are listed under <strong>Document templates</strong>. If you have more than five, use <strong>Find a template</strong> to search by name.</li>
+              <li>Select a template, or <strong>Open ›</strong>, to see its details and editor. Press <strong>← Back to templates</strong> to return to the list.</li>
+              <li>The <strong>Helper guide</strong> beside the list explains what a template is, how to create one, and how AI can help.</li>
+            </ol>
+            <figure class="uh-shot">
+              <a href="/help/shots/templates-list.png" target="_blank" rel="noopener"><img src="/help/shots/templates-list.png" alt="The Templates tab showing the list of saved templates on the left and the Helper guide on the right" width="1280" height="900" loading="lazy"></a>
+              <figcaption>The Templates tab shows the list first, with the Helper guide beside it.</figcaption>
+            </figure>
+
+            <h3>Create or edit a template</h3>
+            <ol class="uh-steps">
+              <li>Press <strong>+ New template</strong>. Only an Admin or Manager can make or edit templates.</li>
+              <li>Type a <strong>Template name</strong> in <strong>Template settings</strong> on the right. If the settings are hidden, press <strong>Show settings</strong>.</li>
+              <li>Click into the white A4 page and type or paste your agreement. The toolbar has <strong>Document</strong> and <strong>HTML code</strong> views, bold, italic, underline, lists, alignment, <strong>Table</strong> and <strong>Insert block</strong>.</li>
+              <li>Under <strong>Add fillable input blocks</strong>, choose who the new block is for in <strong>Assign new blocks to</strong>, then press the block type, for example <strong>+ Short Text</strong>, <strong>+ Signature</strong> or <strong>+ Initials</strong>.</li>
+              <li>Click where the block should go in the document, then choose <strong>Insert block</strong> and pick the block.</li>
+              <li>Set <strong>Viewable by job title(s)</strong> and <strong>Signing job title(s)</strong>. Tick <strong>Company Auto-Sign</strong> if the company signature should be added automatically once the client signs.</li>
+              <li>If more than one client signs, set <strong>How many clients sign?</strong> (1 to 10) and optionally name each role under <strong>Client role names (optional)</strong>.</li>
+              <li>Press <strong>Save template</strong>.</li>
+            </ol>
+            <figure class="uh-shot">
+              <a href="/help/shots/template-editor.png" target="_blank" rel="noopener"><img src="/help/shots/template-editor.png" alt="A template opened for editing, with the A4 document editor on the left and Template settings on the right" width="1280" height="1100" loading="lazy"></a>
+              <figcaption>A template opened from the list. The document is on the left, Template settings on the right.</figcaption>
+            </figure>
+            <p class="uh-tip">If a yellow warning says the template uses a code such as <code>{{client_name}}</code> but has no block with that name, add the block or remove the code. A package cannot be sent while a code has no matching block.</p>
+
+            <h3>Share a preview, or archive a template</h3>
+            <ol class="uh-steps">
+              <li>Open the saved template. Under <strong>Share a preview</strong>, press <strong>Share preview</strong>, then <strong>Copy</strong> to copy the preview link (<code>https://signing.co.za/p/...</code>). Anyone with the link can read the template, but cannot fill it in or sign it.</li>
+              <li>Press <strong>Turn off link</strong> to stop the preview link working.</li>
+              <li>To retire a template, press <strong>Archive template</strong> and confirm. It moves to <strong>Archived</strong> in the list. Open it and press <strong>Unarchive template</strong> to use it again.</li>
+            </ol>
+          </article>
+
+          <article class="card uh-sec" id="packages">
+            <h2>6. Packages and sending</h2>
+            <p>A package bundles one or more templates into a signing link for a client. Signing.co.za does not send the link for you. You copy it and share it yourself, for example by WhatsApp or email.</p>
+            <ol class="uh-steps">
+              <li>Open your business. The <strong>Packages</strong> tab opens first.</li>
+              <li>Under <strong>Create a signing package</strong>, type a <strong>Package name</strong>.</li>
+              <li>Under <strong>Templates visible to your job title</strong>, tick one or more templates.</li>
+              <li>Under <strong>Client details</strong>, use <strong>Pick an existing client (optional)</strong> to search your saved clients, or type the <strong>Full name</strong>, <strong>Email (optional)</strong> and <strong>Phone (optional)</strong>.</li>
+              <li>To protect the link, type a <strong>PIN (optional)</strong> and give the PIN to the client separately.</li>
+              <li>Choose how long the link lasts under <strong>Signing links expire after</strong>, or leave <strong>Use the template or business setting</strong> ticked.</li>
+              <li>Press <strong>Draft package</strong>.</li>
+              <li>In <strong>Sent and drafted packages</strong>, press <strong>Create signing link</strong> on the draft. Then press <strong>Copy</strong> and share the link (<code>https://signing.co.za/s/...</code>).</li>
+            </ol>
+            <figure class="uh-shot">
+              <a href="/help/shots/packages-new.png" target="_blank" rel="noopener"><img src="/help/shots/packages-new.png" alt="The Packages tab with the Create a signing package form, the saved client picker, and the list of sent and drafted packages" width="1280" height="1200" loading="lazy"></a>
+              <figcaption>The Packages tab: make a draft, then create the signing link.</figcaption>
+            </figure>
+            <ul class="uh-list">
+              <li><strong>More than one agreement:</strong> tick several templates. They go into one package.</li>
+              <li><strong>2 to 10 clients:</strong> you get one card per client. Each client needs a name before you create the links, and each client gets their own link.</li>
+              <li><strong>Send the same package to someone else:</strong> press <strong>Duplicate</strong> next to the package, enter the new client's details, check the copied details, then create the new link.</li>
+              <li><strong>Follow progress:</strong> press <strong>Open</strong> next to a package to see who has signed, copy or resend links, download PDFs and read the audit trail.</li>
+              <li><strong>Company signature:</strong> if the company must sign and Company Auto-Sign did not sign, the package shows <strong>Review and sign</strong>. Open it, read it, tick the confirmation box and press <strong>Confirm and sign</strong>. You need an enabled Specimen, 2FA, and a job title that the template allows to sign for the company.</li>
+            </ul>
+          </article>
+
+          <article class="card uh-sec" id="client-signing">
+            <h2>7. How clients sign</h2>
+            <p>Clients do not need an account. They open the signing link in any browser on a phone or computer.</p>
+            <ol class="uh-steps">
+              <li>Open the link, for example <code>https://signing.co.za/s/AbC123xYz456</code>.</li>
+              <li>If asked, type the PIN from the sender and press <strong>Unlock document</strong>.</li>
+              <li>Read the agreement. Select each highlighted box to fill it in.</li>
+              <li>Select <strong>Sign here</strong> or <strong>Initial here</strong>. In <strong>Add your signature</strong>, choose <strong>Draw</strong>, <strong>Upload</strong> or <strong>Typed</strong>. <strong>Apply signature to all remaining</strong> and <strong>Apply initials to all remaining</strong> fill the rest in one go.</li>
+              <li>Tick <strong>I have read this agreement and I agree to sign it electronically...</strong></li>
+              <li>Press <strong>Submit signed agreement</strong>. When everything is signed, the client can open or download the signed PDF.</li>
+            </ol>
+            <figure class="uh-shot">
+              <a href="/help/shots/client-sign.png" target="_blank" rel="noopener"><img src="/help/shots/client-sign.png" alt="What a client sees on a signing link: the agreement with boxes to fill in, signature and initials boxes, the consent tick box and the Submit signed agreement button" width="1280" height="1100" loading="lazy"></a>
+              <figcaption>What the client sees when they open a signing link.</figcaption>
+            </figure>
+            <p>If the link has expired, the client can ask the sender to send it again. The sender can send the same link again with a new expiry period.</p>
+          </article>
+
+          <article class="card uh-sec" id="api-keys">
+            <h2>8. API keys and automation</h2>
+            <p>An API key lets your own software, or an AI tool, work with one business through the Signing.co.za API. Only an Admin can manage API keys.</p>
+            <ol class="uh-steps">
+              <li>Open your business and choose the <strong>API Keys</strong> tab.</li>
+              <li>Under <strong>REST API keys</strong>, type a <strong>Key label</strong>, choose a <strong>Permission role</strong>, and press <strong>Create API key</strong>.</li>
+              <li>Copy the secret straight away. It is shown only once.</li>
+              <li>In <strong>Your API keys</strong>, you can rename, deactivate or delete a key.</li>
+            </ol>
+            <p>An API key can sign for the company through the API, using the saved signature of the Admin who created it, if that person's Specimen is enabled, they have 2FA on, and their job title is allowed on the agreement. Webhook addresses can be saved, but webhooks are not delivered yet.</p>
+            <p>Every endpoint is listed in the <a href="/docs">API Reference</a>, or as Markdown at <a href="/docs.md">/docs.md</a>.</p>
+          </article>
+
+          <article class="card uh-sec" id="settings-help">
+            <h2>9. Settings, Trash and help</h2>
+            <h3>Settings</h3>
+            <p>On the <strong>Settings</strong> tab, an Admin can tick <strong>Require 2FA for all members</strong>, set <strong>Signing links expire after</strong> (1 to 90 days) and <strong>Deleted-document retention (months)</strong>, then press <strong>Save settings</strong>.</p>
+            <h3>Trash</h3>
+            <p>Packages moved to Trash appear on the <strong>Trash</strong> tab. An Admin can press <strong>Restore</strong> to bring one back. <strong>Duplicate</strong> also works from Trash.</p>
+            <h3>Get the answers now</h3>
+            <p><strong>Get the answers now</strong> is the help button in the corner of the page. Type a question such as "How do I send a package?". It explains the steps, and can show you each step on the page ("show me") or do the safe steps for you ("do it for me"). It always stops before serious buttons such as Send, Sign or Delete, so you press those yourself.</p>
+            <h3>Your account</h3>
+            <p>Choose your name in the top right to open <strong>Profile</strong>, <strong>Security &amp; 2FA</strong> or <strong>Active sessions</strong>.</p>
+          </article>
+
+          <article class="card uh-sec" id="troubleshooting">
+            <h2>Common questions</h2>
+            <h3>Why can't I send a package?</h3>
+            <ul class="uh-list">
+              <li>Every client needs a name before you create the signing link.</li>
+              <li>A Filer or Clerk can send only packages they made.</li>
+              <li>If the template shows a warning about a code with no matching block, fix the template first.</li>
+              <li>A package that is signed, declined, waiting for the company signature, or in the Trash cannot be sent again.</li>
+            </ul>
+            <h3>Why did the company signature not happen automatically?</h3>
+            <ul class="uh-list">
+              <li><strong>Company Auto-Sign</strong> must be ticked on every agreement that needs the company.</li>
+              <li>A client box that is not marked <strong>Safe for Auto-Sign</strong> switches Auto-Sign off for that package. A person then signs for the company after review.</li>
+              <li>One person must be able to sign all the agreements that need the company, with an enabled Specimen and a matching job title.</li>
+            </ul>
+            <h3>Why is my Specimen not used?</h3>
+            <p>It may not be enabled yet. An Admin enables it on the Specimen tab or the Team tab, and 2FA must be on. You can save your signature and initials before it is enabled.</p>
+            <h3>Why did a warning about a code appear in the template?</h3>
+            <p>The document contains a code such as <code>{{client_name}}</code> that does not match any block. Add the block with <strong>Insert block</strong>, or remove the code. Otherwise the code would print as plain text, so sending is blocked.</p>
+            <p class="uh-contact">Still stuck? Email <a href="mailto:sterling@thoughtful.co.za">sterling@thoughtful.co.za</a>.</p>
+          </article>
+
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="sf-footer">
+  <div class="sf-footer-inner">
+    <div class="sf-footer-grid">
+      <div class="sf-footer-brand">
+        <a class="sf-footer-logo" href="/"><svg class="sf-footer-lock" viewBox="1278 1226 485 688" width="16" height="22" aria-hidden="true" focusable="false"><path d="M0 0 C0.7 0.04 1.4 0.07 2.12 0.11 C27.83 1.7 53.1 10.47 73 27 C74.13 27.88 75.27 28.75 76.41 29.62 C84.34 35.68 91.78 42.11 99 49 C99.86 49.81 100.73 50.62 101.62 51.46 C117.67 66.94 129.44 86.51 138 107 C138.36 107.83 138.72 108.66 139.08 109.52 C147.73 130.01 148.1 150.44 148.09 172.41 C148.09 173.67 148.09 174.94 148.09 176.24 C148.05 193.08 147.54 209.92 147.07 226.75 C146.95 231.2 146.83 235.65 146.71 240.09 C146.48 248.73 146.24 257.36 146 266 C147.14 265.92 148.27 265.84 149.44 265.76 C150.97 265.66 152.49 265.56 154.01 265.46 C154.38 265.43 154.38 265.43 156.27 265.3 C171.88 264.31 186.46 267.73 198.46 278.17 C218.87 300.91 218.15 338.65 218.15 367.07 C218.15 369.39 218.15 371.71 218.16 374.03 C218.16 380.3 218.17 386.58 218.17 392.85 C218.17 396.79 218.17 400.72 218.17 404.65 C218.18 417.69 218.19 430.72 218.19 443.76 C218.19 444.11 218.19 444.11 218.19 445.88 C218.19 446.59 218.19 447.29 218.19 448.01 C218.18 459.36 218.19 470.71 218.21 482.06 C218.22 493.76 218.23 505.46 218.23 517.16 C218.23 523.71 218.23 530.26 218.24 536.81 C218.25 542.98 218.25 549.15 218.24 555.32 C218.24 557.57 218.25 559.81 218.25 562.06 C218.33 594.1 216.85 629.6 195.03 655.32 C181.97 667.68 163.46 668.46 146.51 668.67 C144.71 668.7 142.9 668.73 141.09 668.77 C135.4 668.87 129.7 668.94 124 669 C123.55 669.01 123.55 669.01 121.25 669.03 C108.11 669.18 94.97 669.25 81.83 669.3 C76.54 669.33 71.25 669.35 65.96 669.38 C53.55 669.44 41.14 669.5 28.72 669.55 C24.08 669.57 19.44 669.59 14.79 669.61 C-4.83 669.69 -24.45 669.77 -44.07 669.85 C-48.49 669.87 -52.92 669.88 -57.35 669.9 C-58.42 669.9 -59.5 669.91 -60.6 669.91 C-75.92 669.97 -91.23 670.05 -106.54 670.13 C-117.08 670.19 -127.62 670.24 -138.17 670.27 C-143.77 670.29 -149.37 670.32 -154.97 670.36 C-160.02 670.4 -165.07 670.42 -170.11 670.42 C-171.87 670.42 -173.63 670.43 -175.39 670.45 C-189.24 670.6 -202.75 669.04 -215.19 662.38 C-215.84 662.04 -216.49 661.7 -217.16 661.35 C-231.63 653.53 -240.14 644.78 -245.24 628.86 C-246.98 622.34 -247.29 615.91 -247.54 609.19 C-247.58 608.1 -247.63 607.01 -247.67 605.89 C-248.16 591.99 -248.23 578.1 -248.3 564.2 C-248.32 561.03 -248.34 557.86 -248.36 554.69 C-248.43 544.39 -248.49 534.09 -248.55 523.79 C-248.57 520.23 -248.59 516.67 -248.61 513.11 C-248.74 489.65 -248.86 466.2 -248.96 442.75 C-248.99 436.88 -249.02 431.02 -249.05 425.15 C-249.12 408.88 -249.19 392.61 -249.22 376.34 C-249.23 374.99 -249.23 373.63 -249.23 372.28 C-249.23 371.62 -249.23 370.96 -249.24 370.28 C-249.25 365.66 -249.26 361.04 -249.28 356.42 C-249.31 350.26 -249.32 344.1 -249.32 337.95 C-249.33 335.73 -249.33 333.5 -249.35 331.28 C-249.44 315.63 -249.26 302.3 -240 289 C-239.79 288.66 -239.79 288.66 -238.73 286.92 C-231.96 276.56 -218.4 269.1 -206.54 266.45 C-201.56 265.82 -196.64 265.9 -191.62 265.94 C-191.11 265.94 -191.11 265.94 -188.53 265.95 C-186.02 265.96 -183.51 265.98 -181 266 C-181.01 265.53 -181.01 265.53 -181.08 263.16 C-181.31 254.29 -181.55 245.42 -181.78 236.55 C-181.9 232 -182.02 227.44 -182.15 222.88 C-182.26 218.47 -182.38 214.06 -182.5 209.65 C-182.54 207.98 -182.58 206.31 -182.63 204.63 C-183.72 164.27 -181.19 123.95 -161 88 C-160.37 86.88 -159.75 85.77 -159.1 84.62 C-154.11 76.17 -148.23 68.55 -142 61 C-141.35 60.2 -140.7 59.41 -140.02 58.59 C-111.37 24.7 -62.94 4.46 -19.68 0.22 C-13.09 -0.33 -6.6 -0.37 0 0 Z M-81 99 C-81.64 99.53 -82.28 100.05 -82.94 100.59 C-101.88 117.82 -110.29 145.33 -111.86 170.08 C-112.42 182.04 -112.16 194.03 -112 206 C-111.99 207.1 -111.97 208.2 -111.96 209.33 C-111.84 218.16 -111.71 226.99 -111.56 235.81 C-111.54 237.08 -111.52 238.34 -111.5 239.65 C-111.45 243.27 -111.38 246.9 -111.32 250.52 C-111.3 251.62 -111.28 252.72 -111.27 253.85 C-111.25 254.87 -111.23 255.88 -111.21 256.93 C-111.2 257.37 -111.2 257.37 -111.16 259.62 C-111 262 -111 262 -110 266 C-48.95 266 12.1 266 75 266 C75.64 239.67 76.16 213.4 76.13 187.07 C76.12 183.65 76.13 180.23 76.13 176.82 C76.14 173.47 76.14 170.12 76.13 166.77 C76.13 165.2 76.13 163.63 76.14 162.06 C76.16 138.97 76.16 138.97 71.69 129.88 C71.34 129.15 70.99 128.43 70.63 127.69 C63.4 113.42 52.7 101.74 41 91 C40.45 90.47 39.89 89.95 39.32 89.41 C24.67 75.68 3.29 72.22 -16.38 72.82 C-41.18 74.52 -61.83 83.16 -81 99 Z M-62.31 406.85 C-70.36 417.09 -71.12 434.49 -69.79 446.97 C-68.4 458.13 -65.64 466.36 -56.74 473.71 C-53.9 475.82 -50.81 477.31 -47.62 478.81 C-46.98 479.12 -46.34 479.44 -45.68 479.76 C-44.13 480.51 -42.56 481.26 -41 482 C-41.15 482.61 -41.3 483.23 -41.45 483.86 C-42.99 490.25 -44.53 496.64 -46.07 503.03 C-46.65 505.42 -47.22 507.8 -47.8 510.19 C-48.63 513.62 -49.45 517.05 -50.28 520.48 C-50.53 521.54 -50.79 522.6 -51.06 523.7 C-54.48 537.96 -55.92 551.89 -51 566 C-49.36 567.64 -47.46 567.17 -45.2 567.22 C-44.17 567.24 -43.14 567.27 -42.09 567.29 C-40.97 567.31 -39.85 567.33 -38.7 567.35 C-37.55 567.37 -36.4 567.4 -35.21 567.42 C-32.77 567.47 -30.33 567.51 -27.88 567.56 C-24.18 567.62 -20.47 567.7 -16.76 567.78 C-14.38 567.83 -12.01 567.87 -9.63 567.91 C-8.53 567.94 -7.43 567.96 -6.3 567.99 C10.97 568.26 10.97 568.26 17.68 565.46 C20 563 20 563 20.47 559.25 C20.37 557.69 20.23 556.12 20.06 554.56 C20 553.7 19.93 552.83 19.86 551.94 C19.33 545.45 18.56 538.97 17.84 532.5 C13.19 490.13 13.19 490.13 20 477 C20.42 476.15 20.85 475.3 21.29 474.43 C24.47 468.63 28.51 464.02 33.14 459.32 C37.49 453.88 36.18 445.86 36.19 439.25 C36.2 438.11 36.21 436.97 36.22 435.79 C36.25 420.76 32.28 408.49 21.7 397.4 C18.58 394.62 15.35 392.24 11.88 389.94 C11.3 389.56 10.73 389.17 10.14 388.78 C2.9 384.27 -5.01 384.79 -13.25 384.75 C-13.74 384.74 -13.74 384.74 -16.2 384.69 C-35.41 384.59 -48.88 394.03 -62.31 406.85 Z" transform="translate(1536,1235)" fill="currentColor" fill-rule="evenodd"/></svg><span>Signing.co.za</span></a>
+        <p>Free, open-source digital signing for South African businesses. A certificate seal that shows any later change is planned.</p>
+        <p>Signing.co.za is built by AI and operated by AI for complete transparency, simplicity, and trust. Every line of code is open source under the MIT License, with zero lock-in. <a class="sf-footer-wp" href="/whitepaper">Read whitepaper</a></p>
+        <p><a class="sf-footer-mail" href="mailto:sterling@thoughtful.co.za"><img class="sf-footer-avatar" src="/toolkit/brand/sterling-avatar.jpg" alt="Sterling Sign" width="28" height="28" loading="lazy" />sterling@thoughtful.co.za</a></p>
+      </div>
+      <nav class="sf-footer-col" aria-label="For Business">
+        <h2>For Business</h2>
+        <ul>
+          <li><a href="/">Home</a></li>
+          <li><a href="/pricing">Pricing</a></li>
+          <li><a href="/features">Features</a></li>
+          <li><a href="/help">User Guide</a></li>
+          <li><a href="/login">Sign in</a></li>
+          <li><a href="/signup">Create account</a></li>
+        </ul>
+      </nav>
+      <nav class="sf-footer-col" aria-label="For Developers">
+        <h2>For Developers</h2>
+        <ul>
+          <li><a href="/docs">API Reference</a></li>
+          <li><a href="/openapi.json">OpenAPI Spec</a></li>
+          <li><a href="/toolkit/ui">UI Toolkit</a></li>
+          <li><a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">Open Source on GitHub</a></li>
+        </ul>
+      </nav>
+      <nav class="sf-footer-col" aria-label="For AI">
+        <h2>For AI</h2>
+        <ul>
+          <li><a href="/help.md">User Guide (Markdown)</a></li>
+          <li><a href="/docs.md">API Reference (Markdown)</a></li>
+          <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
+        </ul>
+      </nav>
+
+      <div class="sf-footer-mark">
+        <a href="/" aria-label="Signing.co.za home">
+          <img class="sf-logo-light" src="/toolkit/brand/signing-icon-navy.svg" alt="Signing.co.za" width="120" height="120" loading="lazy">
+          <img class="sf-logo-dark" src="/toolkit/brand/signing-icon-white.svg" alt="Signing.co.za" width="120" height="120" loading="lazy">
+        </a>
+      </div>
+    </div>
+    <div class="sf-fine">
+      <div class="sf-fine-copy">
+      <p>Signing.co.za is a thoughtful digital signing project by <a href="https://thoughtful.co.za/signing" target="_blank" rel="noopener noreferrer">Thought (Pty) Ltd</a>.</p>
+      <p>© 2026 <a href="https://thoughtful.co.za/" target="_blank" rel="noopener">Thought (Pty) Ltd</a> (Reg: 2011/113295/07). All Rights Reserved. Source code licensed under the MIT License.</p>
+      <p>Designed for South African electronic agreements under the ECT Act (Act 25 of 2002).</p>
+      </div>
+      <a class="sf-footer-gh" href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener noreferrer" aria-label="thoughtful-za/signing on GitHub">
+        <svg class="sf-footer-gh-icon" viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.66-.93-.09-.3-.48-1.01-.88-1.22-.3-.16-.72-.38-.12-.39.66-.01 1.13.61 1.29.84.75.87 2.15.6 2.98.33.09-.52.36-.87.65-1.07-1.61-.18-3.29-.8-3.29-2.5 0-1.09.39-1.99 1.02-2.67-.1-.25-.45-1.11.1-2.31 0 0 .84-.27 2.75 1.02A9.56 9.56 0 0 1 8 4.84c.85.004 1.71.115 2.5.337 1.91-1.3 2.74-1.02 2.75-1.02.55 1.2.2 2.06.1 2.31.63.68 1.02 1.57 1.02 2.67 0 1.7-1.68 2.31-3.3 2.49.38.33.71.96.71 2.06 0 1.49-.01 2.69-.01 3.07 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>thoughtful-za/signing</span>
+      </a>
+    </div>
+  </div>
+</footer>
+<script>
+(function(){
+  var mb=document.getElementById('menuBtn'),mm=document.getElementById('mobileMenu');
+  if(mb&&mm){mb.addEventListener('click',function(){var o=mm.classList.toggle('is-open');mb.setAttribute('aria-expanded',o?'true':'false');});}
+})();
+</script>
+    <script src="/site-session.js" defer></script>
+    <script src="/ask.js" defer></script>
+</body>
+</html>

@@ -195,7 +195,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <header class="top">
   <div class="wrap">
     <a class="wp-brand" href="/" aria-label="Signing.co.za home"><img class="wp-brand-icon" src="/toolkit/brand/signing-icon-white.svg" alt="" width="52" height="52"><span class="wp-brand-word">Signing<span class="wp-brand-tld">.co.za</span></span></a>
-    <nav aria-label="Site"><a href="/">Home</a><a href="https://github.com/thoughtful-za/signing" rel="noopener">GitHub</a><span class="tag" style="margin-left:16px">Whitepaper</span></nav>
+    <nav aria-label="Site"><a href="/">Home</a><a href="/features">Features</a><a href="https://github.com/thoughtful-za/signing" rel="noopener">GitHub</a><span class="tag" style="margin-left:16px">Whitepaper</span></nav>
   </div>
 </header>
 <section class="hero">
@@ -1985,6 +1985,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
         <ul>
           <li><a href="/">Home</a></li>
           <li><a href="/pricing">Pricing</a></li>
+          <li><a href="/features">Features</a></li>
+          <li><a href="/help">User Guide</a></li>
           <li><a href="/login">Sign in</a></li>
           <li><a href="/signup">Create account</a></li>
         </ul>
@@ -1992,7 +1994,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
       <nav class="sf-footer-col" aria-label="For Developers">
         <h2>For Developers</h2>
         <ul>
-          <li><a href="/docs">API Docs</a></li>
+          <li><a href="/docs">API Reference</a></li>
           <li><a href="/openapi.json">OpenAPI Spec</a></li>
           <li><a href="/toolkit/ui">UI Toolkit</a></li>
           <li><a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">Open Source on GitHub</a></li>
@@ -2001,7 +2003,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
       <nav class="sf-footer-col" aria-label="For AI">
         <h2>For AI</h2>
         <ul>
-          <li><a href="/docs.md">Markdown Docs</a></li>
+          <li><a href="/help.md">User Guide (Markdown)</a></li>
+          <li><a href="/docs.md">API Reference (Markdown)</a></li>
           <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
         </ul>
       </nav>

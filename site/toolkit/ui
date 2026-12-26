@@ -823,6 +823,16 @@ body :is(.num, .lbl, .hex, .var, .wcag, .type-label, .space-scale div, .radii di
 .m3-detail-item strong { display: block; font-size: 14.5px; color: var(--signing-text-primary); margin-bottom: 6px; }
 .m3-detail-item span { display: block; font-size: 13.5px; line-height: 1.5; color: var(--signing-text-secondary); }
 
+
+/* Brand lockup: the icon and the Signing.co.za text are separate links home, with a subtle divider between them (Eric, 27 Dec 2026). */
+.brand.brand-split{gap:0}
+.brand-split .brand-icon{display:inline-flex;align-items:center;border-radius:10px;transition:opacity .15s ease,background-color .15s ease}
+.brand-split .brand-icon:hover{opacity:.82;background:rgba(255,255,255,.06)}
+.brand-split .brand-icon:focus-visible,.brand-split .brand-text:focus-visible{outline:2px solid #10B981;outline-offset:3px;border-radius:8px}
+.brand-split .brand-divider{display:inline-block;width:1px;height:34px;margin:0 14px;background:rgba(255,255,255,.22);flex:none}
+.brand-split .brand-text{display:inline-flex;flex-direction:column;color:inherit;text-decoration:none;line-height:1.15}
+.brand-split .brand-text:hover{text-decoration:none}
+@media (max-width:599px){.brand-split .brand-divider{height:28px;margin:0 10px}}
 </style>
 </head>
 <body>
@@ -844,12 +854,11 @@ body :is(.num, .lbl, .hex, .var, .wcag, .type-label, .space-scale div, .radii di
 
 <header class="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="/toolkit/ui" aria-label="Signing.co.za UI Toolkit">
+    <div class="brand brand-split"><a class="brand-icon" href="/" aria-label="Back to Signing.co.za" title="Back to Signing.co.za">
       <img class="logo-light" src="/toolkit/brand/signing-icon-navy.svg" alt="" width="52" height="52">
-      <img class="logo-dark" src="/toolkit/brand/signing-icon-white.svg" alt="" width="52" height="52">
-      <span>Signing.co.za<small>UI Toolkit</small></span>
-    </a>
+      <img class="logo-dark" src="/toolkit/brand/signing-icon-white.svg" alt="" width="52" height="52"></a><span class="brand-divider" aria-hidden="true"></span><a class="brand-text" href="/" aria-label="Signing.co.za home"><span>Signing.co.za<small>UI Toolkit</small></span></a></div>
     <nav class="nav-links" aria-label="Sections">
+      <a href="/features">Features</a>
       <a href="#logos">Logos</a>
       <a href="#dogs">Dogs</a>
       <a href="#colors">Colors</a>
@@ -865,7 +874,7 @@ body :is(.num, .lbl, .hex, .var, .wcag, .type-label, .space-scale div, .radii di
     </div>
   </div>
   <div class="wrap mobile-menu" id="mobileMenu">
-    <a href="#logos">Logos</a><a href="#dogs">Dogs</a><a href="#colors">Colors</a><a href="#typography">Typography</a><a href="#components">Components</a><a href="#signature">Signature Box</a><a href="#preview">PC &amp; Phone Preview</a><a href="#layouts">Layouts</a>
+    <a href="/features">Features</a><a href="#logos">Logos</a><a href="#dogs">Dogs</a><a href="#colors">Colors</a><a href="#typography">Typography</a><a href="#components">Components</a><a href="#signature">Signature Box</a><a href="#preview">PC &amp; Phone Preview</a><a href="#layouts">Layouts</a>
   </div>
 </header>
 
@@ -1453,6 +1462,8 @@ body :is(.num, .lbl, .hex, .var, .wcag, .type-label, .space-scale div, .radii di
         <ul>
           <li><a href="/">Home</a></li>
           <li><a href="/pricing">Pricing</a></li>
+          <li><a href="/features">Features</a></li>
+          <li><a href="/help">User Guide</a></li>
           <li><a href="/login">Sign in</a></li>
           <li><a href="/signup">Create account</a></li>
         </ul>
@@ -1460,7 +1471,7 @@ body :is(.num, .lbl, .hex, .var, .wcag, .type-label, .space-scale div, .radii di
       <nav class="sf-footer-col" aria-label="For Developers">
         <h2>For Developers</h2>
         <ul>
-          <li><a href="/docs">API Docs</a></li>
+          <li><a href="/docs">API Reference</a></li>
           <li><a href="/openapi.json">OpenAPI Spec</a></li>
           <li><a href="/toolkit/ui">UI Toolkit</a></li>
           <li><a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">Open Source on GitHub</a></li>
@@ -1469,7 +1480,8 @@ body :is(.num, .lbl, .hex, .var, .wcag, .type-label, .space-scale div, .radii di
       <nav class="sf-footer-col" aria-label="For AI">
         <h2>For AI</h2>
         <ul>
-          <li><a href="/docs.md">Markdown Docs</a></li>
+          <li><a href="/help.md">User Guide (Markdown)</a></li>
+          <li><a href="/docs.md">API Reference (Markdown)</a></li>
           <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
         </ul>
       </nav>

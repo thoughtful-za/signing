@@ -764,7 +764,7 @@ html.signing-signed-in .sh-surface .sh-guest-btn{display:none!important}
       <a href="/">Home</a>
       <a href="/features">Features</a>
       <a href="/pricing" aria-current="page">Pricing</a>
-      <a href="/docs">API Docs</a>
+      <a href="/docs">API Reference</a>
       <a href="/whitepaper">Whitepaper</a>
       <a href="/toolkit/ui">UI Toolkit</a>
     </nav>
@@ -780,7 +780,7 @@ html.signing-signed-in .sh-surface .sh-guest-btn{display:none!important}
     <a href="/">Home</a>
     <a href="/features">Features</a>
       <a href="/pricing" aria-current="page">Pricing</a>
-    <a href="/docs">API Docs</a>
+    <a href="/docs">API Reference</a>
     <a href="/whitepaper">Whitepaper</a>
     <a href="/toolkit/ui">UI Toolkit</a>
     <a class="sh-guest-link" href="/login">Sign in</a>
@@ -902,6 +902,8 @@ html.signing-signed-in .sh-surface .sh-guest-btn{display:none!important}
         <ul>
           <li><a href="/">Home</a></li>
           <li><a href="/pricing">Pricing</a></li>
+          <li><a href="/features">Features</a></li>
+          <li><a href="/help">User Guide</a></li>
           <li><a href="/login">Sign in</a></li>
           <li><a href="/signup">Create account</a></li>
         </ul>
@@ -909,7 +911,7 @@ html.signing-signed-in .sh-surface .sh-guest-btn{display:none!important}
       <nav class="sf-footer-col" aria-label="For Developers">
         <h2>For Developers</h2>
         <ul>
-          <li><a href="/docs">API Docs</a></li>
+          <li><a href="/docs">API Reference</a></li>
           <li><a href="/openapi.json">OpenAPI Spec</a></li>
           <li><a href="/toolkit/ui">UI Toolkit</a></li>
           <li><a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">Open Source on GitHub</a></li>
@@ -918,7 +920,8 @@ html.signing-signed-in .sh-surface .sh-guest-btn{display:none!important}
       <nav class="sf-footer-col" aria-label="For AI">
         <h2>For AI</h2>
         <ul>
-          <li><a href="/docs.md">Markdown Docs</a></li>
+          <li><a href="/help.md">User Guide (Markdown)</a></li>
+          <li><a href="/docs.md">API Reference (Markdown)</a></li>
           <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
         </ul>
       </nav>

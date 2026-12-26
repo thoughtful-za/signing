@@ -38,6 +38,8 @@ export function BrandFooter() {
             <ul>
               <li><a href="/">Home</a></li>
               <li><a href="/pricing">Pricing</a></li>
+              <li><a href="/features">Features</a></li>
+              <li><a href="/help">User Guide</a></li>
               <li><a href="/login">Sign in</a></li>
               <li><a href="/signup">Create account</a></li>
             </ul>
@@ -45,7 +47,7 @@ export function BrandFooter() {
           <nav className="sf-footer-col" aria-label="For Developers">
             <h2>For Developers</h2>
             <ul>
-              <li><a href="/docs">API Docs</a></li>
+              <li><a href="/docs">API Reference</a></li>
               <li><a href="/openapi.json">OpenAPI Spec</a></li>
               <li><a href="/toolkit/ui">UI Toolkit</a></li>
               <li>
@@ -58,7 +60,8 @@ export function BrandFooter() {
           <nav className="sf-footer-col" aria-label="For AI">
             <h2>For AI</h2>
             <ul>
-              <li><a href="/docs.md">Markdown Docs</a></li>
+              <li><a href="/help.md">User Guide (Markdown)</a></li>
+              <li><a href="/docs.md">API Reference (Markdown)</a></li>
               <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
             </ul>
           </nav>

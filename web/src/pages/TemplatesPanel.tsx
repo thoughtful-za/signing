@@ -515,7 +515,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
           <p>
             Your own AI tools can also work with templates through the Signing.co.za API, using an API key. They can
             list your templates, create or update one, and make signing packages from them. The{" "}
-            <a href="/docs#templates">API docs</a> show how.
+            <a href="/docs#templates">API Reference</a> shows how.
           </p>
         </aside>
       </div>

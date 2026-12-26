@@ -729,7 +729,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
       <a href="/">Home</a>
       <a href="/features" aria-current="page">Features</a>
       <a href="/pricing">Pricing</a>
-      <a href="/docs">API Docs</a>
+      <a href="/docs">API Reference</a>
       <a href="/whitepaper">Whitepaper</a>
       <a href="/toolkit/ui">UI Toolkit</a>
     </nav>
@@ -745,7 +745,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
     <a href="/">Home</a>
     <a href="/features" aria-current="page">Features</a>
     <a href="/pricing">Pricing</a>
-    <a href="/docs">API Docs</a>
+    <a href="/docs">API Reference</a>
     <a href="/whitepaper">Whitepaper</a>
     <a href="/toolkit/ui">UI Toolkit</a>
     <a class="sh-guest-link" href="/login">Sign in</a>
@@ -760,7 +760,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
       <p class="fx-lead">Signing.co.za takes your agreements through <strong>Signing</strong>, <strong>Sealing</strong> and, soon, <strong>Paying</strong>. You build a template, send your client one short link, and collect their initials and signature. When everyone has signed, Signing.co.za makes a PDF with a signing record and writes the file's SHA-256 fingerprint in the audit trail. A certificate seal that shows any later change is planned. The APIs are open, the source code is MIT-licensed, and nothing ties you to us.</p>
       <div class="fx-hero-cta">
         <a class="sh-btn sh-btn-seal" href="/signup">Get started</a>
-        <a class="sh-btn sh-btn-outline" href="/docs">Read API docs</a>
+        <a class="sh-btn sh-btn-outline" href="/docs">Read API Reference</a>
       </div>
 
       <div class="fx-filter" role="group" aria-label="Filter features by category">
@@ -964,7 +964,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
         <article class="card fx-card">
           <div class="fx-card-top"><span class="fx-num">04</span></div>
           <h3>AI-Native Documentation</h3>
-          <p>Read the <a href="/docs">/docs</a> pages, or the same documentation as Markdown at <a href="/docs.md">/docs.md</a>. For software and AI agents there is <a href="/openapi.json">/openapi.json</a>, which machines can read, and <a href="/llms.txt">/llms.txt</a>, which points AI agents to the docs.</p>
+          <p><strong>User Guide</strong>, for people using the website: step-by-step instructions with screenshots at <a href="/help">/help</a>. An AI assistant guiding someone can read the same guide at <a href="/help.md">/help.md</a> and show the screenshots.</p><p><strong>API Reference</strong>, for developers: every endpoint, API key, webhook and embed.js detail at <a href="/docs">/docs</a>, or as Markdown at <a href="/docs.md">/docs.md</a>. Software can read <a href="/openapi.json">/openapi.json</a>. <a href="/llms.txt">/llms.txt</a> points AI agents to both the User Guide and the API Reference.</p>
         </article>
         <article class="card fx-card">
           <div class="fx-card-top"><span class="fx-num">05</span></div>
@@ -985,7 +985,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
         </div>
         <div class="fx-cta-actions">
           <a class="sh-btn sh-btn-seal" href="/signup">Get started</a>
-          <a class="sh-btn sh-btn-outline" href="/docs">Read API docs</a>
+          <a class="sh-btn sh-btn-outline" href="/docs">Read API Reference</a>
           <a class="sh-btn sh-btn-outline" href="/whitepaper">Read whitepaper</a>
         </div>
       </div>
@@ -1007,6 +1007,8 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
         <ul>
           <li><a href="/">Home</a></li>
           <li><a href="/pricing">Pricing</a></li>
+          <li><a href="/features">Features</a></li>
+          <li><a href="/help">User Guide</a></li>
           <li><a href="/login">Sign in</a></li>
           <li><a href="/signup">Create account</a></li>
         </ul>
@@ -1014,7 +1016,7 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
       <nav class="sf-footer-col" aria-label="For Developers">
         <h2>For Developers</h2>
         <ul>
-          <li><a href="/docs">API Docs</a></li>
+          <li><a href="/docs">API Reference</a></li>
           <li><a href="/openapi.json">OpenAPI Spec</a></li>
           <li><a href="/toolkit/ui">UI Toolkit</a></li>
           <li><a href="https://github.com/thoughtful-za/signing" target="_blank" rel="noopener">Open Source on GitHub</a></li>
@@ -1023,7 +1025,8 @@ body :is(code, pre, kbd, samp, tt, .mono, [class*="mono"], .otp input, .code-inp
       <nav class="sf-footer-col" aria-label="For AI">
         <h2>For AI</h2>
         <ul>
-          <li><a href="/docs.md">Markdown Docs</a></li>
+          <li><a href="/help.md">User Guide (Markdown)</a></li>
+          <li><a href="/docs.md">API Reference (Markdown)</a></li>
           <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>
         </ul>
       </nav>
