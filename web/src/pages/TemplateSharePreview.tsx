@@ -23,12 +23,18 @@ export function TemplateSharePreview({
   businessId,
   templates,
   current,
+  onlyTemplateId,
 }: {
   businessId: string;
   templates: Template[];
   current: Template;
+  /** When set, show the Share preview control for this one template only (template detail view). */
+  onlyTemplateId?: string;
 }) {
-  const saved = templates.filter((t) => t.id && !(t as Template & { archived?: boolean }).archived);
+  const saved = templates.filter(
+    (t) => t.id && !(t as Template & { archived?: boolean }).archived && (!onlyTemplateId || t.id === onlyTemplateId),
+  );
+  const only = Boolean(onlyTemplateId);
   const [openId, setOpenId] = useState<string | null>(null);
   const [links, setLinks] = useState<Record<string, PreviewLink>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -130,7 +136,11 @@ export function TemplateSharePreview({
       </p>
       {saved.length === 0 ? (
         <p className="tp-share-sub">
-          {current.id ? "No saved templates yet." : "Save this template first. Then it will appear here with a Share preview button."}
+          {only
+            ? current.id
+              ? "This template is archived, so it cannot be shared for preview. Unarchive it to share a preview link."
+              : "Save this template first. Then you can make a preview link here."
+            : current.id ? "No saved templates yet." : "Save this template first. Then it will appear here with a Share preview button."}
         </p>
       ) : (
         <ul className="tp-share-list">
@@ -142,10 +152,13 @@ export function TemplateSharePreview({
             return (
               <li key={t.id} className="tp-share-item">
                 <div className="tp-share-row">
-                  <span className="tp-share-name">
-                    {t.name}
-                    {link?.enabled && <span className="tp-share-state">Preview link on</span>}
-                  </span>
+                  {!only && (
+                    <span className="tp-share-name">
+                      {t.name}
+                      {link?.enabled && <span className="tp-share-state">Preview link on</span>}
+                    </span>
+                  )}
+                  {only && link?.enabled && <span className="tp-share-state">Preview link on</span>}
                   <button
                     ref={(el) => {
                       shareButtonRefs.current[t.id] = el;
