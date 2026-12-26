@@ -328,6 +328,11 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 	if recipe != "" && recipe != "none" {
 		base.Guide = CompileRecipe(recipe, InferMode(q, modelMode), params, pageName, role)
 	}
+	// When the guide already runs in Show or Do mode, the person has chosen,
+	// so drop a closing "show you or do it for you?" question from the answer.
+	if base.Guide != nil && (base.Guide.Mode == ModeShow || base.Guide.Mode == ModeDo) {
+		base.Answer = StripModeChoiceQuestion(base.Answer)
+	}
 	return base, nil
 }
 
