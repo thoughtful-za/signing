@@ -1565,6 +1565,7 @@ func (s *Service) UndoMerge(ctx context.Context, actor store.Member, targetID, m
 	if err := s.Store.PutClientMerge(ctx, snap); err != nil {
 		return store.Client{}, store.Client{}, err
 	}
+	s.rememberUndoneMerge(ctx, actor.BusinessID, restoredTarget.ID, restoredSource.ID)
 	_ = s.Store.AppendClientHistory(ctx, store.ClientHistoryEvent{
 		ID:         newID("ch"),
 		BusinessID: actor.BusinessID,
@@ -1826,6 +1827,9 @@ func (s *Service) Remove(ctx context.Context, actor store.Member, clientID strin
 	if err := s.Store.PutClient(ctx, tombstone); err != nil {
 		return err
 	}
+
+	// 3b. Scrub this client's personal data from the weekly AI tidy report.
+	_ = s.scrubTidyReportForRemovedClient(ctx, actor.BusinessID, cur.ID)
 
 	// 4. Redact personal text from history and record the removal event.
 	_ = s.Store.RedactClientHistory(ctx, actor.BusinessID, cur.ID)

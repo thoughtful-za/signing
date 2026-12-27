@@ -166,6 +166,22 @@ type ClientTidyItem struct {
 	Undone          bool                `json:"undone,omitempty"`
 	UndoneAt        *time.Time          `json:"undoneAt,omitempty"`
 	UndoneBy        string              `json:"undoneBy,omitempty"`
+	// Pending is set when the change was recorded just before it was applied.
+	// A pending item is confirmed (or dropped) once the run finishes or resumes.
+	Pending bool `json:"pending,omitempty"`
+	// Redacted is set when POPIA removal scrubbed this item's personal data.
+	Redacted bool `json:"redacted,omitempty"`
+}
+
+// ClientTidySkip remembers a weekly tidy change an Admin undid, so later
+// weekly runs do not apply it again.
+type ClientTidySkip struct {
+	Kind     string `json:"kind"` // "merge" or "format"
+	ClientID string `json:"clientId"`
+	OtherID  string `json:"otherId,omitempty"` // merge: the other client of the pair
+	Field    string `json:"field,omitempty"`  // format: displayName, email, phone, companyName
+	Before   string `json:"before,omitempty"` // format: value restored by the undo
+	After    string `json:"after,omitempty"`  // format: value the tidy had written
 }
 
 type ClientTidyReport struct {
@@ -177,4 +193,13 @@ type ClientTidyReport struct {
 	Message      string           `json:"message,omitempty"`
 	Items        []ClientTidyItem `json:"items,omitempty"`
 	Rev          int64            `json:"rev,omitempty"`
+	// RunInProgress marks a run that claimed the report and has not finished.
+	RunInProgress bool `json:"runInProgress,omitempty"`
+	// Incomplete marks a finished run that stopped early to stay within the
+	// request time limit. The next run continues and keeps these items.
+	Incomplete bool `json:"incomplete,omitempty"`
+	// NoClients marks a run that found no active clients, so it retries sooner.
+	NoClients bool `json:"noClients,omitempty"`
+	// Undone keeps undone merges and formatting across weekly runs.
+	Undone []ClientTidySkip `json:"undone,omitempty"`
 }

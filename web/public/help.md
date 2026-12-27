@@ -119,9 +119,9 @@ The Clients tab keeps a record of the people and companies you send packages to.
 3. To add someone yourself, press Add client, type at least their name, and press Save client.
 4. ID, passport, tax and bank numbers stay hidden until you press Show.
 5. Permissions by role: Admin can view, search, create, edit, combine, delete (hide) and undelete every client. Manager can view, search, create, edit, combine and delete (hide) clients; only Admin can undelete. Filer can view and search only. Clerk can search, view and pick any client for a new package, and can create, edit, combine and delete (hide) only clients they created.
-6. Weekly AI tidy: once a week, AI tidies formatting and combines clear duplicates (such as the same phone number) automatically, keeping previous values and merged records reversible so an Admin can undo them. Records that appear to be different people (such as different names or ID numbers) are flagged in the top report instead of combined. The report at the top of the Clients tab only covers the clients the current user can see.
+6. Weekly AI tidy: once a week, AI tidies formatting and combines clear duplicates (such as the same phone number) automatically, keeping previous values and merged records reversible so an Admin can undo them. Records are only combined automatically when they share a phone number or email address. Records that appear to be different people (such as different names or ID numbers), and pairs only suggested by AI, are flagged in the top report instead of combined. If an Admin undoes a change, the weekly tidy does not make that change again. The report at the top of the Clients tab only covers the clients the current user can see.
 
-![The Clients tab. Select a client on the left to see their details.](https://signing.co.za/help/shots/clients.png)
+![The Clients tab, with the weekly AI tidy report at the top. Select a client on the left to see their details.](https://signing.co.za/help/shots/clients.png)
 
 ## 5. Templates
 

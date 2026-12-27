@@ -2,6 +2,7 @@ package clients
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -14,10 +15,26 @@ import (
 const (
 	WeeklyTidyInterval      = 7 * 24 * time.Hour
 	weeklyTidyRetryBudget   = 24 * time.Hour
-	weeklyTidyClaimDuration = 2 * time.Minute
+	weeklyTidyRetrySoon     = time.Hour
+	weeklyTidyRetryContinue = 15 * time.Minute
+	weeklyTidyClaimDuration = 45 * time.Second
 	weeklyTidyActorID       = "ai_weekly_tidy"
 	weeklyTidyActorName     = "Weekly AI tidy"
 	weeklyTidyActorRole     = "AI"
+
+	// The tidy runs inside a GET request and the Lambda timeout is 29s.
+	// Stop starting new work after this budget and leave time to save.
+	weeklyTidyWorkBudget = 16 * time.Second
+	weeklyTidyAIBudget   = 9 * time.Second
+	weeklyTidySaveMargin = 4 * time.Second
+
+	tidyMaxActiveClients = 500
+	tidyMaxChanges       = 150
+	tidyMaxFlagged       = 60
+	tidyMaxSkips         = 300
+	// DynamoDB items are limited to 400 KB. Keep the stored report well under.
+	tidyReportMaxBytes = 280 * 1024
+	tidyMaxTextLen     = 300
 )
 
 type TidyReportView struct {
@@ -46,32 +63,47 @@ func (s *Service) GetWeeklyTidyReport(ctx context.Context, actor store.Member) (
 
 	justRan := false
 	due := !exists || rep.NextRunAt.IsZero() || !now.Before(rep.NextRunAt)
+	noClients := rep.NoClients || strings.HasPrefix(rep.Message, "No active clients")
+	if exists && noClients && !rep.LastRunAt.IsZero() && !now.Before(rep.LastRunAt.Add(weeklyTidyRetrySoon)) {
+		due = true
+	}
 	inFlight := exists && rep.RunningUntil != nil && now.Before(*rep.RunningUntil)
+	// A claimed run that never finished (for example the request was cut off)
+	// is resumed once its claim expires, keeping every change it recorded.
+	interrupted := exists && rep.RunInProgress && !inFlight
 
-	if due && !inFlight {
+	if (due || interrupted) && !inFlight {
 		claim := rep
 		claim.BusinessID = actor.BusinessID
 		until := now.Add(weeklyTidyClaimDuration)
 		claim.RunningUntil = &until
+		claim.RunInProgress = true
 		claim.Rev = rep.Rev + 1
 		claimed, cerr := s.Store.CompareAndSwapClientTidyReport(ctx, claim, rep.Rev, exists)
 		if cerr != nil {
 			return TidyReportView{}, cerr
 		}
 		if claimed {
-			finished, rerr := s.runWeeklyTidy(ctx, actor.BusinessID, now)
+			finished, rerr := s.runWeeklyTidy(ctx, actor.BusinessID, now, claim, interrupted || rep.Incomplete)
 			if rerr != nil {
-				// Release claim on unexpected storage error.
-				claim.RunningUntil = nil
-				claim.Rev++
-				_, _ = s.Store.CompareAndSwapClientTidyReport(ctx, claim, claim.Rev-1, true)
+				// Release claim on unexpected storage error, keeping recorded items.
+				latest, lok, lerr := s.Store.GetClientTidyReport(ctx, actor.BusinessID)
+				if lerr == nil && lok {
+					oldRev := latest.Rev
+					latest.RunningUntil = nil
+					latest.Rev = oldRev + 1
+					_, _ = s.Store.CompareAndSwapClientTidyReport(ctx, latest, oldRev, true)
+				}
 				return TidyReportView{}, rerr
 			}
 			finished.BusinessID = actor.BusinessID
 			finished.RunningUntil = nil
-			finished.Rev = claim.Rev + 1
-			_, _ = s.Store.CompareAndSwapClientTidyReport(ctx, finished, claim.Rev, true)
-			rep = finished
+			finished.RunInProgress = false
+			saved, serr := s.saveTidyReport(ctx, finished, claim.Rev)
+			if serr != nil {
+				return TidyReportView{}, serr
+			}
+			rep = saved
 			exists = true
 			justRan = true
 		} else {
@@ -82,7 +114,188 @@ func (s *Service) GetWeeklyTidyReport(ctx context.Context, actor store.Member) (
 		}
 	}
 
+	if exists {
+		rep = s.markUndoneMerges(ctx, actor.BusinessID, rep)
+	}
 	return filterTidyReportForActor(rep, exists, actor, justRan), nil
+}
+
+// saveTidyReport writes the report with optimistic concurrency, merging in any
+// undo that happened meanwhile, and returns an error if it cannot be saved.
+func (s *Service) saveTidyReport(ctx context.Context, rep store.ClientTidyReport, expectRev int64) (store.ClientTidyReport, error) {
+	var lastErr error
+	for attempt := 0; attempt < 8; attempt++ {
+		next := rep
+		next.Rev = expectRev + 1
+		fitTidyReport(&next)
+		ok, err := s.Store.CompareAndSwapClientTidyReport(ctx, next, expectRev, true)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if ok {
+			return next, nil
+		}
+		fresh, fok, ferr := s.Store.GetClientTidyReport(ctx, rep.BusinessID)
+		if ferr != nil {
+			lastErr = ferr
+			continue
+		}
+		if !fok {
+			return store.ClientTidyReport{}, errors.New("weekly tidy report disappeared while saving")
+		}
+		rep = mergeConcurrentTidyState(rep, fresh)
+		expectRev = fresh.Rev
+	}
+	if lastErr == nil {
+		lastErr = errors.New("weekly tidy report changed concurrently")
+	}
+	return store.ClientTidyReport{}, fmt.Errorf("could not save weekly tidy report: %w", lastErr)
+}
+
+// mergeConcurrentTidyState carries undo marks and remembered undos from a
+// concurrently written report into the report being saved.
+func mergeConcurrentTidyState(rep, fresh store.ClientTidyReport) store.ClientTidyReport {
+	undone := map[string]store.ClientTidyItem{}
+	for _, it := range fresh.Items {
+		if it.Undone {
+			undone[it.ID] = it
+		}
+	}
+	for i := range rep.Items {
+		if f, ok := undone[rep.Items[i].ID]; ok && !rep.Items[i].Undone {
+			rep.Items[i].Undone = true
+			rep.Items[i].UndoneAt = f.UndoneAt
+			rep.Items[i].UndoneBy = f.UndoneBy
+		}
+	}
+	for _, sk := range fresh.Undone {
+		rep.Undone = addTidySkip(rep.Undone, sk)
+	}
+	return rep
+}
+
+func addTidySkip(list []store.ClientTidySkip, sk store.ClientTidySkip) []store.ClientTidySkip {
+	for _, e := range list {
+		if e == sk {
+			return list
+		}
+	}
+	list = append(list, sk)
+	if len(list) > tidyMaxSkips {
+		list = list[len(list)-tidyMaxSkips:]
+	}
+	return list
+}
+
+func pairKey(a, b string) string {
+	if a > b {
+		a, b = b, a
+	}
+	return a + ":" + b
+}
+
+func mergeUndoneBefore(skips []store.ClientTidySkip, a, b string) bool {
+	k := pairKey(a, b)
+	for _, sk := range skips {
+		if sk.Kind == "merge" && pairKey(sk.ClientID, sk.OtherID) == k {
+			return true
+		}
+	}
+	return false
+}
+
+func formatUndoneBefore(skips []store.ClientTidySkip, clientID, field, before, after string) bool {
+	for _, sk := range skips {
+		if sk.Kind == "format" && sk.ClientID == clientID && sk.Field == field && sk.After == after && sk.Before == before {
+			return true
+		}
+	}
+	return false
+}
+
+func clipText(s string) string {
+	if len(s) <= tidyMaxTextLen {
+		return s
+	}
+	r := []rune(s)
+	for len(string(r)) > tidyMaxTextLen && len(r) > 0 {
+		r = r[:len(r)-1]
+	}
+	return string(r) + "..."
+}
+
+// fitTidyReport keeps the stored report safely under the DynamoDB item limit.
+// Flagged items go first, then the oldest items, then the oldest remembered undos.
+func fitTidyReport(rep *store.ClientTidyReport) {
+	for i := range rep.Items {
+		rep.Items[i].Summary = clipText(rep.Items[i].Summary)
+		rep.Items[i].Reason = clipText(rep.Items[i].Reason)
+		rep.Items[i].ClientName = clipText(rep.Items[i].ClientName)
+		rep.Items[i].SourceName = clipText(rep.Items[i].SourceName)
+	}
+	size := func() int {
+		b, err := json.Marshal(rep)
+		if err != nil {
+			return 0
+		}
+		return len(b)
+	}
+	for size() > tidyReportMaxBytes {
+		drop := -1
+		for i, it := range rep.Items {
+			if it.Kind == "flagged" {
+				drop = i
+				break
+			}
+		}
+		if drop < 0 && len(rep.Items) > 0 {
+			drop = 0
+		}
+		if drop >= 0 {
+			rep.Items = append(rep.Items[:drop:drop], rep.Items[drop+1:]...)
+			continue
+		}
+		if len(rep.Undone) > 0 {
+			rep.Undone = rep.Undone[1:]
+			continue
+		}
+		return
+	}
+}
+
+// markUndoneMerges shows tidy merges that were undone from the client details
+// page as undone in the report.
+func (s *Service) markUndoneMerges(ctx context.Context, bizID string, rep store.ClientTidyReport) store.ClientTidyReport {
+	need := false
+	for _, it := range rep.Items {
+		if it.Kind == "merged" && !it.Undone && it.MergeID != "" {
+			need = true
+			break
+		}
+	}
+	if !need {
+		return rep
+	}
+	merges, err := s.Store.ListClientMerges(ctx, bizID)
+	if err != nil {
+		return rep
+	}
+	undone := map[string]bool{}
+	for _, m := range merges {
+		if m.Undone {
+			undone[m.ID] = true
+		}
+	}
+	items := make([]store.ClientTidyItem, len(rep.Items))
+	copy(items, rep.Items)
+	for i := range items {
+		if items[i].Kind == "merged" && !items[i].Undone && undone[items[i].MergeID] {
+			items[i].Undone = true
+		}
+	}
+	rep.Items = items
+	return rep
 }
 
 func filterTidyReportForActor(rep store.ClientTidyReport, exists bool, actor store.Member, justRan bool) TidyReportView {
@@ -107,6 +320,9 @@ func filterTidyReportForActor(rep store.ClientTidyReport, exists bool, actor sto
 		view.NextRunAt = &t
 	}
 	for _, it := range rep.Items {
+		if it.Pending {
+			continue
+		}
 		if actor.Role == store.RoleClerk {
 			ownTarget := actor.UserID != "" && it.ClientCreatedBy != "" && it.ClientCreatedBy == actor.UserID
 			ownSource := actor.UserID != "" && it.SourceCreatedBy != "" && it.SourceCreatedBy == actor.UserID
@@ -114,6 +330,7 @@ func filterTidyReportForActor(rep store.ClientTidyReport, exists bool, actor sto
 				continue
 			}
 		}
+		it.Pending = false
 		view.Items = append(view.Items, it)
 		if it.Undone {
 			continue
@@ -130,20 +347,94 @@ func filterTidyReportForActor(rep store.ClientTidyReport, exists bool, actor sto
 	return view
 }
 
-func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time) (store.ClientTidyReport, error) {
+// tidyRun holds the state of one weekly run and persists progress as it goes.
+type tidyRun struct {
+	s        *Service
+	ctx      context.Context
+	bizID    string
+	rep      store.ClientTidyReport
+	rev      int64
+	deadline time.Time
+	changes  int
+	flagged  int
+	stopped  bool
+	saveErr  error
+}
+
+func (r *tidyRun) outOfTime() bool {
+	if r.stopped {
+		return true
+	}
+	if time.Now().After(r.deadline) || r.changes >= tidyMaxChanges {
+		r.stopped = true
+	}
+	return r.stopped
+}
+
+// persist saves the current progress. A failure stops further changes so no
+// applied change can go unrecorded.
+func (r *tidyRun) persist() error {
+	saved, err := r.s.saveTidyReport(r.ctx, r.rep, r.rev)
+	if err != nil {
+		r.saveErr = err
+		r.stopped = true
+		return err
+	}
+	r.rep = saved
+	r.rev = saved.Rev
+	return nil
+}
+
+func (r *tidyRun) addItem(it store.ClientTidyItem) int {
+	r.rep.Items = append(r.rep.Items, it)
+	return len(r.rep.Items) - 1
+}
+
+func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time, claimed store.ClientTidyReport, resume bool) (store.ClientTidyReport, error) {
+	deadline := time.Now().Add(weeklyTidyWorkBudget)
+	if d, ok := ctx.Deadline(); ok && d.Add(-weeklyTidySaveMargin).Before(deadline) {
+		deadline = d.Add(-weeklyTidySaveMargin)
+	}
+	run := &tidyRun{s: s, ctx: ctx, bizID: bizID, rev: claimed.Rev, deadline: deadline}
+
 	rep := store.ClientTidyReport{
-		BusinessID: bizID,
-		LastRunAt:  now,
-		NextRunAt:  now.Add(WeeklyTidyInterval),
-		Status:     "ok",
+		BusinessID:    bizID,
+		LastRunAt:     now,
+		NextRunAt:     now.Add(WeeklyTidyInterval),
+		Status:        "ok",
+		RunningUntil:  claimed.RunningUntil,
+		RunInProgress: true,
+		Undone:        claimed.Undone,
+	}
+	if resume {
+		// Continue an unfinished run and keep everything it already recorded.
+		rep.Items = append([]store.ClientTidyItem(nil), claimed.Items...)
+		if !claimed.LastRunAt.IsZero() {
+			rep.LastRunAt = claimed.LastRunAt
+		}
+		if err := s.reconcilePendingTidy(ctx, bizID, &rep); err != nil {
+			return rep, err
+		}
+	}
+	run.rep = rep
+	for _, it := range rep.Items {
+		if it.Kind == "flagged" {
+			run.flagged++
+		} else {
+			run.changes++
+		}
 	}
 
-	active, err := s.listAllActiveClients(ctx, bizID, 500)
+	active, err := s.listAllActiveClients(ctx, bizID, tidyMaxActiveClients)
 	if err != nil {
 		return rep, err
 	}
 	if len(active) == 0 {
-		rep.Message = "No active clients to tidy this week."
+		if len(rep.Items) == 0 {
+			rep.Message = "No active clients to tidy yet. The weekly AI tidy will check again soon."
+		}
+		rep.NoClients = true
+		rep.NextRunAt = now.Add(weeklyTidyRetrySoon)
 		return rep, nil
 	}
 
@@ -154,7 +445,9 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		rep.Message = "Weekly AI tidy is not configured right now."
 		return rep, nil
 	}
-	plan, aiStatus, aiMsg, err := s.AI.TidyClients(ctx, active)
+	aiCtx, cancel := context.WithTimeout(ctx, weeklyTidyAIBudget)
+	plan, aiStatus, aiMsg, err := s.AI.TidyClients(aiCtx, active)
+	cancel()
 	if aiStatus == "budget_exhausted" {
 		rep.Status = "budget_exhausted"
 		rep.Message = aiMsg
@@ -184,12 +477,25 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		aiFormats[f.ClientID] = f
 	}
 
-	var items []store.ClientTidyItem
+	// Changes already recorded by an unfinished earlier run.
+	doneFormat := map[string]bool{}
+	donePair := map[string]bool{}
+	for _, it := range rep.Items {
+		switch it.Kind {
+		case "format":
+			doneFormat[it.ClientID] = true
+		case "merged", "flagged":
+			donePair[pairKey(it.ClientID, it.SourceClientID)] = true
+		}
+	}
 
 	// 1. Safe reversible formatting fixes (phone, email, name, company).
 	for _, orig := range active {
+		if run.outOfTime() {
+			break
+		}
 		cur := byID[orig.ID]
-		if cur.Status != store.ClientStatusActive {
+		if cur.Status != store.ClientStatusActive || doneFormat[cur.ID] {
 			continue
 		}
 		newName := cur.DisplayName
@@ -197,31 +503,37 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		newPhone := cur.Phone
 		newCompany := cur.CompanyName
 		var notes []string
+		skips := run.rep.Undone
 
 		if cur.Phone != "" {
-			if pretty := FormatPhoneDisplay(cur.Phone); pretty != "" && pretty != cur.Phone {
+			if pretty := FormatPhoneDisplay(cur.Phone); pretty != "" && pretty != cur.Phone &&
+				!formatUndoneBefore(skips, cur.ID, "phone", cur.Phone, pretty) {
 				newPhone = pretty
 				notes = append(notes, fmt.Sprintf("phone %q -> %q", cur.Phone, pretty))
 			}
 		}
 		if cur.Email != "" {
-			if norm := NormalizeEmail(cur.Email); norm != "" && norm != cur.Email {
+			if norm := NormalizeEmail(cur.Email); norm != "" && norm != cur.Email &&
+				!formatUndoneBefore(skips, cur.ID, "email", cur.Email, norm) {
 				newEmail = norm
 				notes = append(notes, fmt.Sprintf("email %q -> %q", cur.Email, norm))
 			}
 		}
 		if cur.DisplayName != "" {
-			if tidy := TidyName(cur.DisplayName); tidy != "" && tidy != cur.DisplayName && sameNormalizedText(cur.DisplayName, tidy) {
+			if tidy := TidyName(cur.DisplayName); tidy != "" && tidy != cur.DisplayName && sameNormalizedText(cur.DisplayName, tidy) &&
+				!formatUndoneBefore(skips, cur.ID, "displayName", cur.DisplayName, tidy) {
 				newName = tidy
 				notes = append(notes, fmt.Sprintf("name %q -> %q", cur.DisplayName, tidy))
 			}
 		}
 		if f, ok := aiFormats[cur.ID]; ok {
-			if f.DisplayName != "" && f.DisplayName != newName && sameNormalizedText(cur.DisplayName, f.DisplayName) {
+			if f.DisplayName != "" && f.DisplayName != newName && sameNormalizedText(cur.DisplayName, f.DisplayName) &&
+				!formatUndoneBefore(skips, cur.ID, "displayName", cur.DisplayName, f.DisplayName) {
 				newName = f.DisplayName
 				notes = append(notes, fmt.Sprintf("name %q -> %q", cur.DisplayName, f.DisplayName))
 			}
-			if f.CompanyName != "" && f.CompanyName != newCompany && sameNormalizedText(cur.CompanyName, f.CompanyName) {
+			if f.CompanyName != "" && f.CompanyName != newCompany && sameNormalizedText(cur.CompanyName, f.CompanyName) &&
+				!formatUndoneBefore(skips, cur.ID, "companyName", cur.CompanyName, f.CompanyName) {
 				newCompany = f.CompanyName
 				notes = append(notes, fmt.Sprintf("company %q -> %q", cur.CompanyName, f.CompanyName))
 			}
@@ -245,12 +557,12 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		}
 
 		next := cur
-		if newName != cur.DisplayName && cur.DisplayName != "" {
+		addPrev := func(key, label, val string) {
 			next.Fields = append(next.Fields, store.ClientField{
 				ID:              newID("cf"),
-				Key:             "previous_name",
-				Label:           "Previous name",
-				Value:           cur.DisplayName,
+				Key:             key,
+				Label:           label,
+				Value:           val,
 				Current:         false,
 				SourceKind:      store.ClientSourceAIWeeklyTidy,
 				SourceActorID:   weeklyTidyActorID,
@@ -258,34 +570,15 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 				OriginClientID:  cur.ID,
 				RecordedAt:      now,
 			})
+		}
+		if newName != cur.DisplayName && cur.DisplayName != "" {
+			addPrev("previous_name", "Previous name", cur.DisplayName)
 		}
 		if newPhone != cur.Phone && cur.Phone != "" {
-			next.Fields = append(next.Fields, store.ClientField{
-				ID:              newID("cf"),
-				Key:             "previous_phone",
-				Label:           "Previous phone",
-				Value:           cur.Phone,
-				Current:         false,
-				SourceKind:      store.ClientSourceAIWeeklyTidy,
-				SourceActorID:   weeklyTidyActorID,
-				SourceActorName: weeklyTidyActorName,
-				OriginClientID:  cur.ID,
-				RecordedAt:      now,
-			})
+			addPrev("previous_phone", "Previous phone", cur.Phone)
 		}
 		if newEmail != cur.Email && cur.Email != "" {
-			next.Fields = append(next.Fields, store.ClientField{
-				ID:              newID("cf"),
-				Key:             "previous_email",
-				Label:           "Previous email",
-				Value:           cur.Email,
-				Current:         false,
-				SourceKind:      store.ClientSourceAIWeeklyTidy,
-				SourceActorID:   weeklyTidyActorID,
-				SourceActorName: weeklyTidyActorName,
-				OriginClientID:  cur.ID,
-				RecordedAt:      now,
-			})
+			addPrev("previous_email", "Previous email", cur.Email)
 		}
 		next.DisplayName = newName
 		next.Email = newEmail
@@ -296,12 +589,43 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		next.UpdatedAt = now
 		next.Rev = cur.Rev + 1
 
+		shown := next
+		summary := fmt.Sprintf("Formatted %s: %s", displayLabel(shown), strings.Join(notes, ", "))
+		item := store.ClientTidyItem{
+			ID:              newID("tdy"),
+			Kind:            "format",
+			ClientID:        next.ID,
+			ClientName:      displayLabel(shown),
+			ClientCreatedBy: next.CreatedBy,
+			Summary:         summary,
+			Before:          &before,
+			After:           &after,
+			Pending:         true,
+		}
+		// Record the change before applying it, so a cut-off request still
+		// leaves an undoable record.
+		idx := run.addItem(item)
+		if err := run.persist(); err != nil {
+			return run.rep, err
+		}
+		idx = findTidyItem(run.rep.Items, item.ID)
+
 		ok, cerr := s.Store.CompareAndSwapClient(ctx, next, cur.Rev, true)
 		if cerr != nil || !ok {
+			if idx >= 0 {
+				run.rep.Items = append(run.rep.Items[:idx:idx], run.rep.Items[idx+1:]...)
+				_ = run.persist()
+			}
 			continue
 		}
 		byID[cur.ID] = next
-		summary := fmt.Sprintf("Formatted %s: %s", displayLabel(next), strings.Join(notes, ", "))
+		run.changes++
+		if idx >= 0 {
+			run.rep.Items[idx].Pending = false
+		}
+		if err := run.persist(); err != nil {
+			return run.rep, err
+		}
 		_ = s.Store.AppendClientHistory(ctx, store.ClientHistoryEvent{
 			ID:         newID("ch"),
 			BusinessID: bizID,
@@ -313,45 +637,37 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 			Summary:    summary,
 			CreatedAt:  now,
 		})
-		items = append(items, store.ClientTidyItem{
-			ID:              newID("tdy"),
-			Kind:            "format",
-			ClientID:        next.ID,
-			ClientName:      displayLabel(next),
-			ClientCreatedBy: next.CreatedBy,
-			Summary:         summary,
-			Before:          &before,
-			After:           &after,
-		})
 	}
 
-	// 2. Collect duplicate candidate pairs (deterministic same phone/email + Gemini proposals).
+	// 2. Collect duplicate candidate pairs.
+	// Hard matches (same normalised phone or email) may be combined.
+	// Pairs only proposed by AI are flagged for review, never combined.
 	type dupPair struct {
 		aID    string
 		bID    string
 		reason string
+		hard   bool
 	}
 	var pairs []dupPair
-	seenPair := map[string]bool{}
-	addPair := func(aID, bID, reason string) {
+	pairIdx := map[string]int{}
+	addPair := func(aID, bID, reason string, hard bool) {
 		if aID == "" || bID == "" || aID == bID {
 			return
 		}
-		k1, k2 := aID, bID
-		if k1 > k2 {
-			k1, k2 = k2, k1
-		}
-		pk := k1 + ":" + k2
-		if seenPair[pk] {
+		pk := pairKey(aID, bID)
+		if i, ok := pairIdx[pk]; ok {
+			if hard && !pairs[i].hard {
+				pairs[i].hard = true
+				pairs[i].reason = reason
+			}
 			return
 		}
-		seenPair[pk] = true
-		pairs = append(pairs, dupPair{aID: aID, bID: bID, reason: reason})
+		pairIdx[pk] = len(pairs)
+		pairs = append(pairs, dupPair{aID: aID, bID: bID, reason: reason, hard: hard})
 	}
 
 	byPhone := map[string][]string{}
 	byEmail := map[string][]string{}
-	// Deterministic ordering for repeatable results.
 	sortedIDs := make([]string, 0, len(byID))
 	for id := range byID {
 		sortedIDs = append(sortedIDs, id)
@@ -369,26 +685,29 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 			byEmail[c.EmailNormalized] = append(byEmail[c.EmailNormalized], id)
 		}
 	}
-	for _, ids := range byPhone {
-		for i := 0; i < len(ids); i++ {
-			for j := i + 1; j < len(ids); j++ {
-				addPair(ids[i], ids[j], "Same phone number")
+	groupPairs := func(groups map[string][]string, reason string) {
+		keys := make([]string, 0, len(groups))
+		for k := range groups {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			ids := groups[k]
+			for i := 0; i < len(ids); i++ {
+				for j := i + 1; j < len(ids); j++ {
+					addPair(ids[i], ids[j], reason, true)
+				}
 			}
 		}
 	}
-	for _, ids := range byEmail {
-		for i := 0; i < len(ids); i++ {
-			for j := i + 1; j < len(ids); j++ {
-				addPair(ids[i], ids[j], "Same email address")
-			}
-		}
-	}
+	groupPairs(byPhone, "Same phone number")
+	groupPairs(byEmail, "Same email address")
 	for _, d := range aiPlan.Duplicates {
 		reason := d.Reason
 		if reason == "" {
 			reason = "Matching client details"
 		}
-		addPair(d.ClientID, d.OtherClientID, reason)
+		addPair(d.ClientID, d.OtherClientID, reason, false)
 	}
 
 	// 3. Evaluate each candidate pair: auto-merge only when safe; otherwise flag!
@@ -400,8 +719,38 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		Role:       store.RoleAdmin,
 	}
 
+	flag := func(a, b store.Client, summary, reason string) error {
+		if run.flagged >= tidyMaxFlagged {
+			return nil
+		}
+		run.flagged++
+		run.addItem(store.ClientTidyItem{
+			ID:              newID("tdy"),
+			Kind:            "flagged",
+			ClientID:        a.ID,
+			ClientName:      displayLabel(a),
+			ClientCreatedBy: a.CreatedBy,
+			SourceClientID:  b.ID,
+			SourceName:      displayLabel(b),
+			SourceCreatedBy: b.CreatedBy,
+			Summary:         summary,
+			Reason:          reason,
+		})
+		return run.persist()
+	}
+
 	for _, pair := range pairs {
+		if run.outOfTime() {
+			break
+		}
 		if mergedAway[pair.aID] || mergedAway[pair.bID] {
+			continue
+		}
+		if donePair[pairKey(pair.aID, pair.bID)] {
+			continue
+		}
+		// Respect a merge an Admin undid earlier, including from client details.
+		if mergeUndoneBefore(run.rep.Undone, pair.aID, pair.bID) {
 			continue
 		}
 		a, okA := byID[pair.aID]
@@ -410,71 +759,166 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 			continue
 		}
 
-		// Hard safety check 1: conflicting ID / passport / registration numbers -> NEVER merge.
 		if hasConflictingIdentity(a, b) {
-			items = append(items, store.ClientTidyItem{
-				ID:              newID("tdy"),
-				Kind:            "flagged",
-				ClientID:        a.ID,
-				ClientName:      displayLabel(a),
-				ClientCreatedBy: a.CreatedBy,
-				SourceClientID:  b.ID,
-				SourceName:      displayLabel(b),
-				SourceCreatedBy: b.CreatedBy,
-				Summary:         fmt.Sprintf("Flagged %s and %s for review", displayLabel(a), displayLabel(b)),
-				Reason:          pair.reason + ", but they have different ID numbers so they were not combined.",
-			})
+			if err := flag(a, b, fmt.Sprintf("Flagged %s and %s for review", displayLabel(a), displayLabel(b)),
+				pair.reason+", but they have different ID numbers so they were not combined."); err != nil {
+				return run.rep, err
+			}
 			continue
 		}
-
-		// Hard safety check 2: clearly different names -> NEVER merge.
 		if !NamesCompatible(a.DisplayName, b.DisplayName) {
-			items = append(items, store.ClientTidyItem{
-				ID:              newID("tdy"),
-				Kind:            "flagged",
-				ClientID:        a.ID,
-				ClientName:      displayLabel(a),
-				ClientCreatedBy: a.CreatedBy,
-				SourceClientID:  b.ID,
-				SourceName:      displayLabel(b),
-				SourceCreatedBy: b.CreatedBy,
-				Summary:         fmt.Sprintf("Flagged %s and %s for review", displayLabel(a), displayLabel(b)),
-				Reason:          pair.reason + ", but the names differ so they were not combined.",
-			})
+			if err := flag(a, b, fmt.Sprintf("Flagged %s and %s for review", displayLabel(a), displayLabel(b)),
+				pair.reason+", but the names differ so they were not combined."); err != nil {
+				return run.rep, err
+			}
+			continue
+		}
+		if !pair.hard {
+			// AI-only proposal without a shared phone or email: two different
+			// people can share a name, so ask a person to check.
+			if err := flag(a, b, fmt.Sprintf("Flagged %s and %s for review", displayLabel(a), displayLabel(b)),
+				"AI suggested these may be the same client ("+pair.reason+"), but they do not share a phone number or email address, so they were not combined. Combine them yourself if they are the same client."); err != nil {
+				return run.rep, err
+			}
 			continue
 		}
 
-		// Safe duplicate: pick the richer/older record as target and perform a reversible merge.
 		target, source := chooseMergeTarget(a, b)
+		item := store.ClientTidyItem{
+			ID:              newID("tdy"),
+			Kind:            "merged",
+			ClientID:        target.ID,
+			ClientName:      displayLabel(target),
+			ClientCreatedBy: target.CreatedBy,
+			SourceClientID:  source.ID,
+			SourceName:      displayLabel(source),
+			SourceCreatedBy: source.CreatedBy,
+			Summary:         fmt.Sprintf("Combined %s into %s (%s)", displayLabel(source), displayLabel(target), strings.ToLower(pair.reason)),
+			Reason:          pair.reason,
+			Pending:         true,
+		}
+		run.addItem(item)
+		if err := run.persist(); err != nil {
+			return run.rep, err
+		}
+
 		merged, snap, merr := s.Merge(ctx, aiActor, target.ID, source.ID)
+		idx := findTidyItem(run.rep.Items, item.ID)
 		if merr != nil {
+			if idx >= 0 {
+				run.rep.Items = append(run.rep.Items[:idx:idx], run.rep.Items[idx+1:]...)
+				_ = run.persist()
+			}
 			continue
 		}
 		mergedAway[source.ID] = true
 		byID[target.ID] = merged
 		source.Status = store.ClientStatusMerged
 		byID[source.ID] = source
-
-		items = append(items, store.ClientTidyItem{
-			ID:              newID("tdy"),
-			Kind:            "merged",
-			ClientID:        target.ID,
-			ClientName:      displayLabel(merged),
-			ClientCreatedBy: target.CreatedBy,
-			SourceClientID:  source.ID,
-			SourceName:      displayLabel(source),
-			SourceCreatedBy: source.CreatedBy,
-			MergeID:         snap.ID,
-			Summary:         fmt.Sprintf("Combined %s into %s (%s)", displayLabel(source), displayLabel(merged), strings.ToLower(pair.reason)),
-			Reason:          pair.reason,
-		})
+		run.changes++
+		if idx >= 0 {
+			run.rep.Items[idx].Pending = false
+			run.rep.Items[idx].MergeID = snap.ID
+			run.rep.Items[idx].ClientName = displayLabel(merged)
+			run.rep.Items[idx].Summary = fmt.Sprintf("Combined %s into %s (%s)", displayLabel(source), displayLabel(merged), strings.ToLower(pair.reason))
+		}
+		if err := run.persist(); err != nil {
+			return run.rep, err
+		}
 	}
 
-	rep.Items = items
-	if len(items) == 0 {
+	rep = run.rep
+	if err := s.reconcilePendingTidy(ctx, bizID, &rep); err != nil {
+		return rep, err
+	}
+	if run.stopped {
+		rep.Incomplete = true
+		rep.NextRunAt = now.Add(weeklyTidyRetryContinue)
+		rep.Message = "The weekly AI tidy checked part of the client list and will continue shortly."
+	} else {
+		rep.Incomplete = false
+	}
+	if len(rep.Items) == 0 && rep.Message == "" {
 		rep.Message = "All client records look tidy this week."
 	}
 	return rep, nil
+}
+
+func findTidyItem(items []store.ClientTidyItem, id string) int {
+	for i := range items {
+		if items[i].ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// reconcilePendingTidy settles items recorded just before they were applied
+// when the request was cut off in between. Applied changes are kept (and made
+// undoable); changes that never happened are dropped.
+func (s *Service) reconcilePendingTidy(ctx context.Context, bizID string, rep *store.ClientTidyReport) error {
+	var merges []store.ClientMergeSnapshot
+	loaded := false
+	out := make([]store.ClientTidyItem, 0, len(rep.Items))
+	for _, it := range rep.Items {
+		if !it.Pending {
+			out = append(out, it)
+			continue
+		}
+		switch it.Kind {
+		case "format":
+			cur, err := s.Store.GetClient(ctx, bizID, it.ClientID)
+			if err != nil || it.After == nil || cur.Status == store.ClientStatusRemoved {
+				continue
+			}
+			if snapshotMatches(cur, it.After) && (it.Before == nil || !snapshotEqual(*it.Before, *it.After)) {
+				it.Pending = false
+				out = append(out, it)
+			}
+		case "merged":
+			if !loaded {
+				var err error
+				merges, err = s.Store.ListClientMerges(ctx, bizID)
+				if err != nil {
+					return err
+				}
+				loaded = true
+			}
+			src, err := s.Store.GetClient(ctx, bizID, it.SourceClientID)
+			if err != nil || src.Status != store.ClientStatusMerged || src.MergedIntoID != it.ClientID {
+				continue
+			}
+			var best *store.ClientMergeSnapshot
+			for i := range merges {
+				m := merges[i]
+				if m.TargetClientID != it.ClientID || m.SourceClientID != it.SourceClientID || m.ActorID != weeklyTidyActorID {
+					continue
+				}
+				if best == nil || m.CreatedAt.After(best.CreatedAt) {
+					best = &merges[i]
+				}
+			}
+			if best == nil {
+				continue
+			}
+			it.Pending = false
+			it.MergeID = best.ID
+			if best.Undone {
+				it.Undone = true
+			}
+			out = append(out, it)
+		}
+	}
+	rep.Items = out
+	return nil
+}
+
+func snapshotEqual(a, b store.ClientTidySnapshot) bool {
+	return a == b
+}
+
+func snapshotMatches(c store.Client, s *store.ClientTidySnapshot) bool {
+	return c.DisplayName == s.DisplayName && c.Email == s.Email && c.Phone == s.Phone && c.CompanyName == s.CompanyName
 }
 
 // UndoTidyChange reverses an automatic weekly tidy format or merge change. Admin only.
@@ -493,6 +937,9 @@ func (s *Service) UndoTidyChange(ctx context.Context, actor store.Member, change
 	if !exists {
 		return store.Client{}, ErrNotFound
 	}
+	if err := s.reconcilePendingTidy(ctx, actor.BusinessID, &rep); err != nil {
+		return store.Client{}, err
+	}
 	idx := -1
 	for i := range rep.Items {
 		if rep.Items[i].ID == changeID {
@@ -507,9 +954,13 @@ func (s *Service) UndoTidyChange(ctx context.Context, actor store.Member, change
 	if item.Undone {
 		return store.Client{}, fmt.Errorf("%w: this weekly tidy change was already undone", ErrBadInput)
 	}
+	if item.Redacted {
+		return store.Client{}, fmt.Errorf("%w: this client was removed under POPIA", ErrBadInput)
+	}
 
 	now := s.now()
 	var restored store.Client
+	var skips []store.ClientTidySkip
 	switch item.Kind {
 	case "merged":
 		if item.MergeID == "" {
@@ -517,12 +968,31 @@ func (s *Service) UndoTidyChange(ctx context.Context, actor store.Member, change
 		}
 		target, _, uerr := s.UndoMerge(ctx, actor, item.ClientID, item.MergeID)
 		if uerr != nil {
-			return store.Client{}, uerr
+			snap, gerr := s.Store.GetClientMerge(ctx, actor.BusinessID, item.MergeID)
+			if gerr != nil || !snap.Undone {
+				return store.Client{}, uerr
+			}
+			target, _ = s.Store.GetClient(ctx, actor.BusinessID, item.ClientID)
 		}
 		restored = target
+		skips = append(skips, store.ClientTidySkip{Kind: "merge", ClientID: item.ClientID, OtherID: item.SourceClientID})
 	case "format":
-		if item.Before == nil {
+		if item.Before == nil || item.After == nil {
 			return store.Client{}, ErrBadInput
+		}
+		before, after := *item.Before, *item.After
+		// Remember every field this change touched, so next week does not redo it.
+		if before.DisplayName != after.DisplayName {
+			skips = append(skips, store.ClientTidySkip{Kind: "format", ClientID: item.ClientID, Field: "displayName", Before: before.DisplayName, After: after.DisplayName})
+		}
+		if before.Email != after.Email {
+			skips = append(skips, store.ClientTidySkip{Kind: "format", ClientID: item.ClientID, Field: "email", Before: before.Email, After: after.Email})
+		}
+		if before.Phone != after.Phone {
+			skips = append(skips, store.ClientTidySkip{Kind: "format", ClientID: item.ClientID, Field: "phone", Before: before.Phone, After: after.Phone})
+		}
+		if before.CompanyName != after.CompanyName {
+			skips = append(skips, store.ClientTidySkip{Kind: "format", ClientID: item.ClientID, Field: "companyName", Before: before.CompanyName, After: after.CompanyName})
 		}
 		var saved bool
 		for attempt := 0; attempt < 6; attempt++ {
@@ -537,13 +1007,33 @@ func (s *Service) UndoTidyChange(ctx context.Context, actor store.Member, change
 				return store.Client{}, ErrNotFound
 			}
 			next := cur
-			next.DisplayName = item.Before.DisplayName
-			next.NeedsName = strings.TrimSpace(next.DisplayName) == ""
-			next.Email = item.Before.Email
-			next.EmailNormalized = NormalizeEmail(item.Before.Email)
-			next.Phone = item.Before.Phone
-			next.PhoneNormalized = NormalizePhone(item.Before.Phone)
-			next.CompanyName = item.Before.CompanyName
+			changed := false
+			// Only restore a field that still holds the value the tidy wrote,
+			// so later manual edits are kept.
+			if before.DisplayName != after.DisplayName && cur.DisplayName == after.DisplayName {
+				next.DisplayName = before.DisplayName
+				next.NeedsName = strings.TrimSpace(next.DisplayName) == ""
+				changed = true
+			}
+			if before.Email != after.Email && cur.Email == after.Email {
+				next.Email = before.Email
+				next.EmailNormalized = NormalizeEmail(before.Email)
+				changed = true
+			}
+			if before.Phone != after.Phone && cur.Phone == after.Phone {
+				next.Phone = before.Phone
+				next.PhoneNormalized = NormalizePhone(before.Phone)
+				changed = true
+			}
+			if before.CompanyName != after.CompanyName && cur.CompanyName == after.CompanyName {
+				next.CompanyName = before.CompanyName
+				changed = true
+			}
+			if !changed {
+				restored = MaskClientForResponse(cur)
+				saved = true
+				break
+			}
 			next.UpdatedAt = now
 			next.Rev = cur.Rev + 1
 			ok, cerr := s.Store.CompareAndSwapClient(ctx, next, cur.Rev, true)
@@ -574,14 +1064,135 @@ func (s *Service) UndoTidyChange(ctx context.Context, actor store.Member, change
 		return store.Client{}, fmt.Errorf("%w: flagged items have no automatic change to undo", ErrBadInput)
 	}
 
-	rep.Items[idx].Undone = true
-	t := now
-	rep.Items[idx].UndoneAt = &t
-	rep.Items[idx].UndoneBy = actor.UserID
-	oldRev := rep.Rev
-	rep.Rev++
-	_, _ = s.Store.CompareAndSwapClientTidyReport(ctx, rep, oldRev, true)
-	return restored, nil
+	// Mark the item undone and remember the undo for future weekly runs.
+	for attempt := 0; attempt < 8; attempt++ {
+		fresh, fok, ferr := s.Store.GetClientTidyReport(ctx, actor.BusinessID)
+		if ferr != nil {
+			return store.Client{}, ferr
+		}
+		if !fok {
+			return store.Client{}, ErrNotFound
+		}
+		found := false
+		for i := range fresh.Items {
+			if fresh.Items[i].ID == changeID {
+				fresh.Items[i].Undone = true
+				t := now
+				fresh.Items[i].UndoneAt = &t
+				fresh.Items[i].UndoneBy = actor.UserID
+				found = true
+			}
+		}
+		_ = found
+		for _, sk := range skips {
+			fresh.Undone = addTidySkip(fresh.Undone, sk)
+		}
+		oldRev := fresh.Rev
+		fresh.Rev = oldRev + 1
+		fitTidyReport(&fresh)
+		ok, cerr := s.Store.CompareAndSwapClientTidyReport(ctx, fresh, oldRev, true)
+		if cerr != nil {
+			return store.Client{}, cerr
+		}
+		if ok {
+			return restored, nil
+		}
+	}
+	return restored, errors.New("could not record the undo in the weekly tidy report; please try again")
+}
+
+// rememberUndoneMerge records a merge undone from client details so the weekly
+// tidy does not combine the same pair again.
+func (s *Service) rememberUndoneMerge(ctx context.Context, bizID, targetID, sourceID string) {
+	if targetID == "" || sourceID == "" {
+		return
+	}
+	for attempt := 0; attempt < 6; attempt++ {
+		rep, exists, err := s.Store.GetClientTidyReport(ctx, bizID)
+		if err != nil {
+			return
+		}
+		if !exists {
+			rep = store.ClientTidyReport{BusinessID: bizID, Status: "pending"}
+		}
+		rep.Undone = addTidySkip(rep.Undone, store.ClientTidySkip{Kind: "merge", ClientID: targetID, OtherID: sourceID})
+		for i := range rep.Items {
+			it := &rep.Items[i]
+			if it.Kind == "merged" && !it.Undone && pairKey(it.ClientID, it.SourceClientID) == pairKey(targetID, sourceID) {
+				it.Undone = true
+			}
+		}
+		oldRev := rep.Rev
+		rep.Rev = oldRev + 1
+		ok, cerr := s.Store.CompareAndSwapClientTidyReport(ctx, rep, oldRev, exists)
+		if cerr == nil && ok {
+			return
+		}
+	}
+}
+
+// scrubTidyReportForRemovedClient removes a POPIA-removed client's personal
+// data from the stored weekly tidy report and remembered undos.
+func (s *Service) scrubTidyReportForRemovedClient(ctx context.Context, bizID, clientID string) error {
+	for attempt := 0; attempt < 8; attempt++ {
+		rep, exists, err := s.Store.GetClientTidyReport(ctx, bizID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return nil
+		}
+		changed := false
+		for i := range rep.Items {
+			it := &rep.Items[i]
+			isTarget := it.ClientID == clientID
+			isSource := it.SourceClientID == clientID
+			if !isTarget && !isSource {
+				continue
+			}
+			changed = true
+			it.Redacted = true
+			it.Before = nil
+			it.After = nil
+			it.Reason = ""
+			if isTarget {
+				it.ClientName = "(removed)"
+			}
+			if isSource {
+				it.SourceName = "(removed)"
+			}
+			switch it.Kind {
+			case "format":
+				it.Summary = "Formatted a client record that was later removed under POPIA"
+			case "merged":
+				it.Summary = "Combined client records; one was later removed under POPIA"
+			default:
+				it.Summary = "Flagged client records for review; one was later removed under POPIA"
+			}
+		}
+		kept := rep.Undone[:0:0]
+		for _, sk := range rep.Undone {
+			if sk.ClientID == clientID || sk.OtherID == clientID {
+				changed = true
+				continue
+			}
+			kept = append(kept, sk)
+		}
+		rep.Undone = kept
+		if !changed {
+			return nil
+		}
+		oldRev := rep.Rev
+		rep.Rev = oldRev + 1
+		ok, cerr := s.Store.CompareAndSwapClientTidyReport(ctx, rep, oldRev, true)
+		if cerr != nil {
+			return cerr
+		}
+		if ok {
+			return nil
+		}
+	}
+	return errors.New("could not scrub the weekly tidy report")
 }
 
 func (s *Service) listAllActiveClients(ctx context.Context, bizID string, max int) ([]store.Client, error) {

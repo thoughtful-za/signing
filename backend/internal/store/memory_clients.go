@@ -308,6 +308,9 @@ func cloneTidyReport(r ClientTidyReport) ClientTidyReport {
 		t := *r.RunningUntil
 		out.RunningUntil = &t
 	}
+	if r.Undone != nil {
+		out.Undone = append([]ClientTidySkip(nil), r.Undone...)
+	}
 	if r.Items != nil {
 		out.Items = make([]ClientTidyItem, len(r.Items))
 		for i, it := range r.Items {

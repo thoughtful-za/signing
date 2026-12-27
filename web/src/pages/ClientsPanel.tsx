@@ -13,7 +13,9 @@ import {
 } from "../types";
 import "./ClientsPanel.css";
 
-function statusTone(status: string): "signed" | "pending" | "expired" | "draft" | "info" {
+function statusTone(
+  status: string,
+): "signed" | "pending" | "expired" | "draft" | "info" {
   switch (status) {
     case "signed":
       return "signed";
@@ -60,7 +62,11 @@ function formatDate(iso?: string): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
+  return d.toLocaleDateString("en-ZA", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function ClientsPanel({
@@ -83,7 +89,9 @@ export function ClientsPanel({
   const ownsClient = (c: ClientRecord | null | undefined) =>
     Boolean(c && actorUserId && c.createdBy && c.createdBy === actorUserId);
   const canEditRecord = (c: ClientRecord | null | undefined) =>
-    Boolean(c && c.status === "active" && (canManage || (isClerk && ownsClient(c))));
+    Boolean(
+      c && c.status === "active" && (canManage || (isClerk && ownsClient(c))),
+    );
 
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [nextCursor, setNextCursor] = useState("");
@@ -148,7 +156,14 @@ export function ClientsPanel({
   const [busyAction, setBusyAction] = useState(false);
 
   const loadList = useCallback(
-    async (opts?: { q?: string; status?: string; kind?: string; ai?: boolean; cursor?: string; append?: boolean }) => {
+    async (opts?: {
+      q?: string;
+      status?: string;
+      kind?: string;
+      ai?: boolean;
+      cursor?: string;
+      append?: boolean;
+    }) => {
       const qVal = opts?.q !== undefined ? opts.q : query;
       const stVal = opts?.status !== undefined ? opts.status : statusFilter;
       const kVal = opts?.kind !== undefined ? opts.kind : kindFilter;
@@ -181,7 +196,14 @@ export function ClientsPanel({
         setNextCursor(r.nextCursor || "");
         if (typeof r.hiddenCount === "number") setHiddenCount(r.hiddenCount);
         if (r.aiMessage) setAiNote(r.aiMessage);
-        if (r.syncPending && !opts?.append && !opts?.cursor && !qVal && !stVal && !kVal) {
+        if (
+          r.syncPending &&
+          !opts?.append &&
+          !opts?.cursor &&
+          !qVal &&
+          !stVal &&
+          !kVal
+        ) {
           void runBackfill();
         }
       } catch (err) {
@@ -202,10 +224,15 @@ export function ClientsPanel({
     try {
       let offset = 0;
       for (let round = 0; round < 20; round++) {
-        const r = await api<{ processed: number; remaining: number; total: number; done: boolean }>(
-          `/api/v1/businesses/${businessId}/clients/sync`,
-          { method: "POST", body: JSON.stringify({ offset, limit: 50 }) },
-        );
+        const r = await api<{
+          processed: number;
+          remaining: number;
+          total: number;
+          done: boolean;
+        }>(`/api/v1/businesses/${businessId}/clients/sync`, {
+          method: "POST",
+          body: JSON.stringify({ offset, limit: 50 }),
+        });
         setSyncText(`Checked ${r.processed} of ${r.total} packages…`);
         if (r.done || r.remaining <= 0) break;
         offset = r.processed;
@@ -226,9 +253,10 @@ export function ClientsPanel({
       setSugAINote("");
       try {
         const qs = useAI ? "?ai=1" : "";
-        const r = await api<{ suggestions: ClientSuggestion[]; aiMessage?: string }>(
-          `/api/v1/businesses/${businessId}/clients/suggestions${qs}`,
-        );
+        const r = await api<{
+          suggestions: ClientSuggestion[];
+          aiMessage?: string;
+        }>(`/api/v1/businesses/${businessId}/clients/suggestions${qs}`);
         setSuggestions(r.suggestions || []);
         if (r.aiMessage) setSugAINote(r.aiMessage);
       } catch {
@@ -246,7 +274,10 @@ export function ClientsPanel({
         `/api/v1/businesses/${businessId}/clients/tidy-report`,
       );
       setTidyReport(r.report || null);
-      if (r.report?.justRan && (r.report.formattedCount > 0 || r.report.mergedCount > 0)) {
+      if (
+        r.report?.justRan &&
+        (r.report.formattedCount > 0 || r.report.mergedCount > 0)
+      ) {
         void loadList();
       }
     } catch {
@@ -267,9 +298,10 @@ export function ClientsPanel({
       setEditMode(false);
       setConfirmRemove(false);
       try {
-        const r = await api<{ client: ClientRecord; history: ClientHistoryEvent[] }>(
-          `/api/v1/businesses/${businessId}/clients/${clientId}`,
-        );
+        const r = await api<{
+          client: ClientRecord;
+          history: ClientHistoryEvent[];
+        }>(`/api/v1/businesses/${businessId}/clients/${clientId}`);
         setDetail(r.client);
         setHistory(r.history || []);
         setEditName(r.client.displayName || "");
@@ -280,7 +312,9 @@ export function ClientsPanel({
         setEditTags((r.client.tags || []).join(", "));
         setEditNotes(r.client.notes || "");
       } catch (err) {
-        setError((err as Error).message || "Could not open this client record.");
+        setError(
+          (err as Error).message || "Could not open this client record.",
+        );
         setDetail(null);
       } finally {
         setDetailLoading(false);
@@ -305,7 +339,12 @@ export function ClientsPanel({
 
   function handleSearchSubmit(e: FormEvent) {
     e.preventDefault();
-    void loadList({ q: query, status: statusFilter, kind: kindFilter, ai: false });
+    void loadList({
+      q: query,
+      status: statusFilter,
+      kind: kindFilter,
+      ai: false,
+    });
   }
 
   async function handleAddClient(e: FormEvent) {
@@ -319,21 +358,24 @@ export function ClientsPanel({
     }
     setSavingAdd(true);
     try {
-      const r = await api<{ client: ClientRecord }>(`/api/v1/businesses/${businessId}/clients`, {
-        method: "POST",
-        body: JSON.stringify({
-          kind: addKind,
-          displayName: addName.trim(),
-          email: addEmail.trim(),
-          phone: addPhone.trim(),
-          companyName: addCompany.trim(),
-          tags: addTags
-            .split(",")
-            .map((t) => t.trim())
-            .filter(Boolean),
-          notes: addNotes.trim(),
-        }),
-      });
+      const r = await api<{ client: ClientRecord }>(
+        `/api/v1/businesses/${businessId}/clients`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            kind: addKind,
+            displayName: addName.trim(),
+            email: addEmail.trim(),
+            phone: addPhone.trim(),
+            companyName: addCompany.trim(),
+            tags: addTags
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean),
+            notes: addNotes.trim(),
+          }),
+        },
+      );
       setAddName("");
       setAddEmail("");
       setAddPhone("");
@@ -488,30 +530,48 @@ export function ClientsPanel({
     setError("");
     try {
       if (s.kind === "merge_duplicate" && s.otherClientId) {
-        await api(`/api/v1/businesses/${businessId}/clients/${s.clientId}/merge`, {
-          method: "POST",
-          body: JSON.stringify({ sourceClientId: s.otherClientId }),
-        });
-        setNotice(`Merged ${s.otherName || "duplicate"} into ${s.clientName}. You can undo this from the client's page.`);
+        await api(
+          `/api/v1/businesses/${businessId}/clients/${s.clientId}/merge`,
+          {
+            method: "POST",
+            body: JSON.stringify({ sourceClientId: s.otherClientId }),
+          },
+        );
+        setNotice(
+          `Merged ${s.otherName || "duplicate"} into ${s.clientName}. You can undo this from the client's page.`,
+        );
       } else if (s.kind === "tidy_phone" && s.proposedValue) {
         await api(`/api/v1/businesses/${businessId}/clients/${s.clientId}`, {
           method: "PATCH",
-          body: JSON.stringify({ phone: s.proposedValue, sourceKind: "ai_approved" }),
+          body: JSON.stringify({
+            phone: s.proposedValue,
+            sourceKind: "ai_approved",
+          }),
         });
         setNotice(`Updated phone for ${s.clientName}.`);
       } else if (s.kind === "tidy_email" && s.proposedValue) {
         await api(`/api/v1/businesses/${businessId}/clients/${s.clientId}`, {
           method: "PATCH",
-          body: JSON.stringify({ email: s.proposedValue, sourceKind: "ai_approved" }),
+          body: JSON.stringify({
+            email: s.proposedValue,
+            sourceKind: "ai_approved",
+          }),
         });
         setNotice(`Updated email for ${s.clientName}.`);
       } else if (s.kind === "tidy_name" && s.proposedValue) {
         await api(`/api/v1/businesses/${businessId}/clients/${s.clientId}`, {
           method: "PATCH",
-          body: JSON.stringify({ displayName: s.proposedValue, sourceKind: "ai_approved" }),
+          body: JSON.stringify({
+            displayName: s.proposedValue,
+            sourceKind: "ai_approved",
+          }),
         });
         setNotice(`Updated name for ${s.clientName}.`);
-      } else if (s.kind === "add_tag" && s.proposedTags && s.proposedTags.length > 0) {
+      } else if (
+        s.kind === "add_tag" &&
+        s.proposedTags &&
+        s.proposedTags.length > 0
+      ) {
         const cur = clients.find((c) => c.id === s.clientId);
         const mergedTags = [...(cur?.tags || []), ...s.proposedTags];
         await api(`/api/v1/businesses/${businessId}/clients/${s.clientId}`, {
@@ -538,7 +598,9 @@ export function ClientsPanel({
         body: JSON.stringify({ sourceClientId: mergeTargetSourceId }),
       });
       setMergeTargetSourceId("");
-      setNotice("Merged client records. You can undo this merge below if needed.");
+      setNotice(
+        "Merged client records. You can undo this merge below if needed.",
+      );
       await loadList();
       await loadDetail(detail.id);
     } catch (err) {
@@ -553,10 +615,13 @@ export function ClientsPanel({
     setBusyAction(true);
     setError("");
     try {
-      await api(`/api/v1/businesses/${businessId}/clients/${detail.id}/undo-merge`, {
-        method: "POST",
-        body: JSON.stringify({ mergeId }),
-      });
+      await api(
+        `/api/v1/businesses/${businessId}/clients/${detail.id}/undo-merge`,
+        {
+          method: "POST",
+          body: JSON.stringify({ mergeId }),
+        },
+      );
       setNotice("Merge undone. Both client records are separate again.");
       await loadList();
       await loadDetail(detail.id);
@@ -575,7 +640,9 @@ export function ClientsPanel({
       await api(`/api/v1/businesses/${businessId}/clients/${detail.id}/hide`, {
         method: "POST",
       });
-      setNotice("Client deleted (hidden). An Admin can undelete this record at any time.");
+      setNotice(
+        "Client deleted (hidden). An Admin can undelete this record at any time.",
+      );
       openClient("");
       await loadList();
     } catch (err) {
@@ -590,9 +657,12 @@ export function ClientsPanel({
     setBusyAction(true);
     setError("");
     try {
-      await api(`/api/v1/businesses/${businessId}/clients/${detail.id}/undelete`, {
-        method: "POST",
-      });
+      await api(
+        `/api/v1/businesses/${businessId}/clients/${detail.id}/undelete`,
+        {
+          method: "POST",
+        },
+      );
       setNotice("Client restored to active.");
       await loadList();
       await loadDetail(detail.id);
@@ -631,7 +701,9 @@ export function ClientsPanel({
       await api(`/api/v1/businesses/${businessId}/clients/${detail.id}`, {
         method: "DELETE",
       });
-      setNotice("Client record removed. Signed agreements and PDFs were not changed.");
+      setNotice(
+        "Client record removed. Signed agreements and PDFs were not changed.",
+      );
       openClient("");
       await loadList();
     } catch (err) {
@@ -641,210 +713,332 @@ export function ClientsPanel({
     }
   }
 
-  const visibleSuggestions = suggestions.filter((s) => !ignoredSugs.includes(s.id));
+  const visibleSuggestions = suggestions.filter(
+    (s) => !ignoredSugs.includes(s.id),
+  );
 
   // --- Detail Pane (M3 List-Detail) ---
   const currentFields = (detail?.fields || []).filter((f) => f.current);
   const earlierFields = (detail?.fields || []).filter((f) => !f.current);
   const canEditDetail = canEditRecord(detail);
-  const canMergeDetail = Boolean(detail && detail.status === "active" && (canManage || (isClerk && ownsClient(detail))));
+  const canMergeDetail = Boolean(
+    detail &&
+    detail.status === "active" &&
+    (canManage || (isClerk && ownsClient(detail))),
+  );
   const mergeCandidates = clients.filter(
-    (c) => c.id !== detail?.id && c.status === "active" && (canManage || (isClerk && ownsClient(c))),
+    (c) =>
+      c.id !== detail?.id &&
+      c.status === "active" &&
+      (canManage || (isClerk && ownsClient(c))),
   );
   const detailPane = selectedId ? (
-      <section className="sa-card sg-m3-pane-detail" data-guide="client-detail">
-        <div className="sa-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-          <button
-            type="button"
-            className="sa-btn sa-btn-secondary sa-btn-sm sg-m3-back-compact"
-            onClick={() => openClient("")}
-            data-guide="client-back"
-          >
-            Back to Clients
-          </button>
-          {detail && (
-            <div className="sa-row" style={{ gap: 8 }}>
-              {detail.status === "hidden" ? (
-                isAdmin && (
-                  <button
-                    type="button"
-                    className="sa-btn sa-btn-primary sa-btn-sm"
-                    onClick={handleUndelete}
-                    disabled={busyAction}
-                    data-guide="client-undelete-btn"
-                  >
-                    {busyAction ? "Restoring…" : "Undelete client"}
-                  </button>
-                )
-              ) : (
-                <>
-                  {canEditDetail ? (
-                    <>
-                      <button
-                        type="button"
-                        className="sa-btn sa-btn-secondary sa-btn-sm"
-                        onClick={() => setEditMode((v) => !v)}
-                        data-guide="client-edit-toggle"
-                      >
-                        {editMode ? "Cancel edit" : "Edit details"}
-                      </button>
-                      <button
-                        type="button"
-                        className="sa-btn sa-btn-secondary sa-btn-sm"
-                        onClick={handleHide}
-                        disabled={busyAction}
-                        data-guide="client-hide-btn"
-                      >
-                        Delete
-                      </button>
-                    </>
-                  ) : (
+    <section className="sa-card sg-m3-pane-detail" data-guide="client-detail">
+      <div
+        className="sa-row"
+        style={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: 14,
+        }}
+      >
+        <button
+          type="button"
+          className="sa-btn sa-btn-secondary sa-btn-sm sg-m3-back-compact"
+          onClick={() => openClient("")}
+          data-guide="client-back"
+        >
+          Back to Clients
+        </button>
+        {detail && (
+          <div className="sa-row" style={{ gap: 8 }}>
+            {detail.status === "hidden" ? (
+              isAdmin && (
+                <button
+                  type="button"
+                  className="sa-btn sa-btn-primary sa-btn-sm"
+                  onClick={handleUndelete}
+                  disabled={busyAction}
+                  data-guide="client-undelete-btn"
+                >
+                  {busyAction ? "Restoring…" : "Undelete client"}
+                </button>
+              )
+            ) : (
+              <>
+                {canEditDetail ? (
+                  <>
                     <button
                       type="button"
                       className="sa-btn sa-btn-secondary sa-btn-sm"
-                      disabled
-                      title={isFiler ? "Filer can view and search only" : "Only clients you created can be edited"}
+                      onClick={() => setEditMode((v) => !v)}
+                      data-guide="client-edit-toggle"
                     >
-                      Edit ({isFiler ? "view only" : "creator only"})
+                      {editMode ? "Cancel edit" : "Edit details"}
                     </button>
-                  )}
-                  {canManage && (
-                    <a
+                    <button
+                      type="button"
                       className="sa-btn sa-btn-secondary sa-btn-sm"
-                      href={`/api/v1/businesses/${businessId}/clients/${detail.id}/export`}
-                      download
+                      onClick={handleHide}
+                      disabled={busyAction}
+                      data-guide="client-hide-btn"
                     >
-                      Export JSON
-                    </a>
-                  )}
-                </>
-              )}
-            </div>
-          )}
+                      Delete
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="sa-btn sa-btn-secondary sa-btn-sm"
+                    disabled
+                    title={
+                      isFiler
+                        ? "Filer can view and search only"
+                        : "Only clients you created can be edited"
+                    }
+                  >
+                    Edit ({isFiler ? "view only" : "creator only"})
+                  </button>
+                )}
+                {canManage && (
+                  <a
+                    className="sa-btn sa-btn-secondary sa-btn-sm"
+                    href={`/api/v1/businesses/${businessId}/clients/${detail.id}/export`}
+                    download
+                  >
+                    Export JSON
+                  </a>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {notice && (
+        <div
+          className="sa-notice sa-notice-info"
+          role="status"
+          style={{ marginBottom: 14 }}
+        >
+          <span>{notice}</span>
         </div>
+      )}
+      {error && (
+        <div
+          className="sa-notice sa-notice-error"
+          role="alert"
+          style={{ marginBottom: 14 }}
+        >
+          <span>{error}</span>
+        </div>
+      )}
 
-        {notice && (
-          <div className="sa-notice sa-notice-info" role="status" style={{ marginBottom: 14 }}>
-            <span>{notice}</span>
-          </div>
-        )}
-        {error && (
-          <div className="sa-notice sa-notice-error" role="alert" style={{ marginBottom: 14 }}>
-            <span>{error}</span>
-          </div>
-        )}
-
-        {detailLoading ? (
-          <p className="sa-card-sub" aria-live="polite">Loading client…</p>
-        ) : !detail ? (
-          <p className="sa-card-sub">This client record could not be found.</p>
-        ) : (
-          <>
-            <div style={{ marginBottom: 16 }}>
-              <div className="cli-row-title" style={{ fontSize: 20 }}>
-                <span>{detail.displayName || "Needs a name"}</span>
-                {detail.status === "hidden" && <StatusBadge tone="expired">Deleted (hidden)</StatusBadge>}
-                {detail.needsName && <StatusBadge tone="pending">Needs a name</StatusBadge>}
-                <StatusBadge tone="info">{detail.kind === "company" ? "Company" : "Person"}</StatusBadge>
-              </div>
-              {isClerk && !ownsClient(detail) && detail.status === "active" && (
-                <p className="sa-card-sub" style={{ marginBottom: 6 }}>
-                  You can view this client and pick them for a new package. Only clients you created can be edited, combined or deleted.
-                </p>
+      {detailLoading ? (
+        <p className="sa-card-sub" aria-live="polite">
+          Loading client…
+        </p>
+      ) : !detail ? (
+        <p className="sa-card-sub">This client record could not be found.</p>
+      ) : (
+        <>
+          <div style={{ marginBottom: 16 }}>
+            <div className="cli-row-title" style={{ fontSize: 20 }}>
+              <span>{detail.displayName || "Needs a name"}</span>
+              {detail.status === "hidden" && (
+                <StatusBadge tone="expired">Deleted (hidden)</StatusBadge>
               )}
-              <p className="sa-card-sub" style={{ marginBottom: 6 }}>
-                {[detail.email, detail.phone, detail.companyName].filter(Boolean).join(" · ") || "No contact details saved yet."}
-              </p>
-              {detail.tags && detail.tags.length > 0 && (
-                <div className="sa-row" style={{ gap: 6, marginTop: 6 }}>
-                  {detail.tags.map((t) => (
-                    <span className="cli-tag" key={t}>{t}</span>
-                  ))}
-                </div>
+              {detail.needsName && (
+                <StatusBadge tone="pending">Needs a name</StatusBadge>
               )}
+              <StatusBadge tone="info">
+                {detail.kind === "company" ? "Company" : "Person"}
+              </StatusBadge>
             </div>
-
-            {editMode && (
-              <form onSubmit={handleSaveEdit} className="cli-field-card" style={{ marginBottom: 18 }}>
-                <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 15 }}>Edit client</h3>
-                <div className="cli-picker-grid">
-                  <div className="sa-field">
-                    <label className="sa-label" htmlFor="ed-name">Name</label>
-                    <input id="ed-name" className="sa-input" value={editName} onChange={(e) => setEditName(e.target.value)} required />
-                  </div>
-                  <div className="sa-field">
-                    <label className="sa-label" htmlFor="ed-kind">Type</label>
-                    <select id="ed-kind" className="cli-select" value={editKind} onChange={(e) => setEditKind(e.target.value as "person" | "company")}>
-                      <option value="person">Person</option>
-                      <option value="company">Company</option>
-                    </select>
-                  </div>
-                  <div className="sa-field">
-                    <label className="sa-label" htmlFor="ed-email">Email</label>
-                    <input id="ed-email" className="sa-input" type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
-                  </div>
-                  <div className="sa-field">
-                    <label className="sa-label" htmlFor="ed-phone">Phone</label>
-                    <input id="ed-phone" className="sa-input" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
-                  </div>
-                  <div className="sa-field">
-                    <label className="sa-label" htmlFor="ed-company">Company</label>
-                    <input id="ed-company" className="sa-input" value={editCompany} onChange={(e) => setEditCompany(e.target.value)} />
-                  </div>
-                  <div className="sa-field">
-                    <label className="sa-label" htmlFor="ed-tags">Tags (comma separated)</label>
-                    <input id="ed-tags" className="sa-input" placeholder="tenant, vip" value={editTags} onChange={(e) => setEditTags(e.target.value)} />
-                  </div>
-                </div>
-                <div className="sa-field" style={{ marginTop: 10 }}>
-                  <label className="sa-label" htmlFor="ed-notes">Notes</label>
-                  <textarea id="ed-notes" className="sa-input" rows={3} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
-                </div>
-                <button type="submit" className="sa-btn sa-btn-primary sa-btn-sm" disabled={busyAction}>
-                  {busyAction ? "Saving…" : "Save changes"}
-                </button>
-              </form>
+            {isClerk && !ownsClient(detail) && detail.status === "active" && (
+              <p className="sa-card-sub" style={{ marginBottom: 6 }}>
+                You can view this client and pick them for a new package. Only
+                clients you created can be edited, combined or deleted.
+              </p>
             )}
-
-            {detail.notes && !editMode && (
-              <div className="cli-field-card" style={{ marginBottom: 16 }}>
-                <div className="cli-field-label">Notes</div>
-                <div style={{ whiteSpace: "pre-wrap", fontSize: 14 }}>{detail.notes}</div>
-              </div>
-            )}
-
-            <h3 style={{ fontSize: 15, marginBottom: 10 }}>Saved details</h3>
-            {currentFields.length === 0 ? (
-              <p className="sa-card-sub">No extra details yet. Answers filled in by this client on submitted agreements appear here automatically, or you can add any detail below.</p>
-            ) : (
-              <div className="cli-detail-grid">
-                {currentFields.map((f) => (
-                  <div className="cli-field-card" key={f.id}>
-                    <div className="cli-field-label">{f.label}</div>
-                    <div className="cli-field-val">
-                      <span>{f.sensitive ? (revealed[f.id] || f.value) : f.value}</span>
-                      {f.sensitive && (
-                        <button
-                          type="button"
-                          className="sa-btn sa-btn-secondary sa-btn-sm"
-                          onClick={() => handleReveal(f)}
-                        >
-                          {revealed[f.id] ? "Hide" : "Show"}
-                        </button>
-                      )}
-                    </div>
-                    <div className="cli-field-src">
-                      {f.sourceKind === "package"
-                        ? `From ${f.sourcePackageName || "package"} · ${formatDate(f.recordedAt)}`
-                        : `Added by ${f.sourceActorName || "team"} · ${formatDate(f.recordedAt)}`}
-                    </div>
-                  </div>
+            <p className="sa-card-sub" style={{ marginBottom: 6 }}>
+              {[detail.email, detail.phone, detail.companyName]
+                .filter(Boolean)
+                .join(" · ") || "No contact details saved yet."}
+            </p>
+            {detail.tags && detail.tags.length > 0 && (
+              <div className="sa-row" style={{ gap: 6, marginTop: 6 }}>
+                {detail.tags.map((t) => (
+                  <span className="cli-tag" key={t}>
+                    {t}
+                  </span>
                 ))}
               </div>
             )}
+          </div>
 
-            <form onSubmit={handleAddField} className="cli-field-card" style={{ marginBottom: 18 }}>
-              <div className="cli-field-label" style={{ marginBottom: 8 }}>Add any detail (ID, company reg, passport, birthday, custom note)</div>
+          {editMode && (
+            <form
+              onSubmit={handleSaveEdit}
+              className="cli-field-card"
+              style={{ marginBottom: 18 }}
+            >
+              <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 15 }}>
+                Edit client
+              </h3>
+              <div className="cli-picker-grid">
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="ed-name">
+                    Name
+                  </label>
+                  <input
+                    id="ed-name"
+                    className="sa-input"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="ed-kind">
+                    Type
+                  </label>
+                  <select
+                    id="ed-kind"
+                    className="cli-select"
+                    value={editKind}
+                    onChange={(e) =>
+                      setEditKind(e.target.value as "person" | "company")
+                    }
+                  >
+                    <option value="person">Person</option>
+                    <option value="company">Company</option>
+                  </select>
+                </div>
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="ed-email">
+                    Email
+                  </label>
+                  <input
+                    id="ed-email"
+                    className="sa-input"
+                    type="email"
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                  />
+                </div>
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="ed-phone">
+                    Phone
+                  </label>
+                  <input
+                    id="ed-phone"
+                    className="sa-input"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                  />
+                </div>
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="ed-company">
+                    Company
+                  </label>
+                  <input
+                    id="ed-company"
+                    className="sa-input"
+                    value={editCompany}
+                    onChange={(e) => setEditCompany(e.target.value)}
+                  />
+                </div>
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="ed-tags">
+                    Tags (comma separated)
+                  </label>
+                  <input
+                    id="ed-tags"
+                    className="sa-input"
+                    placeholder="tenant, vip"
+                    value={editTags}
+                    onChange={(e) => setEditTags(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="sa-field" style={{ marginTop: 10 }}>
+                <label className="sa-label" htmlFor="ed-notes">
+                  Notes
+                </label>
+                <textarea
+                  id="ed-notes"
+                  className="sa-input"
+                  rows={3}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                className="sa-btn sa-btn-primary sa-btn-sm"
+                disabled={busyAction}
+              >
+                {busyAction ? "Saving…" : "Save changes"}
+              </button>
+            </form>
+          )}
+
+          {detail.notes && !editMode && (
+            <div className="cli-field-card" style={{ marginBottom: 16 }}>
+              <div className="cli-field-label">Notes</div>
+              <div style={{ whiteSpace: "pre-wrap", fontSize: 14 }}>
+                {detail.notes}
+              </div>
+            </div>
+          )}
+
+          <h3 style={{ fontSize: 15, marginBottom: 10 }}>Saved details</h3>
+          {currentFields.length === 0 ? (
+            <p className="sa-card-sub">
+              No extra details yet. Answers filled in by this client on
+              submitted agreements appear here automatically
+              {canEditDetail ? ", or you can add any detail below." : "."}
+            </p>
+          ) : (
+            <div className="cli-detail-grid">
+              {currentFields.map((f) => (
+                <div className="cli-field-card" key={f.id}>
+                  <div className="cli-field-label">{f.label}</div>
+                  <div className="cli-field-val">
+                    <span>
+                      {f.sensitive ? revealed[f.id] || f.value : f.value}
+                    </span>
+                    {f.sensitive && (
+                      <button
+                        type="button"
+                        className="sa-btn sa-btn-secondary sa-btn-sm"
+                        onClick={() => handleReveal(f)}
+                      >
+                        {revealed[f.id] ? "Hide" : "Show"}
+                      </button>
+                    )}
+                  </div>
+                  <div className="cli-field-src">
+                    {f.sourceKind === "package"
+                      ? `From ${f.sourcePackageName || "package"} · ${formatDate(f.recordedAt)}`
+                      : `Added by ${f.sourceActorName || "team"} · ${formatDate(f.recordedAt)}`}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {canEditDetail && (
+            <form
+              onSubmit={handleAddField}
+              className="cli-field-card"
+              style={{ marginBottom: 18 }}
+            >
+              <div className="cli-field-label" style={{ marginBottom: 8 }}>
+                Add any detail (ID, company reg, passport, birthday, custom
+                note)
+              </div>
               <div className="cli-picker-grid">
                 <input
                   className="sa-input"
@@ -859,88 +1053,149 @@ export function ClientsPanel({
                   onChange={(e) => setNewFieldValue(e.target.value)}
                 />
               </div>
-              <div className="sa-row" style={{ justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+              <div
+                className="sa-row"
+                style={{
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginTop: 10,
+                }}
+              >
                 <label className="sa-checkbox-row" style={{ marginBottom: 0 }}>
                   <input
                     type="checkbox"
                     checked={newFieldSensitive}
                     onChange={(e) => setNewFieldSensitive(e.target.checked)}
                   />
-                  <span className="sa-checkbox-text">Keep masked and hidden from AI</span>
+                  <span className="sa-checkbox-text">
+                    Keep masked and hidden from AI
+                  </span>
                 </label>
-                <button type="submit" className="sa-btn sa-btn-secondary sa-btn-sm" disabled={busyAction}>
+                <button
+                  type="submit"
+                  className="sa-btn sa-btn-secondary sa-btn-sm"
+                  disabled={busyAction}
+                >
                   Add detail
                 </button>
               </div>
             </form>
+          )}
 
-            {earlierFields.length > 0 && (
-              <details style={{ marginBottom: 16 }}>
-                <summary style={{ cursor: "pointer", fontSize: 13.5, color: "var(--signing-text-secondary)" }}>
-                  Earlier values ({earlierFields.length})
-                </summary>
-                <div className="cli-detail-grid" style={{ marginTop: 10 }}>
-                  {earlierFields.map((f) => (
-                    <div className="cli-field-card" key={f.id}>
-                      <div className="cli-field-label">{f.label} (earlier)</div>
-                      <div className="cli-field-val">{f.value}</div>
-                      <div className="cli-field-src">{formatDate(f.recordedAt)}</div>
+          {earlierFields.length > 0 && (
+            <details style={{ marginBottom: 16 }}>
+              <summary
+                style={{
+                  cursor: "pointer",
+                  fontSize: 13.5,
+                  color: "var(--signing-text-secondary)",
+                }}
+              >
+                Earlier values ({earlierFields.length})
+              </summary>
+              <div className="cli-detail-grid" style={{ marginTop: 10 }}>
+                {earlierFields.map((f) => (
+                  <div className="cli-field-card" key={f.id}>
+                    <div className="cli-field-label">{f.label} (earlier)</div>
+                    <div className="cli-field-val">{f.value}</div>
+                    <div className="cli-field-src">
+                      {formatDate(f.recordedAt)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+
+          {detail.kind === "company" && (
+            <div style={{ marginBottom: 18 }}>
+              <h3 style={{ fontSize: 15, marginBottom: 8 }}>Contact people</h3>
+              {(detail.contacts || []).length > 0 && (
+                <div className="cli-detail-grid">
+                  {(detail.contacts || []).map((ct) => (
+                    <div className="cli-field-card" key={ct.id}>
+                      <div className="cli-field-val">{ct.name}</div>
+                      <div className="cli-field-src">
+                        {[ct.role, ct.email, ct.phone]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
                     </div>
                   ))}
                 </div>
-              </details>
-            )}
-
-            {detail.kind === "company" && (
-              <div style={{ marginBottom: 18 }}>
-                <h3 style={{ fontSize: 15, marginBottom: 8 }}>Contact people</h3>
-                {(detail.contacts || []).length > 0 && (
-                  <div className="cli-detail-grid">
-                    {(detail.contacts || []).map((ct) => (
-                      <div className="cli-field-card" key={ct.id}>
-                        <div className="cli-field-val">{ct.name}</div>
-                        <div className="cli-field-src">{[ct.role, ct.email, ct.phone].filter(Boolean).join(" · ")}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+              )}
+              {canEditDetail && (
                 <form onSubmit={handleAddContact} className="cli-field-card">
                   <div className="cli-picker-grid">
-                    <input className="sa-input" placeholder="Contact name" value={newContactName} onChange={(e) => setNewContactName(e.target.value)} />
-                    <input className="sa-input" placeholder="Role (e.g. Director)" value={newContactRole} onChange={(e) => setNewContactRole(e.target.value)} />
-                    <input className="sa-input" placeholder="Email" value={newContactEmail} onChange={(e) => setNewContactEmail(e.target.value)} />
-                    <input className="sa-input" placeholder="Phone" value={newContactPhone} onChange={(e) => setNewContactPhone(e.target.value)} />
+                    <input
+                      className="sa-input"
+                      placeholder="Contact name"
+                      value={newContactName}
+                      onChange={(e) => setNewContactName(e.target.value)}
+                    />
+                    <input
+                      className="sa-input"
+                      placeholder="Role (e.g. Director)"
+                      value={newContactRole}
+                      onChange={(e) => setNewContactRole(e.target.value)}
+                    />
+                    <input
+                      className="sa-input"
+                      placeholder="Email"
+                      value={newContactEmail}
+                      onChange={(e) => setNewContactEmail(e.target.value)}
+                    />
+                    <input
+                      className="sa-input"
+                      placeholder="Phone"
+                      value={newContactPhone}
+                      onChange={(e) => setNewContactPhone(e.target.value)}
+                    />
                   </div>
-                  <button type="submit" className="sa-btn sa-btn-secondary sa-btn-sm" style={{ marginTop: 10 }} disabled={busyAction}>
+                  <button
+                    type="submit"
+                    className="sa-btn sa-btn-secondary sa-btn-sm"
+                    style={{ marginTop: 10 }}
+                    disabled={busyAction}
+                  >
                     Add contact person
                   </button>
                 </form>
-              </div>
-            )}
+              )}
+            </div>
+          )}
 
-            <h3 style={{ fontSize: 15, marginBottom: 10 }}>Agreements ({(detail.packageLinks || []).length})</h3>
-            {(detail.packageLinks || []).length === 0 ? (
-              <p className="sa-card-sub">No agreements linked yet.</p>
-            ) : (
-              <div className="cli-list" style={{ marginBottom: 18 }}>
-                {(detail.packageLinks || []).map((l) => (
-                  <Link
-                    key={`${l.packageId}:${l.clientIndex}`}
-                    className="cli-row"
-                    style={{ textDecoration: "none" }}
-                    to={`/app/b/${businessId}/packages/${l.packageId}`}
-                  >
-                    <div className="cli-row-main">
-                      <div className="cli-row-title">{l.packageName}</div>
-                      <div className="cli-row-meta">Updated {formatDate(l.updatedAt)}</div>
+          <h3 style={{ fontSize: 15, marginBottom: 10 }}>
+            Agreements ({(detail.packageLinks || []).length})
+          </h3>
+          {(detail.packageLinks || []).length === 0 ? (
+            <p className="sa-card-sub">No agreements linked yet.</p>
+          ) : (
+            <div className="cli-list" style={{ marginBottom: 18 }}>
+              {(detail.packageLinks || []).map((l) => (
+                <Link
+                  key={`${l.packageId}:${l.clientIndex}`}
+                  className="cli-row"
+                  style={{ textDecoration: "none" }}
+                  to={`/app/b/${businessId}/packages/${l.packageId}`}
+                >
+                  <div className="cli-row-main">
+                    <div className="cli-row-title">{l.packageName}</div>
+                    <div className="cli-row-meta">
+                      Updated {formatDate(l.updatedAt)}
                     </div>
-                    <StatusBadge tone={statusTone(l.status)}>{statusLabel(l.status)}</StatusBadge>
-                  </Link>
-                ))}
-              </div>
-            )}
+                  </div>
+                  <StatusBadge tone={statusTone(l.status)}>
+                    {statusLabel(l.status)}
+                  </StatusBadge>
+                </Link>
+              ))}
+            </div>
+          )}
 
-            {detail.merges && detail.merges.some((m) => !m.undone) && canMergeDetail && (
+          {detail.merges &&
+            detail.merges.some((m) => !m.undone) &&
+            canMergeDetail && (
               <div className="cli-field-card" style={{ marginBottom: 16 }}>
                 <div className="cli-field-label">Recent merges</div>
                 {detail.merges
@@ -948,7 +1203,8 @@ export function ClientsPanel({
                   .map((m) => (
                     <div className="cli-suggestion-item" key={m.mergeId}>
                       <div>
-                        <strong>Merged {m.sourceName}</strong> on {formatDate(m.mergedAt)}
+                        <strong>Merged {m.sourceName}</strong> on{" "}
+                        {formatDate(m.mergedAt)}
                       </div>
                       <button
                         type="button"
@@ -963,66 +1219,89 @@ export function ClientsPanel({
               </div>
             )}
 
-            {detail.status === "active" && (
-              <div className="cli-field-card" style={{ marginBottom: 16 }}>
-                <div className="cli-field-label" style={{ marginBottom: 8 }}>Combine a duplicate into this client</div>
-                {canMergeDetail ? (
-                  <div className="sa-row" style={{ gap: 8, alignItems: "center" }}>
-                    <select
-                      className="cli-select"
-                      value={mergeTargetSourceId}
-                      onChange={(e) => setMergeTargetSourceId(e.target.value)}
-                      aria-label="Choose duplicate client to combine"
-                    >
-                      <option value="">Choose another client…</option>
-                      {mergeCandidates.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.displayName || "Needs a name"} {c.email ? `(${c.email})` : ""}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="sa-btn sa-btn-secondary sa-btn-sm"
-                      disabled={!mergeTargetSourceId || busyAction}
-                      onClick={handleMerge}
-                    >
-                      Combine
-                    </button>
-                  </div>
-                ) : (
-                  <p className="sa-card-sub" style={{ marginBottom: 0 }}>
-                    {isFiler
-                      ? "Filer can view and search only."
-                      : "Clerks can only combine clients they created."}
-                  </p>
-                )}
+          {detail.status === "active" && (
+            <div className="cli-field-card" style={{ marginBottom: 16 }}>
+              <div className="cli-field-label" style={{ marginBottom: 8 }}>
+                Combine a duplicate into this client
               </div>
-            )}
+              {canMergeDetail ? (
+                <div
+                  className="sa-row"
+                  style={{ gap: 8, alignItems: "center" }}
+                >
+                  <select
+                    className="cli-select"
+                    value={mergeTargetSourceId}
+                    onChange={(e) => setMergeTargetSourceId(e.target.value)}
+                    aria-label="Choose duplicate client to combine"
+                  >
+                    <option value="">Choose another client…</option>
+                    {mergeCandidates.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.displayName || "Needs a name"}{" "}
+                        {c.email ? `(${c.email})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="sa-btn sa-btn-secondary sa-btn-sm"
+                    disabled={!mergeTargetSourceId || busyAction}
+                    onClick={handleMerge}
+                  >
+                    Combine
+                  </button>
+                </div>
+              ) : (
+                <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+                  {isFiler
+                    ? "Filer can view and search only."
+                    : "Clerks can only combine clients they created."}
+                </p>
+              )}
+            </div>
+          )}
 
-            <details style={{ marginBottom: 16 }}>
-              <summary style={{ cursor: "pointer", fontSize: 13.5, color: "var(--signing-text-secondary)" }}>
-                Client record history ({history.length})
-              </summary>
-              <div className="cli-list" style={{ marginTop: 10 }}>
-                {history.map((h) => (
-                  <div className="cli-field-card" key={h.id}>
-                    <div style={{ fontSize: 13.5 }}>{h.summary}</div>
-                    <div className="cli-field-src">
-                      {[h.actorName, h.actorRole, formatDate(h.createdAt)].filter(Boolean).join(" · ")}
-                    </div>
+          <details style={{ marginBottom: 16 }}>
+            <summary
+              style={{
+                cursor: "pointer",
+                fontSize: 13.5,
+                color: "var(--signing-text-secondary)",
+              }}
+            >
+              Client record history ({history.length})
+            </summary>
+            <div className="cli-list" style={{ marginTop: 10 }}>
+              {history.map((h) => (
+                <div className="cli-field-card" key={h.id}>
+                  <div style={{ fontSize: 13.5 }}>{h.summary}</div>
+                  <div className="cli-field-src">
+                    {[h.actorName, h.actorRole, formatDate(h.createdAt)]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </div>
-                ))}
-              </div>
-            </details>
+                </div>
+              ))}
+            </div>
+          </details>
 
+          {canManage && (
             <div className="cli-danger-zone">
-              <div className="cli-field-label" style={{ color: "#fca5a5" }}>Remove client record (POPIA)</div>
+              <div className="cli-field-label" style={{ color: "#fca5a5" }}>
+                Remove client record (POPIA)
+              </div>
               <p className="sa-card-sub" style={{ marginBottom: 10 }}>
-                Removes this client's personal details from the Clients directory and keeps them from returning from older packages. Signed agreements, PDFs and signing records are never changed.
+                Removes this client's personal details from the Clients
+                directory and keeps them from returning from older packages.
+                Signed agreements, PDFs and signing records are never changed.
               </p>
               {!canManage ? (
-                <button type="button" className="sa-btn sa-btn-secondary sa-btn-sm" disabled>
+                <button
+                  type="button"
+                  className="sa-btn sa-btn-secondary sa-btn-sm"
+                  disabled
+                >
                   Remove client (Admin or Manager only)
                 </button>
               ) : !confirmRemove ? (
@@ -1054,73 +1333,59 @@ export function ClientsPanel({
                 </div>
               )}
             </div>
-          </>
-        )}
-      </section>
+          )}
+        </>
+      )}
+    </section>
   ) : (
-    <section className="sa-card sg-m3-pane-detail" data-empty-hide="true" aria-label="Client details">
+    <section
+      className="sa-card sg-m3-pane-detail"
+      data-empty-hide="true"
+      aria-label="Client details"
+    >
       <h2 className="sa-card-title">Select a client</h2>
       <p className="sa-card-sub" style={{ marginBottom: 0 }}>
-        Pick any client on the left to inspect their details, linked agreements, history and AI suggestions, or click <strong>Add client</strong> to create a new record.
+        Pick any client on the left to inspect their details, linked agreements,
+        history and AI suggestions, or click <strong>Add client</strong> to
+        create a new record.
       </p>
     </section>
   );
 
   // --- List Pane + Detail Pane (Material 3 List-Detail) ---
   return (
-    <div className="sg-m3-list-detail" data-detail-open={selectedId ? "true" : "false"}>
-    <section className="sa-card sg-m3-pane-list cli-m3-list-pane" data-guide="clients-panel">
-      <div className="sa-row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 10 }}>
-        <div>
-          <h2 className="sa-card-title" style={{ marginBottom: 4 }}>Clients</h2>
-          <p className="sa-card-sub" style={{ marginBottom: 0 }}>
-            Everyone your business has sent a signing package to, plus any clients you add by hand.
-          </p>
-        </div>
-        {canCreate ? (
-          <button
-            type="button"
-            className="sa-btn sa-btn-primary sa-btn-sm"
-            data-guide="clients-add-btn"
-            onClick={() => {
-              setShowAdd((v) => !v);
-              focusSoon(() => addNameRef.current);
-            }}
-          >
-            {showAdd ? "Close form" : "Add client"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="sa-btn sa-btn-secondary sa-btn-sm"
-            disabled
-            title="Filer can view and search only"
-          >
-            Add client (view only)
-          </button>
-        )}
-      </div>
-
+    <>
       {tidyReport && tidyReport.status !== "pending" && (
         <details className="cli-tidy-report" data-guide="clients-tidy-report">
           <summary>
             <span>
               <strong>Weekly AI tidy</strong>
-              {tidyReport.lastRunAt ? ` (${formatDate(tidyReport.lastRunAt)})` : ""}:{" "}
-              {tidyReport.status === "budget_exhausted" || tidyReport.status === "not_configured" || tidyReport.status === "error"
+              {tidyReport.lastRunAt
+                ? ` (${formatDate(tidyReport.lastRunAt)})`
+                : ""}
+              :{" "}
+              {tidyReport.status === "budget_exhausted" ||
+              tidyReport.status === "not_configured" ||
+              tidyReport.status === "error"
                 ? tidyReport.message || "Skipped this run."
                 : tidyReport.items.length === 0
-                  ? tidyReport.message || "All visible client records look tidy."
+                  ? tidyReport.message ||
+                    "All visible client records look tidy."
                   : [
-                      tidyReport.formattedCount > 0 && `${tidyReport.formattedCount} formatted`,
-                      tidyReport.mergedCount > 0 && `${tidyReport.mergedCount} combined`,
-                      tidyReport.flaggedCount > 0 && `${tidyReport.flaggedCount} flagged to review`,
+                      tidyReport.formattedCount > 0 &&
+                        `${tidyReport.formattedCount} formatted`,
+                      tidyReport.mergedCount > 0 &&
+                        `${tidyReport.mergedCount} combined`,
+                      tidyReport.flaggedCount > 0 &&
+                        `${tidyReport.flaggedCount} flagged to review`,
                     ]
                       .filter(Boolean)
                       .join(", ") || "All changes undone."}
             </span>
             {tidyReport.items.length > 0 && (
-              <span className="cli-tidy-meta">Details ({tidyReport.items.length})</span>
+              <span className="cli-tidy-meta">
+                Details ({tidyReport.items.length})
+              </span>
             )}
           </summary>
           {tidyReport.items.length > 0 && (
@@ -1129,289 +1394,484 @@ export function ClientsPanel({
                 <li className="cli-tidy-item" key={it.id}>
                   <span>
                     {it.summary}
-                    {it.reason && it.kind === "flagged" ? ` - ${it.reason}` : ""}
+                    {it.reason && it.kind === "flagged"
+                      ? ` - ${it.reason}`
+                      : ""}
                     {it.undone ? " (undone)" : ""}
                   </span>
-                  {isAdmin && !it.undone && (it.kind === "format" || it.kind === "merged") && (
-                    <button
-                      type="button"
-                      className="cli-tidy-undo"
-                      disabled={busyAction}
-                      onClick={() => handleUndoTidy(it.id)}
-                    >
-                      Undo
-                    </button>
-                  )}
+                  {isAdmin &&
+                    !it.undone &&
+                    (it.kind === "format" || it.kind === "merged") && (
+                      <button
+                        type="button"
+                        className="cli-tidy-undo"
+                        disabled={busyAction}
+                        onClick={() => handleUndoTidy(it.id)}
+                      >
+                        Undo
+                      </button>
+                    )}
                 </li>
               ))}
             </ul>
           )}
         </details>
       )}
-
-      <div className="cli-privacy-note">
-        Details here are gathered automatically from your signing packages once a client submits their part, or added by your team.
-        Signatures, initials, PINs and IP addresses are never stored here. ID, passport, tax and bank numbers stay masked until you click Show, and are never sent to AI.
-        Optional AI search and suggestions use Google's paid Gemini API, where prompts are not used to train Google's models (
-        <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">
-          Google Gemini API Terms
-        </a>
-        ).
-      </div>
-
-      {syncing && syncText && (
-        <div className="sa-notice sa-notice-info" role="status" style={{ marginBottom: 14 }}>
-          <span>{syncText}</span>
-        </div>
-      )}
-      {notice && (
-        <div className="sa-notice sa-notice-info" role="status" style={{ marginBottom: 14 }}>
-          <span>{notice}</span>
-        </div>
-      )}
-      {error && (
-        <div className="sa-notice sa-notice-error" role="alert" style={{ marginBottom: 14 }}>
-          <span>{error}</span>
-        </div>
-      )}
-
-      {showAdd && (
-        <form onSubmit={handleAddClient} className="cli-field-card" style={{ marginBottom: 16 }} noValidate>
-          <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 15 }}>Add a client</h3>
-          <div className="cli-picker-grid">
-            <div className="sa-field">
-              <label className="sa-label" htmlFor="add-cli-name">Name</label>
-              <input
-                ref={addNameRef}
-                id="add-cli-name"
-                className="sa-input"
-                placeholder="e.g. Thabo Mokoena or Karoo Solar (Pty) Ltd"
-                value={addName}
-                onChange={(e) => setAddName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="sa-field">
-              <label className="sa-label" htmlFor="add-cli-kind">Type</label>
-              <select id="add-cli-kind" className="cli-select" value={addKind} onChange={(e) => setAddKind(e.target.value as "person" | "company")}>
-                <option value="person">Person</option>
-                <option value="company">Company</option>
-              </select>
-            </div>
-            <div className="sa-field">
-              <label className="sa-label" htmlFor="add-cli-email">Email</label>
-              <input id="add-cli-email" className="sa-input" type="email" placeholder="name@example.co.za" value={addEmail} onChange={(e) => setAddEmail(e.target.value)} />
-            </div>
-            <div className="sa-field">
-              <label className="sa-label" htmlFor="add-cli-phone">Phone</label>
-              <input id="add-cli-phone" className="sa-input" type="tel" placeholder="+27 82 123 4567" value={addPhone} onChange={(e) => setAddPhone(e.target.value)} />
-            </div>
-            <div className="sa-field">
-              <label className="sa-label" htmlFor="add-cli-company">Company (optional)</label>
-              <input id="add-cli-company" className="sa-input" value={addCompany} onChange={(e) => setAddCompany(e.target.value)} />
-            </div>
-            <div className="sa-field">
-              <label className="sa-label" htmlFor="add-cli-tags">Tags (optional, comma separated)</label>
-              <input id="add-cli-tags" className="sa-input" placeholder="tenant, director" value={addTags} onChange={(e) => setAddTags(e.target.value)} />
-            </div>
-          </div>
-          <div className="sa-field" style={{ marginTop: 10 }}>
-            <label className="sa-label" htmlFor="add-cli-notes">Notes (optional)</label>
-            <textarea id="add-cli-notes" className="sa-input" rows={2} value={addNotes} onChange={(e) => setAddNotes(e.target.value)} />
-          </div>
-          <button type="submit" className="sa-btn sa-btn-primary sa-btn-sm" disabled={savingAdd}>
-            {savingAdd ? "Saving…" : "Save client"}
-          </button>
-        </form>
-      )}
-
-      {visibleSuggestions.length > 0 && (
-        <div className="cli-suggestions" data-guide="clients-suggestions">
-          <div className="sa-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-            <strong style={{ fontSize: 14 }}>Suggestions to review ({visibleSuggestions.length})</strong>
-            <button
-              type="button"
-              className="sa-btn sa-btn-secondary sa-btn-sm"
-              disabled={loadingSugs}
-              onClick={() => loadSuggestions(true)}
-            >
-              {loadingSugs ? "Checking…" : "Get AI ideas"}
-            </button>
-          </div>
-          {sugAINote && <p className="sa-card-sub" style={{ marginBottom: 8 }}>{sugAINote}</p>}
-          {visibleSuggestions.slice(0, 6).map((s) => (
-            <div className="cli-suggestion-item" key={s.id}>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 13.5 }}>{s.title}</div>
-                <div className="cli-row-meta">{s.reason}</div>
-              </div>
-              <div className="sa-row" style={{ gap: 6 }}>
-                <button
-                  type="button"
-                  className="sa-btn sa-btn-primary sa-btn-sm"
-                  onClick={() => handleApproveSuggestion(s)}
-                >
-                  Approve
-                </button>
-                <button
-                  type="button"
-                  className="sa-btn sa-btn-secondary sa-btn-sm"
-                  onClick={() => setIgnoredSugs((prev) => [...prev, s.id])}
-                >
-                  Ignore
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <form onSubmit={handleSearchSubmit} className="cli-toolbar" role="search">
-        <div className="cli-search-wrap">
-          <input
-            className="sa-input"
-            type="search"
-            data-guide="clients-search"
-            aria-label="Search clients"
-            placeholder="Search by name, email, phone, tag or plain words like 'clients who haven't signed yet'"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <button type="submit" className="sa-btn sa-btn-secondary sa-btn-sm">
-            Search
-          </button>
-        </div>
-        <div className="cli-filters">
-          <select
-            className="cli-select"
-            aria-label="Filter by agreement status"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              void loadList({ status: e.target.value });
+      <div
+        className="sg-m3-list-detail"
+        data-detail-open={selectedId ? "true" : "false"}
+      >
+        <section
+          className="sa-card sg-m3-pane-list cli-m3-list-pane"
+          data-guide="clients-panel"
+        >
+          <div
+            className="sa-row"
+            style={{
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+              gap: 12,
+              marginBottom: 10,
             }}
           >
-            <option value="">All statuses</option>
-            <option value="unsigned">Waiting to sign</option>
-            <option value="signed">Signed</option>
-            <option value="pending_review">Waiting for company</option>
-            <option value="declined">Declined</option>
-            <option value="expired">Expired</option>
-            <option value="trash">In Trash</option>
-            <option value="needs_name">Needs a name</option>
-            {isAdmin && (hiddenCount > 0 || statusFilter === "hidden") && (
-              <option value="hidden">Deleted / hidden ({hiddenCount})</option>
-            )}
-          </select>
-          <select
-            className="cli-select"
-            aria-label="Filter by client type"
-            value={kindFilter}
-            onChange={(e) => {
-              setKindFilter(e.target.value);
-              void loadList({ kind: e.target.value });
-            }}
-          >
-            <option value="">People &amp; companies</option>
-            <option value="person">People</option>
-            <option value="company">Companies</option>
-          </select>
-        </div>
-      </form>
-
-      {aiNote && (
-        <div className="sa-notice sa-notice-info" role="status" style={{ marginBottom: 12 }}>
-          <span>{aiNote}</span>
-        </div>
-      )}
-
-      {loading ? (
-        <p className="sa-card-sub" aria-live="polite">Loading clients…</p>
-      ) : clients.length === 0 ? (
-        query.trim() ? (
-          <div className="sa-notice sa-notice-info" style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-            <span>No direct matches for "{query}".</span>
-            <button
-              type="button"
-              className="sa-btn sa-btn-secondary sa-btn-sm"
-              disabled={searchingAI}
-              onClick={() => loadList({ q: query, status: statusFilter, kind: kindFilter, ai: true })}
-            >
-              {searchingAI ? "Checking with AI…" : "Try AI search"}
-            </button>
-          </div>
-        ) : (
-          <EmptyState
-            role="concierge"
-            title="No clients yet"
-            description="As soon as you create or send a signing package, your client appears here with their contact details and agreements. You can also add a client by hand."
-            action={
+            <div>
+              <h2 className="sa-card-title" style={{ marginBottom: 4 }}>
+                Clients
+              </h2>
+              <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+                Everyone your business has sent a signing package to, plus any
+                clients you add by hand.
+              </p>
+            </div>
+            {canCreate ? (
               <button
                 type="button"
                 className="sa-btn sa-btn-primary sa-btn-sm"
+                data-guide="clients-add-btn"
                 onClick={() => {
-                  setShowAdd(true);
+                  setShowAdd((v) => !v);
                   focusSoon(() => addNameRef.current);
                 }}
               >
-                Add your first client
+                {showAdd ? "Close form" : "Add client"}
               </button>
-            }
-          />
-        )
-      ) : (
-        <>
-          <div className="cli-list">
-            {clients.map((c) => {
-              const links = c.packageLinks || [];
-              const latest = links[0];
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  className="cli-row"
-                  onClick={() => openClient(c.id)}
-                >
-                  <div className="cli-row-main">
-                    <div className="cli-row-title">
-                      <span>{c.displayName || "Needs a name"}</span>
-                      {c.needsName && <StatusBadge tone="pending">Needs a name</StatusBadge>}
-                      {c.kind === "company" && <StatusBadge tone="info">Company</StatusBadge>}
-                    </div>
-                    <div className="cli-row-meta">
-                      {[c.email, c.phone, c.companyName].filter(Boolean).join(" · ") || "No contact info yet"}
-                    </div>
-                  </div>
-                  <div className="cli-row-right">
-                    {(c.tags || []).slice(0, 3).map((t) => (
-                      <span className="cli-tag" key={t}>{t}</span>
-                    ))}
-                    {latest && (
-                      <StatusBadge tone={statusTone(latest.status)}>
-                        {links.length} {links.length === 1 ? "agreement" : "agreements"} · {statusLabel(latest.status)}
-                      </StatusBadge>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-          {nextCursor && (
-            <div style={{ marginTop: 14, textAlign: "center" }}>
+            ) : (
               <button
                 type="button"
                 className="sa-btn sa-btn-secondary sa-btn-sm"
-                disabled={loadingMore}
-                onClick={() => loadList({ cursor: nextCursor, append: true })}
+                disabled
+                title="Filer can view and search only"
               >
-                {loadingMore ? "Loading…" : "Load more clients"}
+                Add client (view only)
               </button>
+            )}
+          </div>
+
+          <div className="cli-privacy-note">
+            Details here are gathered automatically from your signing packages
+            once a client submits their part, or added by your team. Signatures,
+            initials, PINs and IP addresses are never stored here. ID, passport,
+            tax and bank numbers stay masked until you click Show, and are never
+            sent to AI. Optional AI search and suggestions use Google's paid
+            Gemini API, where prompts are not used to train Google's models (
+            <a
+              href="https://ai.google.dev/gemini-api/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Google Gemini API Terms
+            </a>
+            ).
+          </div>
+
+          {syncing && syncText && (
+            <div
+              className="sa-notice sa-notice-info"
+              role="status"
+              style={{ marginBottom: 14 }}
+            >
+              <span>{syncText}</span>
             </div>
           )}
-        </>
-      )}
-    </section>
-    {detailPane}
-    </div>
+          {notice && (
+            <div
+              className="sa-notice sa-notice-info"
+              role="status"
+              style={{ marginBottom: 14 }}
+            >
+              <span>{notice}</span>
+            </div>
+          )}
+          {error && (
+            <div
+              className="sa-notice sa-notice-error"
+              role="alert"
+              style={{ marginBottom: 14 }}
+            >
+              <span>{error}</span>
+            </div>
+          )}
+
+          {showAdd && (
+            <form
+              onSubmit={handleAddClient}
+              className="cli-field-card"
+              style={{ marginBottom: 16 }}
+              noValidate
+            >
+              <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 15 }}>
+                Add a client
+              </h3>
+              <div className="cli-picker-grid">
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="add-cli-name">
+                    Name
+                  </label>
+                  <input
+                    ref={addNameRef}
+                    id="add-cli-name"
+                    className="sa-input"
+                    placeholder="e.g. Thabo Mokoena or Karoo Solar (Pty) Ltd"
+                    value={addName}
+                    onChange={(e) => setAddName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="add-cli-kind">
+                    Type
+                  </label>
+                  <select
+                    id="add-cli-kind"
+                    className="cli-select"
+                    value={addKind}
+                    onChange={(e) =>
+                      setAddKind(e.target.value as "person" | "company")
+                    }
+                  >
+                    <option value="person">Person</option>
+                    <option value="company">Company</option>
+                  </select>
+                </div>
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="add-cli-email">
+                    Email
+                  </label>
+                  <input
+                    id="add-cli-email"
+                    className="sa-input"
+                    type="email"
+                    placeholder="name@example.co.za"
+                    value={addEmail}
+                    onChange={(e) => setAddEmail(e.target.value)}
+                  />
+                </div>
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="add-cli-phone">
+                    Phone
+                  </label>
+                  <input
+                    id="add-cli-phone"
+                    className="sa-input"
+                    type="tel"
+                    placeholder="+27 82 123 4567"
+                    value={addPhone}
+                    onChange={(e) => setAddPhone(e.target.value)}
+                  />
+                </div>
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="add-cli-company">
+                    Company (optional)
+                  </label>
+                  <input
+                    id="add-cli-company"
+                    className="sa-input"
+                    value={addCompany}
+                    onChange={(e) => setAddCompany(e.target.value)}
+                  />
+                </div>
+                <div className="sa-field">
+                  <label className="sa-label" htmlFor="add-cli-tags">
+                    Tags (optional, comma separated)
+                  </label>
+                  <input
+                    id="add-cli-tags"
+                    className="sa-input"
+                    placeholder="tenant, director"
+                    value={addTags}
+                    onChange={(e) => setAddTags(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="sa-field" style={{ marginTop: 10 }}>
+                <label className="sa-label" htmlFor="add-cli-notes">
+                  Notes (optional)
+                </label>
+                <textarea
+                  id="add-cli-notes"
+                  className="sa-input"
+                  rows={2}
+                  value={addNotes}
+                  onChange={(e) => setAddNotes(e.target.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                className="sa-btn sa-btn-primary sa-btn-sm"
+                disabled={savingAdd}
+              >
+                {savingAdd ? "Saving…" : "Save client"}
+              </button>
+            </form>
+          )}
+
+          {visibleSuggestions.length > 0 && (
+            <div className="cli-suggestions" data-guide="clients-suggestions">
+              <div
+                className="sa-row"
+                style={{
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 6,
+                }}
+              >
+                <strong style={{ fontSize: 14 }}>
+                  Suggestions to review ({visibleSuggestions.length})
+                </strong>
+                <button
+                  type="button"
+                  className="sa-btn sa-btn-secondary sa-btn-sm"
+                  disabled={loadingSugs}
+                  onClick={() => loadSuggestions(true)}
+                >
+                  {loadingSugs ? "Checking…" : "Get AI ideas"}
+                </button>
+              </div>
+              {sugAINote && (
+                <p className="sa-card-sub" style={{ marginBottom: 8 }}>
+                  {sugAINote}
+                </p>
+              )}
+              {visibleSuggestions.slice(0, 6).map((s) => (
+                <div className="cli-suggestion-item" key={s.id}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                      {s.title}
+                    </div>
+                    <div className="cli-row-meta">{s.reason}</div>
+                  </div>
+                  <div className="sa-row" style={{ gap: 6 }}>
+                    <button
+                      type="button"
+                      className="sa-btn sa-btn-primary sa-btn-sm"
+                      onClick={() => handleApproveSuggestion(s)}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      className="sa-btn sa-btn-secondary sa-btn-sm"
+                      onClick={() => setIgnoredSugs((prev) => [...prev, s.id])}
+                    >
+                      Ignore
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <form
+            onSubmit={handleSearchSubmit}
+            className="cli-toolbar"
+            role="search"
+          >
+            <div className="cli-search-wrap">
+              <input
+                className="sa-input"
+                type="search"
+                data-guide="clients-search"
+                aria-label="Search clients"
+                placeholder="Search by name, email, phone, tag or plain words like 'clients who haven't signed yet'"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="sa-btn sa-btn-secondary sa-btn-sm"
+              >
+                Search
+              </button>
+            </div>
+            <div className="cli-filters">
+              <select
+                className="cli-select"
+                aria-label="Filter by agreement status"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  void loadList({ status: e.target.value });
+                }}
+              >
+                <option value="">All statuses</option>
+                <option value="unsigned">Waiting to sign</option>
+                <option value="signed">Signed</option>
+                <option value="pending_review">Waiting for company</option>
+                <option value="declined">Declined</option>
+                <option value="expired">Expired</option>
+                <option value="trash">In Trash</option>
+                <option value="needs_name">Needs a name</option>
+                {isAdmin && (hiddenCount > 0 || statusFilter === "hidden") && (
+                  <option value="hidden">
+                    Deleted / hidden ({hiddenCount})
+                  </option>
+                )}
+              </select>
+              <select
+                className="cli-select"
+                aria-label="Filter by client type"
+                value={kindFilter}
+                onChange={(e) => {
+                  setKindFilter(e.target.value);
+                  void loadList({ kind: e.target.value });
+                }}
+              >
+                <option value="">People &amp; companies</option>
+                <option value="person">People</option>
+                <option value="company">Companies</option>
+              </select>
+            </div>
+          </form>
+
+          {aiNote && (
+            <div
+              className="sa-notice sa-notice-info"
+              role="status"
+              style={{ marginBottom: 12 }}
+            >
+              <span>{aiNote}</span>
+            </div>
+          )}
+
+          {loading ? (
+            <p className="sa-card-sub" aria-live="polite">
+              Loading clients…
+            </p>
+          ) : clients.length === 0 ? (
+            query.trim() ? (
+              <div
+                className="sa-notice sa-notice-info"
+                style={{
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 10,
+                }}
+              >
+                <span>No direct matches for "{query}".</span>
+                <button
+                  type="button"
+                  className="sa-btn sa-btn-secondary sa-btn-sm"
+                  disabled={searchingAI}
+                  onClick={() =>
+                    loadList({
+                      q: query,
+                      status: statusFilter,
+                      kind: kindFilter,
+                      ai: true,
+                    })
+                  }
+                >
+                  {searchingAI ? "Checking with AI…" : "Try AI search"}
+                </button>
+              </div>
+            ) : (
+              <EmptyState
+                role="concierge"
+                title="No clients yet"
+                description="As soon as you create or send a signing package, your client appears here with their contact details and agreements. You can also add a client by hand."
+                action={
+                  <button
+                    type="button"
+                    className="sa-btn sa-btn-primary sa-btn-sm"
+                    onClick={() => {
+                      setShowAdd(true);
+                      focusSoon(() => addNameRef.current);
+                    }}
+                  >
+                    Add your first client
+                  </button>
+                }
+              />
+            )
+          ) : (
+            <>
+              <div className="cli-list">
+                {clients.map((c) => {
+                  const links = c.packageLinks || [];
+                  const latest = links[0];
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className="cli-row"
+                      onClick={() => openClient(c.id)}
+                    >
+                      <div className="cli-row-main">
+                        <div className="cli-row-title">
+                          <span>{c.displayName || "Needs a name"}</span>
+                          {c.needsName && (
+                            <StatusBadge tone="pending">
+                              Needs a name
+                            </StatusBadge>
+                          )}
+                          {c.kind === "company" && (
+                            <StatusBadge tone="info">Company</StatusBadge>
+                          )}
+                        </div>
+                        <div className="cli-row-meta">
+                          {[c.email, c.phone, c.companyName]
+                            .filter(Boolean)
+                            .join(" · ") || "No contact info yet"}
+                        </div>
+                      </div>
+                      <div className="cli-row-right">
+                        {(c.tags || []).slice(0, 3).map((t) => (
+                          <span className="cli-tag" key={t}>
+                            {t}
+                          </span>
+                        ))}
+                        {latest && (
+                          <StatusBadge tone={statusTone(latest.status)}>
+                            {links.length}{" "}
+                            {links.length === 1 ? "agreement" : "agreements"} ·{" "}
+                            {statusLabel(latest.status)}
+                          </StatusBadge>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {nextCursor && (
+                <div style={{ marginTop: 14, textAlign: "center" }}>
+                  <button
+                    type="button"
+                    className="sa-btn sa-btn-secondary sa-btn-sm"
+                    disabled={loadingMore}
+                    onClick={() =>
+                      loadList({ cursor: nextCursor, append: true })
+                    }
+                  >
+                    {loadingMore ? "Loading…" : "Load more clients"}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+        {detailPane}
+      </div>
+    </>
   );
 }
