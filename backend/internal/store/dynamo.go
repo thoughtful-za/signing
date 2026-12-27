@@ -930,12 +930,24 @@ func (d *Dynamo) PutTemplate(ctx context.Context, t Template) error {
 	if err != nil {
 		return err
 	}
+	data, err = d.packLargeData(ctx, t.BusinessID, t.ID, data)
+	if err != nil {
+		return err
+	}
 	return d.put(ctx, item{PK: "BIZ#" + t.BusinessID, SK: "TEMPLATE#" + t.ID, Data: data, Type: "template"})
 }
 
 func (d *Dynamo) GetTemplate(ctx context.Context, businessID, id string) (Template, error) {
 	var t Template
-	err := d.get(ctx, "BIZ#"+businessID, "TEMPLATE#"+id, &t)
+	it, err := d.getItem(ctx, "BIZ#"+businessID, "TEMPLATE#"+id)
+	if err != nil {
+		return t, err
+	}
+	data, err := d.unpackLargeData(ctx, it.Data)
+	if err != nil {
+		return t, err
+	}
+	err = json.Unmarshal([]byte(data), &t)
 	return t, err
 }
 
@@ -949,8 +961,12 @@ func (d *Dynamo) ListTemplates(ctx context.Context, businessID string) ([]Templa
 		if it.Type != "template" {
 			continue
 		}
+		data, err := d.unpackLargeData(ctx, it.Data)
+		if err != nil {
+			return nil, err
+		}
 		var t Template
-		if err := json.Unmarshal([]byte(it.Data), &t); err != nil {
+		if err := json.Unmarshal([]byte(data), &t); err != nil {
 			return nil, err
 		}
 		out = append(out, t)

@@ -32,21 +32,21 @@ import (
 )
 
 type Server struct {
-	Cfg       config.Config
-	Store     store.Store
-	Notify    notify.Notifier
-	Auth      *auth.Service
-	Business  *business.Service
-	Templates *templates.Service
-	Packages  *packages.Service
-	Audit     *audit.Logger
-	Account   *account.Service
-	Signer    signing.HashSigner
-	Ask       *ask.Service
-	Clients   *clients.Service
+	Cfg        config.Config
+	Store      store.Store
+	Notify     notify.Notifier
+	Auth       *auth.Service
+	Business   *business.Service
+	Templates  *templates.Service
+	Packages   *packages.Service
+	Audit      *audit.Logger
+	Account    *account.Service
+	Signer     signing.HashSigner
+	Ask        *ask.Service
+	Clients    *clients.Service
 	TemplateAI *templates.AIService
-	AskLog    *ask.Log
-	Mux       *http.ServeMux
+	AskLog     *ask.Log
+	Mux        *http.ServeMux
 }
 
 func New(cfg config.Config, st store.Store, n notify.Notifier, signer signing.HashSigner) *Server {
@@ -1817,8 +1817,22 @@ func (s *Server) handleListTemplates(w http.ResponseWriter, r *http.Request) {
 			out = append(out, t)
 		}
 	}
+	// Lambda responses are limited to 6 MB. When many long templates would pass
+	// that, the list leaves out the HTML and marks each template so the app
+	// loads the full template when it is opened.
+	if b, err := json.Marshal(out); err == nil && len(b) > listTemplatesHTMLLimit {
+		for i := range out {
+			out[i].HeaderHTML = ""
+			out[i].BodyHTML = ""
+			out[i].FooterHTML = ""
+			out[i].HTMLOmitted = true
+		}
+	}
 	writeJSON(w, 200, map[string]any{"templates": out})
 }
+
+// listTemplatesHTMLLimit is the largest template list sent with full HTML.
+const listTemplatesHTMLLimit = 4_500_000
 
 func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 	_, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
@@ -1826,7 +1840,8 @@ func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var t store.Template
-	if err := readJSON(r, &t); err != nil {
+	// A long imported template can be several MB once JSON escapes <, > and &.
+	if err := readJSONLimit(r, &t, 5<<20); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
 	}
@@ -2471,7 +2486,7 @@ func publicPackage(p store.Package) publicPackageView {
 		RedirectURL: p.RedirectURL, Message: p.Message, DeclineReason: p.DeclineReason, DeclinedBy: p.DeclinedBy,
 		DeletedAt: p.DeletedAt, SignedPDF: signedAvail,
 		SeparateDocumentPDFs: len(p.DocumentPDFs) > 0,
-		Clients: publicClientsOf(p),
+		Clients:              publicClientsOf(p),
 	}
 }
 

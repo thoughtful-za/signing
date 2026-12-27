@@ -2083,7 +2083,7 @@ Admins are emailed once when a new signing problem appears (same business, templ
 
 **List templates** · Auth: API key or session
 
-Admins and Managers see every template; other roles see templates their Title may use.
+Admins and Managers see every template; other roles see templates their Title may use. If the full list would be too large to return, the HTML fields are left out and each template has htmlOmitted true. Use Get a template to load its HTML.
 
 Path parameters:
 

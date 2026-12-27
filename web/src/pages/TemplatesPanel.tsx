@@ -21,7 +21,7 @@ import "./TemplatesPanel.css";
 // The document editor (with its HTML parser) loads only when a template is opened.
 const TemplateEditor = lazy(() => import("../editor/TemplateEditor"));
 
-type TemplateRow = Template & { archived?: boolean; updatedAt?: string };
+type TemplateRow = Template & { archived?: boolean; updatedAt?: string; htmlOmitted?: boolean };
 
 const DIRTY_FLAG = "sgTemplateDirty";
 const LEAVE_MSG = "You have unsaved changes to this template. Leave without saving?";
@@ -220,10 +220,23 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       return;
     }
     if (!listLoaded) return;
-    const found = templates.find((t) => t.id === templateParam);
+    const found = templates.find((t) => t.id === templateParam) as TemplateRow | undefined;
     if (!found) {
       setNotFound(true);
       loadedFor.current = templateParam;
+      return;
+    }
+    if (found.htmlOmitted) {
+      // The list left out the HTML because it was too large. Load the full template.
+      const want = templateParam;
+      loadedFor.current = want;
+      api<{ template: Template }>("/api/v1/businesses/" + businessId + "/templates/" + want)
+        .then((res) => {
+          if (loadedFor.current === want) openTemplate(res.template, want);
+        })
+        .catch((e) => {
+          setListError((e as Error).message || "Could not open this template.");
+        });
       return;
     }
     openTemplate(found, templateParam);

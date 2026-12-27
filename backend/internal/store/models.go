@@ -56,11 +56,11 @@ type Session struct {
 	// DeviceID is a random id the browser keeps in a first-party cookie, so
 	// sign-ins from the same browser can be grouped and a new sign-in can
 	// replace that browser's earlier session. Empty on older sessions.
-	DeviceID        string `json:"deviceId,omitempty"`
+	DeviceID string `json:"deviceId,omitempty"`
 	// ReplacesID is the earlier session this browser held when a sign-in
 	// started that still needs a 2FA code. It is ended once 2FA is passed.
-	ReplacesID      string `json:"replacesId,omitempty"`
-	Pending2FA      bool   `json:"pending2fa"`
+	ReplacesID string `json:"replacesId,omitempty"`
+	Pending2FA bool   `json:"pending2fa"`
 	// SignInMethod records how the session started: "password", "email_link",
 	// "signup" or "reenable". Empty on sessions created before this was recorded.
 	SignInMethod string `json:"signInMethod,omitempty"`
@@ -169,14 +169,14 @@ type Specimen struct {
 }
 
 type SpecimenVersion struct {
-	BusinessID   string    `json:"businessId"`
-	UserID       string    `json:"userId"`
-	Version      int       `json:"version"`
-	SignatureKey string    `json:"signatureKey"`
-	InitialsKey  string    `json:"initialsKey"`
-	ActorID      string    `json:"actorId"`
-	ActorName    string    `json:"actorName"`
-	Action string `json:"action"`
+	BusinessID   string `json:"businessId"`
+	UserID       string `json:"userId"`
+	Version      int    `json:"version"`
+	SignatureKey string `json:"signatureKey"`
+	InitialsKey  string `json:"initialsKey"`
+	ActorID      string `json:"actorId"`
+	ActorName    string `json:"actorName"`
+	Action       string `json:"action"`
 	// RestoredVersion is set on a swap: the earlier version whose images this
 	// swap brought back. The swap itself has its own new Version number.
 	RestoredVersion int       `json:"restoredVersion,omitempty"`
@@ -201,30 +201,34 @@ type Field struct {
 }
 
 type Template struct {
-	ID                        string    `json:"id"`
-	BusinessID                string    `json:"businessId"`
-	Name                      string    `json:"name"`
-	Kind                      string    `json:"kind"`
-	HeaderHTML                string    `json:"headerHtml"`
-	BodyHTML                  string    `json:"bodyHtml"`
-	FooterHTML                string    `json:"footerHtml"`
-	PDFKey                    string    `json:"pdfKey"`
-	Fields                    []Field   `json:"fields"`
-	ClientCount               int       `json:"clientCount,omitempty"`
-	ClientRoles               []string  `json:"clientRoles,omitempty"`
-	ViewableByTitles          []string  `json:"viewableByTitles"`
-	SigningTitles             []string  `json:"signingTitles"`
-	CompanySignerType         string    `json:"companySignerType"`
-	CompanySignerID           string    `json:"companySignerId"`
-	AutoSign                  bool      `json:"autoSign"`
-	RequireInitialsEveryPage  bool      `json:"requireInitialsEveryPage"`
-	InitialsCorner            string    `json:"initialsCorner"`
-	ExcludeFinalSignaturePage bool      `json:"excludeFinalSignaturePage"`
-	ExpiryDays                int       `json:"expiryDays"`
-	Archived                  bool      `json:"archived"`
-	CreatedBy                 string    `json:"createdBy"`
-	CreatedAt                 time.Time `json:"createdAt"`
-	UpdatedAt                 time.Time `json:"updatedAt"`
+	ID                        string   `json:"id"`
+	BusinessID                string   `json:"businessId"`
+	Name                      string   `json:"name"`
+	Kind                      string   `json:"kind"`
+	HeaderHTML                string   `json:"headerHtml"`
+	BodyHTML                  string   `json:"bodyHtml"`
+	FooterHTML                string   `json:"footerHtml"`
+	PDFKey                    string   `json:"pdfKey"`
+	Fields                    []Field  `json:"fields"`
+	ClientCount               int      `json:"clientCount,omitempty"`
+	ClientRoles               []string `json:"clientRoles,omitempty"`
+	ViewableByTitles          []string `json:"viewableByTitles"`
+	SigningTitles             []string `json:"signingTitles"`
+	CompanySignerType         string   `json:"companySignerType"`
+	CompanySignerID           string   `json:"companySignerId"`
+	AutoSign                  bool     `json:"autoSign"`
+	RequireInitialsEveryPage  bool     `json:"requireInitialsEveryPage"`
+	InitialsCorner            string   `json:"initialsCorner"`
+	ExcludeFinalSignaturePage bool     `json:"excludeFinalSignaturePage"`
+	ExpiryDays                int      `json:"expiryDays"`
+	Archived                  bool     `json:"archived"`
+	// HTMLOmitted is set on list responses that leave out headerHtml, bodyHtml
+	// and footerHtml because the full list would be too large. Load the
+	// template with GET /v1/businesses/{id}/templates/{tid} to get its HTML.
+	HTMLOmitted bool      `json:"htmlOmitted,omitempty"`
+	CreatedBy   string    `json:"createdBy"`
+	CreatedAt   time.Time `json:"createdAt"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
 type FieldValue struct {
@@ -312,47 +316,47 @@ type PackageClient struct {
 }
 
 type Package struct {
-	ID                 string                `json:"id"`
-	BusinessID         string                `json:"businessId"`
-	Name               string                `json:"name"`
-	TemplateIDs        []string              `json:"templateIds"`
-	CreatedBy          string                `json:"createdBy"`
-	CreatedByName      string                `json:"createdByName"`
-	CreatedByTitle     string                `json:"createdByTitle"`
-	Status             string                `json:"status"`
-	ShortCode          string                `json:"shortCode"`
-	ExpiryDays         int                   `json:"expiryDays"`
+	ID             string   `json:"id"`
+	BusinessID     string   `json:"businessId"`
+	Name           string   `json:"name"`
+	TemplateIDs    []string `json:"templateIds"`
+	CreatedBy      string   `json:"createdBy"`
+	CreatedByName  string   `json:"createdByName"`
+	CreatedByTitle string   `json:"createdByTitle"`
+	Status         string   `json:"status"`
+	ShortCode      string   `json:"shortCode"`
+	ExpiryDays     int      `json:"expiryDays"`
 	// ExpiryOverride is the number chosen for this package alone. 0 means the
 	// package uses its template or the business setting when the link is made.
-	ExpiryOverride     int                   `json:"expiryOverride,omitempty"`
-	ExpiresAt          time.Time             `json:"expiresAt"`
-	AutoSign           bool                  `json:"autoSign"`
-	AutoSignWarning    string                `json:"autoSignWarning,omitempty"`
-	Fields             map[string]FieldValue `json:"fields"`
-	Marks              []AppliedMark         `json:"marks"`
-	ClientID           string                `json:"clientId,omitempty"`
-	ClientIDs          []string              `json:"clientIds,omitempty"`
-	ClientName         string                `json:"clientName"`
-	ClientEmail        string                `json:"clientEmail"`
-	ClientPhone        string                `json:"clientPhone"`
-	Clients            []PackageClient       `json:"clients,omitempty"`
-	PINProtected       bool                  `json:"pinProtected,omitempty"`
-	PINHash            string                `json:"-"`
-	RequireWhatsApp    bool                  `json:"requireWhatsapp"`
-	RedirectURL        string                `json:"redirectUrl"`
-	Message            string                `json:"message"`
-	SnapshotKey        string                `json:"snapshotKey,omitempty"`
-	PDFKey             string                `json:"pdfKey"`
-	SignedPDFKey       string                `json:"signedPdfKey"`
-	PDFHash            string                `json:"pdfHash"`
+	ExpiryOverride  int                   `json:"expiryOverride,omitempty"`
+	ExpiresAt       time.Time             `json:"expiresAt"`
+	AutoSign        bool                  `json:"autoSign"`
+	AutoSignWarning string                `json:"autoSignWarning,omitempty"`
+	Fields          map[string]FieldValue `json:"fields"`
+	Marks           []AppliedMark         `json:"marks"`
+	ClientID        string                `json:"clientId,omitempty"`
+	ClientIDs       []string              `json:"clientIds,omitempty"`
+	ClientName      string                `json:"clientName"`
+	ClientEmail     string                `json:"clientEmail"`
+	ClientPhone     string                `json:"clientPhone"`
+	Clients         []PackageClient       `json:"clients,omitempty"`
+	PINProtected    bool                  `json:"pinProtected,omitempty"`
+	PINHash         string                `json:"-"`
+	RequireWhatsApp bool                  `json:"requireWhatsapp"`
+	RedirectURL     string                `json:"redirectUrl"`
+	Message         string                `json:"message"`
+	SnapshotKey     string                `json:"snapshotKey,omitempty"`
+	PDFKey          string                `json:"pdfKey"`
+	SignedPDFKey    string                `json:"signedPdfKey"`
+	PDFHash         string                `json:"pdfHash"`
 	// DocumentPDFs holds the per-agreement PDFs and hashes for packages sent with
 	// SeparateDocumentPDFs enabled (2+ agreements). Empty for single-agreement
 	// packages and packages sent before this release.
-	DocumentPDFs       []DocumentPDF         `json:"documentPdfs,omitempty"`
-	Consented          bool                  `json:"consented"`
-	ClientCompletedAt  *time.Time            `json:"clientCompletedAt,omitempty"`
-	CompanySignedBy    string                `json:"companySignedBy,omitempty"`
-	CompanySpecimenVer int                   `json:"companySpecimenVer,omitempty"`
+	DocumentPDFs       []DocumentPDF `json:"documentPdfs,omitempty"`
+	Consented          bool          `json:"consented"`
+	ClientCompletedAt  *time.Time    `json:"clientCompletedAt,omitempty"`
+	CompanySignedBy    string        `json:"companySignedBy,omitempty"`
+	CompanySpecimenVer int           `json:"companySpecimenVer,omitempty"`
 	// CompanySpecimenSigKey and CompanySpecimenIniKey are the exact Specimen
 	// images that were active when the company signed. Older packages do not
 	// have them; they are resolved from the version history by time instead.
@@ -363,11 +367,11 @@ type Package struct {
 	// people. It is empty when one person signed the whole package for the
 	// company, which keeps using the CompanySignedBy fields above.
 	CompanyDocSigns []CompanyDocSign `json:"companyDocSigns,omitempty"`
-	DeclineReason      string                `json:"declineReason,omitempty"`
-	DeclinedBy         string                `json:"declinedBy,omitempty"`
-	DeletedAt          *time.Time            `json:"deletedAt,omitempty"`
-	DeletedBy          string                `json:"deletedBy,omitempty"`
-	DeletedByName      string                `json:"deletedByName,omitempty"`
+	DeclineReason   string           `json:"declineReason,omitempty"`
+	DeclinedBy      string           `json:"declinedBy,omitempty"`
+	DeletedAt       *time.Time       `json:"deletedAt,omitempty"`
+	DeletedBy       string           `json:"deletedBy,omitempty"`
+	DeletedByName   string           `json:"deletedByName,omitempty"`
 	// Duplicate fields. Set only on a package made by duplicating another one.
 	// DuplicatedFrom is the id of the package it was copied from.
 	DuplicatedFrom string `json:"duplicatedFrom,omitempty"`
@@ -386,9 +390,9 @@ type Package struct {
 	DuplicatePINNeededFor []int `json:"duplicatePinNeededFor,omitempty"`
 	// DuplicateKeepSame lists the clients (1-based) kept as the same person as
 	// in the original package (keepSame). Their details may stay in copied values.
-	DuplicateKeepSame []int `json:"duplicateKeepSame,omitempty"`
-	CreatedAt          time.Time             `json:"createdAt"`
-	UpdatedAt          time.Time             `json:"updatedAt"`
+	DuplicateKeepSame []int     `json:"duplicateKeepSame,omitempty"`
+	CreatedAt         time.Time `json:"createdAt"`
+	UpdatedAt         time.Time `json:"updatedAt"`
 }
 
 // CompanyDocSign is one agreement's company signature, made by hand by a

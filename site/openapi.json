@@ -4888,7 +4888,7 @@
         ],
         "summary": "List templates",
         "operationId": "get__v1_businesses_id_templates",
-        "description": "Admins and Managers see every template; other roles see templates their Title may use.",
+        "description": "Admins and Managers see every template; other roles see templates their Title may use. If the full list would be too large to return, the HTML fields are left out and each template has htmlOmitted true. Use Get a template to load its HTML.",
         "security": [
           {
             "apiKey": []

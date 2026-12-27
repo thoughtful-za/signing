@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 )
 
@@ -58,6 +59,23 @@ func (d *Dynamo) PutImportUpload(ctx context.Context, u ImportUpload) error {
 	if err != nil {
 		return err
 	}
+	if len(data) > largeDataInlineLimit {
+		gz, err := gzCompress([]byte(data))
+		if err != nil {
+			return err
+		}
+		inline := gzPrefix + base64.StdEncoding.EncodeToString(gz)
+		if len(inline) <= largeDataStoredLimit {
+			data = inline
+		} else {
+			// Kept under tmp-imports/ so the bucket lifecycle rule removes it.
+			key := "tmp-imports/" + u.BusinessID + "/" + u.ID + "/result.json.gz"
+			if err := d.PutBlob(ctx, Blob{Key: key, ContentType: "application/gzip", Bytes: gz}); err != nil {
+				return err
+			}
+			data = s3gzPrefix + key
+		}
+	}
 	return d.put(ctx, item{
 		PK:   "IMPORT#" + u.BusinessID,
 		SK:   "UPLOAD#" + u.ID,
@@ -69,7 +87,15 @@ func (d *Dynamo) PutImportUpload(ctx context.Context, u ImportUpload) error {
 
 func (d *Dynamo) GetImportUpload(ctx context.Context, businessID, uploadID string) (ImportUpload, error) {
 	var u ImportUpload
-	if err := d.get(ctx, "IMPORT#"+businessID, "UPLOAD#"+uploadID, &u); err != nil {
+	it, err := d.getItem(ctx, "IMPORT#"+businessID, "UPLOAD#"+uploadID)
+	if err != nil {
+		return ImportUpload{}, err
+	}
+	data, err := d.unpackLargeData(ctx, it.Data)
+	if err != nil {
+		return ImportUpload{}, err
+	}
+	if err := json.Unmarshal([]byte(data), &u); err != nil {
 		return ImportUpload{}, err
 	}
 	return u, nil
@@ -85,8 +111,12 @@ func (d *Dynamo) ListImportUploads(ctx context.Context, businessID string) ([]Im
 		if it.Type != "import-upload" {
 			continue
 		}
+		data, err := d.unpackLargeData(ctx, it.Data)
+		if err != nil {
+			return nil, err
+		}
 		var u ImportUpload
-		if err := json.Unmarshal([]byte(it.Data), &u); err != nil {
+		if err := json.Unmarshal([]byte(data), &u); err != nil {
 			return nil, err
 		}
 		out = append(out, u)
