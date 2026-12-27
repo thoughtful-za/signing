@@ -290,12 +290,15 @@ export function ClientsPanel({
     [businessId],
   );
 
+  const [organizedAt, setOrganizedAt] = useState(0);
+
   const loadOrganize = useCallback(async () => {
     try {
       const r = await api<ClientsOrganizeResult>(
         `/api/v1/businesses/${businessId}/clients/organize`,
       );
       setOrganize(r);
+      if (r.enabled) setOrganizedAt(Date.now());
     } catch {
       setOrganize(null);
     }
@@ -317,6 +320,15 @@ export function ClientsPanel({
       // Quiet if unavailable
     }
   }, [businessId, loadList]);
+
+  useEffect(() => {
+    if (!organizedAt) return;
+    // Organizing applies formatting-only changes, so refresh the list, the
+    // suggestions left to review, and the report where undo lives.
+    void loadList();
+    if (!isFiler) void loadSuggestions(false);
+    void loadTidyReport();
+  }, [organizedAt]);
 
   const loadDetail = useCallback(
     async (clientId: string) => {

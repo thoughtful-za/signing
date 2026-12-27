@@ -4686,6 +4686,14 @@
                                 "safeForAutoSign": {
                                   "type": "boolean"
                                 },
+                                "phoneFormat": {
+                                  "type": "string",
+                                  "enum": [
+                                    "international",
+                                    "local"
+                                  ],
+                                  "description": "Phone blocks only. Display format in the agreement: international (+27 82 111 2222) or local (082 111 2222). Omit to keep the value as entered. Non-South African numbers are shown in international format."
+                                },
                                 "autoFillSigningDate": {
                                   "type": "boolean"
                                 },
@@ -5212,6 +5220,14 @@
                                 "safeForAutoSign": {
                                   "type": "boolean"
                                 },
+                                "phoneFormat": {
+                                  "type": "string",
+                                  "enum": [
+                                    "international",
+                                    "local"
+                                  ],
+                                  "description": "Phone blocks only. Display format in the agreement: international (+27 82 111 2222) or local (082 111 2222). Omit to keep the value as entered. Non-South African numbers are shown in international format."
+                                },
                                 "autoFillSigningDate": {
                                   "type": "boolean"
                                 },
@@ -5549,6 +5565,14 @@
                               },
                               "safeForAutoSign": {
                                 "type": "boolean"
+                              },
+                              "phoneFormat": {
+                                "type": "string",
+                                "enum": [
+                                  "international",
+                                  "local"
+                                ],
+                                "description": "Phone blocks only. Display format in the agreement: international (+27 82 111 2222) or local (082 111 2222). Omit to keep the value as entered. Non-South African numbers are shown in international format."
                               },
                               "autoFillSigningDate": {
                                 "type": "boolean"
@@ -6000,6 +6024,14 @@
                               "safeForAutoSign": {
                                 "type": "boolean"
                               },
+                              "phoneFormat": {
+                                "type": "string",
+                                "enum": [
+                                  "international",
+                                  "local"
+                                ],
+                                "description": "Phone blocks only. Display format in the agreement: international (+27 82 111 2222) or local (082 111 2222). Omit to keep the value as entered. Non-South African numbers are shown in international format."
+                              },
                               "autoFillSigningDate": {
                                 "type": "boolean"
                               },
@@ -6260,6 +6292,14 @@
                               },
                               "safeForAutoSign": {
                                 "type": "boolean"
+                              },
+                              "phoneFormat": {
+                                "type": "string",
+                                "enum": [
+                                  "international",
+                                  "local"
+                                ],
+                                "description": "Phone blocks only. Display format in the agreement: international (+27 82 111 2222) or local (082 111 2222). Omit to keep the value as entered. Non-South African numbers are shown in international format."
                               },
                               "autoFillSigningDate": {
                                 "type": "boolean"
@@ -13040,6 +13080,14 @@
                 "safeForAutoSign": {
                   "type": "boolean"
                 },
+                "phoneFormat": {
+                  "type": "string",
+                  "enum": [
+                    "international",
+                    "local"
+                  ],
+                  "description": "Phone blocks only. Display format in the agreement: international (+27 82 111 2222) or local (082 111 2222). Omit to keep the value as entered. Non-South African numbers are shown in international format."
+                },
                 "autoFillSigningDate": {
                   "type": "boolean"
                 },
@@ -13153,6 +13201,14 @@
           },
           "safeForAutoSign": {
             "type": "boolean"
+          },
+          "phoneFormat": {
+            "type": "string",
+            "enum": [
+              "international",
+              "local"
+            ],
+            "description": "Phone blocks only. Display format in the agreement: international (+27 82 111 2222) or local (082 111 2222). Omit to keep the value as entered. Non-South African numbers are shown in international format."
           },
           "autoFillSigningDate": {
             "type": "boolean"

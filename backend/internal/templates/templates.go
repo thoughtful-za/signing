@@ -99,6 +99,14 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		if f.MaxLength < 0 {
 			return store.Template{}, fmt.Errorf("max length cannot be negative")
 		}
+		f.PhoneFormat = strings.ToLower(strings.TrimSpace(f.PhoneFormat))
+		if f.PhoneFormat != "" {
+			if f.Type != "phone" {
+				f.PhoneFormat = ""
+			} else if f.PhoneFormat != "international" && f.PhoneFormat != "local" {
+				return store.Template{}, fmt.Errorf("phone format must be international or local")
+			}
+		}
 	}
 	if len(orphaned) > 0 {
 		return store.Template{}, fmt.Errorf("cannot lower clients to %d while these blocks still belong to removed clients: %s; reassign or delete them first", t.ClientCount, strings.Join(orphaned, ", "))

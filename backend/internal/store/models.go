@@ -192,6 +192,10 @@ type Field struct {
 	Options             []string `json:"options,omitempty"`
 	SafeForAutoSign     bool     `json:"safeForAutoSign"`
 	AutoFillSigningDate bool     `json:"autoFillSigningDate"`
+	// PhoneFormat is the display format for a phone block in the agreement:
+	// empty keeps the value as entered (default), "international" shows
+	// +27 82 111 2222, "local" shows 082 111 2222 for South African numbers.
+	PhoneFormat string `json:"phoneFormat,omitempty"`
 	Page                int      `json:"page"`
 	X                   float64  `json:"x"`
 	Y                   float64  `json:"y"`

@@ -2061,10 +2061,47 @@ func (s *Service) Suggestions(ctx context.Context, actor store.Member, useAI boo
 	res.AIStatus = status
 	res.AIMessage = msg
 	res.Suggestions = append(res.Suggestions, aiSugs...)
+	if on, cerr := s.clientsAIEnabled(ctx, actor.BusinessID); cerr == nil && on {
+		// While organizing is on, formatting-only changes are applied by the
+		// organizing process, so they are not listed for approval. A tidy
+		// suggestion that would change the actual value stays listed.
+		byID := map[string]store.Client{}
+		for _, c := range list {
+			byID[c.ID] = c
+		}
+		kept := res.Suggestions[:0]
+		for _, sg := range res.Suggestions {
+			if c, ok := byID[sg.ClientID]; ok && formattingOnlySuggestion(sg, c) {
+				continue
+			}
+			kept = append(kept, sg)
+		}
+		res.Suggestions = kept
+	}
 	if res.Suggestions == nil {
 		res.Suggestions = []Suggestion{}
 	}
 	return res, nil
+}
+
+// formattingOnlySuggestion reports whether a tidy suggestion only rewrites the
+// current value in its standard format, checked deterministically here.
+func formattingOnlySuggestion(sg Suggestion, c store.Client) bool {
+	v := strings.TrimSpace(sg.ProposedValue)
+	if v == "" {
+		return false
+	}
+	switch sg.Kind {
+	case "tidy_phone":
+		return c.Phone != "" && NormalizePhone(c.Phone) != "" && NormalizePhone(v) == NormalizePhone(c.Phone)
+	case "tidy_email":
+		return c.Email != "" && NormalizeEmail(v) == NormalizeEmail(c.Email)
+	case "tidy_name":
+		return c.DisplayName != "" && sameNormalizedText(c.DisplayName, v)
+	case "tidy_company":
+		return c.CompanyName != "" && sameNormalizedText(c.CompanyName, v)
+	}
+	return false
 }
 
 // --- Slice Helpers ---

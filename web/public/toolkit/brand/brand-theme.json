@@ -1,0 +1,449 @@
+{
+  "name": "signing.co.za brand theme",
+  "anchors": {
+    "inkNavy": "#112034",
+    "sealGreen": "#017D47",
+    "purePaper": "#FFFFFF"
+  },
+  "iconUsage": {
+    "lightSurfaces": "signing-icon-navy.svg (Primary Navy icon)",
+    "darkSurfaces": "signing-icon-white.svg (Inverted White icon: solid white document, slate #94A3B8 folded corner, navy handwriting, green padlock with transparent separation)",
+    "note": "Use the Primary Navy icon on light surfaces and the Inverted White icon on dark surfaces."
+  },
+  "light": {
+    "ink-navy": "#112034",
+    "ink-navy-deep": "#0B1523",
+    "ink-navy-hover": "#1C324E",
+    "ink-navy-muted": "#334B68",
+    "seal-green": "#017D47",
+    "seal-green-hover": "#01663A",
+    "seal-green-bright": "#10B981",
+    "seal-green-soft": "#ECFDF5",
+    "seal-green-border": "#A7F3D0",
+    "paper-white": "#FFFFFF",
+    "paper-tint": "#F8FAFC",
+    "paper-subtle": "#F1F5F9",
+    "border-hairline": "#E2E8F0",
+    "border-strong": "#CBD5E1",
+    "text-primary": "#112034",
+    "text-secondary": "#475569",
+    "text-muted": "#64748B"
+  },
+  "dark": {
+    "bg-canvas": "#0B1523",
+    "bg-surface": "#112034",
+    "bg-elevated": "#192B44",
+    "border": "#233A59",
+    "border-strong": "#33507A",
+    "text-primary": "#F8FAFC",
+    "text-secondary": "#CBD5E1",
+    "text-muted": "#94A3B8",
+    "seal-green-dark": "#10B981",
+    "seal-green-on": "#04281A",
+    "ink-navy": "#112034"
+  },
+  "status": {
+    "light": {
+      "signed": {
+        "label": "Verified & Sealed",
+        "fg": "#017D47",
+        "bg": "#ECFDF5",
+        "border": "#A7F3D0"
+      },
+      "pending": {
+        "label": "Awaiting Signature",
+        "fg": "#B45309",
+        "bg": "#FFFBEB",
+        "border": "#FDE68A"
+      },
+      "expired": {
+        "label": "Expired / Revoked",
+        "fg": "#B91C1C",
+        "bg": "#FEF2F2",
+        "border": "#FECACA"
+      },
+      "draft": {
+        "label": "Draft",
+        "fg": "#1D4ED8",
+        "bg": "#EFF6FF",
+        "border": "#BFDBFE"
+      }
+    },
+    "dark": {
+      "signed": {
+        "label": "Verified & Sealed",
+        "fg": "#34D399",
+        "bg": "#0B2E22",
+        "border": "#17603F"
+      },
+      "pending": {
+        "label": "Awaiting Signature",
+        "fg": "#FBBF24",
+        "bg": "#2E2208",
+        "border": "#6B4E10"
+      },
+      "expired": {
+        "label": "Expired / Revoked",
+        "fg": "#FCA5A5",
+        "bg": "#331414",
+        "border": "#7F1D1D"
+      },
+      "draft": {
+        "label": "Draft",
+        "fg": "#93C5FD",
+        "bg": "#10243F",
+        "border": "#1E3F73"
+      }
+    },
+    "aliases": {
+      "verified": "signed",
+      "sealed": "signed",
+      "awaiting": "pending",
+      "revoked": "expired",
+      "info": "draft"
+    }
+  },
+  "contrast": [
+    {
+      "mode": "light",
+      "foreground": "text-primary",
+      "fg": "#112034",
+      "background": "paper-white",
+      "bg": "#FFFFFF",
+      "ratio": 16.41,
+      "wcag": "AAA",
+      "use": "Body text and headings on cards"
+    },
+    {
+      "mode": "light",
+      "foreground": "text-primary",
+      "fg": "#112034",
+      "background": "paper-tint",
+      "bg": "#F8FAFC",
+      "ratio": 15.68,
+      "wcag": "AAA",
+      "use": "Headings on app shell"
+    },
+    {
+      "mode": "light",
+      "foreground": "text-secondary",
+      "fg": "#475569",
+      "background": "paper-white",
+      "bg": "#FFFFFF",
+      "ratio": 7.58,
+      "wcag": "AAA",
+      "use": "Supporting copy"
+    },
+    {
+      "mode": "light",
+      "foreground": "text-secondary",
+      "fg": "#475569",
+      "background": "paper-tint",
+      "bg": "#F8FAFC",
+      "ratio": 7.24,
+      "wcag": "AAA",
+      "use": "Metadata on app shell"
+    },
+    {
+      "mode": "light",
+      "foreground": "text-muted",
+      "fg": "#64748B",
+      "background": "paper-white",
+      "bg": "#FFFFFF",
+      "ratio": 4.76,
+      "wcag": "AA",
+      "use": "Timestamps, captions (normal text)"
+    },
+    {
+      "mode": "light",
+      "foreground": "text-muted",
+      "fg": "#64748B",
+      "background": "paper-subtle",
+      "bg": "#F1F5F9",
+      "ratio": 4.34,
+      "wcag": "AA large/UI",
+      "use": "Placeholders in inputs: 4.34, use for large text / placeholders only or darken to #5B6B80"
+    },
+    {
+      "mode": "light",
+      "foreground": "paper-white",
+      "fg": "#FFFFFF",
+      "background": "ink-navy",
+      "bg": "#112034",
+      "ratio": 16.41,
+      "wcag": "AAA",
+      "use": "Label on primary navy button"
+    },
+    {
+      "mode": "light",
+      "foreground": "paper-white",
+      "fg": "#FFFFFF",
+      "background": "ink-navy-hover",
+      "bg": "#1C324E",
+      "ratio": 13.0,
+      "wcag": "AAA",
+      "use": "Label on primary navy button hover"
+    },
+    {
+      "mode": "light",
+      "foreground": "paper-white",
+      "fg": "#FFFFFF",
+      "background": "seal-green",
+      "bg": "#017D47",
+      "ratio": 5.22,
+      "wcag": "AA",
+      "use": "Label on Sign / Seal CTA"
+    },
+    {
+      "mode": "light",
+      "foreground": "paper-white",
+      "fg": "#FFFFFF",
+      "background": "seal-green-hover",
+      "bg": "#01663A",
+      "ratio": 7.09,
+      "wcag": "AAA",
+      "use": "Label on Sign / Seal CTA hover"
+    },
+    {
+      "mode": "light",
+      "foreground": "seal-green",
+      "fg": "#017D47",
+      "background": "paper-white",
+      "bg": "#FFFFFF",
+      "ratio": 5.22,
+      "wcag": "AA",
+      "use": "Green links / verified text"
+    },
+    {
+      "mode": "light",
+      "foreground": "ink-navy-muted",
+      "fg": "#334B68",
+      "background": "paper-white",
+      "bg": "#FFFFFF",
+      "ratio": 8.95,
+      "wcag": "AAA",
+      "use": "Secondary headings"
+    },
+    {
+      "mode": "light",
+      "foreground": "status-signed fg",
+      "fg": "#017D47",
+      "background": "status-signed bg",
+      "bg": "#ECFDF5",
+      "ratio": 4.95,
+      "wcag": "AA",
+      "use": "Verified & Sealed badge"
+    },
+    {
+      "mode": "light",
+      "foreground": "status-pending fg",
+      "fg": "#B45309",
+      "background": "status-pending bg",
+      "bg": "#FFFBEB",
+      "ratio": 4.84,
+      "wcag": "AA",
+      "use": "Awaiting Signature badge"
+    },
+    {
+      "mode": "light",
+      "foreground": "status-expired fg",
+      "fg": "#B91C1C",
+      "background": "status-expired bg",
+      "bg": "#FEF2F2",
+      "ratio": 5.91,
+      "wcag": "AA",
+      "use": "Expired / Revoked badge"
+    },
+    {
+      "mode": "light",
+      "foreground": "status-draft fg",
+      "fg": "#1D4ED8",
+      "background": "status-draft bg",
+      "bg": "#EFF6FF",
+      "ratio": 6.16,
+      "wcag": "AA",
+      "use": "Draft badge"
+    },
+    {
+      "mode": "dark",
+      "foreground": "text-primary",
+      "fg": "#F8FAFC",
+      "background": "bg-canvas",
+      "bg": "#0B1523",
+      "ratio": 17.52,
+      "wcag": "AAA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "text-secondary",
+      "fg": "#CBD5E1",
+      "background": "bg-canvas",
+      "bg": "#0B1523",
+      "ratio": 12.34,
+      "wcag": "AAA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "text-muted",
+      "fg": "#94A3B8",
+      "background": "bg-canvas",
+      "bg": "#0B1523",
+      "ratio": 7.15,
+      "wcag": "AAA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "seal-green-dark",
+      "fg": "#10B981",
+      "background": "bg-canvas",
+      "bg": "#0B1523",
+      "ratio": 7.23,
+      "wcag": "AAA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "text-primary",
+      "fg": "#F8FAFC",
+      "background": "bg-surface",
+      "bg": "#112034",
+      "ratio": 15.68,
+      "wcag": "AAA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "text-secondary",
+      "fg": "#CBD5E1",
+      "background": "bg-surface",
+      "bg": "#112034",
+      "ratio": 11.05,
+      "wcag": "AAA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "text-muted",
+      "fg": "#94A3B8",
+      "background": "bg-surface",
+      "bg": "#112034",
+      "ratio": 6.4,
+      "wcag": "AA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "seal-green-dark",
+      "fg": "#10B981",
+      "background": "bg-surface",
+      "bg": "#112034",
+      "ratio": 6.47,
+      "wcag": "AA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "text-primary",
+      "fg": "#F8FAFC",
+      "background": "bg-elevated",
+      "bg": "#192B44",
+      "ratio": 13.65,
+      "wcag": "AAA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "text-secondary",
+      "fg": "#CBD5E1",
+      "background": "bg-elevated",
+      "bg": "#192B44",
+      "ratio": 9.62,
+      "wcag": "AAA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "text-muted",
+      "fg": "#94A3B8",
+      "background": "bg-elevated",
+      "bg": "#192B44",
+      "ratio": 5.57,
+      "wcag": "AA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "seal-green-dark",
+      "fg": "#10B981",
+      "background": "bg-elevated",
+      "bg": "#192B44",
+      "ratio": 5.63,
+      "wcag": "AA",
+      "use": "Dark mode text/accent"
+    },
+    {
+      "mode": "dark",
+      "foreground": "seal-green-on",
+      "fg": "#04281A",
+      "background": "seal-green-dark",
+      "bg": "#10B981",
+      "ratio": 6.25,
+      "wcag": "AA",
+      "use": "Label on bright green CTA in dark mode"
+    },
+    {
+      "mode": "dark",
+      "foreground": "paper-white",
+      "fg": "#FFFFFF",
+      "background": "seal-green",
+      "bg": "#017D47",
+      "ratio": 5.22,
+      "wcag": "AA",
+      "use": "Label on green CTA in dark mode (optional solid green)"
+    },
+    {
+      "mode": "dark",
+      "foreground": "status-signed fg",
+      "fg": "#34D399",
+      "background": "status-signed bg",
+      "bg": "#0B2E22",
+      "ratio": 7.65,
+      "wcag": "AAA",
+      "use": "Verified & Sealed badge (dark)"
+    },
+    {
+      "mode": "dark",
+      "foreground": "status-pending fg",
+      "fg": "#FBBF24",
+      "background": "status-pending bg",
+      "bg": "#2E2208",
+      "ratio": 9.33,
+      "wcag": "AAA",
+      "use": "Awaiting Signature badge (dark)"
+    },
+    {
+      "mode": "dark",
+      "foreground": "status-expired fg",
+      "fg": "#FCA5A5",
+      "background": "status-expired bg",
+      "bg": "#331414",
+      "ratio": 8.85,
+      "wcag": "AAA",
+      "use": "Expired / Revoked badge (dark)"
+    },
+    {
+      "mode": "dark",
+      "foreground": "status-draft fg",
+      "fg": "#93C5FD",
+      "background": "status-draft bg",
+      "bg": "#10243F",
+      "ratio": 8.65,
+      "wcag": "AAA",
+      "use": "Draft badge (dark)"
+    }
+  ],
+  "contrastMethod": "WCAG 2.x relative luminance; AA normal text >= 4.5, AAA >= 7, large text / UI components >= 3"
+}

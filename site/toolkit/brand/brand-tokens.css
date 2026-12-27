@@ -1,0 +1,121 @@
+/* signing.co.za brand tokens. Light is default; set data-theme="dark" on <html> or a container. */
+/* Icon usage: Primary Navy icon on light surfaces; White-Framed icon on dark surfaces (or light paper headers where a lighter mark is preferred). */
+:root {
+  color-scheme: light;
+  --signing-ink-navy: #112034;
+  --signing-ink-navy-deep: #0B1523;
+  --signing-ink-navy-hover: #1C324E;
+  --signing-ink-navy-muted: #334B68;
+  --signing-seal-green: #017D47;
+  --signing-seal-green-hover: #01663A;
+  --signing-seal-green-bright: #10B981;
+  --signing-seal-green-soft: #ECFDF5;
+  --signing-seal-green-border: #A7F3D0;
+  --signing-paper-white: #FFFFFF;
+  --signing-paper-tint: #F8FAFC;
+  --signing-paper-subtle: #F1F5F9;
+  --signing-border-hairline: #E2E8F0;
+  --signing-border-strong: #CBD5E1;
+  --signing-text-primary: #112034;
+  --signing-text-secondary: #475569;
+  --signing-text-muted: #64748B;
+  --signing-status-signed-fg: #017D47;
+  --signing-status-signed-bg: #ECFDF5;
+  --signing-status-signed-border: #A7F3D0;
+  --signing-status-pending-fg: #B45309;
+  --signing-status-pending-bg: #FFFBEB;
+  --signing-status-pending-border: #FDE68A;
+  --signing-status-expired-fg: #B91C1C;
+  --signing-status-expired-bg: #FEF2F2;
+  --signing-status-expired-border: #FECACA;
+  --signing-status-draft-fg: #1D4ED8;
+  --signing-status-draft-bg: #EFF6FF;
+  --signing-status-draft-border: #BFDBFE;
+
+  /* semantic roles (light) */
+  --signing-bg-canvas: var(--signing-paper-tint);
+  --signing-bg-surface: var(--signing-paper-white);
+  --signing-bg-subtle: var(--signing-paper-subtle);
+  --signing-bg-elevated: var(--signing-paper-white);
+  --signing-border: var(--signing-border-hairline);
+  --signing-action-primary-bg: var(--signing-ink-navy);
+  --signing-action-primary-bg-hover: var(--signing-ink-navy-hover);
+  --signing-action-primary-fg: var(--signing-paper-white);
+  --signing-action-seal-bg: var(--signing-seal-green);
+  --signing-action-seal-bg-hover: var(--signing-seal-green-hover);
+  --signing-action-seal-fg: var(--signing-paper-white);
+  --signing-focus-ring: var(--signing-seal-green);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --signing-bg-canvas: #0B1523;
+  --signing-bg-surface: #112034;
+  --signing-bg-elevated: #192B44;
+  --signing-border: #233A59;
+  --signing-border-strong: #33507A;
+  --signing-text-primary: #F8FAFC;
+  --signing-text-secondary: #CBD5E1;
+  --signing-text-muted: #94A3B8;
+  --signing-seal-green-dark: #10B981;
+  --signing-seal-green-on: #04281A;
+  --signing-ink-navy: #112034;
+  --signing-status-signed-fg: #34D399;
+  --signing-status-signed-bg: #0B2E22;
+  --signing-status-signed-border: #17603F;
+  --signing-status-pending-fg: #FBBF24;
+  --signing-status-pending-bg: #2E2208;
+  --signing-status-pending-border: #6B4E10;
+  --signing-status-expired-fg: #FCA5A5;
+  --signing-status-expired-bg: #331414;
+  --signing-status-expired-border: #7F1D1D;
+  --signing-status-draft-fg: #93C5FD;
+  --signing-status-draft-bg: #10243F;
+  --signing-status-draft-border: #1E3F73;
+
+  --signing-bg-subtle: var(--signing-bg-elevated);
+  --signing-border-hairline: var(--signing-border);
+  --signing-action-primary-bg: var(--signing-seal-green);
+  --signing-action-primary-bg-hover: var(--signing-seal-green-hover);
+  --signing-action-seal-bg: var(--signing-seal-green);
+  --signing-action-seal-fg: var(--signing-paper-white);
+  --signing-focus-ring: var(--signing-seal-green-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --signing-bg-canvas: #0B1523;
+    --signing-bg-surface: #112034;
+    --signing-bg-elevated: #192B44;
+    --signing-border: #233A59;
+    --signing-border-strong: #33507A;
+    --signing-text-primary: #F8FAFC;
+    --signing-text-secondary: #CBD5E1;
+    --signing-text-muted: #94A3B8;
+    --signing-seal-green-dark: #10B981;
+    --signing-seal-green-on: #04281A;
+    --signing-ink-navy: #112034;
+    --signing-status-signed-fg: #34D399;
+    --signing-status-signed-bg: #0B2E22;
+    --signing-status-signed-border: #17603F;
+    --signing-status-pending-fg: #FBBF24;
+    --signing-status-pending-bg: #2E2208;
+    --signing-status-pending-border: #6B4E10;
+    --signing-status-expired-fg: #FCA5A5;
+    --signing-status-expired-bg: #331414;
+    --signing-status-expired-border: #7F1D1D;
+    --signing-status-draft-fg: #93C5FD;
+    --signing-status-draft-bg: #10243F;
+    --signing-status-draft-border: #1E3F73;
+
+    --signing-bg-subtle: var(--signing-bg-elevated);
+    --signing-border-hairline: var(--signing-border);
+    --signing-action-primary-bg: var(--signing-seal-green);
+    --signing-action-primary-bg-hover: var(--signing-seal-green-hover);
+    --signing-action-seal-bg: var(--signing-seal-green);
+    --signing-action-seal-fg: var(--signing-paper-white);
+    --signing-focus-ring: var(--signing-seal-green-dark);
+
+  }
+}

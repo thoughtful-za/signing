@@ -275,3 +275,90 @@ func TestClientsAIAutofillSkipsDifferentPeopleWithSameName(t *testing.T) {
 		}
 	}
 }
+
+func TestOrganizeAppliesFormattingOnlyChanges(t *testing.T) {
+	ctx := context.Background()
+	st := store.NewMemory()
+	svc := newTestService(st, nil)
+	admin := makeMember("bizFmt", "uA", "Alice Admin", store.RoleAdmin)
+	c, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "lerato  molefe", Phone: "082 111 2222", Email: "Lerato@Example.Test"})
+
+	// Off: nothing changes and the formatting suggestion is still listed.
+	if _, err := svc.Organize(ctx, admin); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.GetClient(ctx, "bizFmt", c.ID)
+	if got.Phone != "082 111 2222" {
+		t.Fatalf("formatting ran while organizing is off: %q", got.Phone)
+	}
+
+	enableClientsAI(t, st, "bizFmt")
+	if _, err := svc.Organize(ctx, admin); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = st.GetClient(ctx, "bizFmt", c.ID)
+	if got.Phone != "+27 82 111 2222" || got.Email != "lerato@example.test" {
+		t.Fatalf("expected formatted phone and email, got %q %q", got.Phone, got.Email)
+	}
+	sugs, err := svc.Suggestions(ctx, admin, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range sugs.Suggestions {
+		if s.Kind == "tidy_phone" || s.Kind == "tidy_email" || s.Kind == "tidy_name" {
+			t.Fatalf("formatting suggestion still listed while organizing is on: %+v", s)
+		}
+	}
+	rep, exists, _ := st.GetClientTidyReport(ctx, "bizFmt")
+	if !exists {
+		t.Fatal("expected tidy report with undoable formatting")
+	}
+	var changeID string
+	for _, it := range rep.Items {
+		if it.Kind == "format" && it.ClientID == c.ID && !it.Pending {
+			changeID = it.ID
+		}
+	}
+	if changeID == "" {
+		t.Fatalf("expected undoable format item, got %+v", rep.Items)
+	}
+	if _, err := svc.UndoTidyChange(ctx, admin, changeID); err != nil {
+		t.Fatalf("undo: %v", err)
+	}
+	if _, err := svc.Organize(ctx, admin); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = st.GetClient(ctx, "bizFmt", c.ID)
+	if got.Phone == "+27 82 111 2222" && got.Email == "lerato@example.test" {
+		t.Fatalf("undone formatting was applied again: %+v", got)
+	}
+}
+
+func TestPackageKeepsItsOwnCopyOfClientDetails(t *testing.T) {
+	ctx := context.Background()
+	st := store.NewMemory()
+	svc := newTestService(st, nil)
+	admin := makeMember("bizPkg", "uA", "Alice Admin", store.RoleAdmin)
+	c, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "Sipho Nkosi", Phone: "083 777 8888", Email: "sipho@example.test"})
+	pkg := store.Package{
+		ID: "pkg1", BusinessID: "bizPkg", Name: "Service agreement", Status: store.PkgSent,
+		ClientID: c.ID, ClientName: "Sipho Nkosi", ClientPhone: "083 777 8888", ClientEmail: "sipho@example.test",
+		Fields: map[string]store.FieldValue{"ph": {Value: "083 777 8888"}},
+	}
+	if err := st.PutPackage(ctx, pkg); err != nil {
+		t.Fatal(err)
+	}
+	enableClientsAI(t, st, "bizPkg")
+	if _, err := svc.Organize(ctx, admin); err != nil {
+		t.Fatal(err)
+	}
+	newPhone := "+27 83 000 1111"
+	newName := "Sipho Nkosi Jr"
+	if _, err := svc.Update(ctx, admin, c.ID, clients.UpdateInput{Phone: &newPhone, DisplayName: &newName}); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := st.GetPackage(ctx, "bizPkg", "pkg1")
+	if after.ClientPhone != "083 777 8888" || after.ClientName != "Sipho Nkosi" || after.Fields["ph"].Value != "083 777 8888" {
+		t.Fatalf("package changed after client edit: %+v", after)
+	}
+}

@@ -42,6 +42,7 @@ export type Field = {
   maxLength: number;
   options?: string[];
   safeForAutoSign: boolean;
+  phoneFormat?: "" | "international" | "local";
   autoFillSigningDate?: boolean;
 };
 

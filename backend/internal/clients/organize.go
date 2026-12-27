@@ -67,6 +67,10 @@ func (s *Service) Organize(ctx context.Context, actor store.Member) (OrganizeRes
 		return out, nil
 	}
 
+	if _, err := s.applyFormattingOnlyChanges(ctx, actor.BusinessID); err != nil {
+		return OrganizeResult{}, err
+	}
+
 	vis, err := s.buildVisibility(ctx, actor)
 	if err != nil {
 		return OrganizeResult{}, err
@@ -318,4 +322,206 @@ func compareClientFacts(a, b store.Client) (shared, differences []string) {
 		differences = []string{}
 	}
 	return shared, differences
+}
+
+// applyFormattingOnlyChanges formats client phone, email, name and company
+// values into their standard form when AI organizing is on. It only changes a
+// value when the new value is the same value, checked here on the server. Each
+// change is recorded in the weekly tidy report so an Admin can undo it, and a
+// change an Admin undid is not applied again. It runs as the organizing
+// process, not as the member who opened the page.
+func (s *Service) applyFormattingOnlyChanges(ctx context.Context, bizID string) (int, error) {
+	enabled, err := s.clientsAIEnabled(ctx, bizID)
+	if err != nil || !enabled {
+		return 0, err
+	}
+	rep, exists, err := s.Store.GetClientTidyReport(ctx, bizID)
+	if err != nil {
+		return 0, err
+	}
+	now := s.now()
+	if exists && rep.RunInProgress && rep.RunningUntil != nil && now.Before(*rep.RunningUntil) {
+		// A weekly tidy run is writing the report; it formats records itself.
+		return 0, nil
+	}
+	active, err := s.listAllActiveClients(ctx, bizID, tidyMaxActiveClients)
+	if err != nil {
+		return 0, err
+	}
+	applied := 0
+	for _, c := range active {
+		if c.Status != store.ClientStatusActive {
+			continue
+		}
+		cur, err := s.Store.GetClient(ctx, bizID, c.ID)
+		if err != nil || cur.Status != store.ClientStatusActive {
+			continue
+		}
+		skips := rep.Undone
+		newName, newEmail, newPhone, newCompany := cur.DisplayName, cur.Email, cur.Phone, cur.CompanyName
+		var notes []string
+		if cur.Phone != "" {
+			if pretty := FormatPhoneDisplay(cur.Phone); pretty != "" && pretty != cur.Phone &&
+				NormalizePhone(pretty) == NormalizePhone(cur.Phone) && NormalizePhone(cur.Phone) != "" &&
+				!formatUndoneBefore(skips, cur.ID, "phone", cur.Phone, pretty) {
+				newPhone = pretty
+				notes = append(notes, fmt.Sprintf("Phone changed from %s to %s", cur.Phone, pretty))
+			}
+		}
+		if cur.Email != "" {
+			if norm := NormalizeEmail(cur.Email); norm != "" && norm != cur.Email &&
+				!formatUndoneBefore(skips, cur.ID, "email", cur.Email, norm) {
+				newEmail = norm
+				notes = append(notes, fmt.Sprintf("Email changed from %s to %s", cur.Email, norm))
+			}
+		}
+		if cur.DisplayName != "" {
+			if tidy := TidyName(cur.DisplayName); tidy != "" && tidy != cur.DisplayName && sameNormalizedText(cur.DisplayName, tidy) &&
+				!formatUndoneBefore(skips, cur.ID, "displayName", cur.DisplayName, tidy) {
+				newName = tidy
+				notes = append(notes, fmt.Sprintf("Name changed from %s to %s", cur.DisplayName, tidy))
+			}
+		}
+		if cur.CompanyName != "" {
+			if tidy := TidyName(cur.CompanyName); tidy != "" && tidy != cur.CompanyName && sameNormalizedText(cur.CompanyName, tidy) &&
+				!formatUndoneBefore(skips, cur.ID, "companyName", cur.CompanyName, tidy) {
+				newCompany = tidy
+				notes = append(notes, fmt.Sprintf("Company name changed from %s to %s", cur.CompanyName, tidy))
+			}
+		}
+		if len(notes) == 0 {
+			continue
+		}
+		// Re-check consent right before writing, so turning it off stops writes.
+		if enabled, err := s.clientsAIEnabled(ctx, bizID); err != nil || !enabled {
+			return applied, err
+		}
+
+		before := store.ClientTidySnapshot{DisplayName: cur.DisplayName, Email: cur.Email, Phone: cur.Phone, CompanyName: cur.CompanyName}
+		after := store.ClientTidySnapshot{DisplayName: newName, Email: newEmail, Phone: newPhone, CompanyName: newCompany}
+		next := cur
+		addPrev := func(key, label, val string) {
+			next.Fields = append(append([]store.ClientField(nil), next.Fields...), store.ClientField{
+				ID:              newID("cf"),
+				Key:             key,
+				Label:           label,
+				Value:           val,
+				Current:         false,
+				SourceKind:      store.ClientSourceAIWeeklyTidy,
+				SourceActorID:   weeklyTidyActorID,
+				SourceActorName: weeklyTidyActorName,
+				OriginClientID:  cur.ID,
+				RecordedAt:      now,
+			})
+		}
+		if newName != cur.DisplayName && cur.DisplayName != "" {
+			addPrev("previous_name", "Previous name", cur.DisplayName)
+		}
+		if newPhone != cur.Phone && cur.Phone != "" {
+			addPrev("previous_phone", "Previous phone", cur.Phone)
+		}
+		if newEmail != cur.Email && cur.Email != "" {
+			addPrev("previous_email", "Previous email", cur.Email)
+		}
+		next.DisplayName = newName
+		next.Email = newEmail
+		next.EmailNormalized = NormalizeEmail(newEmail)
+		next.Phone = newPhone
+		next.PhoneNormalized = NormalizePhone(newPhone)
+		next.CompanyName = newCompany
+		next.UpdatedAt = now
+		next.Rev = cur.Rev + 1
+
+		item := store.ClientTidyItem{
+			ID:              newID("tdy"),
+			Kind:            "format",
+			ClientID:        next.ID,
+			ClientName:      displayLabel(next),
+			ClientCreatedBy: next.CreatedBy,
+			Summary:         tidyFormatSummary(displayLabel(next), notes),
+			Before:          &before,
+			After:           &after,
+			Pending:         true,
+		}
+		// Record first so a cut-off request still leaves an undoable record.
+		if !s.saveFormatItem(ctx, bizID, item, false) {
+			continue
+		}
+		ok, cerr := s.Store.CompareAndSwapClient(ctx, next, cur.Rev, true)
+		if cerr != nil || !ok {
+			s.dropFormatItem(ctx, bizID, item.ID)
+			continue
+		}
+		item.Pending = false
+		s.saveFormatItem(ctx, bizID, item, true)
+		applied++
+		_ = s.Store.AppendClientHistory(ctx, store.ClientHistoryEvent{
+			ID:         newID("ch"),
+			BusinessID: bizID,
+			ClientID:   next.ID,
+			Action:     "ai_weekly_tidy",
+			ActorID:    weeklyTidyActorID,
+			ActorName:  weeklyTidyActorName,
+			ActorRole:  weeklyTidyActorRole,
+			Summary:    item.Summary,
+			CreatedAt:  now,
+		})
+	}
+	return applied, nil
+}
+
+// saveFormatItem adds (or updates) a formatting item in the tidy report with a
+// compare-and-swap retry. It returns false if the item could not be saved.
+func (s *Service) saveFormatItem(ctx context.Context, bizID string, item store.ClientTidyItem, update bool) bool {
+	for attempt := 0; attempt < 4; attempt++ {
+		rep, exists, err := s.Store.GetClientTidyReport(ctx, bizID)
+		if err != nil {
+			return false
+		}
+		if !exists {
+			rep = store.ClientTidyReport{BusinessID: bizID, Status: "ok"}
+		}
+		if update {
+			found := false
+			for i := range rep.Items {
+				if rep.Items[i].ID == item.ID {
+					rep.Items[i] = item
+					found = true
+				}
+			}
+			if !found {
+				return false
+			}
+		} else {
+			rep.Items = append(rep.Items, item)
+		}
+		oldRev := rep.Rev
+		rep.Rev = oldRev + 1
+		ok, err := s.Store.CompareAndSwapClientTidyReport(ctx, rep, oldRev, exists)
+		if err == nil && ok {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) dropFormatItem(ctx context.Context, bizID, itemID string) {
+	for attempt := 0; attempt < 4; attempt++ {
+		rep, exists, err := s.Store.GetClientTidyReport(ctx, bizID)
+		if err != nil || !exists {
+			return
+		}
+		out := rep.Items[:0]
+		for _, it := range rep.Items {
+			if it.ID != itemID {
+				out = append(out, it)
+			}
+		}
+		rep.Items = out
+		oldRev := rep.Rev
+		rep.Rev = oldRev + 1
+		if ok, err := s.Store.CompareAndSwapClientTidyReport(ctx, rep, oldRev, true); err == nil && ok {
+			return
+		}
+	}
 }

@@ -435,6 +435,7 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}
+	applyPhoneFormats(tmpls, p.Fields)
 	p.SyncLegacyClientFields()
 	if p.Name == "" {
 		p.Name = tmpls[0].Name
@@ -756,6 +757,7 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 			tmpls = append(tmpls, t)
 		}
 	}
+	applyPhoneFormats(tmpls, p.Fields)
 	auto := EvaluateAutoSign(tmpls, p.Fields)
 
 	now := time.Now().UTC()
@@ -1286,6 +1288,9 @@ func (s *Service) FillField(ctx context.Context, code, pin, fieldID, value, ip, 
 		if prev, ok := cur.Fields[fieldID]; ok && prev.Value == value {
 			unchanged = true
 			return nil
+		}
+		if f.Type == "phone" && f.PhoneFormat != "" {
+			value = FormatPhoneForBlock(value, f.PhoneFormat)
 		}
 		cur.Fields[fieldID] = store.FieldValue{Value: value, FilledBy: filledBy}
 		return nil

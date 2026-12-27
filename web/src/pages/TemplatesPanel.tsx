@@ -1022,6 +1022,29 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                         />
                       </label>
                     </div>
+                    {f.type === "phone" && (
+                      <div className="sa-field" style={{ marginBottom: 8 }}>
+                        <label className="sa-label" style={{ fontSize: 12.5 }}>
+                          Phone format in the agreement
+                          <select
+                            className="sa-input"
+                            value={f.phoneFormat || ""}
+                            onChange={(e) => {
+                              const fields = [...current.fields];
+                              fields[i] = { ...f, phoneFormat: e.target.value as "" | "international" | "local" };
+                              setCurrent({ ...current, fields });
+                            }}
+                          >
+                            <option value="">As entered</option>
+                            <option value="international">International (+27 82 111 2222)</option>
+                            <option value="local">Local (082 111 2222)</option>
+                          </select>
+                        </label>
+                        <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>
+                          Numbers from other countries always show in international format.
+                        </p>
+                      </div>
+                    )}
                     <label className="sa-checkbox-row" style={{ marginBottom: 0 }}>
                       <input
                         type="checkbox"
