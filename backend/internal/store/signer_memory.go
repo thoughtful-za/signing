@@ -1,6 +1,9 @@
 package store
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 func (m *Memory) indexSignerPackageLocked(p Package) {
 	if m.signerIndex == nil {
@@ -46,6 +49,7 @@ func (m *Memory) BackfillSignerIndex(_ context.Context) error {
 	for _, p := range m.packages {
 		m.indexSignerPackageLocked(p)
 	}
+	m.signerBackfill = SignerBackfillState{Done: true, UpdatedAt: time.Now().UTC()}
 	return nil
 }
 

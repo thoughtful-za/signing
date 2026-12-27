@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
@@ -67,12 +68,32 @@ func (d *Dynamo) PutSignerBackfillState(ctx context.Context, st SignerBackfillSt
 	return d.put(ctx, item{PK: "SIGNERIDX#META", SK: "BACKFILL", Data: data, Type: "signer-backfill"})
 }
 
+const (
+	signerBackfillPageLimit  = 200
+	signerBackfillMaxPages   = 5
+	signerBackfillTimeBudget = 4 * time.Second
+)
+
+// BackfillSignerIndex indexes older signed packages in bounded, resumable
+// steps so a single Lambda request never times out on a large table.
 func (d *Dynamo) BackfillSignerIndex(ctx context.Context) error {
+	st, err := d.GetSignerBackfillState(ctx)
+	if err != nil || st.Done {
+		return err
+	}
 	var start map[string]types.AttributeValue
-	for {
+	if st.CursorPK != "" && st.CursorSK != "" {
+		start = map[string]types.AttributeValue{
+			"PK": &types.AttributeValueMemberS{Value: st.CursorPK},
+			"SK": &types.AttributeValueMemberS{Value: st.CursorSK},
+		}
+	}
+	deadline := time.Now().Add(signerBackfillTimeBudget)
+	for page := 0; page < signerBackfillMaxPages; page++ {
 		out, err := d.client.Scan(ctx, &dynamodb.ScanInput{
 			TableName:         aws.String(d.table),
 			ExclusiveStartKey: start,
+			Limit:             aws.Int32(signerBackfillPageLimit),
 			FilterExpression:  aws.String("#t = :pkg"),
 			ExpressionAttributeNames: map[string]string{
 				"#t": "Type",
@@ -101,10 +122,26 @@ func (d *Dynamo) BackfillSignerIndex(ctx context.Context) error {
 			}
 		}
 		if len(out.LastEvaluatedKey) == 0 {
-			return nil
+			return d.PutSignerBackfillState(ctx, SignerBackfillState{Done: true, UpdatedAt: time.Now().UTC()})
 		}
 		start = out.LastEvaluatedKey
+		if time.Now().After(deadline) {
+			break
+		}
 	}
+	var cpk, csk string
+	if v, ok := start["PK"].(*types.AttributeValueMemberS); ok {
+		cpk = v.Value
+	}
+	if v, ok := start["SK"].(*types.AttributeValueMemberS); ok {
+		csk = v.Value
+	}
+	return d.PutSignerBackfillState(ctx, SignerBackfillState{
+		Done:      false,
+		CursorPK:  cpk,
+		CursorSK:  csk,
+		UpdatedAt: time.Now().UTC(),
+	})
 }
 
 func (d *Dynamo) ClearSignerIndexForTest(ctx context.Context) error {

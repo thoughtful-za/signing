@@ -792,7 +792,7 @@ func replaceTitle(list []string, title string) []string {
 // the business templates for this member and package. When it cannot, the
 // caller may skip listing every template, which reads the whole business.
 func PackageViewNeedsTemplates(m store.Member, p store.Package) bool {
-	if p.DeletedAt != nil && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
+	if store.PackageInTrash(p) && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
 		return false
 	}
 	if m.Role == store.RoleAdmin || m.Role == store.RoleFiler {
@@ -808,7 +808,7 @@ func PackageViewNeedsTemplates(m store.Member, p store.Package) bool {
 }
 
 func CanViewPackage(m store.Member, p store.Package, templates []store.Template) bool {
-	if p.DeletedAt != nil && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
+	if store.PackageInTrash(p) && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
 		return false
 	}
 	if m.Role == store.RoleAdmin || m.Role == store.RoleFiler {

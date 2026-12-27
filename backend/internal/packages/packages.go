@@ -1090,7 +1090,7 @@ func (s *Service) PublicOpen(ctx context.Context, code, pin, ip, ua string) (sto
 		return store.Package{}, store.PackageSnapshot{}, err
 	}
 	clients := p.EffectiveClients()
-	if client.OpenedAt == nil && p.DeletedAt == nil && (p.Status == store.PkgSent || p.Status == store.PkgHalfSigned) {
+	if client.OpenedAt == nil && !store.PackageInTrash(p) && (p.Status == store.PkgSent || p.Status == store.PkgHalfSigned) {
 		now := time.Now().UTC()
 		if updated, uerr := s.updatePackageFrom(ctx, p.BusinessID, p.ID, &p, func(cur *store.Package) (bool, error) {
 			if len(cur.Clients) == 0 {
@@ -2412,6 +2412,9 @@ func (s *Service) SoftDelete(ctx context.Context, actor store.Member, pkgID stri
 	p, err := s.Store.GetPackage(ctx, actor.BusinessID, pkgID)
 	if err != nil {
 		return err
+	}
+	if store.PackageHasBeenSigned(p) {
+		return fmt.Errorf("this package has been signed, so it is kept forever and cannot be moved to Trash")
 	}
 	now := time.Now().UTC()
 	p.DeletedAt = &now

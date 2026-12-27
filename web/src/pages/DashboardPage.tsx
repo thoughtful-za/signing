@@ -213,15 +213,25 @@ export function DashboardPage({
     <>
       <GuideBanner
         title={`Welcome, ${firstName}`}
-        description="This is your home base on Signing.co.za. Pick a business workspace below, or follow the checklist to send your first signable document."
+        description={
+          !businessesLoading && businesses.length === 0
+            ? "Every document you have signed using your verified email or WhatsApp number stays under Signed documents forever. You do not need a business to view or download them."
+            : "This is your home base on Signing.co.za. Pick a business workspace below, or follow the checklist to send your first signable document."
+        }
         role={completedCount === steps.length ? "concierge-celebrating" : "concierge"}
         badge={
-          <StatusBadge tone={totpDone ? "enabled" : "pending"}>
-            {totpDone ? "2FA active" : "2FA not set up yet"}
-          </StatusBadge>
+          businesses.length > 0 ? (
+            <StatusBadge tone={totpDone ? "enabled" : "pending"}>
+              {totpDone ? "2FA active" : "2FA not set up yet"}
+            </StatusBadge>
+          ) : undefined
         }
         actions={
-          nextStep ? (
+          !businessesLoading && businesses.length === 0 ? (
+            <Link className="sa-btn sa-btn-primary" to="/app/signed">
+              Open signed documents
+            </Link>
+          ) : nextStep ? (
             <>
               <Link className="sa-btn sa-btn-primary" to={nextStep.to}>
                 {nextStep.actionLabel}
@@ -258,21 +268,23 @@ export function DashboardPage({
         </div>
       )}
 
-      <section className="sa-card">
-        <div className="sa-between">
-          <div>
-            <h2 className="sa-card-title">Signed documents</h2>
-            <p className="sa-card-sub" style={{ marginBottom: 0 }}>
-              Documents you have signed stay here. You can open or download the finished PDF.
-            </p>
+      {businesses.length > 0 && (
+        <section className="sa-card">
+          <div className="sa-between">
+            <div>
+              <h2 className="sa-card-title">Signed documents</h2>
+              <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+                Documents you have signed stay here. You can open or download the finished PDF.
+              </p>
+            </div>
+            <Link className="sa-btn sa-btn-secondary sa-btn-sm" to="/app/signed">
+              Open signed documents
+            </Link>
           </div>
-          <Link className="sa-btn sa-btn-secondary sa-btn-sm" to="/app/signed">
-            Open signed documents
-          </Link>
-        </div>
-      </section>
+        </section>
+      )}
 
-      <div className="sg-m3-supporting-pane">
+      <div className={!businessesLoading && businesses.length === 0 ? undefined : "sg-m3-supporting-pane"}>
         <section className="sa-card" aria-labelledby="dash-biz-heading">
           <div className="sa-between" style={{ marginBottom: 14 }}>
             <div>
@@ -295,18 +307,14 @@ export function DashboardPage({
           ) : businesses.length === 0 ? (
             <EmptyState
               role="rescue-resting"
-              title="No businesses yet"
-              description={
-                totpDone
-                  ? "Create your first business to build document templates and send signing links to clients or staff."
-                  : "Turn on 2-step sign-in (2FA) first, then create your business in under a minute."
-              }
+              title="Here just for your signed documents?"
+              description="You do not need a business to keep or download agreements you signed. If you later want to send agreements for a company, you can create a business anytime."
               action={
                 <Link
-                  className="sa-btn sa-btn-primary"
+                  className="sa-btn sa-btn-secondary"
                   to={totpDone ? "/app/businesses/new" : "/app/security?next=/app/businesses/new"}
                 >
-                  {totpDone ? "Create your first business" : "Set up 2FA first"}
+                  {totpDone ? "Create a business" : "Set up 2FA to create a business"}
                 </Link>
               }
             />
@@ -342,6 +350,7 @@ export function DashboardPage({
             </div>
           )}
         </section>
+        {(businessesLoading || businesses.length > 0) && (
 
         <aside className="sa-card sg-m3-pane-sticky" aria-labelledby="dash-checklist-heading">
           <div className="sa-between" style={{ marginBottom: 8 }}>
@@ -396,6 +405,7 @@ export function DashboardPage({
             })}
           </ol>
         </aside>
+        )}
       </div>
 
       <section className="sa-card" aria-labelledby="dash-terms-heading">

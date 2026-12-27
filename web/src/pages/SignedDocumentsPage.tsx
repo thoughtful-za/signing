@@ -13,6 +13,7 @@ type SignedDoc = {
   status: string;
   signedAt: string;
   finishedPdfAvailable: boolean;
+  combinedPdfAvailable?: boolean;
   waitingForCompany?: boolean;
   separateDocumentPdfs?: boolean;
   agreements: Agreement[];
@@ -180,7 +181,7 @@ export function SignedDocumentDetailPage() {
       <StatusBadge tone={doc.finishedPdfAvailable ? "signed" : "pending"}>
         {doc.finishedPdfAvailable ? "Signed" : doc.waitingForCompany ? "Waiting for the company" : "Signed by you"}
       </StatusBadge>
-      {doc.agreements.length > 0 && (
+      {doc.agreements.length > 1 && (
         <ul className="sa-card-sub" style={{ marginTop: 16 }}>
           {doc.agreements.map((a) => (
             <li key={a.index} style={{ marginBottom: 8 }}>
@@ -197,16 +198,18 @@ export function SignedDocumentDetailPage() {
           ))}
         </ul>
       )}
-      <div className="sa-row" style={{ marginTop: 16 }}>
-        <button
-          type="button"
-          className="sa-btn sa-btn-primary"
-          disabled={busy}
-          onClick={() => void download(base + "/pdf?download=1", "signed-" + doc.packageName + ".pdf")}
-        >
-          {busy ? "Opening…" : doc.finishedPdfAvailable ? "Download signed PDF" : "Open PDF"}
-        </button>
-      </div>
+      {(doc.combinedPdfAvailable !== false || doc.agreements.length <= 1) && (
+        <div className="sa-row" style={{ marginTop: 16 }}>
+          <button
+            type="button"
+            className="sa-btn sa-btn-primary"
+            disabled={busy}
+            onClick={() => void download(base + "/pdf?download=1", "signed-" + doc.packageName + ".pdf")}
+          >
+            {busy ? "Opening…" : doc.finishedPdfAvailable ? "Download signed PDF" : "Open PDF"}
+          </button>
+        </div>
+      )}
       {error && (
         <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 12 }}>
           <span>{error}</span>

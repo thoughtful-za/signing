@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/thoughtful-za/signing/internal/store"
 )
 
 func TestSignedDocumentsMatchVerifiedIdentityAndStayPrivate(t *testing.T) {
@@ -274,4 +276,141 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+func TestSignedDocumentsMultiClientPDFIsolationAndRemovedStaff(t *testing.T) {
+	h := newHarness(t)
+	biz, _ := h.readyAdmin()
+	adminUser, err := h.store.GetUserByEmail(t.Context(), "thandi@example.co.za")
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminID := adminUser.ID
+
+	// Create two templates: Buyer Only Agreement (client 1) and Seller Only Agreement (client 2).
+	st, body, _ := h.do("POST", "/api/v1/businesses/"+biz+"/templates", map[string]any{
+		"name": "Buyer Only Agreement", "kind": "html", "bodyHtml": "<p>Confidential Buyer terms.</p>",
+		"fields":           []map[string]any{{"id": "sig_b", "type": "signature", "party": "client", "label": "Buyer Signature"}},
+		"viewableByTitles": []string{"Administrator"}, "signingTitles": []string{}, "autoSign": false,
+	})
+	if st != 200 {
+		t.Fatalf("tpl1: %d %v", st, body)
+	}
+	tpl1 := body["template"].(map[string]any)["id"].(string)
+
+	st, body, _ = h.do("POST", "/api/v1/businesses/"+biz+"/templates", map[string]any{
+		"name": "Seller Only Agreement", "kind": "html", "bodyHtml": "<p>Confidential Seller terms.</p>", "clientCount": 2, "clientRoles": []string{"Buyer", "Seller"},
+		"fields":           []map[string]any{{"id": "sig_s", "type": "signature", "party": "client:2", "label": "Seller Signature"}},
+		"viewableByTitles": []string{"Administrator"}, "signingTitles": []string{}, "autoSign": false,
+	})
+	if st != 200 {
+		t.Fatalf("tpl2: %d %v", st, body)
+	}
+	tpl2 := body["template"].(map[string]any)["id"].(string)
+
+	st, body, _ = h.do("POST", "/api/v1/businesses/"+biz+"/packages", map[string]any{
+		"name":        "Deal Pack",
+		"templateIds": []string{tpl1, tpl2},
+		"clients": []map[string]any{
+			{"name": "Buyer One", "email": "buyer-iso@example.co.za", "phone": "0825550222"},
+			{"name": "Seller Two", "email": "seller-iso@example.co.za", "phone": "0825550333"},
+		},
+		"documentClients": [][]int{{1}, {2}},
+	})
+	if st != 200 {
+		t.Fatalf("create package: %d %v", st, body)
+	}
+	pkgID := body["package"].(map[string]any)["id"].(string)
+
+	st, body, _ = h.do("POST", "/api/v1/businesses/"+biz+"/packages/"+pkgID+"/send", map[string]any{})
+	if st != 200 {
+		t.Fatalf("send package: %d %v", st, body)
+	}
+	sentPkg, err := h.store.GetPackage(t.Context(), biz, pkgID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buyerCode := sentPkg.Clients[0].ShortCode
+	sellerCode := sentPkg.Clients[1].ShortCode
+
+	// Both clients sign and complete.
+	for _, pair := range []struct{ code, field string }{
+		{buyerCode, "sig_b"},
+		{sellerCode, "sig_s"},
+	} {
+		h.do("POST", "/api/v1/sign/"+pair.code+"/consent", map[string]any{})
+		st, body, _ = h.do("POST", "/api/v1/sign/"+pair.code+"/marks", map[string]any{
+			"fieldId": pair.field, "kind": "signature", "method": "draw", "imagePng": makeTestPNGDataURL(t, 60, 20, false),
+		})
+		if st != 200 {
+			t.Fatalf("mark %s: %d %v", pair.field, st, body)
+		}
+		st, body, _ = h.do("POST", "/api/v1/sign/"+pair.code+"/complete", map[string]any{})
+		if st != 200 {
+			t.Fatalf("complete %s: %d %v", pair.field, st, body)
+		}
+	}
+
+	// Mark company countersignature by admin to also test removed-staff access.
+	pkg, err := h.store.GetPackage(t.Context(), biz, pkgID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	pkg.CompanySignedBy = adminID
+	pkg.UpdatedAt = now
+	if err := h.store.PutPackage(t.Context(), pkg); err != nil {
+		t.Fatal(err)
+	}
+
+	// Active company signer sees the package...
+	st, body, _ = h.do("GET", "/api/v1/signed-documents", nil)
+	if st != 200 || len(body["documents"].([]any)) != 1 {
+		t.Fatalf("expected active company signer to see 1 doc, got %d %v", st, body)
+	}
+	// ...but once removed from the business, they must NOT see company-only signed docs!
+	mem, err := h.store.GetMember(t.Context(), biz, adminID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mem.Status = store.MemberRemoved
+	if err := h.store.PutMember(t.Context(), mem); err != nil {
+		t.Fatal(err)
+	}
+	st, body, _ = h.do("GET", "/api/v1/signed-documents", nil)
+	if st != 200 || len(body["documents"].([]any)) != 0 {
+		t.Fatalf("removed staff must not see company-only signed docs, got %d %v", st, body)
+	}
+
+	// Seller (Client 2) registers and verifies their email.
+	// Seller was only included in Agreement 2 ("Seller Only Agreement"), NOT Agreement 1 ("Buyer Only Agreement").
+	h.cookie = nil
+	h.refreshCSRF()
+	h.signup("Seller Two", "seller-iso@example.co.za", "0825550333")
+	h.verifyBoth("seller-iso@example.co.za", "+27825550333")
+
+	st, body, _ = h.do("GET", "/api/v1/signed-documents/"+biz+"/"+pkgID, nil)
+	if st != 200 {
+		t.Fatalf("seller detail: %d %v", st, body)
+	}
+	doc := body["document"].(map[string]any)
+	agreements := doc["agreements"].([]any)
+	if len(agreements) != 1 || agreements[0].(map[string]any)["name"] != "Seller Only Agreement" {
+		t.Fatalf("seller must only see Seller Only Agreement, got %v", agreements)
+	}
+
+	// Seller must NOT be able to download Buyer's Agreement 1 PDF.
+	st, _, _ = h.do("GET", "/api/v1/signed-documents/"+biz+"/"+pkgID+"/documents/1/pdf", nil)
+	if st == 200 {
+		t.Fatalf("seller must not download buyer agreement 1, got 200")
+	}
+
+	// Seller downloading /pdf must get ONLY Agreement 2 PDF (never the combined PDF containing Buyer's terms).
+	st, _, raw := h.do("GET", "/api/v1/signed-documents/"+biz+"/"+pkgID+"/pdf", nil)
+	if st != 200 || len(raw) < 20 || !strings.Contains(string(raw[:8]), "%PDF") {
+		t.Fatalf("seller single-agreement /pdf expected 200 PDF, got %d", st)
+	}
+	if strings.Contains(string(raw), "Confidential Buyer terms") {
+		t.Fatalf("seller PDF leaked Buyer's confidential agreement!")
+	}
 }

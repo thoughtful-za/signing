@@ -20,6 +20,8 @@ type SignerIndexEntry struct {
 // have been copied into the signer lookup records.
 type SignerBackfillState struct {
 	Done      bool      `json:"done"`
+	CursorPK  string    `json:"cursorPk,omitempty"`
+	CursorSK  string    `json:"cursorSk,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
