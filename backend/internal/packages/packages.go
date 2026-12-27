@@ -296,7 +296,7 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	if in.PresetID != "" {
 		id = in.PresetID
 	}
-// Resolve a saved client ID to an active client in this business and fill blank contact details.
+	// Resolve a saved client ID to an active client in this business and fill blank contact details.
 	resolveSavedClient := func(cid string, name, email, phone *string) (string, error) {
 		cid = strings.TrimSpace(cid)
 		if cid == "" {
@@ -441,7 +441,6 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	})
 	return p, auto, nil
 }
-
 
 // UpdateDraftClients updates the client list on a draft package (for example
 // filling in missing names or adding clients if a template's client count grew
@@ -747,14 +746,14 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 	}
 
 	pdfBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
-		Title:        p.Name,
-		BusinessName: biz.Name,
-		ClientName:   p.ClientName,
-		ClientNames:  packageClientNames(p),
-		ClientRoles:  snap.ClientRoles,
-		Documents:    renderDocsFromSnapshot(snap),
+		Title:                     p.Name,
+		BusinessName:              biz.Name,
+		ClientName:                p.ClientName,
+		ClientNames:               packageClientNames(p),
+		ClientRoles:               snap.ClientRoles,
+		Documents:                 renderDocsFromSnapshot(snap),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
-		Values:       snap.PrefilledFields,
+		Values:                    snap.PrefilledFields,
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 		CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
@@ -837,14 +836,14 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 		docPDFs = make([]store.DocumentPDF, len(snap.Documents))
 		for i, d := range snap.Documents {
 			docBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
-				Title:                d.Name,
-				BusinessName:         biz.Name,
-				ClientName:           p.ClientName,
-				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				Title:                     d.Name,
+				BusinessName:              biz.Name,
+				ClientName:                p.ClientName,
+				Documents:                 []pdf.DocumentInput{renderDocFromSnapshot(d)},
 				PackageHeaderFooterFields: packageHeaderFooterFields(snap),
-				Values:               snap.PrefilledFields,
-				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
-				CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
+				Values:                    snap.PrefilledFields,
+				CellBlocksOnNewLines:      pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+				CellListMarkers:           pdf.CellListMarkersFor(snap.RendererVersion),
 			})
 			if err != nil {
 				return store.Package{}, err
@@ -951,7 +950,7 @@ func (s *Service) openPublicPackageForClient(ctx context.Context, code, pin stri
 		}
 		return store.Package{}, store.PackageClient{}, 0, fmt.Errorf("this signing link is not valid")
 	}
-	if p.DeletedAt != nil {
+	if store.PackageInTrash(p) {
 		return store.Package{}, store.PackageClient{}, 0, fmt.Errorf("this document is no longer available")
 	}
 	client, idx, ok := p.ClientByCode(code)
@@ -1547,7 +1546,7 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 	p, err = s.updatePackageFrom(ctx, p.BusinessID, p.ID, &loaded, func(cur *store.Package) (bool, error) {
 		firstClientCompletion = false
 		becameAllDone = false
-		if cur.DeletedAt != nil {
+		if store.PackageInTrash(*cur) {
 			return false, fmt.Errorf("this document is no longer available")
 		}
 		if cur.Status == store.PkgDeclined {
@@ -1644,7 +1643,7 @@ func (s *Service) ClientDecline(ctx context.Context, code, pin, reason, ip, ua s
 	reason = strings.TrimSpace(reason)
 	now := time.Now().UTC()
 	updated, err := s.updatePackageFrom(ctx, p.BusinessID, p.ID, &p, func(cur *store.Package) (bool, error) {
-		if cur.DeletedAt != nil {
+		if store.PackageInTrash(*cur) {
 			return false, fmt.Errorf("this document is no longer available")
 		}
 		if cur.Status == store.PkgSigned {
@@ -1830,7 +1829,7 @@ func (s *Service) Decline(ctx context.Context, actor store.Member, pkgID, reason
 		return fmt.Errorf("only the person who created this package, an Admin or a Manager can decline it")
 	}
 	for attempt := 0; attempt < 5; attempt++ {
-		if p.DeletedAt != nil {
+		if store.PackageInTrash(p) {
 			return fmt.Errorf("this package is in the Trash, so it cannot be declined")
 		}
 		switch p.Status {
@@ -2185,18 +2184,18 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 			}
 			docSigners := buildSignerSummaries(p, docComp)
 			docSignedPDF, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
-				Title:                d.Name,
-				BusinessName:         biz.Name,
-				ClientName:           clientName(p),
-				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				Title:                     d.Name,
+				BusinessName:              biz.Name,
+				ClientName:                clientName(p),
+				Documents:                 []pdf.DocumentInput{renderDocFromSnapshot(d)},
 				PackageHeaderFooterFields: packageHeaderFooterFields(snap),
-				Values:               p.Fields,
-				Marks:                markAssets,
-				PageInitials:         pageInitials,
-				CompanySign:          docComp,
-				SigningDate:          now,
-				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
-				CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
+				Values:                    p.Fields,
+				Marks:                     markAssets,
+				PageInitials:              pageInitials,
+				CompanySign:               docComp,
+				SigningDate:               now,
+				CellBlocksOnNewLines:      pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+				CellListMarkers:           pdf.CellListMarkersFor(snap.RendererVersion),
 				IncludeRecord: &pdf.LastPageInput{
 					BusinessName:   biz.Name,
 					AgreementName:  d.Name,
@@ -2329,6 +2328,9 @@ func (s *Service) SoftDelete(ctx context.Context, actor store.Member, pkgID stri
 	if err != nil {
 		return err
 	}
+	if store.PackageHasBeenSigned(p) {
+		return fmt.Errorf("this package has been signed, so it is kept forever and cannot be moved to Trash")
+	}
 	now := time.Now().UTC()
 	p.DeletedAt = &now
 	p.DeletedBy = actor.UserID
@@ -2375,11 +2377,14 @@ func (s *Service) VisiblePackages(ctx context.Context, actor store.Member, inclu
 	loadedTemplates := false
 	var out []store.Package
 	for _, p := range all {
-		if p.DeletedAt != nil && !includeTrash {
+		if store.PackageInTrash(p) && !includeTrash {
 			continue
 		}
-		if p.DeletedAt != nil && includeTrash && actor.Role != store.RoleAdmin && actor.Role != store.RoleFiler {
+		if store.PackageInTrash(p) && includeTrash && actor.Role != store.RoleAdmin && actor.Role != store.RoleFiler {
 			continue
+		}
+		if p.DeletedAt != nil && store.PackageHasBeenSigned(p) {
+			p.DeletedAt = nil
 		}
 		check := p
 		if includeTrash {

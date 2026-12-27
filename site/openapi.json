@@ -2057,6 +2057,240 @@
         }
       }
     },
+    "/v1/signed-documents": {
+      "get": {
+        "tags": [
+          "Auth & Sessions"
+        ],
+        "summary": "List documents the signed-in person has signed",
+        "description": "Returns documents this person signed with a verified email or phone, across all businesses, including documents signed before the account existed.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "Session (browser)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not verified, or an API key was used"
+          },
+          "404": {
+            "description": "Document not found"
+          }
+        }
+      }
+    },
+    "/v1/signed-documents/{biz}/{pid}": {
+      "get": {
+        "tags": [
+          "Auth & Sessions"
+        ],
+        "summary": "Get one signed document from that history",
+        "description": "Returns 404 if this person did not sign the package.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "Session (browser)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not verified, or an API key was used"
+          },
+          "404": {
+            "description": "Document not found"
+          }
+        },
+        "parameters": [
+          {
+            "name": "biz",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "pid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Package ID."
+          }
+        ]
+      }
+    },
+    "/v1/signed-documents/{biz}/{pid}/pdf": {
+      "get": {
+        "tags": [
+          "Auth & Sessions"
+        ],
+        "summary": "Download the finished signed PDF from that history",
+        "description": "Returns the finished signed PDF when it is ready.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "Session (browser)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not verified, or an API key was used"
+          },
+          "404": {
+            "description": "Document not found"
+          }
+        },
+        "parameters": [
+          {
+            "name": "biz",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "pid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Package ID."
+          }
+        ]
+      }
+    },
+    "/v1/signed-documents/{biz}/{pid}/documents": {
+      "get": {
+        "tags": [
+          "Auth & Sessions"
+        ],
+        "summary": "List agreements in a signed document history item",
+        "description": "Only agreements this signer was part of are listed.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "Session (browser)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not verified, or an API key was used"
+          },
+          "404": {
+            "description": "Document not found"
+          }
+        },
+        "parameters": [
+          {
+            "name": "biz",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "pid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Package ID."
+          }
+        ]
+      }
+    },
+    "/v1/signed-documents/{biz}/{pid}/documents/{n}/pdf": {
+      "get": {
+        "tags": [
+          "Auth & Sessions"
+        ],
+        "summary": "Download one agreement PDF from signed document history",
+        "description": "n is 1-based. Only agreements this signer was part of are returned.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "Session (browser)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not verified, or an API key was used"
+          },
+          "404": {
+            "description": "Document not found"
+          }
+        },
+        "parameters": [
+          {
+            "name": "biz",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "pid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Package ID."
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "1-based agreement number."
+          }
+        ]
+      }
+    },
     "/v1/businesses": {
       "get": {
         "tags": [
@@ -8187,9 +8421,9 @@
         "tags": [
           "Packages & Signers"
         ],
-        "summary": "Move a package to trash (soft delete)",
+        "summary": "Move an unsigned package to trash (soft delete)",
         "operationId": "post__v1_businesses_id_packages_pid_delete",
-        "description": "Admin or Filer only.",
+        "description": "Admin or Filer only. A package that has been signed, including a partly signed package, is kept forever and cannot be moved to Trash.",
         "security": [
           {
             "apiKey": []

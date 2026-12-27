@@ -315,10 +315,23 @@ func TestCountersignDeletedPackageRefused(t *testing.T) {
 	tmpl := f.template(t, false, []string{"Administrator"})
 	pkgID, code := f.sendDraft(t, tmpl, "Deleted")
 	f.clientFinish(t, code)
-	f.h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkgID+"/delete", map[string]any{})
-	st, _, _ := f.h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkgID+"/countersign", map[string]any{})
+	st, body, _ := f.h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkgID+"/delete", map[string]any{})
 	if st != 400 {
-		t.Fatalf("countersign of a trashed package should fail, got %d", st)
+		t.Fatalf("a package the client has signed cannot be moved to Trash, got %d %v", st, body)
+	}
+	// An older delete flag must not hide a signed package or block the company signature.
+	p, err := f.h.store.GetPackage(t.Context(), f.bizID, pkgID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := p.UpdatedAt
+	p.DeletedAt = &now
+	if err := f.h.store.PutPackage(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
+	st, _, _ = f.h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkgID+"/countersign", map[string]any{})
+	if st != 200 {
+		t.Fatalf("countersign of a signed package with an old Trash flag should still work, got %d", st)
 	}
 }
 

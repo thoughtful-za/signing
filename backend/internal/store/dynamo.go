@@ -19,6 +19,7 @@ type dynamoAPI interface {
 	GetItem(ctx context.Context, params *dynamodb.GetItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
 	DeleteItem(ctx context.Context, params *dynamodb.DeleteItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.DeleteItemOutput, error)
 	Query(ctx context.Context, params *dynamodb.QueryInput, optFns ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
+	Scan(ctx context.Context, params *dynamodb.ScanInput, optFns ...func(*dynamodb.Options)) (*dynamodb.ScanOutput, error)
 }
 
 // Dynamo is the single-table DynamoDB implementation of Store.
@@ -98,6 +99,11 @@ func (c faultMarkingClient) DeleteItem(ctx context.Context, in *dynamodb.DeleteI
 
 func (c faultMarkingClient) Query(ctx context.Context, in *dynamodb.QueryInput, optFns ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
 	out, err := c.dynamoAPI.Query(ctx, in, optFns...)
+	return out, markFault(err)
+}
+
+func (c faultMarkingClient) Scan(ctx context.Context, in *dynamodb.ScanInput, optFns ...func(*dynamodb.Options)) (*dynamodb.ScanOutput, error) {
+	out, err := c.dynamoAPI.Scan(ctx, in, optFns...)
 	return out, markFault(err)
 }
 
@@ -976,7 +982,7 @@ func (d *Dynamo) PutPackage(ctx context.Context, p Package) error {
 			return err
 		}
 	}
-	return nil
+	return d.indexSignerPackage(ctx, p)
 }
 
 func (d *Dynamo) GetPackage(ctx context.Context, businessID, id string) (Package, error) {

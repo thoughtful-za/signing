@@ -258,6 +258,20 @@ export function DashboardPage({
         </div>
       )}
 
+      <section className="sa-card">
+        <div className="sa-between">
+          <div>
+            <h2 className="sa-card-title">Signed documents</h2>
+            <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+              Documents you have signed stay here. You can open or download the finished PDF.
+            </p>
+          </div>
+          <Link className="sa-btn sa-btn-secondary sa-btn-sm" to="/app/signed">
+            Open signed documents
+          </Link>
+        </div>
+      </section>
+
       <div className="sg-m3-supporting-pane">
         <section className="sa-card" aria-labelledby="dash-biz-heading">
           <div className="sa-between" style={{ marginBottom: 14 }}>

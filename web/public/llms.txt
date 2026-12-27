@@ -54,6 +54,7 @@
   - `POST /api/v1/sign/{code}/marks` and `/marks/all` require `imagePng` (`data:image/png;base64,...`), accept `method` `"draw"` (or `"drawn"`), `"upload"` (or `"uploaded"`), or `"typed"`, and reject client-supplied `imageKey`.
 - Password change: `POST /api/v1/auth/password` accepts `password`, `currentPassword`, `code` (2FA), and `forgot`, ends other sessions (`otherSessionsEnded`), and returns error codes `session_required`, `2fa_required`, `2fa_invalid`, `current_password_required`, `current_password_wrong`, `email_link_required`, or `too_many_tries`.
 - Disable and re-enable account (reversible, deletes nothing): `GET /api/v1/auth/account/disable`, `POST /api/v1/auth/account/disable`, `POST /api/v1/auth/account/re-enable/request`, `GET /api/v1/auth/account/re-enable/{token}`, `POST /api/v1/auth/account/re-enable`.
+- Signed documents for a signed-in person (session only): `GET /v1/signed-documents`, `GET /v1/signed-documents/{biz}/{pid}`, `GET /v1/signed-documents/{biz}/{pid}/pdf`. Matching uses only a verified email or phone. Signed packages cannot be moved to Trash.
 
 ## Package Sending Rules
 

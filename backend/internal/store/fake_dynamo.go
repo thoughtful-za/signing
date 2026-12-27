@@ -327,6 +327,53 @@ func (f *FakeDynamoClient) Query(_ context.Context, in *dynamodb.QueryInput, _ .
 	return &dynamodb.QueryOutput{Items: matched, LastEvaluatedKey: lastKey}, nil
 }
 
+func (f *FakeDynamoClient) Scan(_ context.Context, in *dynamodb.ScanInput, _ ...func(*dynamodb.Options)) (*dynamodb.ScanOutput, error) {
+	f.mu.Lock()
+	f.Trace = append(f.Trace, "Scan")
+	f.mu.Unlock()
+	if err := f.fail("Scan", ""); err != nil {
+		return nil, err
+	}
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	wantType := ""
+	if in.ExpressionAttributeValues != nil {
+		if av, ok := in.ExpressionAttributeValues[":pkg"].(*types.AttributeValueMemberS); ok {
+			wantType = av.Value
+		}
+	}
+	var matched []map[string]types.AttributeValue
+	for _, it := range f.items {
+		if wantType != "" {
+			tv, _ := it["Type"].(*types.AttributeValueMemberS)
+			if tv == nil || tv.Value != wantType {
+				continue
+			}
+		}
+		matched = append(matched, cloneAVMap(it))
+	}
+	sort.Slice(matched, func(i, j int) bool {
+		a, b := keyPK(matched[i])+"\x00"+keySK(matched[i]), keyPK(matched[j])+"\x00"+keySK(matched[j])
+		return a < b
+	})
+	if len(in.ExclusiveStartKey) > 0 {
+		start := keyPK(in.ExclusiveStartKey) + "\x00" + keySK(in.ExclusiveStartKey)
+		idx := len(matched)
+		for i, it := range matched {
+			if keyPK(it)+"\x00"+keySK(it) == start {
+				idx = i + 1
+				break
+			}
+		}
+		if idx < len(matched) {
+			matched = matched[idx:]
+		} else {
+			matched = nil
+		}
+	}
+	return &dynamodb.ScanOutput{Items: matched}, nil
+}
+
 // RawItem exposes the stored AttributeValue map for white-box store tests.
 func (f *FakeDynamoClient) RawItem(pk, sk string) (map[string]types.AttributeValue, bool) {
 	f.mu.RLock()

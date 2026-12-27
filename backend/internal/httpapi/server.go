@@ -32,21 +32,21 @@ import (
 )
 
 type Server struct {
-	Cfg       config.Config
-	Store     store.Store
-	Notify    notify.Notifier
-	Auth      *auth.Service
-	Business  *business.Service
-	Templates *templates.Service
-	Packages  *packages.Service
-	Audit     *audit.Logger
-	Account   *account.Service
-	Signer    signing.HashSigner
-	Ask       *ask.Service
-	Clients   *clients.Service
+	Cfg        config.Config
+	Store      store.Store
+	Notify     notify.Notifier
+	Auth       *auth.Service
+	Business   *business.Service
+	Templates  *templates.Service
+	Packages   *packages.Service
+	Audit      *audit.Logger
+	Account    *account.Service
+	Signer     signing.HashSigner
+	Ask        *ask.Service
+	Clients    *clients.Service
 	TemplateAI *templates.AIService
-	AskLog    *ask.Log
-	Mux       *http.ServeMux
+	AskLog     *ask.Log
+	Mux        *http.ServeMux
 }
 
 func New(cfg config.Config, st store.Store, n notify.Notifier, signer signing.HashSigner) *Server {
@@ -123,6 +123,7 @@ func (s *Server) routes() {
 	m.HandleFunc("PATCH /v1/auth/profile", s.handleProfile)
 	s.accountRoutes()
 	s.clientRoutes()
+	s.signedDocumentRoutes()
 
 	m.HandleFunc("GET /v1/businesses", s.handleListBusinesses)
 	m.HandleFunc("POST /v1/businesses", s.handleCreateBusiness)
@@ -1953,6 +1954,9 @@ func (s *Server) loadVisiblePackage(w http.ResponseWriter, r *http.Request) (sto
 	if p.DeletedAt != nil {
 		check.DeletedAt = nil
 	}
+	if p.DeletedAt != nil && store.PackageHasBeenSigned(p) {
+		p.DeletedAt = nil
+	}
 	if !business.CanViewPackage(m, check, tmpls) {
 		writeErr(w, 403, "you cannot view this document")
 		return store.Member{}, store.Package{}, false
@@ -2305,7 +2309,7 @@ func (s *Server) handleTrash(w http.ResponseWriter, r *http.Request) {
 	}
 	trash := []store.Package{}
 	for _, p := range list {
-		if p.DeletedAt != nil {
+		if store.PackageInTrash(p) {
 			trash = append(trash, p)
 		}
 	}
@@ -2467,7 +2471,7 @@ func publicPackage(p store.Package) publicPackageView {
 		RedirectURL: p.RedirectURL, Message: p.Message, DeclineReason: p.DeclineReason, DeclinedBy: p.DeclinedBy,
 		DeletedAt: p.DeletedAt, SignedPDF: signedAvail,
 		SeparateDocumentPDFs: len(p.DocumentPDFs) > 0,
-		Clients: publicClientsOf(p),
+		Clients:              publicClientsOf(p),
 	}
 }
 
