@@ -15,7 +15,8 @@ import {
   stripTags,
   waitMs,
 } from "./templateAi";
-import { bytesToBase64, MAX_UPLOAD_BYTES, safeColor, safeFontFamily, safeFontSize, safeLineHeight, TOOLBAR_COLORS, TOOLBAR_FONTS, TOOLBAR_HIGHLIGHTS, TOOLBAR_LINE_HEIGHTS, TOOLBAR_SIZES } from "./formatAllow";
+import { safeColor, safeFontFamily, safeFontSize, safeLineHeight, TOOLBAR_COLORS, TOOLBAR_FONTS, TOOLBAR_HIGHLIGHTS, TOOLBAR_LINE_HEIGHTS, TOOLBAR_SIZES } from "./formatAllow";
+import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "./importFile";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -513,18 +514,12 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const importFileToEditor = async (file: File) => {
     if (!businessId) return;
     if (file.size > MAX_UPLOAD_BYTES) {
-      setNote("That file is too large. Please use a file under 4 MB.");
+      setNote(IMPORT_SIZE_MESSAGE);
       return;
     }
     setNote("Reading the file. Please wait.");
     try {
-      const buf = await file.arrayBuffer();
-      const b64 = bytesToBase64(new Uint8Array(buf));
-      const { api } = await import("../api");
-      const res = await api<{ html: string; warnings?: string[] }>(`/v1/businesses/${businessId}/templates/import`, {
-        method: "POST",
-        body: JSON.stringify({ fileName: file.name, fileBase64: b64 }),
-      });
+      const res = await importTemplateFile(businessId, file, (msg) => setNote(msg));
       setPendingInsert(res.html);
       if (showAi) {
         setNote("The file is ready. Tell the Helper whether it should go at the cursor or at the end.");

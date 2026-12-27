@@ -3,8 +3,8 @@ package templates
 import (
 	"archive/zip"
 	"bytes"
-	"strings"
 	"github.com/thoughtful-za/signing/internal/pdf"
+	"strings"
 	"testing"
 
 	"github.com/go-pdf/fpdf"
@@ -81,6 +81,21 @@ func TestConvertPDFAndRejectDoc(t *testing.T) {
 	}
 }
 
+func TestConvertUploadSizeLimit(t *testing.T) {
+	ok := bytes.Repeat([]byte("A"), MaxUploadBytes)
+	copy(ok, []byte("Hello there.\n\nSecond paragraph."))
+	if _, err := ConvertUpload("note.txt", ok); err == ErrImportSize {
+		t.Fatal("20 MB file should pass the size check")
+	}
+	tooBig := bytes.Repeat([]byte("A"), MaxUploadBytes+1)
+	if _, err := ConvertUpload("note.txt", tooBig); err != ErrImportSize {
+		t.Fatalf("over 20 MB: %v", err)
+	}
+	if !strings.Contains(ErrImportSize.Error(), "20 MB") {
+		t.Fatalf("size error: %s", ErrImportSize.Error())
+	}
+}
+
 func TestZipBombRejected(t *testing.T) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -112,7 +127,6 @@ func zipBytes(t *testing.T, files map[string]string) []byte {
 	}
 	return buf.Bytes()
 }
-
 
 func TestConvertRealisticDocxAndPDF(t *testing.T) {
 	// 1. Realistic OOXML .docx with Heading1, centered Heading2, bold/italic/underline/strike/color/highlight runs, bullet list, table with multi-paragraph cell, and page break.

@@ -139,6 +139,11 @@ type Store interface {
 	GetBlob(ctx context.Context, key string) (Blob, error)
 	DeleteBlob(ctx context.Context, key string) error
 
+	PutImportUpload(ctx context.Context, u ImportUpload) error
+	GetImportUpload(ctx context.Context, businessID, uploadID string) (ImportUpload, error)
+	ListImportUploads(ctx context.Context, businessID string) ([]ImportUpload, error)
+	DeleteImportUpload(ctx context.Context, businessID, uploadID string) error
+
 	RecordFeatureRequest(ctx context.Context, surface, summary string, at time.Time) error
 	ListFeatureRequests(ctx context.Context) ([]FeatureRequest, error)
 }

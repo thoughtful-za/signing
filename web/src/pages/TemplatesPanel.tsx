@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { bytesToBase64, MAX_UPLOAD_BYTES } from "../editor/formatAllow";
+import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "../editor/importFile";
 import { normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState, RoleIllustration } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
@@ -21,7 +21,7 @@ import "./TemplatesPanel.css";
 // The document editor (with its HTML parser) loads only when a template is opened.
 const TemplateEditor = lazy(() => import("../editor/TemplateEditor"));
 
-type TemplateRow = Template & { archived?: boolean; updatedAt?: string };
+type TemplateRow = Template & { archived?: boolean; updatedAt?: string; htmlOmitted?: boolean };
 
 const DIRTY_FLAG = "sgTemplateDirty";
 const LEAVE_MSG = "You have unsaved changes to this template. Leave without saving?";
@@ -83,6 +83,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [templates, setTemplates] = useState<Template[]>([]);
   const [listLoaded, setListLoaded] = useState(false);
   const [listError, setListError] = useState("");
+  const [listStatus, setListStatus] = useState("");
   const [query, setQuery] = useState("");
   const [previewOn, setPreviewOn] = useState<Record<string, boolean>>({});
   const [current, setCurrent] = useState<Template>(defaultTemplate);
@@ -219,10 +220,23 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       return;
     }
     if (!listLoaded) return;
-    const found = templates.find((t) => t.id === templateParam);
+    const found = templates.find((t) => t.id === templateParam) as TemplateRow | undefined;
     if (!found) {
       setNotFound(true);
       loadedFor.current = templateParam;
+      return;
+    }
+    if (found.htmlOmitted) {
+      // The list left out the HTML because it was too large. Load the full template.
+      const want = templateParam;
+      loadedFor.current = want;
+      api<{ template: Template }>("/api/v1/businesses/" + businessId + "/templates/" + want)
+        .then((res) => {
+          if (loadedFor.current === want) openTemplate(res.template, want);
+        })
+        .catch((e) => {
+          setListError((e as Error).message || "Could not open this template.");
+        });
       return;
     }
     openTemplate(found, templateParam);
@@ -449,23 +463,23 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                   if (!file) return;
                   void (async () => {
                     setListError("");
+                    setListStatus("");
                     if (file.size > MAX_UPLOAD_BYTES) {
-                      setListError("That file is too large. Please use a file under 4 MB.");
+                      setListError(IMPORT_SIZE_MESSAGE);
                       return;
                     }
                     try {
-                      const buf = await file.arrayBuffer();
-                      const r = await api<{ html: string; name: string; warnings?: string[] }>(`/api/v1/businesses/${businessId}/templates/import`, {
-                        method: "POST",
-                        body: JSON.stringify({ fileName: file.name, fileBase64: bytesToBase64(new Uint8Array(buf)) }),
-                      });
+                      setListStatus("Uploading the file. Please wait.");
+                      const r = await importTemplateFile(businessId, file, (msg) => setListStatus(msg));
                       const next = defaultTemplate();
                       next.name = r.name || "Imported template";
                       next.bodyHtml = r.html;
+                      setListStatus("");
                       setSearchParams({ tab: "templates", template: "new" });
                       openTemplate(next, "new");
                       setSavedMsg((r.warnings && r.warnings[0]) || "Check the imported document, then press Save template.");
                     } catch (err) {
+                      setListStatus("");
                       setListError((err as Error).message || "That file could not be imported.");
                     }
                   })();
@@ -481,6 +495,12 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </span>
             )}
           </div>
+
+          {listStatus && (
+            <div className="sa-notice sa-notice-ok" role="status">
+              <span>{listStatus}</span>
+            </div>
+          )}
 
           {listError && (
             <div className="sa-notice sa-notice-error" role="alert">

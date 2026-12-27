@@ -34,7 +34,7 @@ func (s *Server) templateAI() *templates.AIService {
 // Chat with the Helper about the open template. Does not save the template.
 func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	u, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
 	if !ok {
 		return
 	}
@@ -47,10 +47,48 @@ func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid request")
 		return
 	}
-	if strings.TrimSpace(in.FileBase64) != "" {
+	if strings.TrimSpace(in.UploadID) != "" && !validImportUploadID(strings.TrimSpace(in.UploadID)) {
+		writeErr(w, 400, "that attached file could not be read")
+		return
+	}
+	if strings.TrimSpace(in.UploadID) != "" {
+		up, err := s.Store.GetImportUpload(r.Context(), r.PathValue("id"), strings.TrimSpace(in.UploadID))
+		if err != nil || up.UserID != u.ID || up.BusinessID != r.PathValue("id") {
+			writeErr(w, 400, "that attached file could not be read")
+			return
+		}
+		if time.Now().After(up.ExpiresAt) {
+			s.dropImportUpload(r, up)
+			writeErr(w, 400, "that attached file could not be read")
+			return
+		}
+		_, conv, convErr := s.convertImportUpload(r, up)
+		s.dropImportUpload(r, up)
+		if convErr != nil {
+			in.AttachNote = convErr.Error()
+		} else {
+			in.AttachHTML = conv.HTML
+			if in.FileName == "" {
+				in.FileName = up.FileName
+			}
+			if len(conv.Warnings) > 0 {
+				in.AttachNote = strings.Join(conv.Warnings, " ")
+			}
+		}
+		in.UploadID = ""
+		in.FileBase64 = ""
+	} else if strings.TrimSpace(in.FileBase64) != "" {
 		raw, decErr := base64.StdEncoding.DecodeString(strings.TrimSpace(in.FileBase64))
 		if decErr != nil {
 			writeErr(w, 400, "that attached file could not be read")
+			return
+		}
+		if len(raw) > templates.MaxDirectUploadBytes {
+			if len(raw) > templates.MaxUploadBytes {
+				writeErr(w, 400, templates.ErrImportSize.Error())
+			} else {
+				writeErr(w, 400, templates.ErrImportDirect.Error())
+			}
 			return
 		}
 		conv, convErr := templates.ConvertUpload(in.FileName, raw)

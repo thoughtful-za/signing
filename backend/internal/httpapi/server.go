@@ -152,6 +152,10 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/templates", s.handleSaveTemplate)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/helper", s.handleTemplateHelper)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/import", s.handleTemplateImport)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/import/uploads", s.handleStartImportUpload)
+	m.HandleFunc("PUT /v1/businesses/{id}/templates/import/uploads/{uploadId}/chunks/{index}", s.handlePutImportChunk)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/import/uploads/{uploadId}/complete", s.handleCompleteImportUpload)
+	m.HandleFunc("DELETE /v1/businesses/{id}/templates/import/uploads/{uploadId}", s.handleDeleteImportUpload)
 	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}", s.handleGetTemplate)
 	m.HandleFunc("PUT /v1/businesses/{id}/templates/{tid}", s.handleSaveTemplate)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/archive", s.handleArchiveTemplate)
@@ -1814,8 +1818,22 @@ func (s *Server) handleListTemplates(w http.ResponseWriter, r *http.Request) {
 			out = append(out, t)
 		}
 	}
+	// Lambda responses are limited to 6 MB. When many long templates would pass
+	// that, the list leaves out the HTML and marks each template so the app
+	// loads the full template when it is opened.
+	if b, err := json.Marshal(out); err == nil && len(b) > listTemplatesHTMLLimit {
+		for i := range out {
+			out[i].HeaderHTML = ""
+			out[i].BodyHTML = ""
+			out[i].FooterHTML = ""
+			out[i].HTMLOmitted = true
+		}
+	}
 	writeJSON(w, 200, map[string]any{"templates": out})
 }
+
+// listTemplatesHTMLLimit is the largest template list sent with full HTML.
+const listTemplatesHTMLLimit = 4_500_000
 
 func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 	_, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
@@ -1823,7 +1841,8 @@ func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var t store.Template
-	if err := readJSON(r, &t); err != nil {
+	// A long imported template can be several MB once JSON escapes <, > and &.
+	if err := readJSONLimit(r, &t, 5<<20); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
 	}

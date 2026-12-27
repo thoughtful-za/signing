@@ -89,6 +89,10 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 | POST | `/v1/businesses/{id}/templates` | API key or session | Create a template |
 | POST | `/v1/businesses/{id}/templates/helper` | API key or session | Ask the template Helper about an open template |
 | POST | `/v1/businesses/{id}/templates/import` | API key or session | Convert an uploaded file to template HTML |
+| POST | `/v1/businesses/{id}/templates/import/uploads` | API key or session | Start a chunked template file upload |
+| PUT | `/v1/businesses/{id}/templates/import/uploads/{uploadId}/chunks/{index}` | API key or session | Upload one chunk of a template file |
+| POST | `/v1/businesses/{id}/templates/import/uploads/{uploadId}/complete` | API key or session | Finish a chunked upload and convert the file |
+| DELETE | `/v1/businesses/{id}/templates/import/uploads/{uploadId}` | API key or session | Cancel a chunked template file upload |
 | GET | `/v1/businesses/{id}/templates/{tid}` | API key or session | Get a template |
 | PUT | `/v1/businesses/{id}/templates/{tid}` | API key or session | Replace a template |
 | POST | `/v1/businesses/{id}/templates/{tid}/archive` | API key or session | Archive a template |
@@ -2125,7 +2129,7 @@ Admins are emailed once when a new signing problem appears (same business, templ
 
 **List templates** · Auth: API key or session
 
-Admins and Managers see every template; other roles see templates their Title may use.
+Admins and Managers see every template; other roles see templates their Title may use. If the full list would be too large to return, the HTML fields are left out and each template has htmlOmitted true. Use Get a template to load its HTML.
 
 Path parameters:
 
@@ -2342,7 +2346,8 @@ Request body (JSON):
 | `footerHtml` | string | Current footer HTML. |
 | `fields` | array | Optional block list, each with `id`, `label`, `type` and `party`. |
 | `fileName` | string | Optional attached file name. |
-| `fileBase64` | string | Optional attached file bytes, base64. The file is converted and treated as untrusted data. It is not stored. |
+| `fileBase64` | string | Optional attached file bytes, base64, up to 4 MB. The file is converted and treated as untrusted data. It is not stored. |
+| `uploadId` | string | Optional ID from a chunked upload started with `keep` true. Used for files over 4 MB, up to 20 MB. The upload must belong to the same business and user. |
 
 Example request:
 
@@ -2380,7 +2385,7 @@ Example response:
 
 **Convert an uploaded file to template HTML** · Auth: API key or session
 
-Manager or Admin only. Accepts multipart `file` or JSON `{ "fileName", "fileBase64" }` up to 4 MB. Supports `.docx`, `.pdf` (text PDFs), `.txt`, `.rtf`, `.odt` and `.html`. Legacy `.doc` and image-only scanned PDFs are rejected with a clear message. The original file is not stored. The result is HTML for the editor to review. This call does not save a template.
+Manager or Admin only. Accepts multipart `file` or JSON `{ "fileName", "fileBase64" }` up to 4 MB in this single request. Supports `.docx`, `.pdf` (text PDFs), `.txt`, `.rtf`, `.odt` and `.html`. Files over 4 MB, up to 20 MB, use the chunked upload endpoints below. Files over 20 MB are rejected with a message that names the 20 MB limit. Legacy `.doc` and image-only scanned PDFs are rejected with a clear message. The original file is not stored. The result is HTML for the editor to review. This call does not save a template. If the extracted content is too long for a template, the call fails with a clear message.
 
 Path parameters:
 
@@ -2410,8 +2415,100 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Converted HTML, suggested template name, format and any warnings. |
-| `400` | Unsupported type, legacy `.doc`, scanned PDF with no selectable text, over 4 MB, or over 40 pages. |
+| `400` | Unsupported type, legacy `.doc`, scanned PDF with no selectable text, over 4 MB on this single request, over 20 MB, over 40 pages, or extracted content too long for a template. |
 | `403` | Not a Manager or Admin. |
+
+### POST /v1/businesses/{id}/templates/import/uploads
+
+**Start a chunked template file upload** · Auth: API key or session
+
+Manager or Admin only. Starts a temporary upload for a file up to 20 MB. Send `{ "fileName", "size" }` where `size` is the file length in bytes. The response includes `uploadId`, `chunkBytes` (2 MB) and `chunkCount`. The upload can be used only by the same business and user that started it. At most 3 uploads may be open for that user. Abandoned uploads expire after 30 minutes and are cleaned up on later import requests. This call does not convert or save a template.
+
+Path parameters:
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | string | Business ID. |
+
+Example request:
+
+```bash
+curl -X POST 'https://s.thought.bz/v1/businesses/BUSINESS_ID/templates/import/uploads' \
+  -H 'Authorization: Bearer sk_YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{"fileName":"lease.docx","size":12582912}'
+```
+
+Example response:
+
+```json
+{
+  "uploadId": "9f3c…",
+  "chunkBytes": 2097152,
+  "chunkCount": 6,
+  "expiresAt": "2026-12-27T16:18:00Z"
+}
+```
+
+| Status | Meaning |
+|---|---|
+| `200` | Upload started. |
+| `400` | Missing name, empty file, or over 20 MB. |
+| `403` | Not a Manager or Admin. |
+| `429` | Too many uploads, or too many still in progress. |
+
+### PUT /v1/businesses/{id}/templates/import/uploads/{uploadId}/chunks/{index}
+
+**Upload one chunk of a template file** · Auth: API key or session
+
+Manager or Admin only. `{index}` is 0-based. Send the raw chunk bytes as `application/octet-stream`, or JSON `{ "dataBase64" }`. Each chunk except the last must be `chunkBytes` long. The last chunk is the remainder. A chunk can be replaced until the upload is completed.
+
+Path parameters:
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | string | Business ID. |
+| `uploadId` | string | Upload ID from the start call. |
+| `index` | integer | 0-based chunk number. |
+
+| Status | Meaning |
+|---|---|
+| `200` | Chunk stored. |
+| `400` | Wrong size, invalid index, or the upload is already complete. |
+| `403` | Not a Manager or Admin. |
+| `404` | Upload not found, expired, or not owned by this business and user. |
+
+### POST /v1/businesses/{id}/templates/import/uploads/{uploadId}/complete
+
+**Finish a chunked upload and convert the file** · Auth: API key or session
+
+Manager or Admin only. Assembles the chunks, converts the file with the same checks as the single import request, and returns the same HTML result. Temporary chunk data is deleted after conversion. By default the upload record is also deleted. Send `{ "keep": true }` to keep the converted result for a later Helper call that sends `uploadId`. The original file is not stored after this call.
+
+Path parameters:
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | string | Business ID. |
+| `uploadId` | string | Upload ID from the start call. |
+
+| Status | Meaning |
+|---|---|
+| `200` | Converted HTML, suggested template name, format and any warnings. |
+| `400` | Missing chunks, unsupported type, over 40 pages, unsafe file, or extracted content too long for a template. |
+| `403` | Not a Manager or Admin. |
+| `404` | Upload not found, expired, or not owned by this business and user. |
+
+### DELETE /v1/businesses/{id}/templates/import/uploads/{uploadId}
+
+**Cancel a chunked template file upload** · Auth: API key or session
+
+Manager or Admin only. Deletes the temporary upload record and any stored chunks for an upload started by this business and user.
+
+| Status | Meaning |
+|---|---|
+| `200` | Upload removed. |
+| `403` | Not a Manager or Admin. |
+| `404` | Upload not found or not owned by this business and user. |
 
 
 ### GET /v1/businesses/{id}/templates/{tid}

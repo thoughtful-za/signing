@@ -1,4 +1,4 @@
-import { bytesToBase64, MAX_UPLOAD_BYTES } from "./formatAllow";
+import { attachTemplateFile, IMPORT_SIZE_MESSAGE, MAX_UPLOAD_BYTES } from "./importFile";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { FieldInfo } from "./sourceHtml";
@@ -46,7 +46,8 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const attachRef = useRef<HTMLInputElement>(null);
-  const [attach, setAttach] = useState<{ name: string; base64: string } | null>(null);
+  const [attach, setAttach] = useState<{ name: string; base64?: string; uploadId?: string } | null>(null);
+  const [attaching, setAttaching] = useState(false);
 
   useEffect(() => {
     if (pendingInsert) {
@@ -127,6 +128,7 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
           fields: fields.map((f) => ({ id: f.id, label: f.label, type: f.type, party: f.party })),
           fileName: attach?.name,
           fileBase64: attach?.base64,
+          uploadId: attach?.uploadId,
         }),
       });
       setWaiting(false);
@@ -214,7 +216,7 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
             }
           }}
         />
-        <button type="button" className="sg-ai-attach" disabled={waiting || applying} onClick={() => attachRef.current?.click()}>
+        <button type="button" className="sg-ai-attach" disabled={waiting || applying || attaching} onClick={() => attachRef.current?.click()}>
           Attach file
         </button>
         <input ref={attachRef} type="file" hidden accept=".docx,.pdf,.txt,.rtf,.odt,.html,.htm,.doc" onChange={(e) => {
@@ -222,18 +224,34 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
           e.target.value = "";
           if (!file) return;
           if (file.size > MAX_UPLOAD_BYTES) {
-            push("assistant", "That file is too large. Please use a file under 4 MB.");
+            push("assistant", IMPORT_SIZE_MESSAGE);
             focusInput();
             return;
           }
-          void file.arrayBuffer().then((buf) => {
-            setAttach({ name: file.name, base64: bytesToBase64(new Uint8Array(buf)) });
+          setAttaching(true);
+          push("assistant", "Uploading the file. Please wait.");
+          void attachTemplateFile(businessId, file, (msg) => {
+            setTurns((prev) => {
+              const next = prev.slice();
+              if (next.length) next[next.length - 1] = { role: "assistant", content: msg };
+              return next;
+            });
+          }).then((got) => {
+            setAttach(got);
             push("assistant", "I've got " + file.name + ". Tell me what you want me to do with it.");
             focusInput();
-          });
+          }).catch((err: Error) => {
+            push("assistant", err.message || "That file could not be attached.");
+            focusInput();
+          }).finally(() => setAttaching(false));
         }} />
+        {attaching && (
+          <p className="sg-ai-wait" role="status">
+            Uploading the file. Please wait.
+          </p>
+        )}
         {attach && <p className="sg-ai-attach-name">{attach.name}</p>}
-        <button type="submit" className="sg-ai-send" disabled={waiting || applying || !draft.trim()}>
+        <button type="submit" className="sg-ai-send" disabled={waiting || applying || attaching || !draft.trim()}>
           Send
         </button>
       </form>

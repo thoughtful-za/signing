@@ -28,8 +28,8 @@ const (
 	aiMaxMessage         = 1000
 	aiMaxHistory         = 8
 	aiMaxHistoryChars    = 800
-	aiMaxPartChars       = 20000
-	aiMaxDocChars        = 36000
+	aiMaxPartChars       = 250000
+	aiMaxDocChars        = 300000
 	aiMaxReplyChars      = 900
 	aiMaxFindChars       = 20000
 	aiMaxReplaceChars    = 24000
@@ -175,6 +175,7 @@ type ChatRequest struct {
 	Fields     []FieldRef `json:"fields"`
 	FileName   string     `json:"fileName,omitempty"`
 	FileBase64 string     `json:"fileBase64,omitempty"`
+	UploadID   string     `json:"uploadId,omitempty"`
 	AttachHTML string     `json:"-"`
 	AttachNote string     `json:"-"`
 }
@@ -199,15 +200,15 @@ type EditProposal struct {
 }
 
 type ChatResult struct {
-	Status            string        `json:"status"`
-	Reply             string        `json:"reply,omitempty"`
-	Focus             *FocusHint    `json:"focus,omitempty"`
-	Proposal          *EditProposal `json:"proposal,omitempty"`
-	DocStamp          string        `json:"docStamp,omitempty"`
-	Message           string        `json:"message,omitempty"`
-	ProposalRejected  bool          `json:"proposalRejected,omitempty"`
-	Unmet             bool          `json:"unmet,omitempty"`
-	UnmetSummary      string        `json:"unmetSummary,omitempty"`
+	Status           string        `json:"status"`
+	Reply            string        `json:"reply,omitempty"`
+	Focus            *FocusHint    `json:"focus,omitempty"`
+	Proposal         *EditProposal `json:"proposal,omitempty"`
+	DocStamp         string        `json:"docStamp,omitempty"`
+	Message          string        `json:"message,omitempty"`
+	ProposalRejected bool          `json:"proposalRejected,omitempty"`
+	Unmet            bool          `json:"unmet,omitempty"`
+	UnmetSummary     string        `json:"unmetSummary,omitempty"`
 }
 
 type geminiReq struct {

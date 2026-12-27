@@ -1,6 +1,6 @@
 /** Allowlisted template fonts, sizes, colours and spacing. Keep in step with backend/internal/pdf/format.go. */
 
-export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 export function bytesToBase64(bytes: Uint8Array): string {
   let bin = "";
