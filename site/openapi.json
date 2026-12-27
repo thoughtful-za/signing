@@ -5569,7 +5569,11 @@
                   },
                   "fileBase64": {
                     "type": "string",
-                    "description": "Optional attached file bytes, base64. Converted and treated as untrusted data. Not stored."
+                    "description": "Optional attached file bytes, base64, up to 4 MB. Converted and treated as untrusted data. Not stored."
+                  },
+                  "uploadId": {
+                    "type": "string",
+                    "description": "Optional ID from a chunked upload completed with keep true. Used for files over 4 MB, up to 20 MB. Must belong to the same business and user."
                   }
                 }
               }
@@ -12066,7 +12070,7 @@
         ],
         "summary": "Convert an uploaded file to template HTML",
         "operationId": "post__v1_businesses_id_templates_import",
-        "description": "Manager or Admin only. Converts .docx, .pdf, .txt, .rtf, .odt or .html to sanitised HTML. Does not save a template. The original file is not stored. Legacy .doc is rejected.",
+        "description": "Manager or Admin only. Converts .docx, .pdf, .txt, .rtf, .odt or .html to sanitised HTML. This single request accepts files up to 4 MB. Files over 4 MB, up to 20 MB, use the chunked upload endpoints. Files over 20 MB are rejected with a message that names the 20 MB limit. Does not save a template. The original file is not stored. Legacy .doc is rejected.",
         "security": [
           {
             "apiKey": []
@@ -12137,10 +12141,310 @@
             "description": "Converted HTML, suggested name, format and warnings."
           },
           "400": {
-            "description": "Unsupported, too large, empty, or unsafe file."
+            "description": "Unsupported, too large, empty, unsafe file, or extracted content too long for a template."
           },
           "403": {
             "description": "Only a Manager or Admin can edit templates."
+          }
+        }
+      }
+    },
+    "/v1/businesses/{id}/templates/import/uploads": {
+      "post": {
+        "tags": [
+          "Templates"
+        ],
+        "summary": "Start a chunked template file upload",
+        "operationId": "post__v1_businesses_id_templates_import_uploads",
+        "description": "Manager or Admin only. Starts a temporary upload for a file up to 20 MB. The upload can be used only by the same business and user. Abandoned uploads expire after 30 minutes.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "API key or session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for requests that change data when no Authorization header is sent (browser sessions). Must equal the __Host-signing-csrf cookie."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fileName",
+                  "size"
+                ],
+                "properties": {
+                  "fileName": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "description": "File length in bytes, up to 20 MB."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "uploadId, chunkBytes, chunkCount and expiresAt."
+          },
+          "400": {
+            "description": "Missing name, empty file, or over 20 MB."
+          },
+          "403": {
+            "description": "Only a Manager or Admin can edit templates."
+          },
+          "429": {
+            "description": "Too many uploads, or too many still in progress."
+          }
+        }
+      }
+    },
+    "/v1/businesses/{id}/templates/import/uploads/{uploadId}/chunks/{index}": {
+      "put": {
+        "tags": [
+          "Templates"
+        ],
+        "summary": "Upload one chunk of a template file",
+        "operationId": "put__v1_businesses_id_templates_import_uploads_uploadid_chunks_index",
+        "description": "Manager or Admin only. index is 0-based. Send raw bytes as application/octet-stream, or JSON dataBase64. Each chunk except the last must be chunkBytes long.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "API key or session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for requests that change data when no Authorization header is sent (browser sessions). Must equal the __Host-signing-csrf cookie."
+          },
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dataBase64": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chunk stored."
+          },
+          "400": {
+            "description": "Wrong size, invalid index, or the upload is already complete."
+          },
+          "403": {
+            "description": "Only a Manager or Admin can edit templates."
+          },
+          "404": {
+            "description": "Upload not found, expired, or not owned by this business and user."
+          }
+        }
+      }
+    },
+    "/v1/businesses/{id}/templates/import/uploads/{uploadId}/complete": {
+      "post": {
+        "tags": [
+          "Templates"
+        ],
+        "summary": "Finish a chunked upload and convert the file",
+        "operationId": "post__v1_businesses_id_templates_import_uploads_uploadid_complete",
+        "description": "Manager or Admin only. Assembles the chunks, converts the file with the same checks as the single import request, and returns HTML. Temporary chunks are deleted. Send keep true to keep the converted result for a later Helper call with uploadId.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "API key or session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for requests that change data when no Authorization header is sent (browser sessions). Must equal the __Host-signing-csrf cookie."
+          },
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "keep": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Converted HTML, suggested name, format and warnings."
+          },
+          "400": {
+            "description": "Missing chunks, unsupported, unsafe, over 40 pages, or extracted content too long for a template."
+          },
+          "403": {
+            "description": "Only a Manager or Admin can edit templates."
+          },
+          "404": {
+            "description": "Upload not found, expired, or not owned by this business and user."
+          }
+        }
+      }
+    },
+    "/v1/businesses/{id}/templates/import/uploads/{uploadId}": {
+      "delete": {
+        "tags": [
+          "Templates"
+        ],
+        "summary": "Cancel a chunked template file upload",
+        "operationId": "delete__v1_businesses_id_templates_import_uploads_uploadid",
+        "description": "Manager or Admin only. Deletes the temporary upload record and any stored chunks for an upload started by this business and user.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "API key or session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for requests that change data when no Authorization header is sent (browser sessions). Must equal the __Host-signing-csrf cookie."
+          },
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upload removed."
+          },
+          "403": {
+            "description": "Only a Manager or Admin can edit templates."
+          },
+          "404": {
+            "description": "Upload not found or not owned by this business and user."
           }
         }
       }

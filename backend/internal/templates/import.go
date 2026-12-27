@@ -21,10 +21,20 @@ import (
 )
 
 const (
-	// 4 MB raw stays under AWS Lambda 6 MB synchronous payload limit even
-	// after base64 JSON encoding (~5.33 MB).
-	MaxUploadBytes     = 4 << 20
-	maxUncompressed    = 20 << 20
+	// MaxUploadBytes is the largest file that can be imported, including
+	// chunked uploads. 20 MB matches a typical Gmail attachment.
+	MaxUploadBytes = 20 << 20
+	// MaxDirectUploadBytes is the largest file accepted on the original
+	// single-request import. 4 MB raw stays under the AWS Lambda 6 MB
+	// synchronous payload limit even after base64 JSON encoding (~5.33 MB).
+	MaxDirectUploadBytes = 4 << 20
+	// ImportChunkBytes is the raw chunk size for a chunked upload. 2 MB stays
+	// under the Lambda 6 MB payload limit even if API Gateway base64-encodes
+	// the binary body.
+	ImportChunkBytes = 2 << 20
+	// maxUncompressed caps zip and PDF expansion so a 20 MB file cannot fill
+	// the 512 MB Lambda. Zip-bomb ratio checks still apply.
+	maxUncompressed    = 40 << 20
 	maxZipFiles        = 80
 	maxImportPages     = 40
 	maxImportHTMLChars = 36000
@@ -33,12 +43,13 @@ const (
 var (
 	ErrImportType    = errors.New("please upload a Word .docx, PDF, .txt, .rtf, .odt or .html file")
 	ErrImportDoc     = errors.New("legacy Word .doc files cannot be imported well. Save the file as .docx or PDF, then try again")
-	ErrImportSize    = errors.New("that file is too large. Please use a file under 4 MB")
+	ErrImportSize    = errors.New("that file is too large. Please use a file of 20 MB or smaller")
+	ErrImportDirect  = errors.New("that file is too large for a single request. Please upload it in parts. Files can be up to 20 MB")
 	ErrImportPages   = errors.New("that file has too many pages. Please use a document of 40 pages or fewer")
 	ErrImportEmpty   = errors.New("I couldn't find readable text in that file")
 	ErrImportScanned = errors.New("this PDF looks like a scanned image with no selectable text. Save it as a text PDF or Word .docx, then try again")
 	ErrImportUnsafe  = errors.New("that file could not be opened safely")
-	ErrImportTooLong = errors.New("that document is too long to turn into a template in one go")
+	ErrImportTooLong = errors.New("that document is too long to turn into a template in one go. Please use a shorter document")
 )
 
 type ImportResult struct {
@@ -693,14 +704,27 @@ func pdfToHTML(data []byte) (string, []string, error) {
 		return "", nil, ErrImportPages
 	}
 	var streams [][]byte
+	var expanded int
 	for _, m := range pdfStreamRe.FindAllSubmatch(data, -1) {
 		raw := m[1]
 		if zr, err := zlib.NewReader(bytes.NewReader(raw)); err == nil {
-			if out, err := io.ReadAll(io.LimitReader(zr, maxUncompressed)); err == nil {
-				streams = append(streams, out)
+			remain := maxUncompressed - expanded
+			if remain <= 0 {
+				zr.Close()
+				return "", nil, ErrImportUnsafe
 			}
+			out, err := io.ReadAll(io.LimitReader(zr, int64(remain)+1))
 			zr.Close()
+			if err != nil || len(out) > remain {
+				return "", nil, ErrImportUnsafe
+			}
+			expanded += len(out)
+			streams = append(streams, out)
 		} else {
+			expanded += len(raw)
+			if expanded > maxUncompressed {
+				return "", nil, ErrImportUnsafe
+			}
 			streams = append(streams, raw)
 		}
 	}
@@ -1129,4 +1153,3 @@ func pdfLinesToHTML(lines []string) string {
 	closeList()
 	return out.String()
 }
-

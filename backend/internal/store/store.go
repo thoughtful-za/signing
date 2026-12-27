@@ -105,7 +105,6 @@ type Store interface {
 	GetTitleAlertState(ctx context.Context, businessID string) (TitleAlertState, bool, error)
 	CompareAndSwapTitleAlertState(ctx context.Context, next TitleAlertState, expectRev int64, exists bool) (bool, error)
 
-
 	PutClient(ctx context.Context, c Client) error
 	CompareAndSwapClient(ctx context.Context, next Client, expectRev int64, exists bool) (bool, error)
 	GetClient(ctx context.Context, businessID, clientID string) (Client, error)
@@ -128,6 +127,11 @@ type Store interface {
 	PutBlob(ctx context.Context, b Blob) error
 	GetBlob(ctx context.Context, key string) (Blob, error)
 	DeleteBlob(ctx context.Context, key string) error
+
+	PutImportUpload(ctx context.Context, u ImportUpload) error
+	GetImportUpload(ctx context.Context, businessID, uploadID string) (ImportUpload, error)
+	ListImportUploads(ctx context.Context, businessID string) ([]ImportUpload, error)
+	DeleteImportUpload(ctx context.Context, businessID, uploadID string) error
 
 	RecordFeatureRequest(ctx context.Context, surface, summary string, at time.Time) error
 	ListFeatureRequests(ctx context.Context) ([]FeatureRequest, error)

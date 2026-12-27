@@ -53,8 +53,9 @@ type Memory struct {
 	clientMerges  map[string]ClientMergeSnapshot
 	clientSync    map[string]ClientSyncState
 	clientTidy    map[string]ClientTidyReport
-	blobs       map[string]Blob
-	featureReqs map[string]FeatureRequest
+	blobs         map[string]Blob
+	featureReqs   map[string]FeatureRequest
+	importUploads map[string]ImportUpload
 }
 
 func NewMemory() *Memory {
@@ -84,6 +85,7 @@ func NewMemory() *Memory {
 		alerts:           map[string][]TitleAlert{},
 		blobs:            map[string]Blob{},
 		featureReqs:      map[string]FeatureRequest{},
+		importUploads:    map[string]ImportUpload{},
 	}
 }
 

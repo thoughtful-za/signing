@@ -175,6 +175,7 @@ type ChatRequest struct {
 	Fields     []FieldRef `json:"fields"`
 	FileName   string     `json:"fileName,omitempty"`
 	FileBase64 string     `json:"fileBase64,omitempty"`
+	UploadID   string     `json:"uploadId,omitempty"`
 	AttachHTML string     `json:"-"`
 	AttachNote string     `json:"-"`
 }

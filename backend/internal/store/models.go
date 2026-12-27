@@ -486,6 +486,27 @@ type Blob struct {
 	Bytes       []byte
 }
 
+// ImportUpload is a temporary chunked template-file upload. Chunk bytes live
+// in blob storage. The record is removed after the file is imported, or when
+// an abandoned upload is cleaned up.
+type ImportUpload struct {
+	ID             string    `json:"id"`
+	BusinessID     string    `json:"businessId"`
+	UserID         string    `json:"userId"`
+	FileName       string    `json:"fileName"`
+	Size           int64     `json:"size"`
+	ChunkSize      int       `json:"chunkSize"`
+	ChunkCount     int       `json:"chunkCount"`
+	ReceivedMask   uint32    `json:"receivedMask"`
+	Status         string    `json:"status"`
+	ResultHTML     string    `json:"resultHtml,omitempty"`
+	ResultName     string    `json:"resultName,omitempty"`
+	ResultFormat   string    `json:"resultFormat,omitempty"`
+	ResultWarnings []string  `json:"resultWarnings,omitempty"`
+	CreatedAt      time.Time `json:"createdAt"`
+	ExpiresAt      time.Time `json:"expiresAt"`
+}
+
 // TemplatePreviewLink is the share-for-preview link of one template.
 // Token is the secret in the public link. Only its SHA-256 is used as the
 // lookup key, so a database read by token cannot be done from the key alone.
