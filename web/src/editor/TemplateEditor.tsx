@@ -67,6 +67,7 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
   const scrollKeep = useRef<{ win: number; inner: number }>({ win: 0, inner: 0 });
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
+  const thumbRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   useEffect(() => setCanFull(fullscreenSupported()), []);
 
@@ -173,6 +174,78 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
       scroller.removeEventListener("scroll", onScroll);
     };
   }, [mode, view, docKey]);
+
+  // Draw a small preview of each page inside its thumbnail in the Pages list.
+  // Each thumbnail holds a scaled, read-only copy of the document, shifted so
+  // that page's slice shows. Copies are refreshed a moment after typing stops,
+  // so typing is not slowed down.
+  useEffect(() => {
+    if (mode === "normal" || view !== "doc" || !pagesOpen) return;
+    const page = pageRef.current;
+    if (!page) return;
+    let timer = 0;
+    const paint = () => {
+      const rect = page.getBoundingClientRect();
+      const width = rect.width;
+      if (!width) return;
+      const a4 = width * (297 / 210);
+      const cs = getComputedStyle(page);
+      thumbRefs.current.slice(0, pageTops.length).forEach((sheet, i) => {
+        if (!sheet) return;
+        const w = sheet.clientWidth;
+        const h = sheet.clientHeight;
+        if (!w || !h) return;
+        const scale = w / width;
+        const copy = page.cloneNode(true) as HTMLElement;
+        copy.removeAttribute("aria-label");
+        copy.removeAttribute("id");
+        copy.classList.add("sg-page-thumb-copy");
+        copy.setAttribute("aria-hidden", "true");
+        copy.setAttribute("inert", "");
+        copy.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+        copy.querySelectorAll("[contenteditable]").forEach((n) => n.setAttribute("contenteditable", "false"));
+        copy.querySelectorAll("a, button, input, select, textarea, [tabindex]").forEach((n) => n.setAttribute("tabindex", "-1"));
+        copy.querySelectorAll("[aria-label], [role]").forEach((n) => {
+          n.removeAttribute("aria-label");
+          n.removeAttribute("role");
+        });
+        // Keep the same text layout as the real page, whatever the thumbnail size.
+        copy.style.width = width + "px";
+        copy.style.maxWidth = "none";
+        copy.style.minHeight = "0";
+        copy.style.padding = cs.paddingTop + " " + cs.paddingRight + " " + cs.paddingBottom + " " + cs.paddingLeft;
+        copy.style.margin = "0";
+        copy.style.border = "0";
+        copy.style.borderRadius = "0";
+        copy.style.boxShadow = "none";
+        copy.style.position = "absolute";
+        copy.style.top = "0";
+        copy.style.left = "0";
+        copy.style.transformOrigin = "0 0";
+        copy.style.transform = "scale(" + scale + ") translateY(" + -i * a4 + "px)";
+        copy.style.pointerEvents = "none";
+        sheet.replaceChildren(copy);
+      });
+    };
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(paint, 400);
+    };
+    // First draw straight away, then follow edits and size changes after a pause.
+    const first = window.setTimeout(paint, 0);
+    const mo = new MutationObserver(schedule);
+    mo.observe(page, { subtree: true, childList: true, characterData: true, attributes: true });
+    const ro = new ResizeObserver(schedule);
+    ro.observe(page);
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(first);
+      mo.disconnect();
+      ro.disconnect();
+      window.removeEventListener("resize", schedule);
+    };
+  }, [mode, view, pagesOpen, pageTops, docKey]);
 
   const renderPart = useCallback((part: Part, src: string) => {
     const el = partRefs.current[part];
@@ -661,7 +734,13 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
                       setCurrentPage(i + 1);
                     }}
                   >
-                    <span className="sg-page-thumb-sheet" aria-hidden="true" />
+                    <span
+                      className="sg-page-thumb-sheet"
+                      aria-hidden="true"
+                      ref={(el) => {
+                        thumbRefs.current[i] = el;
+                      }}
+                    />
                     <span className="sg-page-thumb-num">{i + 1}</span>
                   </button>
                 </li>

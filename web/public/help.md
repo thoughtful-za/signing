@@ -151,11 +151,11 @@ In the list, a green tick with Auto-sign means the company signs that template a
 
 On a computer or tablet, the Fill the window button is highlighted the first time, with a Helper tip suggesting you use Fill the window to edit. Tap elsewhere, press the button, or press Esc to close the tip. It is not shown again in that browser.
 
-Fill the window opens the editor like a word processor: the toolbar runs across the top, and a Pages list on the left shows each page of the document. Choose a page to jump to it. The page you are on is highlighted.
+Fill the window opens the editor like a word processor: the toolbar runs across the top, and a Pages list on the left shows a small preview of each page of the document. Choose a page to jump to it. The page you are on is highlighted.
 
 On a phone, the editor shows a note suggesting you do not use a phone for editing and use a computer or tablet instead. It is only a suggestion, and you can still edit on the phone. In Fill the window on a phone, the Pages list is a narrow strip that you can close.
 
-![A template opened from the list. The document is on the left, Template settings on the right.](https://signing.co.za/help/shots/template-editor.png)
+![A template opened in Fill the window. The toolbar is across the top, the Pages list on the left shows a small preview of each page, and the A4 document is on the right.](https://signing.co.za/help/shots/template-editor.png)
 
 If a yellow warning says the template uses a code such as {{client_name}} but has no block with that name, add the block or remove the code. A package cannot be sent while a code has no matching block.
 

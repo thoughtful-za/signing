@@ -661,6 +661,8 @@ body.sg-editor-expanded .sa-shell {
 }
 
 .sg-page-thumb-sheet {
+  position: relative;
+  overflow: hidden;
   display: block;
   width: 62px;
   height: 88px;
@@ -668,6 +670,10 @@ body.sg-editor-expanded .sa-shell {
   background: #ffffff;
   border: 2px solid #64748b;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.sg-page-thumb-copy {
+  user-select: none;
 }
 
 .sg-page-thumb.is-current .sg-page-thumb-sheet {
