@@ -236,3 +236,42 @@ func TestClientsAIAutofillUsesOnlySameBusinessRecords(t *testing.T) {
 		t.Fatalf("expected same-business email autofill, got %+v", org.Autofill)
 	}
 }
+
+func TestClientsAIAutofillSkipsDifferentPeopleWithSameName(t *testing.T) {
+	ctx := context.Background()
+	st := store.NewMemory()
+	svc := newTestService(st, nil)
+	admin := makeMember("bizSame", "uA", "Alice Admin", store.RoleAdmin)
+	enableClientsAI(t, st, "bizSame")
+
+	// Same name and phone, but different emails: may be two people.
+	_, _ = svc.Create(ctx, admin, clients.CreateInput{
+		DisplayName: "Sipho Dlamini", Phone: "083 555 0000", Email: "sipho.one@example.test", CompanyName: "One Co",
+	})
+	conflict, _ := svc.Create(ctx, admin, clients.CreateInput{
+		DisplayName: "Sipho Dlamini", Phone: "083 555 0000", Email: "sipho.two@example.test",
+	})
+	// Same name and email, but the matching records disagree on the phone.
+	_, _ = svc.Create(ctx, admin, clients.CreateInput{
+		DisplayName: "Naledi Khumalo", Email: "naledi@example.test", Phone: "071 000 0001",
+	})
+	_, _ = svc.Create(ctx, admin, clients.CreateInput{
+		DisplayName: "Naledi Khumalo", Email: "naledi@example.test", Phone: "071 000 0002",
+	})
+	noPhone, _ := svc.Create(ctx, admin, clients.CreateInput{
+		DisplayName: "Naledi Khumalo", Email: "naledi@example.test",
+	})
+
+	org, err := svc.Organize(ctx, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fill := range org.Autofill {
+		if fill.ClientID == conflict.ID {
+			t.Fatalf("copied a detail onto a record with a different email: %+v", fill)
+		}
+		if fill.ClientID == noPhone.ID && fill.Field == "phone" {
+			t.Fatalf("copied a phone when matching records disagree: %+v", fill)
+		}
+	}
+}

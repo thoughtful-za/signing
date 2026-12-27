@@ -1487,6 +1487,102 @@ export function ClientsPanel({
           })();
         }}
       />
+          {isAdmin && consent?.decided && (
+            <ClientsAIOrganizeSetting
+              businessId={businessId}
+              actorRole={actorRole}
+              compact
+              onChanged={(view) => {
+                setConsent(view);
+                void loadTidyReport();
+                void loadOrganize();
+              }}
+            />
+          )}
+
+          {aiOn && organize?.enabled && (
+            <div className="cli-organize-card" data-guide="clients-organize">
+              <strong style={{ fontSize: 14 }}>This business's clients</strong>
+              <div className="cli-organize-stats">
+                <div className="cli-organize-stat">
+                  <strong>{organize.summary.people}</strong>
+                  <span>People</span>
+                </div>
+                <div className="cli-organize-stat">
+                  <strong>{organize.summary.companies}</strong>
+                  <span>Companies</span>
+                </div>
+                <div className="cli-organize-stat">
+                  <strong>{organize.summary.missingEmail}</strong>
+                  <span>Missing email</span>
+                </div>
+                <div className="cli-organize-stat">
+                  <strong>{organize.summary.waitingToSign}</strong>
+                  <span>Waiting to sign</span>
+                </div>
+              </div>
+              {organize.comparisons.length > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  <div className="cli-field-label">Compare records</div>
+                  {organize.comparisons.slice(0, 4).map((pair) => (
+                    <div className="cli-suggestion-item" key={`${pair.clientId}:${pair.otherClientId}`}>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                          {pair.clientName} and {pair.otherName}
+                        </div>
+                        <div className="cli-row-meta">
+                          {[...(pair.shared || []), ...(pair.differences || [])].join(" · ") ||
+                            "These records share a contact detail."}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {organize.autofill.length > 0 && canCreate && (
+                <div style={{ marginTop: 12 }}>
+                  <div className="cli-field-label">Fill missing details from this business</div>
+                  {organize.autofill.slice(0, 4).map((fill) => (
+                    <div className="cli-suggestion-item" key={fill.id}>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                          Add {fill.field === "companyName" ? "company" : fill.field} for {fill.clientName}
+                        </div>
+                        <div className="cli-row-meta">{fill.reason}</div>
+                      </div>
+                      <button
+                        type="button"
+                        className="sa-btn sa-btn-primary sa-btn-sm"
+                        onClick={() => {
+                          void (async () => {
+                            setError("");
+                            try {
+                              const body: Record<string, string> = { sourceKind: "ai_approved" };
+                              if (fill.field === "email") body.email = fill.proposedValue;
+                              if (fill.field === "phone") body.phone = fill.proposedValue;
+                              if (fill.field === "companyName") body.companyName = fill.proposedValue;
+                              await api(`/api/v1/businesses/${businessId}/clients/${fill.clientId}`, {
+                                method: "PATCH",
+                                body: JSON.stringify(body),
+                              });
+                              setNotice(`Updated ${fill.clientName} with a detail this business already holds.`);
+                              await loadList();
+                              void loadOrganize();
+                            } catch (err) {
+                              setError((err as Error).message || "Could not fill this detail.");
+                            }
+                          })();
+                        }}
+                      >
+                        Use this detail
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
       <div
         className="sg-m3-list-detail"
         data-detail-open={selectedId ? "true" : "false"}
@@ -1961,102 +2057,6 @@ export function ClientsPanel({
               )}
             </>
           )}
-          {isAdmin && consent?.decided && (
-            <ClientsAIOrganizeSetting
-              businessId={businessId}
-              actorRole={actorRole}
-              compact
-              onChanged={(view) => {
-                setConsent(view);
-                void loadTidyReport();
-                void loadOrganize();
-              }}
-            />
-          )}
-
-          {aiOn && organize?.enabled && (
-            <div className="cli-organize-card" data-guide="clients-organize">
-              <strong style={{ fontSize: 14 }}>This business's clients</strong>
-              <div className="cli-organize-stats">
-                <div className="cli-organize-stat">
-                  <strong>{organize.summary.people}</strong>
-                  <span>People</span>
-                </div>
-                <div className="cli-organize-stat">
-                  <strong>{organize.summary.companies}</strong>
-                  <span>Companies</span>
-                </div>
-                <div className="cli-organize-stat">
-                  <strong>{organize.summary.missingEmail}</strong>
-                  <span>Missing email</span>
-                </div>
-                <div className="cli-organize-stat">
-                  <strong>{organize.summary.waitingToSign}</strong>
-                  <span>Waiting to sign</span>
-                </div>
-              </div>
-              {organize.comparisons.length > 0 && (
-                <div style={{ marginTop: 12 }}>
-                  <div className="cli-field-label">Compare records</div>
-                  {organize.comparisons.slice(0, 4).map((pair) => (
-                    <div className="cli-suggestion-item" key={`${pair.clientId}:${pair.otherClientId}`}>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: 13.5 }}>
-                          {pair.clientName} and {pair.otherName}
-                        </div>
-                        <div className="cli-row-meta">
-                          {[...(pair.shared || []), ...(pair.differences || [])].join(" · ") ||
-                            "These records share a contact detail."}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {organize.autofill.length > 0 && canCreate && (
-                <div style={{ marginTop: 12 }}>
-                  <div className="cli-field-label">Fill missing details from this business</div>
-                  {organize.autofill.slice(0, 4).map((fill) => (
-                    <div className="cli-suggestion-item" key={fill.id}>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: 13.5 }}>
-                          Add {fill.field === "companyName" ? "company" : fill.field} for {fill.clientName}
-                        </div>
-                        <div className="cli-row-meta">{fill.reason}</div>
-                      </div>
-                      <button
-                        type="button"
-                        className="sa-btn sa-btn-primary sa-btn-sm"
-                        onClick={() => {
-                          void (async () => {
-                            setError("");
-                            try {
-                              const body: Record<string, string> = { sourceKind: "ai_approved" };
-                              if (fill.field === "email") body.email = fill.proposedValue;
-                              if (fill.field === "phone") body.phone = fill.proposedValue;
-                              if (fill.field === "companyName") body.companyName = fill.proposedValue;
-                              await api(`/api/v1/businesses/${businessId}/clients/${fill.clientId}`, {
-                                method: "PATCH",
-                                body: JSON.stringify(body),
-                              });
-                              setNotice(`Updated ${fill.clientName} with a detail this business already holds.`);
-                              await loadList();
-                              void loadOrganize();
-                            } catch (err) {
-                              setError((err as Error).message || "Could not fill this detail.");
-                            }
-                          })();
-                        }}
-                      >
-                        Use this detail
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
         </section>
         {detailPane}
       </div>

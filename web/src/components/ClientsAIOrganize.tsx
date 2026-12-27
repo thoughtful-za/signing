@@ -4,7 +4,7 @@ import { api } from "../api";
 import { ClientsAIConsent } from "../types";
 
 export const CLIENTS_AI_CONFIRM =
-  "Turning this on means you confirm you have permission from your clients for Signing.co.za to compare their records, fill missing details from this business's own records, and show a simple summary. This applies only to this business. ID, passport, tax and bank numbers are never sent to AI.";
+  "Turning this on means you confirm you have permission from your clients for Signing.co.za to compare their records, fill missing details from this business's own records, and show a simple summary. This applies only to this business. You can change this later in Settings. ID, passport, tax and bank numbers are never sent to AI.";
 
 export function ClientsAIConsentDialog({
   open,
@@ -19,11 +19,21 @@ export function ClientsAIConsentDialog({
   onConfirm: () => void;
   onDecline: () => void;
 }) {
-  const confirmRef = useRef<HTMLButtonElement>(null);
+  const declineRef = useRef<HTMLButtonElement>(null);
+  const decline = useRef(onDecline);
+  decline.current = onDecline;
 
   useEffect(() => {
     if (!open) return;
-    confirmRef.current?.focus();
+    declineRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        decline.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
   if (!open) return null;
@@ -46,6 +56,7 @@ export function ClientsAIConsentDialog({
         )}
         <div className="sa-dialog-actions">
           <button
+            ref={declineRef}
             className="sa-btn sa-btn-secondary"
             type="button"
             disabled={busy}
@@ -54,7 +65,6 @@ export function ClientsAIConsentDialog({
             Not now
           </button>
           <button
-            ref={confirmRef}
             className="sa-btn sa-btn-primary"
             type="button"
             disabled={busy}

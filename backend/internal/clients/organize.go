@@ -156,6 +156,22 @@ func (s *Service) Organize(ctx context.Context, actor store.Member) (OrganizeRes
 		}
 	}
 
+	// Identity checks use the stored records, because the view above masks
+	// ID and passport numbers. The numbers themselves are never returned.
+	rawByID := map[string]store.Client{}
+	rawOf := func(c store.Client) store.Client {
+		if got, ok := rawByID[c.ID]; ok {
+			return got
+		}
+		full, err := s.Store.GetClient(ctx, actor.BusinessID, c.ID)
+		if err != nil {
+			rawByID[c.ID] = c
+			return c
+		}
+		rawByID[c.ID] = full
+		return full
+	}
+
 	addFill := func(target, source store.Client, field, value, reason string) {
 		if !canEditClient(actor, target) {
 			return
@@ -175,36 +191,76 @@ func (s *Service) Organize(ctx context.Context, actor store.Member) (OrganizeRes
 		})
 	}
 
+	clearlySame := func(target, source store.Client) bool {
+		if target.Kind != source.Kind {
+			return false
+		}
+		if hasConflictingIdentity(rawOf(target), rawOf(source)) {
+			return false
+		}
+		// If the other contact is present on both and differs, they may be
+		// different people who share a name and one contact.
+		if target.EmailNormalized != "" && source.EmailNormalized != "" && target.EmailNormalized != source.EmailNormalized {
+			return false
+		}
+		if target.PhoneNormalized != "" && source.PhoneNormalized != "" && target.PhoneNormalized != source.PhoneNormalized {
+			return false
+		}
+		return true
+	}
+
+	type fillCand struct {
+		source store.Client
+		value  string
+		norm   string
+	}
 	seenFill := map[string]bool{}
 	tryFillGroup := func(group []store.Client) {
 		for i := range group {
-			for j := range group {
-				if i == j {
-					continue
+			target := group[i]
+			collect := func(field string, empty bool, valueOf func(store.Client) (string, string)) {
+				if !empty {
+					return
 				}
-				target, source := group[i], group[j]
-				if target.Email == "" && source.Email != "" {
-					key := target.ID + ":email"
-					if !seenFill[key] {
-						seenFill[key] = true
-						addFill(target, source, "email", source.Email, fmt.Sprintf("Same name and matching contact as %s, who already has this email on this business.", displayOrNeedsName(source.DisplayName)))
+				key := target.ID + ":" + field
+				if seenFill[key] {
+					return
+				}
+				var cands []fillCand
+				norms := map[string]bool{}
+				for j := range group {
+					if i == j {
+						continue
 					}
-				}
-				if target.Phone == "" && source.Phone != "" {
-					key := target.ID + ":phone"
-					if !seenFill[key] {
-						seenFill[key] = true
-						addFill(target, source, "phone", source.Phone, fmt.Sprintf("Same name and matching contact as %s, who already has this phone on this business.", displayOrNeedsName(source.DisplayName)))
+					source := group[j]
+					if !clearlySame(target, source) {
+						continue
 					}
-				}
-				if target.CompanyName == "" && source.CompanyName != "" {
-					key := target.ID + ":company"
-					if !seenFill[key] {
-						seenFill[key] = true
-						addFill(target, source, "companyName", source.CompanyName, fmt.Sprintf("Same name and matching contact as %s, who already has this company name on this business.", displayOrNeedsName(source.DisplayName)))
+					val, norm := valueOf(source)
+					if strings.TrimSpace(val) == "" {
+						continue
 					}
+					if norm == "" {
+						norm = strings.ToLower(strings.TrimSpace(val))
+					}
+					cands = append(cands, fillCand{source: source, value: val, norm: norm})
+					norms[norm] = true
 				}
+				// Only reuse a detail when every matching record agrees.
+				if len(cands) == 0 || len(norms) != 1 {
+					return
+				}
+				seenFill[key] = true
+				src := cands[0]
+				label := field
+				if field == "companyName" {
+					label = "company name"
+				}
+				addFill(target, src.source, field, src.value, fmt.Sprintf("Same name and matching contact as %s, who already has this %s on this business.", displayOrNeedsName(src.source.DisplayName), label))
 			}
+			collect("email", strings.TrimSpace(target.Email) == "", func(c store.Client) (string, string) { return c.Email, c.EmailNormalized })
+			collect("phone", strings.TrimSpace(target.Phone) == "", func(c store.Client) (string, string) { return c.Phone, c.PhoneNormalized })
+			collect("companyName", strings.TrimSpace(target.CompanyName) == "", func(c store.Client) (string, string) { return c.CompanyName, "" })
 		}
 	}
 	for _, group := range byNamePhone {

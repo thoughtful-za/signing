@@ -647,6 +647,19 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		}
 		idx = findTidyItem(run.rep.Items, item.ID)
 
+		if enabled, err := s.clientsAIEnabled(ctx, bizID); err != nil {
+			return run.rep, err
+		} else if !enabled {
+			if idx >= 0 {
+				run.rep.Items = append(run.rep.Items[:idx:idx], run.rep.Items[idx+1:]...)
+			}
+			run.rep.Status = "off"
+			run.rep.Message = "Weekly AI tidy stopped because AI organizing of client data was turned off. Earlier changes can still be undone."
+			run.rep.RunInProgress = false
+			run.rep.Incomplete = false
+			_ = run.persist()
+			return run.rep, nil
+		}
 		ok, cerr := s.Store.CompareAndSwapClient(ctx, next, cur.Rev, true)
 		if cerr != nil || !ok {
 			if idx >= 0 {
@@ -777,6 +790,15 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 	}
 
 	for _, pair := range pairs {
+		if enabled, err := s.clientsAIEnabled(ctx, bizID); err != nil {
+			return run.rep, err
+		} else if !enabled {
+			run.rep.Status = "off"
+			run.rep.Message = "Weekly AI tidy stopped because AI organizing of client data was turned off. Earlier changes can still be undone."
+			run.rep.RunInProgress = false
+			run.rep.Incomplete = false
+			return run.rep, nil
+		}
 		if run.outOfTime() {
 			break
 		}
@@ -837,6 +859,20 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		run.addItem(item)
 		if err := run.persist(); err != nil {
 			return run.rep, err
+		}
+		if enabled, err := s.clientsAIEnabled(ctx, bizID); err != nil {
+			return run.rep, err
+		} else if !enabled {
+			idx := findTidyItem(run.rep.Items, item.ID)
+			if idx >= 0 {
+				run.rep.Items = append(run.rep.Items[:idx:idx], run.rep.Items[idx+1:]...)
+				_ = run.persist()
+			}
+			run.rep.Status = "off"
+			run.rep.Message = "Weekly AI tidy stopped because AI organizing of client data was turned off. Earlier changes can still be undone."
+			run.rep.RunInProgress = false
+			run.rep.Incomplete = false
+			return run.rep, nil
 		}
 
 		merged, snap, merr := s.Merge(ctx, aiActor, target.ID, source.ID)
