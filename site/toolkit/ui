@@ -833,6 +833,25 @@ body :is(.num, .lbl, .hex, .var, .wcag, .type-label, .space-scale div, .radii di
 .brand-split .brand-text{display:inline-flex;flex-direction:column;color:inherit;text-decoration:none;line-height:1.15}
 .brand-split .brand-text:hover{text-decoration:none}
 @media (max-width:599px){.brand-split .brand-divider{height:28px;margin:0 10px}}
+
+/* Header lockup fix (27 Dec 2026): the Signing.co.za wordmark matches the homepage header exactly
+   (Plus Jakarta Sans 800, 22px, letter-spacing -0.03em, .co.za in #34D399), the icon, divider,
+   wordmark + subtitle and nav links share one vertical centre, and the subtitle sits clear of the g descender. */
+.brand.brand-split{display:flex;align-items:center;gap:0;color:var(--signing-text-primary);font-weight:800;font-size:22px;letter-spacing:-.03em;line-height:1.1}
+.brand-split .brand-icon{display:inline-flex;align-items:center}
+.brand-split .brand-divider{align-self:center}
+.brand-split .brand-text{display:inline-flex;flex-direction:column;justify-content:center;font-family:var(--font-sans);font-weight:800;font-size:22px;letter-spacing:-.03em;line-height:1.1;color:var(--signing-text-primary)}
+.brand-split .brand-text>span{display:block;font:inherit;letter-spacing:inherit;color:inherit}
+.brand-split .brand-tld,.brand-split .brand-text .brand-tld{color:#34D399;font:inherit;letter-spacing:inherit}
+.brand-split .brand-text small,.brand-split .brand-text span small,.brand .brand-text span small{display:block;margin-top:6px;font-family:var(--font-sans);font-weight:600;font-size:11.5px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;color:var(--signing-text-muted)}
+@media (max-width:960px){.brand.brand-split,.brand-split .brand-text{font-size:19px}}
+@media (max-width:430px){.brand.brand-split,.brand-split .brand-text{font-size:17px}}
+
+/* Shared patterned backdrop, same as the signed-in pages and the homepage waves. */
+body{background-color:#0B1523;background-image:radial-gradient(900px 540px at 78% 12%, rgba(16,185,129,.14), transparent 66%),radial-gradient(760px 520px at 14% 72%, rgba(56,189,248,.09), transparent 68%),linear-gradient(155deg,#0d1828 0%,#0b1523 52%,#091422 100%);background-attachment:fixed;background-repeat:no-repeat}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;background-image:repeating-linear-gradient(0deg,rgba(226,232,240,.035) 0px,rgba(226,232,240,.035) 1px,transparent 1px,transparent 4px),repeating-linear-gradient(90deg,rgba(226,232,240,.03) 0px,rgba(226,232,240,.03) 1px,transparent 1px,transparent 4px)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80' viewBox='0 0 160 80'%3E%3Cpath d='M0 40 Q40 8 80 40 T160 40' fill='none' stroke='%2394A3B8' stroke-opacity='0.2' stroke-width='1'/%3E%3Cpath d='M0 40 Q40 72 80 40 T160 40' fill='none' stroke='%2310B981' stroke-opacity='0.24' stroke-width='1'/%3E%3Cpath d='M0 20 Q40 52 80 20 T160 20' fill='none' stroke='%2394A3B8' stroke-opacity='0.09' stroke-width='0.8'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%2334D399' stroke-width='0.9' stroke-opacity='0.2'%3E%3Ccircle cx='300' cy='300' r='245' stroke-dasharray='4 6'/%3E%3Ccircle cx='300' cy='300' r='210'/%3E%3Ccircle cx='300' cy='300' r='175' stroke-dasharray='2 5'/%3E%3Ccircle cx='300' cy='300' r='135'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(30 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(60 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(90 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(120 300 300)'/%3E%3Cellipse cx='300' cy='300' rx='230' ry='92' transform='rotate(150 300 300)'/%3E%3C/g%3E%3C/svg%3E");background-size:160px 80px,min(62vw,720px) min(62vw,720px);background-position:0 0,calc(100% + 6%) center;background-repeat:repeat,no-repeat}
+@media print{body{background:#fff}body::before,body::after{display:none}}
 </style>
 </head>
 <body>
@@ -856,7 +875,7 @@ body :is(.num, .lbl, .hex, .var, .wcag, .type-label, .space-scale div, .radii di
   <div class="wrap nav-in">
     <div class="brand brand-split"><a class="brand-icon" href="/" aria-label="Back to Signing.co.za" title="Back to Signing.co.za">
       <img class="logo-light" src="/toolkit/brand/signing-icon-navy.svg" alt="" width="52" height="52">
-      <img class="logo-dark" src="/toolkit/brand/signing-icon-white.svg" alt="" width="52" height="52"></a><span class="brand-divider" aria-hidden="true"></span><a class="brand-text" href="/" aria-label="Signing.co.za home"><span>Signing.co.za<small>UI Toolkit</small></span></a></div>
+      <img class="logo-dark" src="/toolkit/brand/signing-icon-white.svg" alt="" width="52" height="52"></a><span class="brand-divider" aria-hidden="true"></span><a class="brand-text" href="/" aria-label="Signing.co.za home"><span>Signing<span class="brand-tld">.co.za</span><small>UI Toolkit</small></span></a></div>
     <nav class="nav-links" aria-label="Sections">
       <a href="/features">Features</a>
       <a href="#logos">Logos</a>

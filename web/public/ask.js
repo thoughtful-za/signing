@@ -1316,6 +1316,8 @@
     var footer = document.querySelector("footer");
     if (!footer) return;
     spacerDone = true;
+    /* No empty band under the footer (Eric, 27 Dec 2026): the launcher moves above the footer instead. */
+    return;
     var need = launcher.offsetHeight + 28;
     var sp = document.createElement("div");
     sp.setAttribute("aria-hidden", "true");
