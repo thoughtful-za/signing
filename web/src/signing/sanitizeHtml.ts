@@ -129,10 +129,20 @@ function sanitizeElementTree(node: Node, doc: Document): Node | null {
   if (keptClasses.length > 0) {
     out.setAttribute("class", keptClasses.join(" "));
   }
-  const parsed = parseSafeStyle(el.getAttribute("style") || "", false);
+  const isBlockLike = BLOCK_TAGS.has(tag);
+  const parsed = parseSafeStyle(el.getAttribute("style") || "", isBlockLike);
   if (!parsed.font) parsed.font = safeFontFamily(el.getAttribute("face") || "");
   if (!parsed.color) parsed.color = safeColor(el.getAttribute("color") || "");
-  const css = safeStyleCss({ align: "", font: parsed.font, size: parsed.size, color: parsed.color });
+  const allowPb = tag === "hr" || isBlockLike;
+  const css = safeStyleCss({
+    align: "",
+    font: parsed.font,
+    size: parsed.size,
+    color: parsed.color,
+    bgColor: parsed.bgColor,
+    lineHeight: isBlockLike ? parsed.lineHeight : "",
+    pageBreak: allowPb ? parsed.pageBreak : "",
+  });
   if (css) out.setAttribute("style", css);
 
   if (tag === "a") {
@@ -179,8 +189,16 @@ function sanitizeHtmlStringFallback(html: string): string {
     /\sstyle\s*=\s*(["'])([^"']*)\1/gi,
     (_m, _q, val: string) => {
       const align = extractSafeAlign(null, val);
-      const parsed = parseSafeStyle(val, false);
-      const css = safeStyleCss({ align: "", font: parsed.font, size: parsed.size, color: parsed.color });
+      const parsed = parseSafeStyle(val, true);
+      const css = safeStyleCss({
+        align: "",
+        font: parsed.font,
+        size: parsed.size,
+        color: parsed.color,
+        bgColor: parsed.bgColor,
+        lineHeight: parsed.lineHeight,
+        pageBreak: parsed.pageBreak,
+      });
       let out = "";
       if (align) out += ' class="sp-align-' + align + '"';
       if (css) out += ' style="' + css + '"';

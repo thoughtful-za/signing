@@ -424,7 +424,9 @@ function cleanStartTag(el: Element): string {
   for (const a of Array.from(el.attributes)) {
     if (EDITOR_ATTRS.has(a.name)) continue;
     if (a.name === "style") {
-      const css = safeStyleCss(parseSafeStyle(a.value, ALIGN_TAGS.has(tag)));
+      const st = parseSafeStyle(a.value, ALIGN_TAGS.has(tag));
+      if (!PAGE_BREAK_TAGS.has(tag)) st.pageBreak = "";
+      const css = safeStyleCss(st);
       if (css) out += ' style="' + escapeAttr(css) + '"';
       continue;
     }
@@ -434,7 +436,8 @@ function cleanStartTag(el: Element): string {
   return out + ">";
 }
 
-const ALIGN_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "td", "th"]);
+const ALIGN_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "td", "th", "li", "blockquote"]);
+const PAGE_BREAK_TAGS = new Set(["hr", "div", "p", "h1", "h2", "h3", "h4", "h5", "h6"]);
 
 function serializeNewElement(el: Element, model: EditorModel): string {
   const tag = el.localName;

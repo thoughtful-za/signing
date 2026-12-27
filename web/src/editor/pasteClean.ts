@@ -10,7 +10,7 @@ const DROP_WITH_CONTENT = new Set([
   "track", "canvas", "template", "head", "title", "xml",
 ]);
 
-const ALIGNABLE = new Set(["h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "td", "th"]);
+const ALIGNABLE = new Set(["h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "td", "th", "li", "blockquote"]);
 const SAFE_ALIGN = new Set(["left", "center", "right", "justify"]);
 
 function alignOf(el: Element): string {

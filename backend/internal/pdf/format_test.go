@@ -1,6 +1,7 @@
 package pdf
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -72,4 +73,36 @@ func TestRenderPDFKeepsFontSizeAndColour(t *testing.T) {
 		t.Fatalf("pdf too small")
 	}
 	_ = strings.Contains(string(pdfBytes), "Font")
+}
+
+
+func TestExtrasSanitizeAndRenderPDF(t *testing.T) {
+	raw := `<p style="line-height: 1.5">Keep <mark>important</mark>, <span style="background-color: #bbf7d0">green</span>, and <s>removed</s>.</p><hr style="page-break-before: always" /><p>Second page</p>`
+	clean := SanitizeHTML(raw)
+	for _, want := range []string{"line-height: 1.5", "<mark>important</mark>", "background-color: #bbf7d0", "<s>removed</s>", "page-break-before: always"} {
+		if !strings.Contains(clean, want) {
+			t.Fatalf("SanitizeHTML dropped %q: %s", want, clean)
+		}
+	}
+	// Unsafe values must be stripped.
+	bad := SanitizeHTML(`<p style="line-height: 99; background-color: url(https://evil); page-break-before: evil">x</p>`)
+	if strings.Contains(bad, "line-height") || strings.Contains(bad, "background-color") || strings.Contains(bad, "page-break") {
+		t.Fatalf("unsafe style survived: %s", bad)
+	}
+	pdfBytes, _, err := RenderPackage(PackageRenderInput{
+		Title:        "Extras Test",
+		BusinessName: "Thought (Pty) Ltd",
+		ClientName:   "Sample Client",
+		Documents: []DocumentInput{{
+			TemplateID: "t-extras",
+			Title:      "Extras Test",
+			BodyHTML:   clean,
+		}},
+	})
+	if err != nil {
+		t.Fatalf("render extras PDF: %v", err)
+	}
+	if bytes.Count(pdfBytes, []byte("/Type /Page")) < 2 {
+		t.Fatalf("expected page break to create at least 2 pages")
+	}
 }

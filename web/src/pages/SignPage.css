@@ -1803,3 +1803,7 @@
   }
 }
 
+
+/* Explicit template page breaks and highlights */
+.sp-doc-body hr[style*="page-break-before"] { border: 0; border-top: 1px dashed #cbd5e1; margin: 18px 0; page-break-before: always; break-before: page; }
+.sp-doc-body mark { background: #fef08a; color: inherit; padding: 0 2px; border-radius: 2px; }

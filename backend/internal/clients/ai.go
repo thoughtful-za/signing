@@ -320,9 +320,9 @@ func (a *AIService) callJSON(ctx context.Context, systemPrompt, userPrompt strin
 	return strings.TrimSpace(text.String()), nil
 }
 
-func (a *AIService) SearchClients(ctx context.Context, query string, list []store.Client) ([]store.Client, string, string, error) {
+func (a *AIService) SearchClients(ctx context.Context, query string, list []store.Client) ([]store.Client, string, string, string, error) {
 	if !a.Configured() {
-		return nil, "not_configured", "AI search is not turned on right now.", nil
+		return nil, "not_configured", "AI search is not turned on right now.", "", nil
 	}
 	summaries, byRef := buildSafeSummaries(list)
 	dataJSON, _ := json.Marshal(summaries)
@@ -338,15 +338,15 @@ func (a *AIService) SearchClients(ctx context.Context, query string, list []stor
 
 	ok, err := a.reserveBudget(ctx, len(sysPrompt)+len(userPrompt))
 	if err != nil {
-		return nil, "error", "Could not check AI daily budget.", err
+		return nil, "error", "Could not check AI daily budget.", "", err
 	}
 	if !ok {
-		return nil, "daily_limit", "Today's AI helper limit has been reached. Standard search and filters still work.", nil
+		return nil, "daily_limit", "Today's AI helper limit has been reached. Standard search and filters still work.", "", nil
 	}
 
 	raw, err := a.callJSON(ctx, sysPrompt, userPrompt)
 	if err != nil {
-		return nil, "error", "AI search is temporarily unavailable.", err
+		return nil, "error", "AI search is temporarily unavailable.", "", err
 	}
 	var out struct {
 		Matches      []string `json:"matches"`
@@ -355,7 +355,7 @@ func (a *AIService) SearchClients(ctx context.Context, query string, list []stor
 		UnmetSummary string   `json:"unmetSummary"`
 	}
 	if err := json.Unmarshal([]byte(extractJSONBlock(raw)), &out); err != nil {
-		return nil, "error", "AI returned an unreadable answer; try standard search.", nil
+		return nil, "error", "AI returned an unreadable answer; try standard search.", "", nil
 	}
 	seen := map[string]bool{}
 	var matched []store.Client
@@ -368,20 +368,20 @@ func (a *AIService) SearchClients(ctx context.Context, query string, list []stor
 		matched = append(matched, c)
 	}
 	msg := strings.TrimSpace(out.Summary)
+	unmetSum := ""
 	if out.Unmet {
-		sum := strings.TrimSpace(out.UnmetSummary)
-		if sum == "" {
-			sum = "Clients AI capability"
+		unmetSum = strings.TrimSpace(out.UnmetSummary)
+		if unmetSum == "" {
+			unmetSum = "Clients AI capability"
 		}
 		if !strings.Contains(strings.ToLower(msg), "move quickly") {
 			msg = strings.TrimSpace(msg + " Signing.co.za is AI driven, so we move quickly and will add this for you.")
 		}
-		_ = sum
 	}
 	if len(msg) > 280 {
 		msg = msg[:280]
 	}
-	return matched, "ok", msg, nil
+	return matched, "ok", msg, unmetSum, nil
 }
 
 func (a *AIService) SuggestImprovements(ctx context.Context, list []store.Client, allowMerge bool) ([]Suggestion, string, string, error) {

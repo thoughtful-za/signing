@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { bytesToBase64, MAX_UPLOAD_BYTES } from "../editor/formatAllow";
 import { normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState, RoleIllustration } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
@@ -448,17 +449,15 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                   if (!file) return;
                   void (async () => {
                     setListError("");
+                    if (file.size > MAX_UPLOAD_BYTES) {
+                      setListError("That file is too large. Please use a file under 4 MB.");
+                      return;
+                    }
                     try {
                       const buf = await file.arrayBuffer();
-                      const bytes = new Uint8Array(buf);
-                      let bin = "";
-                      const chunk = 0x8000;
-                      for (let i = 0; i < bytes.length; i += chunk) {
-                        bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
-                      }
                       const r = await api<{ html: string; name: string; warnings?: string[] }>(`/api/v1/businesses/${businessId}/templates/import`, {
                         method: "POST",
-                        body: JSON.stringify({ fileName: file.name, fileBase64: btoa(bin) }),
+                        body: JSON.stringify({ fileName: file.name, fileBase64: bytesToBase64(new Uint8Array(buf)) }),
                       });
                       const next = defaultTemplate();
                       next.name = r.name || "Imported template";

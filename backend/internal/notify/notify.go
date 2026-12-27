@@ -10,7 +10,6 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,9 +52,6 @@ func (m *Memory) SendEmailOTP(_ context.Context, email, code string) error {
 	defer m.mu.Unlock()
 	m.EmailOTP[email] = code
 	m.Messages = append(m.Messages, Message{Channel: "email-otp", To: email, Code: code, Subject: "Your Signing.co.za verification code"})
-	if os.Getenv("LOCAL_MODE") == "true" {
-		log.Printf("local email verification code for %s: %s", email, code)
-	}
 	return nil
 }
 
@@ -64,9 +60,6 @@ func (m *Memory) SendWhatsAppOTP(_ context.Context, phone, code string) error {
 	defer m.mu.Unlock()
 	m.PhoneOTP[phone] = code
 	m.Messages = append(m.Messages, Message{Channel: "whatsapp-otp", To: phone, Code: code})
-	if os.Getenv("LOCAL_MODE") == "true" {
-		log.Printf("local whatsapp verification code for %s: %s", phone, code)
-	}
 	return nil
 }
 

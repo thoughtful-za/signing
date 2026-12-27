@@ -41,3 +41,11 @@ func CapabilitySummary(q string) string {
 }
 
 const UnmetReply = " Signing.co.za is AI driven, so we move quickly and will add this for you."
+
+var unsupportedAnswer = regexp.MustCompile(`(?i)\b(does not (?:support|integrate|have|offer|allow|send|include|do)|doesn't (?:support|integrate|have|offer|allow|send|include|do)|not built yet|not available yet|not supported(?: yet)?|cannot (?:do that|integrate|export|send|fax|connect)|no built-in)\b`)
+
+// AnswerSaysUnsupported is true when the public answers box explicitly tells
+// the user that a requested product capability is not built or supported yet.
+func AnswerSaysUnsupported(answer string) bool {
+	return unsupportedAnswer.MatchString(answer)
+}

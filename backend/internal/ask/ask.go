@@ -316,9 +316,9 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 	}
 	_ = usedUnits
 	base.Status, base.Answer = StatusOK, answer
-	if meta.Unknown && LooksLikeCapability(q) {
+	if (meta.Unknown || AnswerSaysUnsupported(answer)) && LooksLikeCapability(base.Question) {
 		base.Unmet = true
-		base.UnmetSummary = CapabilitySummary(q)
+		base.UnmetSummary = CapabilitySummary(base.Question)
 		if !strings.Contains(strings.ToLower(base.Answer), "move quickly") {
 			base.Answer = strings.TrimSpace(base.Answer + UnmetReply)
 		}

@@ -1,18 +1,31 @@
-/** Allowlisted template fonts, sizes and colours. Keep in step with backend/internal/pdf/format.go. */
+/** Allowlisted template fonts, sizes, colours and spacing. Keep in step with backend/internal/pdf/format.go. */
+
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
 
 const FONT_ALIAS: Record<string, string> = {
   "liberation sans": "Liberation Sans",
   arial: "Liberation Sans",
   helvetica: "Liberation Sans",
+  calibri: "Liberation Sans",
   "sans-serif": "Liberation Sans",
   "liberation serif": "Liberation Serif",
   "times new roman": "Liberation Serif",
   times: "Liberation Serif",
   georgia: "Liberation Serif",
+  cambria: "Liberation Serif",
   serif: "Liberation Serif",
   "liberation mono": "Liberation Mono",
   "courier new": "Liberation Mono",
   courier: "Liberation Mono",
+  consolas: "Liberation Mono",
   monospace: "Liberation Mono",
 };
 
@@ -28,6 +41,11 @@ const NAMED_COLORS: Record<string, string> = {
   white: "#ffffff",
   maroon: "#7f1d1d",
   teal: "#0f766e",
+  yellow: "#fef08a",
+  lightgreen: "#bbf7d0",
+  lightblue: "#bfdbfe",
+  pink: "#fbcfe8",
+  orange: "#fed7aa",
 };
 
 export const TOOLBAR_FONTS = [
@@ -45,6 +63,20 @@ export const TOOLBAR_COLORS = [
   { value: "#1d4ed8", label: "Blue" },
   { value: "#475569", label: "Grey" },
   { value: "#000000", label: "Black" },
+];
+
+export const TOOLBAR_HIGHLIGHTS = [
+  { value: "#fef08a", label: "Yellow" },
+  { value: "#bbf7d0", label: "Green" },
+  { value: "#bfdbfe", label: "Blue" },
+  { value: "#fbcfe8", label: "Pink" },
+  { value: "#fed7aa", label: "Orange" },
+];
+
+export const TOOLBAR_LINE_HEIGHTS = [
+  { value: "1.15", label: "Compact (1.15)" },
+  { value: "1.5", label: "Normal (1.5)" },
+  { value: "2", label: "Relaxed (2.0)" },
 ];
 
 export function safeFontFamily(raw: string): string {
@@ -68,7 +100,7 @@ export function safeFontSize(raw: string): string {
 
 export function safeColor(raw: string): string {
   const s = raw.trim().toLowerCase();
-  if (!s || s.includes("url(") || s.includes("expression")) return "";
+  if (!s || s === "transparent" || s === "none" || s.includes("url(") || s.includes("expression")) return "";
   if (NAMED_COLORS[s]) return NAMED_COLORS[s];
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
   if (hex) {
@@ -88,10 +120,31 @@ export function safeColor(raw: string): string {
   return "";
 }
 
-export type SafeStyle = { align: string; font: string; size: string; color: string };
+export function safeLineHeight(raw: string): string {
+  const s = raw.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(s)) return "";
+  const n = Number(s);
+  if (!Number.isFinite(n) || n < 1.0 || n > 2.5) return "";
+  return Math.round(n * 100) / 100 === Math.round(n) ? String(Math.round(n)) : String(Number(n.toFixed(2)));
+}
+
+export function safePageBreak(raw: string): string {
+  const s = raw.trim().toLowerCase();
+  return s === "always" || s === "page" ? "always" : "";
+}
+
+export type SafeStyle = {
+  align: string;
+  font: string;
+  size: string;
+  color: string;
+  bgColor: string;
+  lineHeight: string;
+  pageBreak: string;
+};
 
 export function parseSafeStyle(styleVal: string, alignable: boolean): SafeStyle {
-  const out: SafeStyle = { align: "", font: "", size: "", color: "" };
+  const out: SafeStyle = { align: "", font: "", size: "", color: "", bgColor: "", lineHeight: "", pageBreak: "" };
   for (const decl of styleVal.split(";")) {
     const i = decl.indexOf(":");
     if (i < 0) continue;
@@ -101,6 +154,9 @@ export function parseSafeStyle(styleVal: string, alignable: boolean): SafeStyle 
     if (prop === "font-family") out.font = safeFontFamily(val);
     if (prop === "font-size") out.size = safeFontSize(val);
     if (prop === "color") out.color = safeColor(val);
+    if (prop === "background-color") out.bgColor = safeColor(val);
+    if (prop === "line-height" && alignable) out.lineHeight = safeLineHeight(val);
+    if (prop === "page-break-before" || prop === "break-before") out.pageBreak = safePageBreak(val);
   }
   return out;
 }
@@ -111,6 +167,9 @@ export function safeStyleCss(st: SafeStyle): string {
   if (st.font) parts.push("font-family: " + st.font);
   if (st.size) parts.push("font-size: " + st.size);
   if (st.color) parts.push("color: " + st.color);
+  if (st.bgColor) parts.push("background-color: " + st.bgColor);
+  if (st.lineHeight) parts.push("line-height: " + st.lineHeight);
+  if (st.pageBreak) parts.push("page-break-before: " + st.pageBreak);
   return parts.join("; ");
 }
 

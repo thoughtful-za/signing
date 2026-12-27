@@ -22,13 +22,17 @@ var unsupportedRenderTags = map[string]bool{
 var placeholderRe = regexp.MustCompile("(?:" + "\\{\\{\\s*([A-Za-z0-9_.-]+)\\s*\\}\\}" + "|" + "\\[\\[\\s*([A-Za-z0-9_.-]+)\\s*\\]\\]" + ")")
 
 type textStyle struct {
-	bold      bool
-	italic    bool
-	underline bool
-	mono      bool
-	family    string
-	size      float64
-	r, g, b   int
+	bold       bool
+	italic     bool
+	underline  bool
+	strike     bool
+	mono       bool
+	family     string
+	size       float64
+	r, g, b    int
+	hasBg      bool
+	bgR, bgG, bgB int
+	lineHeight float64
 }
 
 type textRun struct {
@@ -357,9 +361,29 @@ func (r *htmlRenderer) renderBlockList(nodes []*html.Node, base textStyle, listD
 	return flushInline()
 }
 
+func hasPageBreakBefore(n *html.Node) bool {
+	if n == nil {
+		return false
+	}
+	for _, a := range n.Attr {
+		if strings.ToLower(strings.TrimSpace(a.Key)) == "style" {
+			if parseSafeStyle(a.Val, false).PageBreak == "always" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (r *htmlRenderer) renderBlockElement(n *html.Node, base textStyle, listDepth int, x, width float64, inheritedAlign string) error {
 	align := nodeAlignment(n, inheritedAlign)
 	tag := strings.ToLower(n.Data)
+	if hasPageBreakBefore(n) {
+		r.doc.AddPage()
+		if tag == "hr" {
+			return nil
+		}
+	}
 	switch tag {
 	case "script", "style":
 		return nil
@@ -369,13 +393,13 @@ func (r *htmlRenderer) renderBlockElement(n *html.Node, base textStyle, listDept
 		r.ensureSpace(14)
 		r.doc.Ln(2.5)
 		items := r.collectItems(n, hStyle, false)
-		r.renderInlineItems(items, x, width, lineHeightFor(hStyle.size, size*0.46), 2.0, align)
+		r.renderInlineItems(items, x, width, lineHeightForStyle(hStyle, size*0.46), 2.0, align)
 		return nil
 	case "p":
 		pStyle := applyNodeTextStyle(n, base)
 		items := r.collectItems(n, pStyle, false)
 		if len(items) > 0 {
-			r.renderInlineItems(items, x, width, lineHeightFor(pStyle.size, 5.2), 2.6, align)
+			r.renderInlineItems(items, x, width, lineHeightForStyle(pStyle, 5.2), 2.6, align)
 		}
 		return nil
 	case "div", "section", "article", "header", "footer", "main":
@@ -444,6 +468,21 @@ func lineHeightFor(size, fallback float64) float64 {
 		return fallback
 	}
 	return h
+}
+
+func lineHeightForStyle(s textStyle, fallback float64) float64 {
+	if s.lineHeight > 0 {
+		sz := s.size
+		if sz <= 0 {
+			sz = 10.5
+		}
+		h := sz * 0.353 * s.lineHeight
+		if h < 4.0 {
+			h = 4.0
+		}
+		return h
+	}
+	return lineHeightFor(s.size, fallback)
 }
 
 func (r *htmlRenderer) renderInlineParagraph(nodes []*html.Node, base textStyle, x, width float64, preservePlainNewlines bool, align string) error {
@@ -1089,6 +1128,13 @@ func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineI
 				childStyle.italic = true
 			case "u":
 				childStyle.underline = true
+			case "s", "del", "strike":
+				childStyle.strike = true
+			case "mark":
+				if !childStyle.hasBg {
+					childStyle.hasBg = true
+					childStyle.bgR, childStyle.bgG, childStyle.bgB = 254, 240, 138
+				}
 			case "code":
 				childStyle.mono = true
 				childStyle.family = fontFamilyMono
@@ -1207,6 +1253,13 @@ func (r *htmlRenderer) collectNodeItems(n *html.Node, style textStyle, preserveW
 			childStyle.italic = true
 		case "u":
 			childStyle.underline = true
+		case "s", "del", "strike":
+			childStyle.strike = true
+		case "mark":
+			if !childStyle.hasBg {
+				childStyle.hasBg = true
+				childStyle.bgR, childStyle.bgG, childStyle.bgB = 254, 240, 138
+			}
 		case "code":
 			childStyle.mono = true
 			childStyle.family = fontFamilyMono
@@ -1316,7 +1369,7 @@ func applyNodeTextStyle(n *html.Node, style textStyle) textStyle {
 		if k != "style" {
 			continue
 		}
-		st := parseSafeStyle(a.Val, false)
+		st := parseSafeStyle(a.Val, true)
 		if st.Font != "" {
 			out.family = fontFamilyForPDF(st.Font)
 			out.mono = st.Font == "Liberation Mono"
@@ -1326,6 +1379,13 @@ func applyNodeTextStyle(n *html.Node, style textStyle) textStyle {
 		}
 		if r, g, b, ok := ColorRGB(st.Color); ok {
 			out.r, out.g, out.b = r, g, b
+		}
+		if r, g, b, ok := ColorRGB(st.BgColor); ok {
+			out.hasBg = true
+			out.bgR, out.bgG, out.bgB = r, g, b
+		}
+		if lh := LineHeightVal(st.LineHeight); lh > 0 {
+			out.lineHeight = lh
 		}
 	}
 	return out
@@ -1706,8 +1766,18 @@ func (r *htmlRenderer) drawLineRunsAligned(line []textRun, x, y, width, lineH fl
 		}
 		r.applyStyle(run.style)
 		w := r.doc.GetStringWidth(run.text)
+		if run.style.hasBg {
+			r.doc.SetFillColor(run.style.bgR, run.style.bgG, run.style.bgB)
+			r.doc.Rect(curX, y, w, lineH, "F")
+		}
 		r.doc.SetXY(curX, y)
 		r.doc.CellFormat(w, lineH, run.text, "", 0, "L", false, 0, "")
+		if run.style.strike {
+			r.doc.SetDrawColor(run.style.r, run.style.g, run.style.b)
+			r.doc.SetLineWidth(0.22)
+			midY := y + lineH*0.54
+			r.doc.Line(curX, midY, curX+w, midY)
+		}
 		curX += w
 	}
 }

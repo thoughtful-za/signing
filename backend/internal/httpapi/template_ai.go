@@ -43,7 +43,7 @@ func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in templates.ChatRequest
-	if err := readJSONLimit(r, &in, 8<<20); err != nil {
+	if err := readJSONLimit(r, &in, 6<<20); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
 	}

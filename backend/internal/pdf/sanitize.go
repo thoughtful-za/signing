@@ -63,12 +63,16 @@ func writeSanitizedNode(out *bytes.Buffer, n *html.Node) {
 		if dropSubtreeTags[tag] {
 			return
 		}
-		if tag == "font" || tag == "center" {
-			// Convert legacy Word tags into a span or div that can carry safe styles.
-			if tag == "center" {
+		if tag == "font" || tag == "center" || tag == "del" || tag == "strike" {
+			// Convert legacy Word tags into canonical tags that carry safe styles.
+			switch tag {
+			case "center":
 				n = cloneAs(n, "div")
 				tag = "div"
-			} else {
+			case "del", "strike":
+				n = cloneAs(n, "s")
+				tag = "s"
+			default:
 				n = cloneAs(n, "span")
 				tag = "span"
 			}
@@ -110,7 +114,15 @@ func writeSanitizedNode(out *bytes.Buffer, n *html.Node) {
 
 func isAlignableTag(tag string) bool {
 	switch tag {
-	case "h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "td", "th":
+	case "h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "td", "th", "li", "blockquote":
+		return true
+	}
+	return false
+}
+
+func isPageBreakTag(tag string) bool {
+	switch tag {
+	case "hr", "div", "p", "h1", "h2", "h3", "h4", "h5", "h6":
 		return true
 	}
 	return false
@@ -164,6 +176,15 @@ func filterSanitizedAttrs(tag string, attrs []html.Attribute) []html.Attribute {
 			}
 			if st.Color != "" {
 				merged.Color = st.Color
+			}
+			if st.BgColor != "" {
+				merged.BgColor = st.BgColor
+			}
+			if st.LineHeight != "" {
+				merged.LineHeight = st.LineHeight
+			}
+			if st.PageBreak != "" && isPageBreakTag(tag) {
+				merged.PageBreak = st.PageBreak
 			}
 			continue
 		}

@@ -821,7 +821,7 @@ func (s *Service) List(ctx context.Context, actor store.Member, q ListQuery) (Li
 		return res, nil
 	}
 
-	aiMatches, status, msg, err := s.AI.SearchClients(ctx, trimmedQ, candidates)
+	aiMatches, status, msg, unmetSum, err := s.AI.SearchClients(ctx, trimmedQ, candidates)
 	if err != nil {
 		res.Clients = []store.Client{}
 		res.AIStatus = "error"
@@ -830,11 +830,11 @@ func (s *Service) List(ctx context.Context, actor store.Member, q ListQuery) (Li
 	}
 	res.AIStatus = status
 	res.AIMessage = msg
-	if strings.Contains(strings.ToLower(msg), "move quickly") {
-		_ = s.Store.RecordFeatureRequest(ctx, "clients-ai", trimmedQ, s.now())
+	if unmetSum != "" {
+		_ = s.Store.RecordFeatureRequest(ctx, "clients-ai", unmetSum, s.now())
 	} else if askLooksLikeClientsCapability(trimmedQ) && len(aiMatches) == 0 {
 		res.AIMessage = strings.TrimSpace(msg + " Signing.co.za is AI driven, so we move quickly and will add this for you.")
-		_ = s.Store.RecordFeatureRequest(ctx, "clients-ai", trimmedQ, s.now())
+		_ = s.Store.RecordFeatureRequest(ctx, "clients-ai", ask.CapabilitySummary(ask.Redact(trimmedQ)), s.now())
 	}
 	if len(aiMatches) > q.Limit {
 		aiMatches = aiMatches[:q.Limit]

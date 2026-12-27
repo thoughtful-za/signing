@@ -13,41 +13,52 @@ var fontAlias = map[string]string{
 	"liberation sans":  "Liberation Sans",
 	"arial":            "Liberation Sans",
 	"helvetica":        "Liberation Sans",
+	"calibri":          "Liberation Sans",
 	"sans-serif":       "Liberation Sans",
 	"liberation serif": "Liberation Serif",
 	"times new roman":  "Liberation Serif",
 	"times":            "Liberation Serif",
 	"georgia":          "Liberation Serif",
+	"cambria":          "Liberation Serif",
 	"serif":            "Liberation Serif",
 	"liberation mono":  "Liberation Mono",
 	"courier new":      "Liberation Mono",
 	"courier":          "Liberation Mono",
+	"consolas":         "Liberation Mono",
 	"monospace":        "Liberation Mono",
 }
 
 var namedColors = map[string]string{
-	"black":   "#000000",
-	"navy":    "#112034",
-	"ink":     "#112034",
-	"green":   "#017d47",
-	"red":     "#b91c1c",
-	"blue":    "#1d4ed8",
-	"gray":    "#475569",
-	"grey":    "#475569",
-	"white":   "#ffffff",
-	"maroon":  "#7f1d1d",
-	"teal":    "#0f766e",
+	"black":      "#000000",
+	"navy":       "#112034",
+	"ink":        "#112034",
+	"green":      "#017d47",
+	"red":        "#b91c1c",
+	"blue":       "#1d4ed8",
+	"gray":       "#475569",
+	"grey":       "#475569",
+	"white":      "#ffffff",
+	"maroon":     "#7f1d1d",
+	"teal":       "#0f766e",
+	"yellow":     "#fef08a",
+	"lightgreen": "#bbf7d0",
+	"lightblue":  "#bfdbfe",
+	"pink":       "#fbcfe8",
+	"orange":     "#fed7aa",
 }
 
 var (
 	hexColorRe = regexp.MustCompile(`(?i)^#([0-9a-f]{3}|[0-9a-f]{6})$`)
 	rgbColorRe = regexp.MustCompile(`(?i)^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+)?\s*\)$`)
 	sizeRe     = regexp.MustCompile(`(?i)^(\d+(?:\.\d+)?)(px|pt|em|rem)?$`)
+	lineHRe    = regexp.MustCompile(`^(\d+(?:\.\d+)?)$`)
 )
 
 const (
-	minFontPt = 8.0
-	maxFontPt = 36.0
+	minFontPt     = 8.0
+	maxFontPt     = 36.0
+	minLineHeight = 1.0
+	maxLineHeight = 2.5
 )
 
 // SafeFontFamily returns the canonical allowlisted family, or "".
@@ -85,7 +96,6 @@ func SafeFontSize(raw string) string {
 	if pt < minFontPt-0.05 || pt > maxFontPt+0.05 {
 		return ""
 	}
-	// Keep common sizes tidy.
 	if pt == float64(int(pt)) {
 		return strconv.Itoa(int(pt)) + "pt"
 	}
@@ -104,7 +114,7 @@ func FontSizePt(safe string) float64 {
 // SafeColor returns a #rrggbb colour, or "".
 func SafeColor(raw string) string {
 	s := strings.TrimSpace(strings.ToLower(raw))
-	if s == "" || strings.Contains(s, "url(") || strings.Contains(s, "expression") {
+	if s == "" || s == "transparent" || s == "none" || strings.Contains(s, "url(") || strings.Contains(s, "expression") {
 		return ""
 	}
 	if named, ok := namedColors[s]; ok {
@@ -129,6 +139,38 @@ func SafeColor(raw string) string {
 	return ""
 }
 
+// SafeLineHeight returns a bounded unitless line-height between 1.0 and 2.5, or "".
+func SafeLineHeight(raw string) string {
+	s := strings.TrimSpace(raw)
+	if !lineHRe.MatchString(s) {
+		return ""
+	}
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil || n < minLineHeight || n > maxLineHeight {
+		return ""
+	}
+	if n == float64(int(n)) {
+		return strconv.Itoa(int(n))
+	}
+	return strings.TrimRight(strings.TrimRight(strconv.FormatFloat(n, 'f', 2, 64), "0"), ".")
+}
+
+func LineHeightVal(safe string) float64 {
+	n, err := strconv.ParseFloat(strings.TrimSpace(safe), 64)
+	if err != nil || n < minLineHeight || n > maxLineHeight {
+		return 0
+	}
+	return n
+}
+
+func SafePageBreak(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "always", "page":
+		return "always"
+	}
+	return ""
+}
+
 func hex2(n int) string {
 	const digits = "0123456789abcdef"
 	return string([]byte{digits[n/16], digits[n%16]})
@@ -148,10 +190,13 @@ func ColorRGB(safe string) (int, int, int, bool) {
 }
 
 type safeStyle struct {
-	Align  string
-	Font   string
-	Size   string
-	Color  string
+	Align      string
+	Font       string
+	Size       string
+	Color      string
+	BgColor    string
+	LineHeight string
+	PageBreak  string
 }
 
 func parseSafeStyle(styleVal string, alignable bool) safeStyle {
@@ -174,6 +219,14 @@ func parseSafeStyle(styleVal string, alignable bool) safeStyle {
 			out.Size = SafeFontSize(val)
 		case "color":
 			out.Color = SafeColor(val)
+		case "background-color":
+			out.BgColor = SafeColor(val)
+		case "line-height":
+			if alignable {
+				out.LineHeight = SafeLineHeight(val)
+			}
+		case "page-break-before", "break-before":
+			out.PageBreak = SafePageBreak(val)
 		}
 	}
 	return out
@@ -192,6 +245,15 @@ func (s safeStyle) css() string {
 	}
 	if s.Color != "" {
 		parts = append(parts, "color: "+s.Color)
+	}
+	if s.BgColor != "" {
+		parts = append(parts, "background-color: "+s.BgColor)
+	}
+	if s.LineHeight != "" {
+		parts = append(parts, "line-height: "+s.LineHeight)
+	}
+	if s.PageBreak != "" {
+		parts = append(parts, "page-break-before: "+s.PageBreak)
 	}
 	return strings.Join(parts, "; ")
 }

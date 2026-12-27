@@ -547,3 +547,6 @@
   overflow-wrap: break-word;
 }
 .tp-np-table td.tp-np-nowrap { white-space: nowrap; }
+
+hr[style*="page-break-before"] { border: 0; border-top: 1px dashed #94a3b8; margin: 16px 0; page-break-before: always; break-before: page; }
+mark { background: #fef08a; color: inherit; padding: 0 2px; border-radius: 2px; }

@@ -115,14 +115,112 @@
   flex: 1 1 auto;
 }
 
-.sg-format-pop {
+.sg-pop.sg-format-pop {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-width: 180px;
-  padding: 10px;
+  gap: 10px;
+  width: 268px;
+  min-width: 268px;
+  max-width: calc(100vw - 24px);
+  padding: 12px;
   left: auto;
   right: 0;
+}
+.sg-fmt-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sg-fmt-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sg-fmt-label {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.sg-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.sg-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid #475569;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #e2e8f0;
+  font-size: 14px;
+  line-height: 1;
+}
+.sg-swatch-none {
+  background: #0f172a;
+}
+.sg-swatch.is-on {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #017d47;
+}
+.sg-fmt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sg-fmt-row .sg-tool {
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.sg-fmt-row .sg-tool.is-on {
+  background: #017d47;
+  border-color: #017d47;
+  color: #fff;
+}
+.sg-fmt-actions {
+  display: flex;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid #1e293b;
+}
+.sg-fmt-actions .sg-tool {
+  flex: 1 1 auto;
+  min-height: 34px;
+  font-size: 12px;
+}
+.sg-doc.is-file-drop {
+  outline: 2px dashed #017d47;
+  outline-offset: -4px;
+  background: #f0fdf4;
+}
+.sg-doc hr[style*="page-break-before"] {
+  border: 0;
+  border-top: 2px dashed #94a3b8;
+  margin: 18px 0;
+  position: relative;
+  overflow: visible;
+}
+.sg-doc hr[style*="page-break-before"]::after {
+  content: "Page break";
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  transform: translateX(-50%);
+  background: #fff;
+  color: #64748b;
+  font-size: 11px;
+  padding: 0 8px;
+}
+.sg-doc mark {
+  background: #fef08a;
+  color: inherit;
+  padding: 0 2px;
+  border-radius: 2px;
 }
 .sg-format-pop label {
   display: flex;
@@ -133,6 +231,7 @@
 }
 .sg-format-pop select {
   min-height: 36px;
+  padding: 0 8px;
   border-radius: 8px;
   border: 1px solid #334155;
   background: #16243a;

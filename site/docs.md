@@ -2298,29 +2298,6 @@ Request body (JSON):
 | `fileName` | string | Optional attached file name. |
 | `fileBase64` | string | Optional attached file bytes, base64. The file is converted and treated as untrusted data. It is not stored. |
 
-### POST /v1/businesses/{id}/templates/import
-
-**Convert an uploaded file to template HTML** · Auth: API key or session
-
-Manager or Admin only. Accepts multipart `file` or JSON `{ "fileName", "fileBase64" }`. Supports `.docx`, `.pdf`, `.txt`, `.rtf`, `.odt` and `.html`. Legacy `.doc` is rejected with a clear message. The original file is not stored. The result is HTML for the editor to review. This call does not save a template.
-
-Path parameters:
-
-| Name | Type | Description |
-|---|---|---|
-| `id` | string | Business ID. |
-
-Example response:
-
-```json
-{
-  "html": "<h1>Lease</h1><p>Pay rent monthly.</p>",
-  "name": "lease",
-  "format": "txt",
-  "warnings": []
-}
-```
-
 Example request:
 
 ```bash
@@ -2352,6 +2329,44 @@ Example response:
 | `200` | Reply, and maybe a focus hint or proposal. `status` can also be `daily_limit` or `not_configured`. |
 | `400` | Empty or too long message, or the template is too large. |
 | `403` | Not a Manager or Admin. |
+
+### POST /v1/businesses/{id}/templates/import
+
+**Convert an uploaded file to template HTML** · Auth: API key or session
+
+Manager or Admin only. Accepts multipart `file` or JSON `{ "fileName", "fileBase64" }` up to 4 MB. Supports `.docx`, `.pdf` (text PDFs), `.txt`, `.rtf`, `.odt` and `.html`. Legacy `.doc` and image-only scanned PDFs are rejected with a clear message. The original file is not stored. The result is HTML for the editor to review. This call does not save a template.
+
+Path parameters:
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | string | Business ID. |
+
+Example request:
+
+```bash
+curl -X POST 'https://s.thought.bz/v1/businesses/BUSINESS_ID/templates/import' \
+  -H 'Authorization: Bearer sk_YOUR_API_KEY' \
+  -F 'file=@lease.docx'
+```
+
+Example response:
+
+```json
+{
+  "html": "<h1>Lease</h1><p>Pay rent monthly.</p>",
+  "name": "lease",
+  "format": "docx",
+  "warnings": []
+}
+```
+
+| Status | Meaning |
+|---|---|
+| `200` | Converted HTML, suggested template name, format and any warnings. |
+| `400` | Unsupported type, legacy `.doc`, scanned PDF with no selectable text, over 4 MB, or over 40 pages. |
+| `403` | Not a Manager or Admin. |
+
 
 ### GET /v1/businesses/{id}/templates/{tid}
 

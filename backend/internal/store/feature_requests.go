@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"regexp"
 	"strings"
 	"time"
@@ -12,9 +13,10 @@ import (
 )
 
 const (
-	featurePK       = "FEATURE#REQ"
-	featureMaxItems = 400
-	featureMaxSum   = 120
+	featurePK          = "FEATURE#REQ"
+	featureMaxItems    = 400
+	featureDailyNewCap = 40
+	featureMaxSum      = 120
 )
 
 // FeatureRequest is a short, grouped record of a product capability someone asked for.
@@ -39,6 +41,8 @@ func NormalizeFeatureSummary(s string) string {
 	s = phoneish.ReplaceAllString(s, "")
 	s = longNum.ReplaceAllString(s, "")
 	s = strings.Join(strings.Fields(s), " ")
+	s = strings.TrimRight(s, "?.!,;:")
+	s = strings.TrimSpace(s)
 	if utf8.RuneCountInString(s) > featureMaxSum {
 		s = string([]rune(s)[:featureMaxSum])
 	}
@@ -99,7 +103,11 @@ func (d *Dynamo) RecordFeatureRequest(ctx context.Context, surface, summary stri
 	if err == nil {
 		cur.Count++
 		cur.LastSeen = now
-	} else {
+	} else if errors.Is(err, ErrNotFound) {
+		n, rerr := d.IncrRate(ctx, "featnew:"+at.UTC().Format("2006-01-02"), 24*time.Hour, 1)
+		if rerr == nil && n > featureDailyNewCap {
+			return nil
+		}
 		items, qerr := d.queryPK(ctx, featurePK)
 		if qerr != nil {
 			return qerr
@@ -108,6 +116,8 @@ func (d *Dynamo) RecordFeatureRequest(ctx context.Context, surface, summary stri
 			return nil
 		}
 		cur = FeatureRequest{ID: id, Summary: summary, Surface: surface, Count: 1, FirstSeen: now, LastSeen: now}
+	} else {
+		return err
 	}
 	data, err := encode(cur)
 	if err != nil {

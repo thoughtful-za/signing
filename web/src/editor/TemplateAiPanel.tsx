@@ -1,3 +1,4 @@
+import { bytesToBase64, MAX_UPLOAD_BYTES } from "./formatAllow";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { FieldInfo } from "./sourceHtml";
@@ -220,11 +221,13 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
           const file = e.target.files?.[0];
           e.target.value = "";
           if (!file) return;
+          if (file.size > MAX_UPLOAD_BYTES) {
+            push("assistant", "That file is too large. Please use a file under 4 MB.");
+            focusInput();
+            return;
+          }
           void file.arrayBuffer().then((buf) => {
-            const bytes = new Uint8Array(buf);
-            let bin = "";
-            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-            setAttach({ name: file.name, base64: btoa(bin) });
+            setAttach({ name: file.name, base64: bytesToBase64(new Uint8Array(buf)) });
             push("assistant", "I've got " + file.name + ". Tell me what you want me to do with it.");
             focusInput();
           });

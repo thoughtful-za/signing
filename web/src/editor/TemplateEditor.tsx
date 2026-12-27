@@ -15,7 +15,7 @@ import {
   stripTags,
   waitMs,
 } from "./templateAi";
-import { TOOLBAR_COLORS, TOOLBAR_FONTS, TOOLBAR_SIZES } from "./formatAllow";
+import { bytesToBase64, MAX_UPLOAD_BYTES, safeColor, safeFontFamily, safeFontSize, safeLineHeight, TOOLBAR_COLORS, TOOLBAR_FONTS, TOOLBAR_HIGHLIGHTS, TOOLBAR_LINE_HEIGHTS, TOOLBAR_SIZES } from "./formatAllow";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -65,6 +65,9 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [insertOpen, setInsertOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
+  const [fileDropPart, setFileDropPart] = useState<Part | null>(null);
+  const [selFmt, setSelFmt] = useState({ font: "", size: "", color: "", bgColor: "", align: "", lineHeight: "", strike: false });
+  const undoFallback = useRef<Array<{ part: Part; html: string }>>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const [pendingInsert, setPendingInsert] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -381,8 +384,50 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     }
   };
 
+  const readSelectionFormat = () => {
+    const sel = document.getSelection();
+    const node = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).startContainer : null;
+    const el = node ? (node.nodeType === 1 ? (node as HTMLElement) : node.parentElement) : null;
+    if (!el || !rootRef.current?.contains(el)) {
+      setSelFmt({ font: "", size: "", color: "", bgColor: "", align: "", lineHeight: "", strike: false });
+      return;
+    }
+    const cs = window.getComputedStyle(el);
+    const block = el.closest("p,h1,h2,h3,h4,h5,h6,li,blockquote,td,th,div") as HTMLElement | null;
+    const bcs = block ? window.getComputedStyle(block) : cs;
+    let bg = safeColor(el.style.backgroundColor || "");
+    if (!bg && el.closest("mark")) bg = "#fef08a";
+    let lh = safeLineHeight(block?.style.lineHeight || "");
+    if (!lh && bcs.lineHeight && bcs.fontSize) {
+      const ratio = parseFloat(bcs.lineHeight) / parseFloat(bcs.fontSize);
+      if (Number.isFinite(ratio)) {
+        if (Math.abs(ratio - 1.15) < 0.15) lh = "1.15";
+        else if (Math.abs(ratio - 2.0) < 0.2) lh = "2";
+        else if (Math.abs(ratio - 1.5) < 0.2) lh = "1.5";
+      }
+    }
+    const alignRaw = (block?.style.textAlign || bcs.textAlign || "").toLowerCase();
+    const align = alignRaw === "start" ? "left" : alignRaw === "end" ? "right" : alignRaw;
+    setSelFmt({
+      font: safeFontFamily(el.style.fontFamily || cs.fontFamily || ""),
+      size: safeFontSize(el.style.fontSize || ""),
+      color: safeColor(el.style.color || ""),
+      bgColor: bg,
+      align,
+      lineHeight: lh,
+      strike: Boolean(el.closest("s,del,strike")) || cs.textDecorationLine.includes("line-through"),
+    });
+  };
+
   const exec = (cmd: string, arg?: string) => {
     if (view !== "doc") return;
+    if (cmd === "undo" && undoFallback.current.length > 0) {
+      const snap = undoFallback.current.pop()!;
+      renderPart(snap.part, snap.html);
+      edited.current[snap.part] = true;
+      emitFromDoc();
+      return;
+    }
     restoreSelection();
     try {
       document.execCommand("styleWithCSS", false, "false");
@@ -392,6 +437,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     document.execCommand(cmd, false, arg);
     markEdited(active);
     rememberSelection();
+    readSelectionFormat();
   };
 
   const applyInlineStyle = (prop: string, value: string) => {
@@ -402,17 +448,93 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       setNote("Select the words you want to change first.");
       return;
     }
-    const span = document.createElement("span");
-    span.setAttribute("style", prop + ": " + value);
     const range = sel.getRangeAt(0);
-    try {
-      range.surroundContents(span);
-    } catch {
-      const html = "<span style=\"" + prop + ": " + value + "\">" + range.toString().replace(/</g, "&lt;") + "</span>";
-      document.execCommand("insertHTML", false, html);
-    }
+    const holder = document.createElement("div");
+    holder.appendChild(range.cloneContents());
+    const inner = holder.innerHTML;
+    if (!inner) return;
+    const html = value
+      ? '<span style="' + prop + ": " + value + '">' + inner + "</span>"
+      : inner.replace(new RegExp(prop + "\\s*:[^;\"]+;?", "gi"), "");
+    document.execCommand("insertHTML", false, html);
     markEdited(active);
     rememberSelection();
+    readSelectionFormat();
+  };
+
+  const applyBlockLineHeight = (lh: string) => {
+    if (view !== "doc") return;
+    restoreSelection();
+    const sel = document.getSelection();
+    const node = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).startContainer : null;
+    const el = node ? (node.nodeType === 1 ? (node as HTMLElement) : node.parentElement) : null;
+    const partEl = partRefs.current[active];
+    const block = el?.closest("p,h1,h2,h3,h4,h5,h6,li,blockquote,td,th") as HTMLElement | null;
+    if (!block || !partEl || !partEl.contains(block)) {
+      setNote("Click inside a paragraph first to change line spacing.");
+      return;
+    }
+    undoFallback.current.push({ part: active, html: readPart(active) });
+    if (undoFallback.current.length > 20) undoFallback.current.shift();
+    if (lh) block.style.lineHeight = lh;
+    else block.style.removeProperty("line-height");
+    markEdited(active);
+    readSelectionFormat();
+  };
+
+  const insertPageBreak = () => {
+    setFormatOpen(false);
+    insertHtml('<hr style="page-break-before: always"><p><br></p>');
+    markEdited(active);
+  };
+
+  const clearSelectionFormatting = () => {
+    if (view !== "doc") return;
+    restoreSelection();
+    document.execCommand("removeFormat");
+    const sel = document.getSelection();
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+      const range = sel.getRangeAt(0);
+      const holder = document.createElement("div");
+      holder.appendChild(range.cloneContents());
+      holder.querySelectorAll("span[style], mark").forEach((n) => {
+        if ((n as HTMLElement).classList.contains("sg-chip")) return;
+        const parent = n.parentNode;
+        while (n.firstChild) parent?.insertBefore(n.firstChild, n);
+        parent?.removeChild(n);
+      });
+      document.execCommand("insertHTML", false, holder.innerHTML);
+    }
+    setFormatOpen(false);
+    markEdited(active);
+    readSelectionFormat();
+  };
+
+  const importFileToEditor = async (file: File) => {
+    if (!businessId) return;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setNote("That file is too large. Please use a file under 4 MB.");
+      return;
+    }
+    setNote("Reading the file. Please wait.");
+    try {
+      const buf = await file.arrayBuffer();
+      const b64 = bytesToBase64(new Uint8Array(buf));
+      const { api } = await import("../api");
+      const res = await api<{ html: string; warnings?: string[] }>(`/v1/businesses/${businessId}/templates/import`, {
+        method: "POST",
+        body: JSON.stringify({ fileName: file.name, fileBase64: b64 }),
+      });
+      setPendingInsert(res.html);
+      if (showAi) {
+        setNote("The file is ready. Tell the Helper whether it should go at the cursor or at the end.");
+      } else {
+        insertImportedHtml(res.html, "end");
+      }
+      if (res.warnings?.length) setNote(res.warnings.join(" "));
+    } catch (err) {
+      setNote((err as Error).message || "That file could not be added.");
+    }
   };
 
   const insertImportedHtml = (html: string, where: "cursor" | "end") => {
@@ -865,6 +987,21 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       return false;
     }
 
+    if (oldMid.length === 1 && newMid.length === 1 && isEl(oldMid[0]) && isEl(newMid[0]) && oldMid[0].tagName === newMid[0].tagName) {
+      const oldEl = oldMid[0] as HTMLElement;
+      const newEl = newMid[0] as HTMLElement;
+      const oldInner = oldEl.innerHTML.replace(/ data-sg-n="\d+"/g, "");
+      const newInner = newEl.innerHTML.replace(/ data-sg-n="\d+"/g, "");
+      if (oldInner !== newInner) {
+        fillBlock(oldEl, newInner);
+      }
+      const wantStyle = newEl.getAttribute("style") || "";
+      if ((oldEl.getAttribute("style") || "") !== wantStyle) {
+        if (wantStyle) oldEl.setAttribute("style", wantStyle);
+        else oldEl.removeAttribute("style");
+      }
+      return true;
+    }
     if (oldMid.length === 1 && newMid.length > 0 && canHost(oldMid[0], newMid)) {
       return fillBlock(oldMid[0] as HTMLElement, htmlOf(newMid));
     }
@@ -919,18 +1056,27 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     const el = partRefs.current[part];
     if (!el) return { ok: false, reason: "The editor is not ready to apply that change." };
     el.focus({ preventScroll: true });
-    const beforeHtml = el.innerHTML;
+    const beforePartSource = before[part];
     let inserted = false;
     try {
       inserted = replaceChangedBlocks(el, nextPart);
     } catch {
       inserted = false;
     }
-    if (!inserted || el.querySelector("h1 p, h2 p, h3 p, p h2, p h1, p p")) {
-      // Could not change only the edited blocks safely. Show the new source instead.
-      void beforeHtml;
+    const { fragment: checkFrag } = loadSource(document, nextPart, fieldsRef.current);
+    const checkHolder = document.createElement("div");
+    checkHolder.appendChild(checkFrag);
+    const normSig = (root: HTMLElement) =>
+      Array.from(root.childNodes)
+        .filter((n) => !(n.nodeType === 3 && !(n.textContent || "").trim()))
+        .map((n) => (n.nodeType === 1 ? (n as HTMLElement).outerHTML.replace(/ data-sg-n="\d+"/g, "") : (n.textContent || "").replace(/\s+/g, " ")))
+        .join("");
+    if (!inserted || el.querySelector("h1 p, h2 p, h3 p, p h2, p h1, p p") || normSig(el) !== normSig(checkHolder)) {
+      // Fall back to exact renderPart so formatting-only and multi-heading edits never silently drop styles.
       renderPart(part, nextPart);
     }
+    undoFallback.current.push({ part, html: beforePartSource });
+    if (undoFallback.current.length > 20) undoFallback.current.shift();
     {
       const model = models.current[part];
       if (model) chipifyNewTokens(document, el, model, fieldsRef.current);
@@ -991,38 +1137,127 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         {toolBtn("• List", "Bullet list", () => exec("insertUnorderedList"))}
         {toolBtn("1. List", "Numbered list", () => exec("insertOrderedList"))}
         <span className="sg-sep" aria-hidden="true" />
-        {toolBtn("Left", "Align left", () => exec("justifyLeft"))}
-        {toolBtn("Centre", "Align centre", () => exec("justifyCenter"))}
-        {toolBtn("Right", "Align right", () => exec("justifyRight"))}
-        {toolBtn("Justify", "Justify", () => exec("justifyFull"))}
-        <span className="sg-sep" aria-hidden="true" />
         <span className="sg-pop-wrap">
-          <button type="button" className="sg-tool sg-tool-text" aria-expanded={formatOpen} disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => { setFormatOpen((v) => !v); setTableOpen(false); setInsertOpen(false); }}>
+          <button
+            type="button"
+            className="sg-tool sg-tool-text"
+            aria-expanded={formatOpen}
+            disabled={view !== "doc"}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              rememberSelection();
+              readSelectionFormat();
+              setFormatOpen((v) => !v);
+              setTableOpen(false);
+              setInsertOpen(false);
+            }}
+          >
             Format
           </button>
           {formatOpen && (
-            <span className="sg-pop sg-format-pop" role="group" aria-label="Font, size and colour">
+            <span className="sg-pop sg-format-pop" role="group" aria-label="Text and paragraph formatting">
+              <div className="sg-fmt-grid">
+                <label>
+                  Font
+                  <select
+                    aria-label="Font"
+                    value={selFmt.font || "Liberation Sans"}
+                    onMouseDown={() => rememberSelection()}
+                    onChange={(e) => applyInlineStyle("font-family", e.target.value)}
+                  >
+                    {TOOLBAR_FONTS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Size
+                  <select
+                    aria-label="Font size"
+                    value={selFmt.size}
+                    onMouseDown={() => rememberSelection()}
+                    onChange={(e) => { if (e.target.value) applyInlineStyle("font-size", e.target.value); }}
+                  >
+                    <option value="">Default</option>
+                    {TOOLBAR_SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="sg-fmt-group">
+                <span className="sg-fmt-label">Text colour</span>
+                <div className="sg-swatches" role="group" aria-label="Text colour">
+                  {TOOLBAR_COLORS.map((c) => (
+                    <button
+                      key={c.value}
+                      type="button"
+                      className={"sg-swatch" + (selFmt.color === c.value ? " is-on" : "")}
+                      style={{ background: c.value }}
+                      title={c.label}
+                      aria-label={"Text colour " + c.label}
+                      aria-pressed={selFmt.color === c.value}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyInlineStyle("color", c.value)}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="sg-fmt-group">
+                <span className="sg-fmt-label">Highlight</span>
+                <div className="sg-swatches" role="group" aria-label="Text highlight">
+                  <button
+                    type="button"
+                    className={"sg-swatch sg-swatch-none" + (!selFmt.bgColor ? " is-on" : "")}
+                    title="No highlight"
+                    aria-label="No highlight"
+                    aria-pressed={!selFmt.bgColor}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyInlineStyle("background-color", "")}
+                  >
+                    ×
+                  </button>
+                  {TOOLBAR_HIGHLIGHTS.map((c) => (
+                    <button
+                      key={c.value}
+                      type="button"
+                      className={"sg-swatch" + (selFmt.bgColor === c.value ? " is-on" : "")}
+                      style={{ background: c.value }}
+                      title={c.label}
+                      aria-label={"Highlight " + c.label}
+                      aria-pressed={selFmt.bgColor === c.value}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyInlineStyle("background-color", c.value)}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="sg-fmt-group">
+                <span className="sg-fmt-label">Align and strike</span>
+                <div className="sg-fmt-row">
+                  <button type="button" className={"sg-tool" + (selFmt.strike ? " is-on" : "")} title="Strikethrough" aria-label="Strikethrough" aria-pressed={selFmt.strike} onMouseDown={(e) => e.preventDefault()} onClick={() => exec("strikeThrough")}><s>S</s></button>
+                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "left" ? " is-on" : "")} title="Align left" aria-label="Align left" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("justifyLeft")}>Left</button>
+                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "center" ? " is-on" : "")} title="Align centre" aria-label="Align centre" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("justifyCenter")}>Centre</button>
+                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "right" ? " is-on" : "")} title="Align right" aria-label="Align right" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("justifyRight")}>Right</button>
+                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "justify" ? " is-on" : "")} title="Justify" aria-label="Justify" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("justifyFull")}>Justify</button>
+                </div>
+              </div>
               <label>
-                Font
-                <select aria-label="Font" defaultValue="" onMouseDown={() => rememberSelection()} onChange={(e) => { if (e.target.value) applyInlineStyle("font-family", e.target.value); e.target.value = ""; }}>
-                  <option value="" disabled>Choose</option>
-                  {TOOLBAR_FONTS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                Line spacing
+                <select
+                  aria-label="Line spacing"
+                  value={selFmt.lineHeight}
+                  onMouseDown={() => rememberSelection()}
+                  onChange={(e) => applyBlockLineHeight(e.target.value)}
+                >
+                  <option value="">Default</option>
+                  {TOOLBAR_LINE_HEIGHTS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
                 </select>
               </label>
-              <label>
-                Size
-                <select aria-label="Font size" defaultValue="" onMouseDown={() => rememberSelection()} onChange={(e) => { if (e.target.value) applyInlineStyle("font-size", e.target.value); e.target.value = ""; }}>
-                  <option value="" disabled>Choose</option>
-                  {TOOLBAR_SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </label>
-              <label>
-                Colour
-                <select aria-label="Text colour" defaultValue="" onMouseDown={() => rememberSelection()} onChange={(e) => { if (e.target.value) applyInlineStyle("color", e.target.value); e.target.value = ""; }}>
-                  <option value="" disabled>Choose</option>
-                  {TOOLBAR_COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                </select>
-              </label>
+              <div className="sg-fmt-actions">
+                <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={insertPageBreak}>
+                  Page break
+                </button>
+                <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={clearSelectionFormatting}>
+                  Clear formatting
+                </button>
+              </div>
             </span>
           )}
         </span>
@@ -1032,30 +1267,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         <input ref={fileRef} type="file" hidden accept=".docx,.pdf,.txt,.rtf,.odt,.html,.htm,.doc" onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (!file || !businessId) return;
-          void (async () => {
-            setNote("Reading the file. Please wait.");
-            try {
-              const buf = await file.arrayBuffer();
-              const bytes = new Uint8Array(buf);
-              let bin = "";
-              for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-              const { api } = await import("../api");
-              const res = await api<{ html: string; warnings?: string[] }>(`/v1/businesses/${businessId}/templates/import`, {
-                method: "POST",
-                body: JSON.stringify({ fileName: file.name, fileBase64: btoa(bin) }),
-              });
-              setPendingInsert(res.html);
-              if (showAi) {
-                setNote("The file is ready. Tell the Helper whether it should go at the cursor or at the end.");
-              } else {
-                insertImportedHtml(res.html, "end");
-              }
-              if (res.warnings?.length) setNote(res.warnings.join(" "));
-            } catch (err) {
-              setNote((err as Error).message || "That file could not be added.");
-            }
-          })();
+          if (file) void importFileToEditor(file);
         }} />
         <span className="sg-sep" aria-hidden="true" />
         <span className="sg-pop-wrap">
@@ -1228,9 +1440,23 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 onFocus={() => setActive(p.key)}
                 onInput={() => markEdited(p.key)}
                 onPaste={onPaste(p.key)}
+                onDragOver={(e) => {
+                  if (e.dataTransfer.types.includes("Files")) {
+                    e.preventDefault();
+                    setFileDropPart(p.key);
+                  }
+                }}
+                onDragLeave={() => {
+                  if (fileDropPart === p.key) setFileDropPart(null);
+                }}
                 onDrop={(e) => {
-                  // Dropped files or HTML could bring scripts. Keep drops as plain text.
                   e.preventDefault();
+                  setFileDropPart(null);
+                  const droppedFile = e.dataTransfer.files?.[0];
+                  if (droppedFile && businessId) {
+                    void importFileToEditor(droppedFile);
+                    return;
+                  }
                   const text = e.dataTransfer.getData("text/plain");
                   if (text) {
                     document.execCommand("insertText", false, text);
