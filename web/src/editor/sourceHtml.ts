@@ -43,13 +43,13 @@ export const ALLOWED_TAGS = new Set([
   "table", "thead", "tbody", "tfoot",
   "tr", "th", "td", "caption",
   "section", "article", "header", "footer", "main",
-  "a",
+  "a", "img",
 ]);
 
 const DROP_WITH_CONTENT = new Set([
   "script", "style", "iframe", "object", "embed", "applet", "noscript",
   "svg", "math", "form", "input", "button", "textarea", "select", "option",
-  "link", "meta", "base", "img", "picture", "video", "audio", "source",
+  "link", "meta", "base", "picture", "video", "audio", "source",
   "track", "canvas", "template", "head", "title",
 ]);
 
@@ -439,10 +439,21 @@ function cleanStartTag(el: Element): string {
 const ALIGN_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "td", "th", "li", "blockquote"]);
 const PAGE_BREAK_TAGS = new Set(["hr", "div", "p", "h1", "h2", "h3", "h4", "h5", "h6"]);
 
+function serializePicture(el: Element): string {
+  const id = (el.getAttribute("data-pic") || "").trim();
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) return "";
+  const width = Math.min(100, Math.max(10, Number.parseInt(el.getAttribute("width") || "50", 10) || 50));
+  const align = (el.getAttribute("data-align") || "left").toLowerCase();
+  const safeAlign = align === "center" || align === "right" ? align : "left";
+  const alt = (el.getAttribute("alt") || "Picture").slice(0, 120);
+  return '<img data-pic="' + escapeAttr(id) + '" alt="' + escapeAttr(alt) + '" width="' + width + '" data-align="' + safeAlign + '" style="width: ' + width + '%" />';
+}
+
 function serializeNewElement(el: Element, model: EditorModel): string {
   const tag = el.localName;
   if (DROP_WITH_CONTENT.has(tag)) return "";
   if (!ALLOWED_TAGS.has(tag)) return serializeChildren(el, model);
+  if (tag === "img") return serializePicture(el);
   if (VOID_TAGS.has(tag)) return "<" + tag + ">";
   // Browser editing sometimes leaves a <b> or <span> with only a style. Keep tags, drop editor bits.
   return cleanStartTag(el) + serializeChildren(el, model) + "</" + tag + ">";

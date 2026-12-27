@@ -583,6 +583,8 @@ export function SettingsPanel({
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [hasLogo, setHasLogo] = useState(Boolean(business.logoKey));
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -626,6 +628,87 @@ export function SettingsPanel({
         <p className="sa-card-sub">
           Set security defaults and document retention rules for {business.name}.
         </p>
+
+        <div className="sa-field">
+          <span className="sa-label">Business logo</span>
+          <span className="sa-hint">
+            Clients see this logo on the signing page. It is not added to the PDF. You can still put the same logo in a template with Add picture.
+          </span>
+          {hasLogo && (
+            <p>
+              <img
+                src={"/api/v1/businesses/" + encodeURIComponent(business.id) + "/logo"}
+                alt={business.name + " logo"}
+                className="sa-biz-logo"
+              />
+            </p>
+          )}
+          <div className="sa-row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <label className="sa-btn sa-btn-secondary sa-btn-sm">
+              {hasLogo ? "Replace logo" : "Upload logo"}
+              <input
+                type="file"
+                hidden
+                accept="image/jpeg,image/png,image/gif"
+                disabled={logoBusy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  void (async () => {
+                    setLogoBusy(true);
+                    setError("");
+                    try {
+                      const body = new FormData();
+                      body.append("file", file);
+                      const { ensureCSRF } = await import("../api");
+                      const res = await fetch("/api/v1/businesses/" + encodeURIComponent(business.id) + "/logo", {
+                        method: "POST",
+                        credentials: "include",
+                        headers: { "X-CSRF-Token": await ensureCSRF() },
+                        body,
+                      });
+                      const data = (await res.json()) as { error?: string; business?: Business };
+                      if (!res.ok) throw new Error(data.error || "Could not save the logo.");
+                      setHasLogo(true);
+                      if (data.business) onSaved?.(data.business);
+                      setMsg("Logo saved. Clients will see it on the signing page.");
+                    } catch (err) {
+                      setError((err as Error).message || "Could not save the logo.");
+                    } finally {
+                      setLogoBusy(false);
+                    }
+                  })();
+                }}
+              />
+            </label>
+            {hasLogo && (
+              <button
+                className="sa-btn sa-btn-ghost sa-btn-sm"
+                type="button"
+                disabled={logoBusy}
+                onClick={() => {
+                  void (async () => {
+                    setLogoBusy(true);
+                    setError("");
+                    try {
+                      const saved = await api<{ business: Business }>(`/api/v1/businesses/${business.id}/logo`, { method: "DELETE" });
+                      setHasLogo(false);
+                      onSaved?.(saved.business);
+                      setMsg("Logo removed.");
+                    } catch (err) {
+                      setError((err as Error).message || "Could not remove the logo.");
+                    } finally {
+                      setLogoBusy(false);
+                    }
+                  })();
+                }}
+              >
+                Remove logo
+              </button>
+            )}
+          </div>
+        </div>
 
         <form onSubmit={save}>
           <label className="sa-checkbox-row">

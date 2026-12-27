@@ -208,6 +208,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/webhooks", s.handleCreateWebhook)
 
 	m.HandleFunc("POST /v1/seal/hash", s.handleSealHash)
+	s.pictureRoutes()
 
 	m.HandleFunc("GET /v1/ask", s.handleAskStatus)
 	m.HandleFunc("POST /v1/ask", s.handleAsk)
@@ -1850,7 +1851,7 @@ func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	saved, err := s.Templates.Save(r.Context(), m, b, t)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeTemplateLimitErr(w, err)
 		return
 	}
 	missing := pdf.TemplateMissingBlockCodes(saved.HeaderHTML, saved.BodyHTML, saved.FooterHTML, saved.Fields)
@@ -1858,6 +1859,10 @@ func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 	if warnings == nil {
 		warnings = []string{}
 	}
+	picPrefix := "/api/v1/businesses/" + m.BusinessID + "/pictures/"
+	saved.HeaderHTML = pdf.RewritePictureSrc(saved.HeaderHTML, picPrefix)
+	saved.BodyHTML = pdf.RewritePictureSrc(saved.BodyHTML, picPrefix)
+	saved.FooterHTML = pdf.RewritePictureSrc(saved.FooterHTML, picPrefix)
 	writeJSON(w, 200, map[string]any{"template": saved, "warnings": warnings})
 }
 
@@ -1876,6 +1881,10 @@ func (s *Server) handleGetTemplate(w http.ResponseWriter, r *http.Request) {
 	if warnings == nil {
 		warnings = []string{}
 	}
+	picPrefix := "/api/v1/businesses/" + m.BusinessID + "/pictures/"
+	t.HeaderHTML = pdf.RewritePictureSrc(t.HeaderHTML, picPrefix)
+	t.BodyHTML = pdf.RewritePictureSrc(t.BodyHTML, picPrefix)
+	t.FooterHTML = pdf.RewritePictureSrc(t.FooterHTML, picPrefix)
 	writeJSON(w, 200, map[string]any{"template": t, "warnings": warnings})
 }
 
@@ -2549,9 +2558,10 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 		if !d.IncludesClient(currentIdx) {
 			continue
 		}
-		cleanHeader := pdf.SanitizeHTML(d.HeaderHTML)
-		cleanBody := pdf.SanitizeHTML(d.BodyHTML)
-		cleanFooter := pdf.SanitizeHTML(d.FooterHTML)
+		picPrefix := "/api/v1/sign/" + code + "/pictures/"
+		cleanHeader := pdf.RewritePictureSrc(pdf.SanitizeHTML(d.HeaderHTML), picPrefix)
+		cleanBody := pdf.RewritePictureSrc(pdf.SanitizeHTML(d.BodyHTML), picPrefix)
+		cleanFooter := pdf.RewritePictureSrc(pdf.SanitizeHTML(d.FooterHTML), picPrefix)
 		fields := d.Fields
 		if fields == nil {
 			fields = []store.Field{}
@@ -2653,7 +2663,7 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 			CompletedAt: currentClient.CompletedAt,
 			DeclinedAt:  currentClient.DeclinedAt,
 		},
-		"business": map[string]string{"name": biz.Name, "brandColor": biz.BrandColor},
+		"business": map[string]any{"name": biz.Name, "brandColor": biz.BrandColor, "hasLogo": strings.TrimSpace(biz.LogoKey) != ""},
 		// packageBlockLookup: header, footer and body codes may use a block
 		// from another agreement of the package, as the PDF does.
 		"packageBlockLookup": pdf.PackageHeaderFooterFor(snap.RendererVersion),

@@ -210,7 +210,9 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 			}
 			docs = append(docs, reviewDocument{
 				TemplateID: d.TemplateID, Name: d.Name, Kind: d.Kind,
-				HeaderHTML: pdf.SanitizeHTML(d.HeaderHTML), BodyHTML: pdf.SanitizeHTML(d.BodyHTML), FooterHTML: pdf.SanitizeHTML(d.FooterHTML),
+				HeaderHTML: pdf.RewritePictureSrc(pdf.SanitizeHTML(d.HeaderHTML), "/api/v1/businesses/"+p.BusinessID+"/pictures/"),
+				BodyHTML:   pdf.RewritePictureSrc(pdf.SanitizeHTML(d.BodyHTML), "/api/v1/businesses/"+p.BusinessID+"/pictures/"),
+				FooterHTML: pdf.RewritePictureSrc(pdf.SanitizeHTML(d.FooterHTML), "/api/v1/businesses/"+p.BusinessID+"/pictures/"),
 				Fields: fields, RequireInitialsEveryPage: d.RequireInitialsEveryPage, InitialsCorner: d.InitialsCorner,
 				SigningTitles: titles, CompanySignerID: d.CompanySignerID,
 			})

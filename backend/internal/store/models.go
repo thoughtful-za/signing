@@ -226,9 +226,31 @@ type Template struct {
 	// and footerHtml because the full list would be too large. Load the
 	// template with GET /v1/businesses/{id}/templates/{tid} to get its HTML.
 	HTMLOmitted bool      `json:"htmlOmitted,omitempty"`
-	CreatedBy   string    `json:"createdBy"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	// Pictures lists the stored pictures used by this template. Image bytes
+	// are kept in blob storage, not in the HTML.
+	Pictures  []TemplatePicture `json:"pictures,omitempty"`
+	CreatedBy string            `json:"createdBy"`
+	CreatedAt time.Time         `json:"createdAt"`
+	UpdatedAt time.Time         `json:"updatedAt"`
+}
+
+// TemplatePicture is one stored picture belonging to a template.
+type TemplatePicture struct {
+	ID          string `json:"id"`
+	Key         string `json:"key"`
+	ContentType string `json:"contentType"`
+	Width       int    `json:"width"`
+	Height      int    `json:"height"`
+	Bytes       int    `json:"bytes"`
+}
+
+// SnapshotPicture is a picture frozen with a sent package.
+type SnapshotPicture struct {
+	ID          string `json:"id"`
+	Key         string `json:"key"`
+	ContentType string `json:"contentType"`
+	Width       int    `json:"width"`
+	Height      int    `json:"height"`
 }
 
 type FieldValue struct {
@@ -266,6 +288,7 @@ type DocumentSnapshot struct {
 	SigningTitles             []string `json:"signingTitles,omitempty"`
 	CompanySignerID           string   `json:"companySignerId,omitempty"`
 	AutoSign                  bool     `json:"autoSign,omitempty"`
+	Pictures                  []SnapshotPicture `json:"pictures,omitempty"`
 }
 
 type PackageSnapshot struct {

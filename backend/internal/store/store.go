@@ -134,5 +134,6 @@ type Store interface {
 	DeleteImportUpload(ctx context.Context, businessID, uploadID string) error
 
 	RecordFeatureRequest(ctx context.Context, surface, summary string, at time.Time) error
+	RecordLimitAnswer(ctx context.Context, businessID, limit, answer string, at time.Time) error
 	ListFeatureRequests(ctx context.Context) ([]FeatureRequest, error)
 }

@@ -89,6 +89,12 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 | POST | `/v1/businesses/{id}/templates` | API key or session | Create a template |
 | POST | `/v1/businesses/{id}/templates/helper` | API key or session | Ask the template Helper about an open template |
 | POST | `/v1/businesses/{id}/templates/import` | API key or session | Convert an uploaded file to template HTML |
+| POST | `/v1/businesses/{id}/pictures` | API key or session | Upload a template picture |
+| GET | `/v1/businesses/{id}/pictures/{pid}` | API key or session | Read a stored template picture |
+| POST | `/v1/businesses/{id}/logo` | API key or session | Upload or replace the business logo |
+| DELETE | `/v1/businesses/{id}/logo` | API key or session | Remove the business logo |
+| GET | `/v1/businesses/{id}/logo` | API key or session | Read the business logo |
+| POST | `/v1/businesses/{id}/limit-feedback` | API key or session | Save an answer after a page or picture limit |
 | POST | `/v1/businesses/{id}/templates/import/uploads` | API key or session | Start a chunked template file upload |
 | PUT | `/v1/businesses/{id}/templates/import/uploads/{uploadId}/chunks/{index}` | API key or session | Upload one chunk of a template file |
 | POST | `/v1/businesses/{id}/templates/import/uploads/{uploadId}/complete` | API key or session | Finish a chunked upload and convert the file |
@@ -2188,7 +2194,7 @@ Request body (JSON):
 |---|---|---|
 | `name` | string | Required. |
 | `kind` | string | Defaults to "html". |
-| `headerHtml / bodyHtml / footerHtml` | string | Template HTML. |
+| `headerHtml / bodyHtml / footerHtml` | string | Template HTML. A template can be at most 50 A4 pages and can contain at most 20 pictures. Pictures are stored separately and referred to with `data-pic`. Remote picture addresses are not kept. An older saved template over the page limit can still be opened and edited, but it cannot be used in a new package until it is shortened. |
 | `fields` | Field[] | Field definitions with id, type, label, party (client or company), maxLength, options, safeForAutoSign, page, x, y, w, h, required. |
 | `viewableByTitles` | string[] | Titles that may view/use the template. |
 | `signingTitles` | string[] | Titles that countersign for the company. |
@@ -2339,7 +2345,7 @@ Example response:
 
 **Convert an uploaded file to template HTML** · Auth: API key or session
 
-Manager or Admin only. Accepts multipart `file` or JSON `{ "fileName", "fileBase64" }` up to 4 MB in this single request. Supports `.docx`, `.pdf` (text PDFs), `.txt`, `.rtf`, `.odt` and `.html`. Files over 4 MB, up to 20 MB, use the chunked upload endpoints below. Files over 20 MB are rejected with a message that names the 20 MB limit. Legacy `.doc` and image-only scanned PDFs are rejected with a clear message. The original file is not stored. The result is HTML for the editor to review. This call does not save a template. If the extracted content is too long for a template, the call fails with a clear message.
+Manager or Admin only. Accepts multipart `file` or JSON `{ "fileName", "fileBase64" }` up to 4 MB in this single request. Supports `.docx`, `.pdf` (text PDFs), `.txt`, `.rtf`, `.odt` and `.html`. Files over 4 MB, up to 20 MB, use the chunked upload endpoints below. Files over 20 MB are rejected with a message that names the 20 MB limit. A template can be at most 50 A4 pages, counted the way the PDF is laid out, not counting a signing record. Pictures from Word, ODT and HTML files are imported up to 20 pictures; extra pictures are left out and named in `warnings`. PDF pictures are left out with a warning. Remote picture addresses are not imported. Legacy `.doc` and image-only scanned PDFs are rejected with a clear message. The original file is not stored. The result is HTML for the editor to review. This call does not save a template. If the extracted content is too long for a template, the call fails with a clear message.
 
 Path parameters:
 
@@ -2369,7 +2375,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Converted HTML, suggested template name, format and any warnings. |
-| `400` | Unsupported type, legacy `.doc`, scanned PDF with no selectable text, over 4 MB on this single request, over 20 MB, over 40 pages, or extracted content too long for a template. |
+| `400` | Unsupported type, legacy `.doc`, scanned PDF with no selectable text, over 4 MB on this single request, over 20 MB, over 50 A4 pages, or extracted content too long for a template. |
 | `403` | Not a Manager or Admin. |
 
 ### POST /v1/businesses/{id}/templates/import/uploads
@@ -2448,7 +2454,7 @@ Path parameters:
 | Status | Meaning |
 |---|---|
 | `200` | Converted HTML, suggested template name, format and any warnings. |
-| `400` | Missing chunks, unsupported type, over 40 pages, unsafe file, or extracted content too long for a template. |
+| `400` | Missing chunks, unsupported type, over 50 A4 pages, unsafe file, or extracted content too long for a template. |
 | `403` | Not a Manager or Admin. |
 | `404` | Upload not found, expired, or not owned by this business and user. |
 

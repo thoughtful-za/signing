@@ -17,6 +17,7 @@ import {
 } from "./templateAi";
 import { safeColor, safeFontFamily, safeFontSize, safeLineHeight, TOOLBAR_COLORS, TOOLBAR_FONTS, TOOLBAR_HIGHLIGHTS, TOOLBAR_LINE_HEIGHTS, TOOLBAR_SIZES } from "./formatAllow";
 import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "./importFile";
+import { attachEditorPictureSrc, countPictures, MAX_TEMPLATE_PICTURES, pictureHtml, uploadTemplatePicture } from "./pictures";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -70,6 +71,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [selFmt, setSelFmt] = useState({ font: "", size: "", color: "", bgColor: "", align: "", lineHeight: "", strike: false });
   const undoFallback = useRef<Array<{ part: Part; html: string }>>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const picRef = useRef<HTMLInputElement>(null);
+  const [pickedPic, setPickedPic] = useState<HTMLImageElement | null>(null);
   const [pendingInsert, setPendingInsert] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [fillTip, setFillTip] = useState(false);
@@ -293,9 +296,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     if (!el) return;
     const { fragment, model } = loadSource(document, src, fieldsRef.current);
     el.replaceChildren(fragment);
+    if (businessId) attachEditorPictureSrc(el, businessId);
     models.current[part] = model;
     edited.current[part] = false;
-  }, []);
+  }, [businessId]);
 
   // Load when a different template is opened, or when the value changed outside the editor.
   const loadedKey = useRef<string | null>(null);
@@ -553,6 +557,43 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     markEdited(where === "end" ? "bodyHtml" : active);
     setPendingInsert(null);
     setNote("The file is on the page. Press Undo if you want it back. Nothing is saved until you press Save template.");
+  };
+
+  const addPicture = async (file: File) => {
+    if (!businessId) {
+      setNote("Save is not needed first, but this business could not be found.");
+      return;
+    }
+    const htmlNow = PARTS.map((p) => partRefs.current[p.key]?.innerHTML || "").join("");
+    if (countPictures(htmlNow) >= MAX_TEMPLATE_PICTURES) {
+      setNote("This template already has 20 pictures. Please remove one before adding another.");
+      return;
+    }
+    try {
+      const pic = await uploadTemplatePicture(businessId, file);
+      insertHtml(pictureHtml(pic.id, businessId));
+      const part = partRefs.current[active];
+      if (part && businessId) attachEditorPictureSrc(part, businessId);
+      markEdited(active);
+      setNote("The picture is on the page. Click it to change the size or alignment.");
+    } catch (err) {
+      setNote((err as Error).message || "That picture could not be added.");
+    }
+  };
+
+  const changePickedPic = (kind: "smaller" | "larger" | "left" | "center" | "right") => {
+    const img = pickedPic;
+    if (!img) return;
+    let width = Number.parseInt(img.getAttribute("width") || "50", 10) || 50;
+    let align = img.getAttribute("data-align") || "left";
+    if (kind === "smaller") width = Math.max(10, width - 10);
+    if (kind === "larger") width = Math.min(100, width + 10);
+    if (kind === "left" || kind === "center" || kind === "right") align = kind;
+    img.setAttribute("width", String(width));
+    img.setAttribute("data-align", align);
+    img.setAttribute("style", "width: " + width + "%");
+    if (businessId) attachEditorPictureSrc(img.parentElement || img, businessId);
+    markEdited(active);
   };
 
   const insertHtml = (html: string) => {
@@ -1259,6 +1300,14 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         <button type="button" className="sg-tool sg-tool-text" disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => fileRef.current?.click()}>
           Add file
         </button>
+        <button type="button" className="sg-tool sg-tool-text" disabled={view !== "doc" || !businessId} onMouseDown={(e) => e.preventDefault()} onClick={() => picRef.current?.click()}>
+          Add picture
+        </button>
+        <input ref={picRef} type="file" hidden accept="image/jpeg,image/png,image/gif" onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void addPicture(file);
+        }} />
         <input ref={fileRef} type="file" hidden accept=".docx,.pdf,.txt,.rtf,.odt,.html,.htm,.doc" onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
@@ -1358,6 +1407,15 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           : "You are editing the HTML code. Choose Document to go back to the page view."}
         {expanded ? " Press Esc or the exit button to go back." : ""}
       </p>
+      {pickedPic && (
+        <div className="sg-pic-tools" role="group" aria-label="Picture size and alignment">
+          <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => changePickedPic("smaller")}>Smaller</button>
+          <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => changePickedPic("larger")}>Larger</button>
+          <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => changePickedPic("left")}>Left</button>
+          <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => changePickedPic("center")}>Centre</button>
+          <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => changePickedPic("right")}>Right</button>
+        </div>
+      )}
       {codeWarnings.length > 0 && (
         <div className="sg-code-warning" role="status">
           {codeWarnings.map((w) => (
@@ -1433,6 +1491,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 data-placeholder={p.key === "bodyHtml" ? "Click here and start typing your document." : "Optional. Click here to type."}
                 spellCheck
                 onFocus={() => setActive(p.key)}
+                onClick={(e) => {
+                  const t = e.target as HTMLElement;
+                  setPickedPic(t && t.tagName === "IMG" ? (t as HTMLImageElement) : null);
+                }}
                 onInput={() => markEdited(p.key)}
                 onPaste={onPaste(p.key)}
                 onDragOver={(e) => {

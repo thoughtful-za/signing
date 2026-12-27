@@ -37,8 +37,8 @@ const (
 	// the 512 MB Lambda. Zip-bomb ratio checks still apply.
 	maxUncompressed    = 40 << 20
 	maxZipFiles        = 80
-	maxImportPages     = 40
-	maxImportHTMLChars = 250000
+	maxImportPages     = 50
+	maxImportHTMLChars = 400000
 	// importConvertTimeout bounds how long one file conversion may run, well
 	// inside the 29 second Lambda timeout.
 	importConvertTimeout = 15 * time.Second
@@ -49,7 +49,7 @@ var (
 	ErrImportDoc     = errors.New("legacy Word .doc files cannot be imported well. Save the file as .docx or PDF, then try again")
 	ErrImportSize    = errors.New("that file is too large. Please use a file of 20 MB or smaller")
 	ErrImportDirect  = errors.New("that file is too large for a single request. Please upload it in parts. Files can be up to 20 MB")
-	ErrImportPages   = errors.New("that file has too many pages. Please use a document of 40 pages or fewer")
+	ErrImportPages   = errors.New("that file has too many pages. A template can be at most 50 A4 pages")
 	ErrImportEmpty   = errors.New("I couldn't find readable text in that file")
 	ErrImportScanned = errors.New("this PDF looks like a scanned image with no selectable text. Save it as a text PDF or Word .docx, then try again")
 	ErrImportUnsafe  = errors.New("that file could not be opened safely")
@@ -57,11 +57,20 @@ var (
 	ErrImportSlow    = errors.New("that file took too long to read. Please try again with a smaller file, or save it as Word .docx")
 )
 
+type ImportPicture struct {
+	ID          string `json:"id"`
+	Width       int    `json:"width"`
+	Height      int    `json:"height"`
+	ContentType string `json:"contentType"`
+	Bytes       []byte `json:"-"`
+}
+
 type ImportResult struct {
-	HTML     string   `json:"html"`
-	Name     string   `json:"name"`
-	Warnings []string `json:"warnings"`
-	Format   string   `json:"format"`
+	HTML     string          `json:"html"`
+	Name     string          `json:"name"`
+	Warnings []string        `json:"warnings"`
+	Format   string          `json:"format"`
+	Pictures []ImportPicture `json:"pictures,omitempty"`
 }
 
 func ConvertUpload(filename string, data []byte) (ImportResult, error) {
@@ -75,20 +84,24 @@ func ConvertUpload(filename string, data []byte) (ImportResult, error) {
 	ext := strings.ToLower(filepath.Ext(name))
 	var html string
 	var warnings []string
+	var pics []ImportPicture
 	var err error
 	switch ext {
 	case ".txt":
 		html = textToHTML(string(data))
 	case ".html", ".htm":
-		html = pdf.SanitizeHTML(string(data))
+		html, pics, warnings = htmlImportWithPictures(string(data))
 	case ".rtf":
 		html = rtfToHTML(string(data))
 	case ".docx":
-		html, warnings, err = docxToHTML(data)
+		html, pics, warnings, err = docxToHTML(data)
 	case ".odt":
-		html, warnings, err = odtToHTML(data)
+		html, pics, warnings, err = odtToHTML(data)
 	case ".pdf":
 		html, warnings, err = pdfToHTML(data, time.Now().Add(importConvertTimeout))
+		if err == nil {
+			warnings = append(warnings, pdfPictureSkipWarning(data)...)
+		}
 	case ".doc":
 		return ImportResult{}, ErrImportDoc
 	default:
@@ -98,7 +111,7 @@ func ConvertUpload(filename string, data []byte) (ImportResult, error) {
 		return ImportResult{}, err
 	}
 	html = pdf.SanitizeHTML(html)
-	if strings.TrimSpace(stripTags(html)) == "" {
+	if strings.TrimSpace(stripTags(html)) == "" && len(pics) == 0 {
 		if ext == ".pdf" {
 			return ImportResult{}, ErrImportScanned
 		}
@@ -110,6 +123,16 @@ func ConvertUpload(filename string, data []byte) (ImportResult, error) {
 	if err := pdf.ValidateTemplateHTML("import", "", html, ""); err != nil {
 		html = pdf.SanitizeHTML(html)
 	}
+	pages, pageErr := pdf.CountTemplatePages(pdf.RenderInput{
+		Title: name, BodyHTML: html, Pictures: importPictureAssets(pics),
+		ExcludeFinalSignaturePage: true,
+	})
+	if pageErr != nil {
+		return ImportResult{}, pageErr
+	}
+	if pages > maxImportPages {
+		return ImportResult{}, fmt.Errorf("this file becomes %d pages as a template. A template can be at most %d A4 pages. Please shorten it and try again", pages, maxImportPages)
+	}
 	base := strings.TrimSuffix(name, filepath.Ext(name))
 	if base == "" {
 		base = "Imported template"
@@ -117,7 +140,7 @@ func ConvertUpload(filename string, data []byte) (ImportResult, error) {
 	if warnings == nil {
 		warnings = []string{}
 	}
-	return ImportResult{HTML: html, Name: base, Warnings: warnings, Format: strings.TrimPrefix(ext, ".")}, nil
+	return ImportResult{HTML: html, Name: base, Warnings: warnings, Format: strings.TrimPrefix(ext, "."), Pictures: pics}, nil
 }
 
 func textToHTML(s string) string {
@@ -195,37 +218,30 @@ func readZipFile(zr *zip.Reader, target string) ([]byte, error) {
 	return nil, ErrImportUnsafe
 }
 
-func docxToHTML(data []byte) (string, []string, error) {
+func docxToHTML(data []byte) (string, []ImportPicture, []string, error) {
 	zr, err := openZip(data)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	docXML, err := readZipFile(zr, "word/document.xml")
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
-	var warnings []string
-	for _, f := range zr.File {
-		if strings.HasPrefix(f.Name, "word/media/") {
-			warnings = append(warnings, "Pictures from the Word file were skipped.")
-			break
-		}
-	}
-	html, err := docxXMLToHTML(docXML)
-	return html, warnings, err
+	html, pics, warnings, err := docxXMLToHTMLWithPictures(zr, docXML)
+	return html, pics, warnings, err
 }
 
-func odtToHTML(data []byte) (string, []string, error) {
+func odtToHTML(data []byte) (string, []ImportPicture, []string, error) {
 	zr, err := openZip(data)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	docXML, err := readZipFile(zr, "content.xml")
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
-	html, err := odtXMLToHTML(docXML)
-	return html, nil, err
+	html, pics, warnings, err := odtXMLToHTMLWithPictures(zr, docXML)
+	return html, pics, warnings, err
 }
 
 type docxRunProps struct {
@@ -704,10 +720,7 @@ func pdfToHTML(data []byte, deadline time.Time) (string, []string, error) {
 	if !bytes.HasPrefix(data, []byte("%PDF")) {
 		return "", nil, ErrImportUnsafe
 	}
-	pages := len(pdfPageRe.FindAll(data, -1))
-	if pages > maxImportPages {
-		return "", nil, ErrImportPages
-	}
+	// Page count is checked after conversion, using the same A4 layout as a saved template.
 	var streams [][]byte
 	var expanded int
 	for _, m := range pdfStreamRe.FindAllSubmatchIndex(data, -1) {

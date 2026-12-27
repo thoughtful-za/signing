@@ -13,7 +13,7 @@ import (
 )
 
 var unsupportedRenderTags = map[string]bool{
-	"img": true, "svg": true, "canvas": true, "iframe": true,
+	"svg": true, "canvas": true, "iframe": true,
 	"object": true, "embed": true, "video": true, "audio": true,
 	"form": true, "math": true, "applet": true, "picture": true,
 }
@@ -93,6 +93,13 @@ type htmlRenderer struct {
 	// inside table cells, with the same hanging indent as lists outside
 	// tables. It is only set together with cellBlocksOnNewLines.
 	cellListMarkers bool
+
+	// pictures holds stored template pictures keyed by id. Nil means pictures
+	// are skipped, which is the layout of packages sent before pictures existed.
+	pictures map[string]PictureAsset
+	// drawnPics, when set, records where pictures were drawn for the preview.
+	drawnPics *[]drawnPicture
+	drawPictures bool
 }
 
 // breakRecorder collects the line breaks decided while the PDF is drawn.
@@ -166,6 +173,11 @@ func validateHTMLNodes(nodes []*html.Node, docTitle string) error {
 			tag := strings.ToLower(n.Data)
 			if unsupportedRenderTags[tag] {
 				return fmt.Errorf("template %q contains unsupported <%s> content that cannot be rendered into the PDF; remove it and try again", docTitle, tag)
+			}
+			if tag == "img" {
+				if _, ok := pictureRefFromNode(n); !ok {
+					return fmt.Errorf("template %q contains a picture that cannot be used. Add pictures with Add picture, and do not use a web address", docTitle)
+				}
 			}
 			if tag == "script" || tag == "style" {
 				return nil
@@ -320,7 +332,7 @@ func isBlockTag(tag string) bool {
 	switch tag {
 	case "p", "div", "section", "article", "header", "footer", "main",
 		"h1", "h2", "h3", "h4", "h5", "h6",
-		"ul", "ol", "li", "blockquote", "pre", "hr", "table":
+		"ul", "ol", "li", "blockquote", "pre", "hr", "table", "img":
 		return true
 	}
 	return false
@@ -386,6 +398,11 @@ func (r *htmlRenderer) renderBlockElement(n *html.Node, base textStyle, listDept
 	}
 	switch tag {
 	case "script", "style":
+		return nil
+	case "img":
+		if r.drawPictures {
+			r.drawPicture(n, x, width)
+		}
 		return nil
 	case "h1", "h2", "h3", "h4", "h5", "h6":
 		size := map[string]float64{"h1": 16, "h2": 13.5, "h3": 12, "h4": 11, "h5": 10.5, "h6": 10}[tag]

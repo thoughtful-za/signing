@@ -13,6 +13,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/crypto"
 	"github.com/thoughtful-za/signing/internal/pdf"
 	"github.com/thoughtful-za/signing/internal/store"
+	"github.com/thoughtful-za/signing/internal/templates"
 )
 
 // Template preview links: a template can be shared as a read-only preview
@@ -368,12 +369,14 @@ func (s *Server) handlePublicTemplatePreview(w http.ResponseWriter, r *http.Requ
 		}
 		fields = append(fields, previewFieldView{ID: f.ID, Type: f.Type, Label: f.Label, Party: party, Options: f.Options, Required: f.Required})
 	}
+	picPrefix := "/api/v1/template-previews/" + token + "/pictures/"
 	preview := map[string]any{
 			"businessName":              biz.Name,
 			"templateName":              t.Name,
-			"headerHtml":                pdf.SanitizeHTML(t.HeaderHTML),
-			"bodyHtml":                  pdf.SanitizeHTML(t.BodyHTML),
-			"footerHtml":                pdf.SanitizeHTML(t.FooterHTML),
+			"hasLogo":                   strings.TrimSpace(biz.LogoKey) != "",
+			"headerHtml":                pdf.RewritePictureSrc(pdf.SanitizeHTML(t.HeaderHTML), picPrefix),
+			"bodyHtml":                  pdf.RewritePictureSrc(pdf.SanitizeHTML(t.BodyHTML), picPrefix),
+			"footerHtml":                pdf.RewritePictureSrc(pdf.SanitizeHTML(t.FooterHTML), picPrefix),
 			"fields":                    fields,
 			"clientCount":               t.EffectiveClientCount(),
 			"clientRoles":               t.ClientRoles,
@@ -395,6 +398,7 @@ func (s *Server) handlePublicTemplatePreview(w http.ResponseWriter, r *http.Requ
 		RequireInitialsEveryPage:  t.RequireInitialsEveryPage,
 		InitialsCorner:            t.InitialsCorner,
 		ExcludeFinalSignaturePage: t.ExcludeFinalSignaturePage,
+		Pictures:                  templates.LoadTemplatePictures(r.Context(), s.Store, t),
 	}); err == nil && layout != nil {
 		preview["layout"] = layout
 	}

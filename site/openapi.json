@@ -12070,7 +12070,7 @@
         ],
         "summary": "Convert an uploaded file to template HTML",
         "operationId": "post__v1_businesses_id_templates_import",
-        "description": "Manager or Admin only. Converts .docx, .pdf, .txt, .rtf, .odt or .html to sanitised HTML. This single request accepts files up to 4 MB. Files over 4 MB, up to 20 MB, use the chunked upload endpoints. Files over 20 MB are rejected with a message that names the 20 MB limit. Does not save a template. The original file is not stored. Legacy .doc is rejected.",
+        "description": "Manager or Admin only. Converts .docx, .pdf, .txt, .rtf, .odt or .html to sanitised HTML. This single request accepts files up to 4 MB. Files over 4 MB, up to 20 MB, use the chunked upload endpoints. Files over 20 MB are rejected with a message that names the 20 MB limit. A template can be at most 50 A4 pages. Pictures from Word, ODT and HTML files are imported up to 20 pictures. PDF pictures are left out with a warning. Does not save a template. The original file is not stored. Legacy .doc is rejected.",
         "security": [
           {
             "apiKey": []
@@ -12380,7 +12380,7 @@
             "description": "Converted HTML, suggested name, format and warnings."
           },
           "400": {
-            "description": "Missing chunks, unsupported, unsafe, over 40 pages, or extracted content too long for a template."
+            "description": "Missing chunks, unsupported, unsafe, over 50 A4 pages, or extracted content too long for a template."
           },
           "403": {
             "description": "Only a Manager or Admin can edit templates."
