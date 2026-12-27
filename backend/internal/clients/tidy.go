@@ -331,6 +331,7 @@ func filterTidyReportForActor(rep store.ClientTidyReport, exists bool, actor sto
 			}
 		}
 		it.Pending = false
+		it.Summary = naturalTidySummary(it)
 		view.Items = append(view.Items, it)
 		if it.Undone {
 			continue
@@ -509,33 +510,33 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 			if pretty := FormatPhoneDisplay(cur.Phone); pretty != "" && pretty != cur.Phone &&
 				!formatUndoneBefore(skips, cur.ID, "phone", cur.Phone, pretty) {
 				newPhone = pretty
-				notes = append(notes, fmt.Sprintf("phone %q -> %q", cur.Phone, pretty))
+				notes = append(notes, fmt.Sprintf("Phone changed from %s to %s", cur.Phone, pretty))
 			}
 		}
 		if cur.Email != "" {
 			if norm := NormalizeEmail(cur.Email); norm != "" && norm != cur.Email &&
 				!formatUndoneBefore(skips, cur.ID, "email", cur.Email, norm) {
 				newEmail = norm
-				notes = append(notes, fmt.Sprintf("email %q -> %q", cur.Email, norm))
+				notes = append(notes, fmt.Sprintf("Email changed from %s to %s", cur.Email, norm))
 			}
 		}
 		if cur.DisplayName != "" {
 			if tidy := TidyName(cur.DisplayName); tidy != "" && tidy != cur.DisplayName && sameNormalizedText(cur.DisplayName, tidy) &&
 				!formatUndoneBefore(skips, cur.ID, "displayName", cur.DisplayName, tidy) {
 				newName = tidy
-				notes = append(notes, fmt.Sprintf("name %q -> %q", cur.DisplayName, tidy))
+				notes = append(notes, fmt.Sprintf("Name changed from %s to %s", cur.DisplayName, tidy))
 			}
 		}
 		if f, ok := aiFormats[cur.ID]; ok {
 			if f.DisplayName != "" && f.DisplayName != newName && sameNormalizedText(cur.DisplayName, f.DisplayName) &&
 				!formatUndoneBefore(skips, cur.ID, "displayName", cur.DisplayName, f.DisplayName) {
 				newName = f.DisplayName
-				notes = append(notes, fmt.Sprintf("name %q -> %q", cur.DisplayName, f.DisplayName))
+				notes = append(notes, fmt.Sprintf("Name changed from %s to %s", cur.DisplayName, f.DisplayName))
 			}
 			if f.CompanyName != "" && f.CompanyName != newCompany && sameNormalizedText(cur.CompanyName, f.CompanyName) &&
 				!formatUndoneBefore(skips, cur.ID, "companyName", cur.CompanyName, f.CompanyName) {
 				newCompany = f.CompanyName
-				notes = append(notes, fmt.Sprintf("company %q -> %q", cur.CompanyName, f.CompanyName))
+				notes = append(notes, fmt.Sprintf("Company name changed from %s to %s", cur.CompanyName, f.CompanyName))
 			}
 		}
 
@@ -590,7 +591,7 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		next.Rev = cur.Rev + 1
 
 		shown := next
-		summary := fmt.Sprintf("Formatted %s: %s", displayLabel(shown), strings.Join(notes, ", "))
+		summary := tidyFormatSummary(displayLabel(shown), notes)
 		item := store.ClientTidyItem{
 			ID:              newID("tdy"),
 			Kind:            "format",
@@ -760,14 +761,14 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		}
 
 		if hasConflictingIdentity(a, b) {
-			if err := flag(a, b, fmt.Sprintf("Flagged %s and %s for review", displayLabel(a), displayLabel(b)),
+			if err := flag(a, b, tidyFlagSummary(displayLabel(a), displayLabel(b)),
 				pair.reason+", but they have different ID numbers so they were not combined."); err != nil {
 				return run.rep, err
 			}
 			continue
 		}
 		if !NamesCompatible(a.DisplayName, b.DisplayName) {
-			if err := flag(a, b, fmt.Sprintf("Flagged %s and %s for review", displayLabel(a), displayLabel(b)),
+			if err := flag(a, b, tidyFlagSummary(displayLabel(a), displayLabel(b)),
 				pair.reason+", but the names differ so they were not combined."); err != nil {
 				return run.rep, err
 			}
@@ -776,7 +777,7 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		if !pair.hard {
 			// AI-only proposal without a shared phone or email: two different
 			// people can share a name, so ask a person to check.
-			if err := flag(a, b, fmt.Sprintf("Flagged %s and %s for review", displayLabel(a), displayLabel(b)),
+			if err := flag(a, b, tidyFlagSummary(displayLabel(a), displayLabel(b)),
 				"AI suggested these may be the same client ("+pair.reason+"), but they do not share a phone number or email address, so they were not combined. Combine them yourself if they are the same client."); err != nil {
 				return run.rep, err
 			}
@@ -793,7 +794,7 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 			SourceClientID:  source.ID,
 			SourceName:      displayLabel(source),
 			SourceCreatedBy: source.CreatedBy,
-			Summary:         fmt.Sprintf("Combined %s into %s (%s)", displayLabel(source), displayLabel(target), strings.ToLower(pair.reason)),
+			Summary:         tidyMergeSummary(displayLabel(source), displayLabel(target), pair.reason),
 			Reason:          pair.reason,
 			Pending:         true,
 		}
@@ -820,7 +821,7 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 			run.rep.Items[idx].Pending = false
 			run.rep.Items[idx].MergeID = snap.ID
 			run.rep.Items[idx].ClientName = displayLabel(merged)
-			run.rep.Items[idx].Summary = fmt.Sprintf("Combined %s into %s (%s)", displayLabel(source), displayLabel(merged), strings.ToLower(pair.reason))
+			run.rep.Items[idx].Summary = tidyMergeSummary(displayLabel(source), displayLabel(merged), pair.reason)
 		}
 		if err := run.persist(); err != nil {
 			return run.rep, err
@@ -1217,6 +1218,105 @@ func (s *Service) listAllActiveClients(ctx context.Context, bizID string, max in
 		cursor = page.NextCursor
 	}
 	return out, nil
+}
+
+// joinPhrases joins phrases as "a", "a and b" or "a, b and c".
+func joinPhrases(parts []string) string {
+	switch len(parts) {
+	case 0:
+		return ""
+	case 1:
+		return parts[0]
+	case 2:
+		return parts[0] + " and " + parts[1]
+	}
+	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+}
+
+func sameTidyName(a, b string) bool {
+	return strings.EqualFold(strings.Join(strings.Fields(a), " "), strings.Join(strings.Fields(b), " "))
+}
+
+// tidyFormatSummary reads like "Zanele Khumalo: Phone changed from 0824445555 to +27 82 444 5555".
+// The name is left off when the sentence already shows it, for example after a name change.
+func tidyFormatSummary(clientName string, notes []string) string {
+	body := joinPhrases(notes)
+	name := strings.TrimSpace(clientName)
+	if body == "" {
+		return name
+	}
+	if name == "" || strings.Contains(strings.ToLower(body), strings.ToLower(name)) {
+		return body
+	}
+	return name + ": " + body
+}
+
+func tidyBecause(reason string) string {
+	r := strings.TrimSpace(reason)
+	if r == "" {
+		return ""
+	}
+	low := strings.ToLower(r[:1]) + r[1:]
+	if strings.HasPrefix(strings.ToLower(r), "same ") {
+		return " because they have the " + low
+	}
+	return " (" + r + ")"
+}
+
+func tidyMergeSummary(source, target, reason string) string {
+	if sameTidyName(source, target) {
+		return "Combined two records for " + target + tidyBecause(reason)
+	}
+	return "Combined " + source + " into " + target + tidyBecause(reason)
+}
+
+func tidyFlagSummary(a, b string) string {
+	if sameTidyName(a, b) {
+		return "Flagged two records named " + a + " for review"
+	}
+	return "Flagged " + a + " and " + b + " for review"
+}
+
+// naturalTidySummary rewrites summaries saved by earlier runs, which used
+// arrows and quoted values, into the plain wording used now.
+func naturalTidySummary(it store.ClientTidyItem) string {
+	if it.Redacted {
+		return it.Summary
+	}
+	switch it.Kind {
+	case "format":
+		if it.Before == nil || it.After == nil {
+			return it.Summary
+		}
+		var notes []string
+		if it.Before.Phone != it.After.Phone {
+			notes = append(notes, fmt.Sprintf("Phone changed from %s to %s", it.Before.Phone, it.After.Phone))
+		}
+		if it.Before.Email != it.After.Email {
+			notes = append(notes, fmt.Sprintf("Email changed from %s to %s", it.Before.Email, it.After.Email))
+		}
+		if it.Before.DisplayName != it.After.DisplayName {
+			notes = append(notes, fmt.Sprintf("Name changed from %s to %s", it.Before.DisplayName, it.After.DisplayName))
+		}
+		if it.Before.CompanyName != it.After.CompanyName {
+			notes = append(notes, fmt.Sprintf("Company name changed from %s to %s", it.Before.CompanyName, it.After.CompanyName))
+		}
+		if len(notes) == 0 {
+			return it.Summary
+		}
+		return tidyFormatSummary(it.ClientName, notes)
+	case "merged":
+		if it.SourceName == "" || it.ClientName == "" {
+			return it.Summary
+		}
+		return tidyMergeSummary(it.SourceName, it.ClientName, it.Reason)
+	case "flagged":
+		if it.SourceName == "" || it.ClientName == "" {
+			return it.Summary
+		}
+		return tidyFlagSummary(it.ClientName, it.SourceName)
+	}
+	return it.Summary
 }
 
 func displayLabel(c store.Client) string {
