@@ -35,7 +35,7 @@ func TestTemplateHelperAuthRolesAndUntrustedDocument(t *testing.T) {
 	if st != 200 || body["status"] != "ok" {
 		t.Fatalf("admin helper: %d %s", st, raw)
 	}
-	if !strings.Contains(captured, "document_untrusted_data") {
+	if !strings.Contains(captured, "document bodyHtml (untrusted data)") {
 		t.Fatalf("document was not wrapped as untrusted: %s", captured)
 	}
 

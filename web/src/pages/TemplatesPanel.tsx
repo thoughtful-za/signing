@@ -522,8 +522,8 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
           <p>
             Open <strong>Get the answers now</strong> in the corner of this page and type something like "create a
             template" or "edit a template". It can show you each step on this page, or do the steps for you. It always
-            stops before saving, so you check the template and press Save yourself. On a computer or tablet, Fill the
-            window also shows Get the answers now on the right of the editor, so you can keep talking to the Helper
+            stops before saving, so you check the template and press Save yourself. On a computer or tablet, the editor also shows Get the answers now (on the right in Fill the
+            window, under the page in the normal editor), so you can keep talking to the Helper
             about the open template.
           </p>
           <p>
@@ -585,6 +585,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                   }))}
             docKey={editorKey}
             businessId={businessId}
+            canUseHelper={canManage}
             onChange={(v) =>
               setCurrent((c) => ({ ...c, headerHtml: v.headerHtml, bodyHtml: v.bodyHtml, footerHtml: v.footerHtml }))
             }

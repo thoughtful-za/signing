@@ -158,7 +158,7 @@ Status: LIVE. Page: the Specimen tab of your business
 Status: LIVE. Page: https://signing.co.za/app
 - Model: Business, then Document Templates, then Package.
 - A template is written in an A4 editor and can have fields: text, full name, address, date, ID or passport number, phone, email, number, dropdown, radio, checkbox, initials and signature.
-- On a computer or tablet, Fill the window shows Get the answers now on the right of the template editor, with the line or ask AI do it for you. That Helper can talk about the open template, scroll to a clause, and suggest an edit. It applies a change only after the person replies yes. The change is shown slowly on the page, Undo still works, and nothing is saved until Save template. The Helper chat is not shown on a phone, because the screen is too small. Only an Admin or Manager can use it.
+- On a computer or tablet, the template editor shows Get the answers now (on the right in Fill the window, under the page in the normal editor), with the line or ask AI do it for you. That Helper can talk about the open template, scroll to a clause, and suggest an edit. It applies a change only after the person replies yes. The change is shown slowly on the page, Undo still works, and nothing is saved until Save template. The Helper chat is not shown on a phone, because the screen is too small. Only an Admin or Manager can use it.
 - ID number, passport, phone and email fields check the format only. They do not verify identity with an outside service.
 - Initials and signatures are separate fields. Initials can be asked for on every page.
 - A package bundles one or more templates into one signing link.

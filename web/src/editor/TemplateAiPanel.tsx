@@ -32,7 +32,7 @@ type Props = {
 };
 
 const WELCOME =
-  "I am the Helper. I can read this template with you. Ask me to find a clause, or to suggest a change. I will only change the page after you say yes. Nothing is saved until you press Save template.";
+  "I'm the Helper. I can read this template with you. Ask me to find a clause, or to suggest a change. I'll only change the page after you say yes. Nothing is saved until you press Save template.";
 
 export default function TemplateAiPanel({ businessId, fields, getDocument, onFocus, onApply }: Props) {
   const [turns, setTurns] = useState<HelperTurn[]>([{ role: "assistant", content: WELCOME }]);
@@ -58,12 +58,11 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
   const applyPending = async () => {
     if (!pending || applying) return;
     setApplying(true);
-    push("assistant", "Applying the change slowly so you can see where it happens.");
     const result = await onApply(pending.proposal, pending.stamp);
     setApplying(false);
     setPending(null);
     if (result.ok) {
-      push("assistant", "The change is on the page. It is not saved yet. Press Undo if you want it back, or Save template when you are happy.");
+      push("assistant", "The change is on the page. It isn't saved yet. Press Undo if you want it back, or Save template when you're happy.");
     } else {
       push("assistant", result.reason || "I did not apply that change, because the document is no longer the same as when I suggested it. Ask me again if you still want the edit.");
     }
@@ -108,7 +107,7 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
         focusInput();
         return;
       }
-      const reply = (res.reply || "I am here. What would you like to do with this template?").replace(/\u2014/g, "-");
+      const reply = (res.reply || "I'm here. What would you like to do with this template?").replace(/\u2014/g, "-");
       push("assistant", reply);
       if (res.focus?.quote) {
         onFocus({ part: cleanPart(res.focus.part), quote: res.focus.quote });
@@ -121,8 +120,8 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
           summary: (res.proposal.summary || "Change this part of the template.").replace(/\u2014/g, "-"),
         };
         setPending({ proposal, stamp: docStamp(doc.headerHtml, doc.bodyHtml, doc.footerHtml) });
-        if (!/yes/i.test(reply)) {
-          push("assistant", "Reply yes if you want me to apply this change. Reply no to leave the template as it is.");
+        if (!/\byes\b/i.test(reply)) {
+          push("assistant", "Reply yes if you want me to apply this change, or no to leave the template as it is.");
         }
       } else {
         setPending(null);
@@ -164,14 +163,6 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
           <p className="sg-ai-wait" role="status">
             Applying the change on the page.
           </p>
-        )}
-        {pending && !waiting && !applying && (
-          <div className="sg-ai-proposal">
-            <p>{pending.proposal.summary}</p>
-            <button type="button" className="sg-ai-yes" onClick={() => void applyPending()}>
-              Yes
-            </button>
-          </div>
         )}
       </div>
       <form className="sg-ai-form" onSubmit={onSubmit}>

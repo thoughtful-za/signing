@@ -32,6 +32,8 @@ type Props = {
   /** Changes when a different template is opened, so the editor reloads. */
   docKey: string;
   businessId?: string;
+  /** False for roles that cannot edit templates (not a Manager or Admin). */
+  canUseHelper?: boolean;
   onChange: (next: EditorValue) => void;
   onSave: () => void;
   saving: boolean;
@@ -51,8 +53,11 @@ function fullscreenSupported(): boolean {
 
 const FILL_TIP_KEY = "signing_fill_window_tip_dismissed";
 
-export default function TemplateEditor({ value, fields, docKey, businessId, onChange, onSave, saving, savedMsg, error }: Props) {
+export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, saving, savedMsg, error }: Props) {
   const [view, setView] = useState<"doc" | "html">("doc");
+  const viewRef = useRef<"doc" | "html">("doc");
+  const pointTimer = useRef<number | null>(null);
+  viewRef.current = view;
   const [mode, setMode] = useState<Mode>("normal");
   const [canFull, setCanFull] = useState(false);
   const [active, setActive] = useState<Part>("bodyHtml");
@@ -576,15 +581,30 @@ export default function TemplateEditor({ value, fields, docKey, businessId, onCh
 
   const expanded = mode !== "normal";
   const codeWarnings = missingBlockCodeWarnings(value, fields.map((f) => f.id));
-  const showAi = Boolean(businessId) && !phoneUi;
+  const showAi = Boolean(businessId) && canUseHelper && !phoneUi;
 
-  const currentDoc = (): EditorValue => ({
-    headerHtml: readPart("headerHtml"),
-    bodyHtml: readPart("bodyHtml"),
-    footerHtml: readPart("footerHtml"),
-  });
+  useEffect(() => {
+    if (docKey) clearAiHighlight();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docKey]);
+
+  useEffect(() => () => clearAiHighlight(), []);
+
+  const currentDoc = (): EditorValue => {
+    // In the HTML code view the text areas hold the latest edits.
+    if (viewRef.current === "html") return { ...valueRef.current };
+    return {
+      headerHtml: readPart("headerHtml"),
+      bodyHtml: readPart("bodyHtml"),
+      footerHtml: readPart("footerHtml"),
+    };
+  };
 
   const clearAiHighlight = () => {
+    if (pointTimer.current) {
+      window.clearTimeout(pointTimer.current);
+      pointTimer.current = null;
+    }
     const highlights = (CSS as unknown as { highlights?: { delete: (name: string) => void } }).highlights;
     highlights?.delete("sg-ai-edit");
     setAiPoint(false);
@@ -605,7 +625,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, onCh
 
   const findQuoteRange = (part: Part, quote: string): Range | null => {
     const root = partRefs.current[part];
-    const needle = quote.replace(/\s+/g, " ").trim();
+    const needle = stripTags(quote)
+      .replace(/\{\{[^}]*\}\}|\[\[[^\]]*\]\]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     if (!root || !needle) return null;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const nodes: Text[] = [];
@@ -617,14 +640,35 @@ export default function TemplateEditor({ value, fields, docKey, businessId, onCh
       joined += n.textContent || "";
       nodes.push(n);
     }
-    const hay = joined.replace(/\s+/g, " ");
+    // Collapse whitespace like the needle, and remember where each kept character came from.
+    let hay = "";
+    const rawAt: number[] = [];
+    let prevSpace = false;
+    for (let i = 0; i < joined.length; i++) {
+      const ch = joined[i];
+      if (/\s/.test(ch)) {
+        if (prevSpace) continue;
+        hay += " ";
+        rawAt.push(i);
+        prevSpace = true;
+      } else {
+        hay += ch;
+        rawAt.push(i);
+        prevSpace = false;
+      }
+    }
     let idx = hay.toLowerCase().indexOf(needle.toLowerCase());
     if (idx < 0) {
       const short = needle.slice(0, Math.min(48, needle.length));
       idx = hay.toLowerCase().indexOf(short.toLowerCase());
     }
     if (idx < 0) return null;
-    const end = idx + Math.min(needle.length, hay.length - idx);
+    const matchLen = hay.toLowerCase().indexOf(needle.toLowerCase()) === idx ? needle.length : Math.min(48, needle.length);
+    const hayEnd = Math.min(idx + matchLen, hay.length);
+    const rawStart = rawAt[idx] ?? 0;
+    const rawEnd = hayEnd < rawAt.length ? rawAt[hayEnd] : joined.length;
+    idx = rawStart;
+    const end = rawEnd;
     const locate = (offset: number): { node: Text; offset: number } | null => {
       for (let i = map.length - 1; i >= 0; i--) {
         if (offset >= map[i].start) return { node: map[i].node, offset: Math.min(offset - map[i].start, (map[i].node.textContent || "").length) };
@@ -641,13 +685,15 @@ export default function TemplateEditor({ value, fields, docKey, businessId, onCh
   };
 
   const pointAt = (part: Part, quote: string) => {
-    if (view !== "doc") switchView("doc");
+    if (viewRef.current !== "doc") switchView("doc");
     const run = () => {
       const range = findQuoteRange(part, quote);
       const root = partRefs.current[part];
       const target = (range?.startContainer.parentElement || root) as HTMLElement | null;
       target?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
       highlightRange(range);
+      if (pointTimer.current) window.clearTimeout(pointTimer.current);
+      pointTimer.current = window.setTimeout(() => clearAiHighlight(), 6000);
     };
     requestAnimationFrame(run);
   };
@@ -656,35 +702,155 @@ export default function TemplateEditor({ value, fields, docKey, businessId, onCh
     pointAt(focus.part, focus.quote);
   };
 
+
+  /**
+   * Put nextSource into the part by changing only the blocks that differ, through
+   * execCommand so Undo takes the Helper's change back. Chrome mangles blocks when
+   * the selection spans whole blocks (it nests paragraphs in headings or pulls the
+   * next heading into the paragraph), so each step selects the contents inside one
+   * block, or selects one whole block only to delete it.
+   */
+  const replaceChangedBlocks = (el: HTMLElement, nextSource: string): boolean => {
+    const { fragment } = loadSource(document, nextSource, fieldsRef.current);
+    const holder = document.createElement("div");
+    holder.appendChild(fragment);
+    const sig = (n: Node) =>
+      n.nodeType === 1
+        ? (n as HTMLElement).outerHTML.replace(/ data-sg-n="\d+"/g, "").replace(/ style="[^"]*"/g, "")
+        : (n.textContent || "").replace(/\s+/g, " ");
+    const kidsOf = (root: Node) => Array.from(root.childNodes).filter((n) => !(n.nodeType === 3 && !(n.textContent || "").trim()));
+    const oldKids = kidsOf(el);
+    const newKids = kidsOf(holder);
+    let pre = 0;
+    while (pre < oldKids.length && pre < newKids.length && sig(oldKids[pre]) === sig(newKids[pre])) pre++;
+    let suf = 0;
+    while (
+      suf < oldKids.length - pre &&
+      suf < newKids.length - pre &&
+      sig(oldKids[oldKids.length - 1 - suf]) === sig(newKids[newKids.length - 1 - suf])
+    )
+      suf++;
+    const oldMid = oldKids.slice(pre, oldKids.length - suf);
+    const newMid = newKids.slice(pre, newKids.length - suf);
+    const htmlOf = (nodes: Node[]) =>
+      nodes.map((n) => (n.nodeType === 1 ? (n as HTMLElement).outerHTML : (n.textContent || ""))).join("");
+    const select = (r: Range) => {
+      const s = document.getSelection();
+      s?.removeAllRanges();
+      s?.addRange(r);
+    };
+    const isEl = (n: Node | undefined): n is HTMLElement => !!n && n.nodeType === 1;
+    const tagOf = (n: Node | undefined) => (isEl(n) ? n.tagName : "");
+    /** Replace what is inside one block with new block HTML. */
+    const fillBlock = (block: HTMLElement, html: string): boolean => {
+      block.parentElement && el.focus({ preventScroll: true });
+      const r = document.createRange();
+      r.selectNodeContents(block);
+      select(r);
+      if (!html) return document.execCommand("delete");
+      return document.execCommand("insertHTML", false, html);
+    };
+    const deleteBlock = (block: Node): boolean => {
+      const r = document.createRange();
+      r.selectNode(block);
+      select(r);
+      return document.execCommand("delete");
+    };
+    /** Can this block receive this new HTML through its contents without Chrome reshaping it? */
+    const canHost = (block: Node, news: Node[]): boolean => {
+      if (!isEl(block)) return false;
+      const t = block.tagName;
+      if (t === "P" || t === "DIV") return true;
+      if (/^H[1-6]$/.test(t)) return news.length === 0 || news.every((n) => /^H[1-6]$/.test(tagOf(n)));
+      return false;
+    };
+    el.focus({ preventScroll: true });
+    if (oldMid.length === 0 && newMid.length === 0) return true;
+
+    if (oldMid.length === 0) {
+      // Pure insertion. Put it at the end of the block before, or before the first block.
+      const prev = pre > 0 ? oldKids[pre - 1] : undefined;
+      if (isEl(prev) && (prev.tagName === "P" || prev.tagName === "DIV" || newMid.every((n) => /^H[1-6]$/.test(tagOf(n))))) {
+        const r = document.createRange();
+        r.setStart(prev, prev.childNodes.length);
+        r.collapse(true);
+        select(r);
+        return document.execCommand("insertHTML", false, htmlOf(newMid));
+      }
+      const next = oldKids[pre];
+      if (isEl(next) && canHost(next, newMid)) {
+        return fillBlock(next, htmlOf(newMid) + next.outerHTML);
+      }
+      return false;
+    }
+
+    if (oldMid.length === 1 && newMid.length > 0 && canHost(oldMid[0], newMid)) {
+      return fillBlock(oldMid[0] as HTMLElement, htmlOf(newMid));
+    }
+    if (oldMid.length === 1 && newMid.length === 0) {
+      return deleteBlock(oldMid[0]);
+    }
+
+    // Several old blocks. Keep one block that can host all the new HTML, delete the others,
+    // then fill the kept block.
+    let hostIdx = -1;
+    for (let i = oldMid.length - 1; i >= 0; i--) {
+      if (canHost(oldMid[i], newMid)) {
+        hostIdx = i;
+        break;
+      }
+    }
+    if (hostIdx < 0) return false;
+    const host = oldMid[hostIdx];
+    for (let i = oldMid.length - 1; i >= 0; i--) {
+      if (i !== hostIdx && !deleteBlock(oldMid[i])) return false;
+    }
+    if (!host.parentNode) return false;
+    return fillBlock(host as HTMLElement, htmlOf(newMid));
+  };
+
   const onHelperApply = async (proposal: HelperProposal, stamp: string): Promise<{ ok: boolean; reason?: string }> => {
     const before = currentDoc();
     if (docStamp(before.headerHtml, before.bodyHtml, before.footerHtml) !== stamp) {
-      return { ok: false, reason: "The document changed after I suggested that edit, so I did not apply it. Ask me again if you still want the change." };
+      return { ok: false, reason: "The document changed after I suggested that edit, so I didn't apply it. Ask me again if you still want the change." };
     }
     const part = proposal.part;
     const nextPart = applyFindReplace(before[part], proposal.find, cleanPastedHtml(proposal.replace, document));
     if (nextPart == null) {
-      return { ok: false, reason: "I could not find that exact place any more, so I did not apply the edit. Ask me again if you still want the change." };
+      return { ok: false, reason: "I couldn't find that exact place any more, so I didn't apply the edit. Ask me again if you still want the change." };
     }
     const after: EditorValue = { ...before, [part]: nextPart };
     if (!preservesBlocks(blockCounts(before.headerHtml, before.bodyHtml, before.footerHtml), blockCounts(after.headerHtml, after.bodyHtml, after.footerHtml))) {
       return { ok: false, reason: "That change would remove an input, signature or initials block, so I left the template as it is." };
     }
-    if (view !== "doc") switchView("doc");
+    if (viewRef.current !== "doc") {
+      switchView("doc");
+      // Let the document view reload from the latest HTML before editing it.
+      await waitMs(60);
+    }
     pointAt(part, stripTags(proposal.find) || proposal.find);
     if (!prefersReducedMotion()) await waitMs(800);
+    const latest = currentDoc();
+    if (docStamp(latest.headerHtml, latest.bodyHtml, latest.footerHtml) !== stamp) {
+      clearAiHighlight();
+      return { ok: false, reason: "The document changed after I suggested that edit, so I didn't apply it. Ask me again if you still want the change." };
+    }
     const el = partRefs.current[part];
     if (!el) return { ok: false, reason: "The editor is not ready to apply that change." };
     el.focus({ preventScroll: true });
-    const sel = document.getSelection();
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-    const inserted = document.execCommand("insertHTML", false, nextPart);
-    if (!inserted) {
+    const beforeHtml = el.innerHTML;
+    let inserted = false;
+    try {
+      inserted = replaceChangedBlocks(el, nextPart);
+    } catch {
+      inserted = false;
+    }
+    if (!inserted || el.querySelector("h1 p, h2 p, h3 p, p h2, p h1, p p")) {
+      // Could not change only the edited blocks safely. Show the new source instead.
+      void beforeHtml;
       renderPart(part, nextPart);
-    } else {
+    }
+    {
       const model = models.current[part];
       if (model) chipifyNewTokens(document, el, model, fieldsRef.current);
     }

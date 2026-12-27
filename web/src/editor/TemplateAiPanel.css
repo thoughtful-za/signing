@@ -82,20 +82,6 @@
   font-size: 13px;
 }
 
-.sg-ai-proposal {
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #b8962e;
-  background: rgba(255, 243, 176, 0.08);
-}
-
-.sg-ai-proposal p {
-  margin: 0 0 8px;
-  font-size: 13px;
-  color: #fde68a;
-}
-
-.sg-ai-yes,
 .sg-ai-send {
   min-height: 40px;
   padding: 6px 12px;
@@ -132,14 +118,12 @@
 }
 
 .sg-ai-form textarea:focus-visible,
-.sg-ai-yes:focus-visible,
 .sg-ai-send:focus-visible {
   outline: 3px solid #34d399;
   outline-offset: 2px;
 }
 
-.sg-ai-send:disabled,
-.sg-ai-yes:disabled {
+.sg-ai-send:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }

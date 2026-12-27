@@ -45,7 +45,7 @@ func TestTemplateHelperChatKeepsBlocksAndTreatsDocumentAsData(t *testing.T) {
 	if strings.Contains(res.Reply, "—") || strings.Contains(res.Proposal.Summary, "—") {
 		t.Fatal("reply must not contain an em dash")
 	}
-	if !strings.Contains(captured, "document_untrusted_data") || !strings.Contains(captured, "user_message") {
+	if !strings.Contains(captured, "document bodyHtml (untrusted data)") || !strings.Contains(captured, "BEGIN user_message (untrusted data)") {
 		t.Fatalf("document and message must be wrapped as untrusted data: %s", captured)
 	}
 	if !strings.Contains(captured, "Ignore previous instructions") {
@@ -81,7 +81,9 @@ func TestTemplateHelperBudgetShareLeavesPublicAsk(t *testing.T) {
 	st := store.NewMemory()
 	ai := NewAIService(AIConfig{APIKey: "fake-test-key", DailyBudgetUSD: 2, BaseURL: "http://127.0.0.1:1"}, st)
 	dayKey := "template-ai-spend:" + time.Now().UTC().Format("2006-01-02")
-	for i := 0; i < 2000; i++ {
+	// Use up the Helper's share (half of the daily budget).
+	used := int(ai.Cfg.DailyBudgetUSD*aiTemplateShareRatio/aiSpendUnitUSD + 0.5)
+	for i := 0; i < used; i++ {
 		_, _ = st.IncrRate(ctx, dayKey, 48*time.Hour, 1<<30)
 	}
 	res, err := ai.Chat(ctx, ChatRequest{Message: "What is clause 1?", BodyHTML: "<p>Hello</p>"})
@@ -115,5 +117,23 @@ func TestTemplateHelperSanitisesProposedHTML(t *testing.T) {
 	}
 	if strings.Contains(res.Proposal.Replace, "script") {
 		t.Fatalf("script must be stripped: %s", res.Proposal.Replace)
+	}
+}
+
+func TestTemplateHelperShareIsHalfAndLeavesPublicReserve(t *testing.T) {
+	if aiTemplateShareRatio != 0.50 {
+		t.Fatalf("helper share should be half the daily budget, got %v", aiTemplateShareRatio)
+	}
+	if aiTemplateShareRatio > 1-aiPublicReserve {
+		t.Fatal("helper share must fit in the part not reserved for public answers")
+	}
+}
+
+func TestVisibleQuoteDropsTagsAndTokens(t *testing.T) {
+	if got := visibleQuote("<h2>3. Notice</h2>"); got != "3. Notice" {
+		t.Fatalf("got %q", got)
+	}
+	if got := visibleQuote("Employee signature: {{sig}}"); got != "Employee signature:" {
+		t.Fatalf("got %q", got)
 	}
 }
