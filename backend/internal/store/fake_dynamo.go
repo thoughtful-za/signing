@@ -222,6 +222,20 @@ func (f *FakeDynamoClient) Query(_ context.Context, in *dynamodb.QueryInput, _ .
 		return nil, fmt.Errorf("ConsistentRead is not supported on a GSI")
 	}
 	expr := strings.TrimSpace(aws.ToString(in.KeyConditionExpression))
+	skPrefix := ""
+	if idx := strings.Index(expr, " AND begins_with("); idx >= 0 {
+		rest := expr[idx+len(" AND begins_with("):]
+		expr = strings.TrimSpace(expr[:idx])
+		if rp := strings.IndexByte(rest, ')'); rp >= 0 {
+			args := strings.Split(rest[:rp], ",")
+			if len(args) == 2 {
+				skValName := strings.TrimSpace(args[1])
+				if av, ok := in.ExpressionAttributeValues[skValName].(*types.AttributeValueMemberS); ok {
+					skPrefix = av.Value
+				}
+			}
+		}
+	}
 	parts := strings.Split(expr, "=")
 	if len(parts) != 2 {
 		return nil, fmt.Errorf("unsupported KeyConditionExpression: %s", expr)
@@ -250,7 +264,8 @@ func (f *FakeDynamoClient) Query(_ context.Context, in *dynamodb.QueryInput, _ .
 		if !ok || av.Value != want {
 			continue
 		}
-		matched = append(matched, cloneAVMap(it))
+		if skPrefix != "" { sv, sok := it[skAttr].(*types.AttributeValueMemberS); if !sok || !strings.HasPrefix(sv.Value, skPrefix) { continue } }
+			matched = append(matched, cloneAVMap(it))
 	}
 	sort.Slice(matched, func(i, j int) bool {
 		a, _ := matched[i][skAttr].(*types.AttributeValueMemberS)

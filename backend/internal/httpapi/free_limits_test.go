@@ -219,8 +219,8 @@ func TestAPIKeyRateLimitDoesNotThrottleWebsite(t *testing.T) {
 func TestAuthSendLimits(t *testing.T) {
 	h := newHarness(t)
 	h.signup("Thandi Mokoena", "thandi@example.co.za", "071 777 2233")
-	// Signup already sent one email code and one WhatsApp code.
-	for i := 0; i < 3; i++ {
+	// Signup sent one email code and one WhatsApp code (separate channel allowances).
+	for i := 0; i < limits.DefaultAuthSendsPerHour-1; i++ {
 		st, _, raw := h.do("POST", "/api/v1/auth/otp/email", map[string]any{})
 		if st != 200 {
 			t.Fatalf("email otp resend %d: %d %s", i+1, st, raw)
@@ -233,8 +233,8 @@ func TestAuthSendLimits(t *testing.T) {
 
 	h2 := newHarness(t)
 	h2.readyAdmin()
-	// Signup already used two of the account's five hourly sends.
-	for i := 0; i < limits.DefaultAuthSendsPerHour-2; i++ {
+	// Signup already sent one email code to thandi@example.co.za.
+	for i := 0; i < limits.DefaultAuthSendsPerHour-1; i++ {
 		st, _, raw := h2.do("POST", "/api/v1/auth/magic", map[string]string{"email": "thandi@example.co.za"})
 		if st != 200 {
 			t.Fatalf("magic %d: %d %s", i+1, st, raw)
@@ -347,5 +347,27 @@ func TestBusinessAIRequestLimitSharedAndTidyExcluded(t *testing.T) {
 	}
 	if report["report"] == nil {
 		t.Fatalf("tidy report missing: %s", raw)
+	}
+}
+
+func TestWhatsAppResendAllowanceIndependentAndFailureDoesNotConsume(t *testing.T) {
+	h := newHarness(t)
+	h.signup("Thandi Mokoena", "thandi@example.co.za", "071 777 2233")
+	// Even after hitting the email limit, WhatsApp still has its own 4 resends left (1 from signup + 4 = 5).
+	for i := 0; i < limits.DefaultAuthSendsPerHour-1; i++ {
+		st, _, raw := h.do("POST", "/api/v1/auth/otp/email", map[string]any{})
+		if st != 200 {
+			t.Fatalf("email %d: %d %s", i+1, st, raw)
+		}
+	}
+	for i := 0; i < limits.DefaultAuthSendsPerHour-1; i++ {
+		st, _, raw := h.do("POST", "/api/v1/auth/otp/whatsapp", map[string]any{})
+		if st != 200 {
+			t.Fatalf("whatsapp %d: %d %s", i+1, st, raw)
+		}
+	}
+	st, body, raw := h.do("POST", "/api/v1/auth/otp/whatsapp", map[string]any{})
+	if st != 429 || body["code"] != "auth_send_limit" || !strings.Contains(string(raw), "try again") {
+		t.Fatalf("whatsapp over limit should return 429 auth_send_limit, not generic failure: %d %s", st, raw)
 	}
 }

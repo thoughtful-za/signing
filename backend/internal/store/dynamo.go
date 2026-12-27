@@ -212,6 +212,35 @@ func (d *Dynamo) queryPK(ctx context.Context, pk string) ([]item, error) {
 	}
 }
 
+func (d *Dynamo) queryPKPrefix(ctx context.Context, pk, skPrefix string) ([]item, error) {
+	var items []item
+	var start map[string]types.AttributeValue
+	for {
+		out, err := d.client.Query(ctx, &dynamodb.QueryInput{
+			TableName:              aws.String(d.table),
+			KeyConditionExpression: aws.String("PK = :pk AND begins_with(SK, :sk)"),
+			ExpressionAttributeValues: map[string]types.AttributeValue{
+				":pk": &types.AttributeValueMemberS{Value: pk},
+				":sk": &types.AttributeValueMemberS{Value: skPrefix},
+			},
+			ConsistentRead:    aws.Bool(true),
+			ExclusiveStartKey: start,
+		})
+		if err != nil {
+			return nil, err
+		}
+		var page []item
+		if err := attributevalue.UnmarshalListOfMaps(out.Items, &page); err != nil {
+			return nil, err
+		}
+		items = append(items, page...)
+		if len(out.LastEvaluatedKey) == 0 {
+			return items, nil
+		}
+		start = out.LastEvaluatedKey
+	}
+}
+
 func (d *Dynamo) queryGSI(ctx context.Context, index, pkName, pk string) ([]item, error) {
 	out, err := d.client.Query(ctx, &dynamodb.QueryInput{
 		TableName:              aws.String(d.table),
@@ -658,6 +687,51 @@ func (d *Dynamo) RateWindowEnd(ctx context.Context, key string) (time.Time, erro
 	return b.ExpiresAt, nil
 }
 
+// IncrWindowCounter atomically increments a fixed-window counter in a single
+// UpdateItem write (0 RCUs, 1 WCU), used for high-frequency API rate limits.
+type dynamoUpdater interface {
+	UpdateItem(ctx context.Context, params *dynamodb.UpdateItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error)
+}
+
+func (d *Dynamo) IncrWindowCounter(ctx context.Context, key string, expiresAt time.Time, limit int) (int, error) {
+	upd, ok := d.client.(dynamoUpdater)
+	if !ok {
+		return d.IncrRate(ctx, key, time.Until(expiresAt), limit)
+	}
+	out, err := upd.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName: aws.String(d.table),
+		Key: map[string]types.AttributeValue{
+			"PK": &types.AttributeValueMemberS{Value: "RL#" + key},
+			"SK": &types.AttributeValueMemberS{Value: "META"},
+		},
+		UpdateExpression: aws.String("SET #ttl = if_not_exists(#ttl, :ttl), #tp = if_not_exists(#tp, :tp) ADD #cnt :one"),
+		ExpressionAttributeNames: map[string]string{
+			"#ttl": "TTL",
+			"#tp":  "Type",
+			"#cnt": "Count",
+		},
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":ttl": &types.AttributeValueMemberN{Value: fmt.Sprintf("%d", ttlUnix(expiresAt))},
+			":tp":  &types.AttributeValueMemberS{Value: "rate"},
+			":one": &types.AttributeValueMemberN{Value: "1"},
+		},
+		ReturnValues: types.ReturnValueUpdatedNew,
+	})
+	if err != nil {
+		return 0, err
+	}
+	var got struct {
+		Count int `dynamodbav:"Count"`
+	}
+	if err := attributevalue.UnmarshalMap(out.Attributes, &got); err != nil {
+		return 0, err
+	}
+	if got.Count > limit {
+		return got.Count, ErrConflict
+	}
+	return got.Count, nil
+}
+
 func (d *Dynamo) PutBusiness(ctx context.Context, b Business) error {
 	data, err := encode(b)
 	if err != nil {
@@ -710,7 +784,7 @@ func (d *Dynamo) GetMember(ctx context.Context, businessID, userID string) (Memb
 }
 
 func (d *Dynamo) ListMembers(ctx context.Context, businessID string) ([]Member, error) {
-	items, err := d.queryPK(ctx, "BIZ#"+businessID)
+	items, err := d.queryPKPrefix(ctx, "BIZ#"+businessID, "MEMBER#")
 	if err != nil {
 		return nil, err
 	}
@@ -832,7 +906,7 @@ func (d *Dynamo) GetInviteByTokenHash(ctx context.Context, hash string) (Invite,
 }
 
 func (d *Dynamo) ListInvites(ctx context.Context, businessID string) ([]Invite, error) {
-	items, err := d.queryPK(ctx, "BIZ#"+businessID)
+	items, err := d.queryPKPrefix(ctx, "BIZ#"+businessID, "INVITE#")
 	if err != nil {
 		return nil, err
 	}
@@ -967,7 +1041,7 @@ func (d *Dynamo) GetTemplate(ctx context.Context, businessID, id string) (Templa
 }
 
 func (d *Dynamo) ListTemplates(ctx context.Context, businessID string) ([]Template, error) {
-	items, err := d.queryPK(ctx, "BIZ#"+businessID)
+	items, err := d.queryPKPrefix(ctx, "BIZ#"+businessID, "TEMPLATE#")
 	if err != nil {
 		return nil, err
 	}
@@ -1181,7 +1255,7 @@ func (d *Dynamo) GetAPIKeyByHash(ctx context.Context, hash string) (APIKey, erro
 }
 
 func (d *Dynamo) ListAPIKeys(ctx context.Context, businessID string) ([]APIKey, error) {
-	items, err := d.queryPK(ctx, "BIZ#"+businessID)
+	items, err := d.queryPKPrefix(ctx, "BIZ#"+businessID, "APIKEY#")
 	if err != nil {
 		return nil, err
 	}

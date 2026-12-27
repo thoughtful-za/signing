@@ -400,6 +400,17 @@ func writeAuthSendLimit(w http.ResponseWriter, err error) bool {
 	return false
 }
 
+func (s *Server) peekAuthSend(w http.ResponseWriter, r *http.Request, channel, recipient, accountID string) bool {
+	if err := limits.PeekAuthSend(r.Context(), s.Store, clientIP(r), channel, recipient, accountID); err != nil {
+		if writeAuthSendLimit(w, err) {
+			return false
+		}
+		writeErr(w, 400, err.Error())
+		return false
+	}
+	return true
+}
+
 func (s *Server) guardAuthSend(w http.ResponseWriter, r *http.Request, recipient, accountID string) bool {
 	if err := limits.CheckAuthSend(r.Context(), s.Store, clientIP(r), recipient, accountID); err != nil {
 		if writeAuthSendLimit(w, err) {
@@ -447,18 +458,28 @@ type apiRateError struct{ msg string }
 
 func (e apiRateError) Error() string { return e.msg }
 
+type atomicWindowCounter interface {
+	IncrWindowCounter(ctx context.Context, key string, expiresAt time.Time, limit int) (int, error)
+}
+
 func (s *Server) takeAPIKeyCall(r *http.Request, k store.APIKey) error {
-	biz, err := s.Store.GetBusiness(r.Context(), k.BusinessID)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return storageErr{err: err}
+	// Today every business shares the default 200/min cap, so avoid an extra
+	// GetBusiness read on every API request. When per-business overrides are
+	// added, read or cache them here.
+	maxPerMin := limits.Defaults().APICallsPerMinute
+	var err error
+	if ac, ok := s.Store.(atomicWindowCounter); ok {
+		now := time.Now().UTC()
+		bucket := now.Format("200601021504")
+		_, err = ac.IncrWindowCounter(r.Context(), "api:"+k.BusinessID+":"+bucket, now.Add(2*time.Minute), maxPerMin)
+	} else {
+		_, err = s.Store.IncrRate(r.Context(), "api:"+k.BusinessID, time.Minute, maxPerMin)
 	}
-	lim := limits.ForBusiness(biz)
-	_, err = s.Store.IncrRate(r.Context(), "api:"+k.BusinessID, time.Minute, lim.APICallsPerMinute)
 	if err == nil {
 		return nil
 	}
 	if errors.Is(err, store.ErrConflict) {
-		return apiRateError{msg: limits.ErrAPIRate(lim.APICallsPerMinute).Error()}
+		return apiRateError{msg: limits.ErrAPIRate(maxPerMin).Error()}
 	}
 	return storageErr{err: err}
 }
@@ -786,15 +807,22 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var emailErr, waErr error
-	if err := limits.CheckAuthSend(r.Context(), s.Store, clientIP(r), u.Email, u.ID); err != nil {
+	ip := clientIP(r)
+	if err := limits.PeekAuthSend(r.Context(), s.Store, ip, "email", u.Email, u.ID); err != nil {
 		emailErr = err
 	} else {
 		emailErr = s.Auth.SendEmailOTP(r.Context(), u.Email)
+		if emailErr == nil {
+			limits.RecordAuthSend(r.Context(), s.Store, ip, "email", u.Email, u.ID)
+		}
 	}
-	if err := limits.CheckAuthSend(r.Context(), s.Store, clientIP(r), u.Phone, u.ID); err != nil {
+	if err := limits.PeekAuthSend(r.Context(), s.Store, ip, "whatsapp", u.Phone, u.ID); err != nil {
 		waErr = err
 	} else {
 		waErr = s.Auth.SendWhatsAppOTP(r.Context(), u.Phone)
+		if waErr == nil {
+			limits.RecordAuthSend(r.Context(), s.Store, ip, "whatsapp", u.Phone, u.ID)
+		}
 	}
 	if emailErr != nil {
 		log.Printf("signup email otp send failed for user %s: %v", u.ID, emailErr)
@@ -802,16 +830,25 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 	if waErr != nil {
 		log.Printf("signup whatsapp otp send failed for user %s: %v", u.ID, waErr)
 	}
-	s.issueSessionMethod(w, r, u, map[string]any{
+	extra := map[string]any{
 		"emailSent":     emailErr == nil,
 		"whatsappSent":  waErr == nil,
 		"whatsappError": whatsappErrorText(waErr),
-	}, auth.SignInSignup)
+	}
+	var emailLimitErr *limits.AuthSendError
+	if errors.As(emailErr, &emailLimitErr) {
+		extra["emailError"] = emailLimitErr.Error()
+	}
+	s.issueSessionMethod(w, r, u, extra, auth.SignInSignup)
 }
 
 func whatsappErrorText(err error) string {
 	if err == nil {
 		return ""
+	}
+	var ae *limits.AuthSendError
+	if errors.As(err, &ae) {
+		return ae.Error()
 	}
 	return notify.UserMessage(err)
 }
@@ -821,13 +858,14 @@ func (s *Server) handleSendEmailOTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.guardAuthSend(w, r, u.Email, u.ID) {
+	if !s.peekAuthSend(w, r, "email", u.Email, u.ID) {
 		return
 	}
 	if err := s.Auth.SendEmailOTP(r.Context(), u.Email); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	limits.RecordAuthSend(r.Context(), s.Store, clientIP(r), "email", u.Email, u.ID)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
@@ -874,7 +912,7 @@ func (s *Server) handleSendWhatsAppOTP(w http.ResponseWriter, r *http.Request) {
 		}
 		phone = p
 	}
-	if !s.guardAuthSend(w, r, phone, u.ID) {
+	if !s.peekAuthSend(w, r, "whatsapp", phone, u.ID) {
 		return
 	}
 	// Send first; only store a corrected number once WhatsApp accepted the code,
@@ -884,6 +922,7 @@ func (s *Server) handleSendWhatsAppOTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 502, map[string]any{"error": notify.UserMessage(err), "whatsappSent": false, "phone": u.Phone})
 		return
 	}
+	limits.RecordAuthSend(r.Context(), s.Store, clientIP(r), "whatsapp", phone, u.ID)
 	if phone != u.Phone {
 		u.Phone = phone
 		u.PhoneVerified = false
@@ -2997,7 +3036,6 @@ func (s *Server) handleCreateWebhook(w http.ResponseWriter, r *http.Request) {
 	_ = s.Store.PutWebhook(r.Context(), wh)
 	writeJSON(w, 200, map[string]any{"webhook": wh, "secret": secret})
 }
-
 func (s *Server) handleSealHash(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.Store.IncrRate(r.Context(), "seal:"+clientIP(r), time.Minute, s.Cfg.RateSealLimit); err != nil {
 		rateLimited(w, err, "", "too many requests")

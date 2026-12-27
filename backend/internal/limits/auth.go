@@ -28,30 +28,104 @@ type rateWindow interface {
 	RateWindowEnd(ctx context.Context, key string) (time.Time, error)
 }
 
-// CheckAuthSend counts one verification code or sign-in link against the
-// recipient, the account when known, and the connection. It does not look at
-// whether an account exists, so a later 429 cannot reveal that.
-func CheckAuthSend(ctx context.Context, st store.Store, ip, recipient, accountID string) error {
-	lim := Defaults()
-	if err := hitAuthBucket(ctx, st, "authsend:ip:"+strings.TrimSpace(ip), lim.AuthSendsPerIPPerHour, true); err != nil {
-		return err
+type ratePeeker interface {
+	PeekRate(ctx context.Context, key string) (int, error)
+}
+
+func authBucketKeys(ip, channel, recipient, accountID string) (ipKey, recKey, acctKey string) {
+	if s := strings.TrimSpace(ip); s != "" {
+		ipKey = "authsend:ip:" + s
 	}
-	rec := strings.ToLower(strings.TrimSpace(recipient))
-	if rec != "" {
-		if err := hitAuthBucket(ctx, st, "authsend:to:"+rec, lim.AuthSendsPerHour, false); err != nil {
-			return err
-		}
+	if rec := strings.ToLower(strings.TrimSpace(recipient)); rec != "" {
+		recKey = "authsend:to:" + rec
 	}
 	if accountID != "" {
-		if err := hitAuthBucket(ctx, st, "authsend:acct:"+accountID, lim.AuthSendsPerHour, false); err != nil {
-			return err
+		ch := strings.ToLower(strings.TrimSpace(channel))
+		if ch != "" {
+			acctKey = "authsend:acct:" + ch + ":" + accountID
+		} else {
+			acctKey = "authsend:acct:" + accountID
 		}
+	}
+	return ipKey, recKey, acctKey
+}
+
+// CheckAuthSend counts one verification code or sign-in link against the
+// recipient, the account when known, and the connection. Used on
+// unauthenticated flows (magic link, re-enable link) so a later 429 cannot
+// reveal whether an account exists.
+func CheckAuthSend(ctx context.Context, st store.Store, ip, recipient, accountID string) error {
+	return checkAuthSendChannel(ctx, st, ip, "link", recipient, accountID)
+}
+
+func checkAuthSendChannel(ctx context.Context, st store.Store, ip, channel, recipient, accountID string) error {
+	lim := Defaults()
+	ipKey, recKey, acctKey := authBucketKeys(ip, channel, recipient, accountID)
+	if err := hitAuthBucket(ctx, st, ipKey, lim.AuthSendsPerIPPerHour, true); err != nil {
+		return err
+	}
+	if err := hitAuthBucket(ctx, st, recKey, lim.AuthSendsPerHour, false); err != nil {
+		return err
+	}
+	if err := hitAuthBucket(ctx, st, acctKey, lim.AuthSendsPerHour, false); err != nil {
+		return err
 	}
 	return nil
 }
 
+// PeekAuthSend checks whether another send on this channel is allowed without
+// consuming the allowance yet. Call RecordAuthSend after delivery succeeds so
+// a failed email or WhatsApp send does not use up the person's allowance.
+func PeekAuthSend(ctx context.Context, st store.Store, ip, channel, recipient, accountID string) error {
+	peeker, ok := st.(ratePeeker)
+	if !ok {
+		return nil
+	}
+	lim := Defaults()
+	ipKey, recKey, acctKey := authBucketKeys(ip, channel, recipient, accountID)
+	if err := peekAuthBucket(ctx, st, peeker, ipKey, lim.AuthSendsPerIPPerHour, true); err != nil {
+		return err
+	}
+	if err := peekAuthBucket(ctx, st, peeker, recKey, lim.AuthSendsPerHour, false); err != nil {
+		return err
+	}
+	if err := peekAuthBucket(ctx, st, peeker, acctKey, lim.AuthSendsPerHour, false); err != nil {
+		return err
+	}
+	return nil
+}
+
+// RecordAuthSend records one delivered verification code on this channel.
+func RecordAuthSend(ctx context.Context, st store.Store, ip, channel, recipient, accountID string) {
+	lim := Defaults()
+	ipKey, recKey, acctKey := authBucketKeys(ip, channel, recipient, accountID)
+	if ipKey != "" {
+		_, _ = st.IncrRate(ctx, ipKey, time.Hour, lim.AuthSendsPerIPPerHour)
+	}
+	if recKey != "" {
+		_, _ = st.IncrRate(ctx, recKey, time.Hour, lim.AuthSendsPerHour)
+	}
+	if acctKey != "" {
+		_, _ = st.IncrRate(ctx, acctKey, time.Hour, lim.AuthSendsPerHour)
+	}
+}
+
+func peekAuthBucket(ctx context.Context, st store.Store, peeker ratePeeker, key string, max int, ipGuard bool) error {
+	if key == "" || max <= 0 {
+		return nil
+	}
+	n, err := peeker.PeekRate(ctx, key)
+	if err != nil {
+		return err
+	}
+	if n < max {
+		return nil
+	}
+	return authSendErr(ctx, st, key, ipGuard)
+}
+
 func hitAuthBucket(ctx context.Context, st store.Store, key string, max int, ipGuard bool) error {
-	if strings.HasSuffix(key, ":") || max <= 0 {
+	if key == "" || max <= 0 {
 		return nil
 	}
 	_, err := st.IncrRate(ctx, key, time.Hour, max)
@@ -61,6 +135,10 @@ func hitAuthBucket(ctx context.Context, st store.Store, key string, max int, ipG
 	if !errors.Is(err, store.ErrConflict) {
 		return err
 	}
+	return authSendErr(ctx, st, key, ipGuard)
+}
+
+func authSendErr(ctx context.Context, st store.Store, key string, ipGuard bool) error {
 	wait := time.Hour
 	if w, ok := st.(rateWindow); ok {
 		if end, werr := w.RateWindowEnd(ctx, key); werr == nil && !end.IsZero() {

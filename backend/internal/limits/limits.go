@@ -63,7 +63,7 @@ const (
 
 	// DefaultAuthSendsPerIPPerHour is a spray guard: one connection may ask
 	// for this many codes or links in an hour, across many addresses.
-	DefaultAuthSendsPerIPPerHour = 20
+	DefaultAuthSendsPerIPPerHour = 60
 
 	// DefaultMaxAIRequestsPerDay is the most Helper and Clients AI requests
 	// one business may make in a UTC day. The weekly Clients tidy does not
