@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/thoughtful-za/signing/internal/crypto"
+	"github.com/thoughtful-za/signing/internal/limits"
 	"github.com/thoughtful-za/signing/internal/notify"
 	"github.com/thoughtful-za/signing/internal/store"
 	"github.com/thoughtful-za/signing/internal/validate"
@@ -77,6 +78,9 @@ func (s *Service) Create(ctx context.Context, u store.User, in CreateInput) (sto
 	}
 	if !u.TOTPEnabled {
 		return store.Business{}, store.Member{}, err2FA{msg: "enable 2FA before creating a business"}
+	}
+	if err := limits.CheckBusinesses(ctx, s.Store, u.ID); err != nil {
+		return store.Business{}, store.Member{}, err
 	}
 	title := in.Title
 	if strings.TrimSpace(title) == "" {
@@ -196,6 +200,13 @@ func (s *Service) Invite(ctx context.Context, actor store.Member, email, name, t
 	if err := validate.Role(role); err != nil {
 		return store.Invite{}, "", err
 	}
+	biz, err := s.Store.GetBusiness(ctx, actor.BusinessID)
+	if err != nil {
+		return store.Invite{}, "", err
+	}
+	if err := limits.CheckMembers(ctx, s.Store, biz); err != nil {
+		return store.Invite{}, "", err
+	}
 	raw, err := crypto.RandomHex(20)
 	if err != nil {
 		return store.Invite{}, "", err
@@ -256,6 +267,18 @@ func (s *Service) AcceptInvite(ctx context.Context, u store.User, raw, title str
 	}
 	if Needs2FA(inv.Role, false, b.Require2FAAll) && !u.TOTPEnabled {
 		return store.Member{}, err2FA{msg: "enable 2FA before joining with this role"}
+	}
+	already, aerr := limits.AlreadyMember(ctx, s.Store, inv.BusinessID, u.ID)
+	if aerr != nil {
+		return store.Member{}, aerr
+	}
+	if !already {
+		if err := limits.CheckBusinesses(ctx, s.Store, u.ID); err != nil {
+			return store.Member{}, err
+		}
+		// A pending invitation already uses a member slot, so accepting it
+		// does not add another person. Existing businesses over the cap keep
+		// the invitations they already sent.
 	}
 	now := time.Now().UTC()
 	m := store.Member{

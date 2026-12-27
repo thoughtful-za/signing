@@ -34,20 +34,20 @@ type Memory struct {
 
 	tplPreviews   map[string]TemplatePreviewLink
 	tplPreviewTok map[string]TemplatePreviewLink
-	packages  map[string]Package
-	codeIndex map[string]string
+	packages      map[string]Package
+	codeIndex     map[string]string
 
 	idempotency map[string]IdempotencyRecord
 
 	audit map[string][]AuditEvent
 
-	apiKeys     map[string]APIKey
-	userSeen    map[string]time.Time
-	keyUsed     map[string]time.Time
-	apiHash     map[string]string
-	webhooks    map[string]Webhook
-	alerts      map[string][]TitleAlert
-	alertStates map[string]TitleAlertState
+	apiKeys       map[string]APIKey
+	userSeen      map[string]time.Time
+	keyUsed       map[string]time.Time
+	apiHash       map[string]string
+	webhooks      map[string]Webhook
+	alerts        map[string][]TitleAlert
+	alertStates   map[string]TitleAlertState
 	clients       map[string]Client
 	clientHistory map[string][]ClientHistoryEvent
 	clientMerges  map[string]ClientMergeSnapshot
@@ -323,6 +323,16 @@ func (m *Memory) PeekRate(_ context.Context, key string) (int, error) {
 		return 0, nil
 	}
 	return b.Count, nil
+}
+
+func (m *Memory) RateWindowEnd(_ context.Context, key string) (time.Time, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	b, ok := m.rates[key]
+	if !ok || time.Now().UTC().After(b.ExpiresAt) {
+		return time.Time{}, nil
+	}
+	return b.ExpiresAt, nil
 }
 
 func (m *Memory) PutBusiness(_ context.Context, b Business) error {

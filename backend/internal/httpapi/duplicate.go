@@ -31,6 +31,9 @@ func writeDupErr(w http.ResponseWriter, err error) {
 		writeJSON(w, de.Status, out)
 		return
 	}
+	if writePlanLimit(w, err) {
+		return
+	}
 	writeErr(w, 400, err.Error())
 }
 
@@ -286,4 +289,3 @@ func (s *Server) handleConfirmDuplicateCheck(w http.ResponseWriter, r *http.Requ
 	}
 	writeJSON(w, 200, map[string]any{"check": v, "package": np})
 }
-

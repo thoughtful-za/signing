@@ -34,7 +34,7 @@ func (s *Server) templateAI() *templates.AIService {
 // Chat with the Helper about the open template. Does not save the template.
 func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	u, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	u, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
 	if !ok {
 		return
 	}
@@ -102,6 +102,7 @@ func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
 		}
 		in.FileBase64 = ""
 	}
+	in.Business = b
 	ctx, cancel := context.WithTimeout(r.Context(), 22*time.Second)
 	defer cancel()
 	res, err := s.templateAI().Chat(ctx, in)
@@ -112,7 +113,11 @@ func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, templates.ErrBadChat), errors.Is(err, templates.ErrDocTooLarge):
 		writeErr(w, 400, err.Error())
 		return
-	case store.IsUnavailable(err):
+	}
+	if writePlanLimit(w, err) {
+		return
+	}
+	if store.IsUnavailable(err) {
 		writeStorageErr(w, err)
 		return
 	}

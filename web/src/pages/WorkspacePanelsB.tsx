@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { ConfirmDialog, EmptyState, StatusBadge } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
 import { StructureGuideCard } from "./CreateBusinessPage";
@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { asList, normalizeMatcherView } from "../lists";
 import { Business, Member, Pack, Template } from "../types";
 import { RoleHelp } from "../components/RoleHelp";
+import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { collapseSpace, validateTitle } from "../validate";
 import { normalizeTemplates } from "../lists";
 import { alertCase, alertHolders, joinNames, templateTitles, TitleAlertInfo } from "../titleAlerts";
@@ -42,6 +43,7 @@ export function TeamPanel({
   const [inviting, setInviting] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
   const [pauseTarget, setPauseTarget] = useState<Member | null>(null);
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -93,6 +95,7 @@ export function TeamPanel({
     e.preventDefault();
     if (inviting) return;
     setError("");
+    setLimitHit("");
     setNotice("");
     if (!email.trim()) {
       setError("Enter the person's email address to send an invitation.");
@@ -111,7 +114,9 @@ export function TeamPanel({
       setTitle("");
       await reload();
     } catch (err) {
-      setError((err as Error).message || "Could not send invitation.");
+      const apiErr = err as ApiError;
+      setError(apiErr.message || "Could not send invitation.");
+      setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
     } finally {
       setInviting(false);
     }
@@ -238,9 +243,14 @@ export function TeamPanel({
             <span>{notice}</span>
           </div>
         )}
-        {error && !editTarget && (
+        {error && !editTarget && !limitHit && (
           <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 14 }}>
             <span>{error}</span>
+          </div>
+        )}
+        {error && !editTarget && limitHit && (
+          <div style={{ marginTop: 14 }}>
+            <LimitPrompt businessId={businessId} limit={limitHit} message={error} />
           </div>
         )}
       </section>

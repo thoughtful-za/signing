@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { asList, normalizeTemplates } from "../lists";
 import { EmptyState } from "../components/AppUI";
+import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { focusSoon } from "../formFocus";
 import { Pack, PackageClient, Template } from "../types";
 import {
@@ -54,6 +55,7 @@ export function PackagesPanel({
   const [name, setName] = useState("");
   const [warning, setWarning] = useState("");
   const [error, setError] = useState("");
+  const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
   const [drafting, setDrafting] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [lastLink, setLastLink] = useState("");
@@ -112,6 +114,7 @@ export function PackagesPanel({
     e.preventDefault();
     if (drafting) return;
     setError("");
+    setLimitHit("");
     setWarning("");
     if (!name.trim()) {
       setError("Give this signing package a clear name, such as the client's name and document.");
@@ -164,7 +167,9 @@ export function PackagesPanel({
       setClientDrafts([{ clientId: "", name: "", email: "", phone: "", pin: "" }]);
       await reload();
     } catch (err) {
-      setError((err as Error).message || "Could not draft this package.");
+      const apiErr = err as ApiError;
+      setError(apiErr.message || "Could not draft this package.");
+      setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
     } finally {
       setDrafting(false);
     }
@@ -437,9 +442,14 @@ export function PackagesPanel({
             <span>{warning}</span>
           </div>
         )}
-        {error && (
+        {error && !limitHit && (
           <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 14 }}>
             <span>{error}</span>
+          </div>
+        )}
+        {error && limitHit && (
+          <div style={{ marginTop: 14 }}>
+            <LimitPrompt businessId={businessId} limit={limitHit} message={error} />
           </div>
         )}
         {(lastLinks.length > 0 || lastLink) && (

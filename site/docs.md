@@ -94,7 +94,8 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 | POST | `/v1/businesses/{id}/logo` | API key or session | Upload or replace the business logo |
 | DELETE | `/v1/businesses/{id}/logo` | API key or session | Remove the business logo |
 | GET | `/v1/businesses/{id}/logo` | API key or session | Read the business logo |
-| POST | `/v1/businesses/{id}/limit-feedback` | API key or session | Save an answer after a page or picture limit |
+| POST | `/v1/businesses/{id}/limit-feedback` | API key or session | Save an answer after a usage limit |
+| POST | `/v1/limit-feedback` | Session (browser) | Save an answer after the businesses-per-person limit |
 | POST | `/v1/businesses/{id}/templates/import/uploads` | API key or session | Start a chunked template file upload |
 | PUT | `/v1/businesses/{id}/templates/import/uploads/{uploadId}/chunks/{index}` | API key or session | Upload one chunk of a template file |
 | POST | `/v1/businesses/{id}/templates/import/uploads/{uploadId}/complete` | API key or session | Finish a chunked upload and convert the file |
@@ -220,7 +221,7 @@ Errors are JSON: `{"error": "message"}`.
 | `401` | Not signed in, or the API key is invalid or revoked ("sign in to continue"). |
 | `403` | CSRF check failed, verification/2FA pending, role not allowed, or the API key is scoped to another business. |
 | `404` | Resource not found (or not visible). |
-| `429` | Rate limit exceeded (public signing and seal endpoints, per IP per minute). |
+| `429` | Rate limit exceeded. This includes public signing and seal endpoints (per IP per minute), API key traffic (200 calls a minute per business, with Retry-After), and verification codes or sign-in links (5 an hour). |
 | `500` | Unexpected server error. |
 
 Request bodies are JSON and limited to 1 MiB.
@@ -396,6 +397,7 @@ Example response:
 | `400` | Could not send |
 | `401` | Not signed in |
 | `403` | API key used; this route needs a signed-in browser session (code `session_required`) |
+| `429` | Too many verification codes or sign-in links this hour (code `auth_send_limit`). The error says when you can try again. |
 
 ### POST /v1/auth/otp/email/verify
 
@@ -471,6 +473,7 @@ Example response:
 | `200` | Code sent |
 | `400` | Invalid phone number |
 | `403` | API key used; this route needs a signed-in browser session (code `session_required`) |
+| `429` | Too many verification codes or sign-in links this hour (code `auth_send_limit`). The error says when you can try again. |
 
 ### POST /v1/auth/otp/whatsapp/verify
 
@@ -561,7 +564,7 @@ Example response:
 
 **Request an email sign-in link** · Auth: Public
 
-Always answers ok. If the email belongs to an account, a one-time link that expires in 5 minutes is emailed.
+Always answers ok when the request is accepted. If the email belongs to an account, a one-time link that expires in 5 minutes is emailed. The response does not say whether an account exists. At most 5 codes or links an hour.
 
 Request body (JSON):
 
@@ -588,6 +591,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Request accepted |
+| `429` | Too many verification codes or sign-in links this hour (code `auth_send_limit`). The same answer is used whether or not the email has an account. |
 
 ### POST /v1/auth/magic/consume
 
@@ -1113,7 +1117,7 @@ Example response:
 
 **Create a business** · Auth: Session (browser)
 
-The creator becomes the first Admin. Requires a fully verified account with 2FA enabled.
+The creator becomes the first Admin. Requires a fully verified account with 2FA enabled. One person can belong to at most 10 businesses. If that limit is reached, the error names the limit (code `business_limit`).
 
 Request body (JSON):
 
@@ -1185,7 +1189,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Created |
-| `400` | Validation failed or verification/2FA missing |
+| `400` | Validation failed, verification/2FA missing, or the businesses-per-person limit is reached (code `business_limit`) |
 | `403` | API key used; this route needs a signed-in browser session (code `session_required`) |
 
 ### GET /v1/businesses/{id}
@@ -1365,7 +1369,7 @@ Example response:
 
 **Invite a member** · Auth: API key or session
 
-Admin only. Emails an invitation link https://signing.co.za/invite/<token> that expires after 14 days.
+Admin only. Emails an invitation link https://signing.co.za/invite/<token> that expires after 14 days. A business can have at most 100 members, counting pending invitations. If that limit is reached, the error names the limit (code `member_limit`).
 
 Path parameters:
 
@@ -1414,7 +1418,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Invitation created and emailed |
-| `400` | Not an Admin or validation failed |
+| `400` | Not an Admin, validation failed, or the member limit is reached (code `member_limit`) |
 
 ### POST /v1/invites/{token}/accept
 
@@ -2180,7 +2184,7 @@ Example response:
 
 **Create a template** · Auth: API key or session
 
-Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature.
+Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature. A business can keep at most 100 active templates. Archived templates do not count. If that limit is reached, the error names the limit (code `template_limit`).
 
 Path parameters:
 
@@ -2281,7 +2285,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Saved |
-| `400` | Not allowed, missing name, unknown field type, or expiry rule broken |
+| `400` | Not allowed, missing name, unknown field type, expiry rule broken, page or picture limit, or the active template limit (code `template_limit`) |
 
 ### POST /v1/businesses/{id}/templates/helper
 
@@ -2338,7 +2342,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Reply, and maybe a focus hint or proposal. `status` can also be `daily_limit` or `not_configured`. |
-| `400` | Empty or too long message, or the template is too large. |
+| `400` | Empty or too long message, the template is too large, or the business has used its 100 AI requests for today (code `ai_limit`). |
 | `403` | Not a Manager or Admin. |
 
 ### POST /v1/businesses/{id}/templates/import
@@ -2948,7 +2952,7 @@ Example response:
 
 **Create a draft package** · Auth: API key or session
 
-Creates a draft from one or more templates and evaluates Company Auto-Sign. Any active role may create packages, limited to templates visible to its Title.
+Creates a draft from one or more templates and evaluates Company Auto-Sign. Any active role may create packages, limited to templates visible to its Title. A package can include at most 10 agreements. If that limit is reached, the error names the limit (code `package_template_limit`).
 
 Path parameters:
 
@@ -3037,7 +3041,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Draft created |
-| `400` | No template, template not visible, expiry rule broken, or invalid Idempotency-Key |
+| `400` | No template, template not visible, expiry rule broken, invalid Idempotency-Key, or more than 10 agreements (code `package_template_limit`) |
 | `409` | Idempotency-Key already used with a different request, or a request with that key is still being processed |
 
 ### GET /v1/businesses/{id}/packages/{pid}
@@ -4041,7 +4045,7 @@ Example response:
 
 **Create an API key** · Auth: Session (browser)
 
-Admin only. The secret is shown once in the response and stored only as a SHA-256 hash.
+Admin only. The secret is shown once in the response and stored only as a SHA-256 hash. A business can have at most 10 active API keys. If that limit is reached, the error names the limit (code `api_key_limit`). API key traffic is limited to 200 calls a minute per business and returns 429 with Retry-After.
 
 Path parameters:
 
@@ -4091,7 +4095,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Key created |
-| `400` | Invalid role |
+| `400` | Invalid role, or the active API key limit is reached (code `api_key_limit`) |
 | `403` | Only an Admin can manage API keys, or an API key was used (code `session_required`) |
 
 ### POST /v1/businesses/{id}/apikeys/{kid}/revoke
@@ -4187,6 +4191,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Turned back on |
+| `400` | The active API key limit is reached (code `api_key_limit`) |
 | `403` | Only an Admin can manage API keys, or an API key was used (code `session_required`) |
 | `404` | No such key in this business, or it was deleted |
 | `409` | The key was stopped when its owner's account was disabled, so it stays off |

@@ -17,7 +17,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/thoughtful-za/signing/internal/ask"
+	"github.com/thoughtful-za/signing/internal/limits"
 	"github.com/thoughtful-za/signing/internal/pdf"
+	"github.com/thoughtful-za/signing/internal/store"
 )
 
 const (
@@ -167,17 +169,18 @@ type ChatTurn struct {
 }
 
 type ChatRequest struct {
-	Message    string     `json:"message"`
-	History    []ChatTurn `json:"history"`
-	HeaderHTML string     `json:"headerHtml"`
-	BodyHTML   string     `json:"bodyHtml"`
-	FooterHTML string     `json:"footerHtml"`
-	Fields     []FieldRef `json:"fields"`
-	FileName   string     `json:"fileName,omitempty"`
-	FileBase64 string     `json:"fileBase64,omitempty"`
-	UploadID   string     `json:"uploadId,omitempty"`
-	AttachHTML string     `json:"-"`
-	AttachNote string     `json:"-"`
+	Message    string         `json:"message"`
+	History    []ChatTurn     `json:"history"`
+	HeaderHTML string         `json:"headerHtml"`
+	BodyHTML   string         `json:"bodyHtml"`
+	FooterHTML string         `json:"footerHtml"`
+	Fields     []FieldRef     `json:"fields"`
+	FileName   string         `json:"fileName,omitempty"`
+	FileBase64 string         `json:"fileBase64,omitempty"`
+	UploadID   string         `json:"uploadId,omitempty"`
+	AttachHTML string         `json:"-"`
+	AttachNote string         `json:"-"`
+	Business   store.Business `json:"-"`
 }
 
 type FieldRef struct {
@@ -444,6 +447,25 @@ func cleanPartName(part string) string {
 	}
 }
 
+func (a *AIService) aiRates() interface {
+	IncrRate(ctx context.Context, key string, window time.Duration, limit int) (int, error)
+	PeekRate(ctx context.Context, key string) (int, error)
+} {
+	r, _ := a.Rates.(interface {
+		IncrRate(ctx context.Context, key string, window time.Duration, limit int) (int, error)
+		PeekRate(ctx context.Context, key string) (int, error)
+	})
+	return r
+}
+
+func (a *AIService) checkBusinessAI(ctx context.Context, biz store.Business) error {
+	return limits.CheckAIRequests(ctx, a.aiRates(), biz, a.Now())
+}
+
+func (a *AIService) takeBusinessAI(ctx context.Context, biz store.Business) error {
+	return limits.TakeAIRequest(ctx, a.aiRates(), biz, a.Now())
+}
+
 func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error) {
 	if !a.Configured() {
 		return ChatResult{Status: "not_configured", Message: "The Helper is not turned on right now."}, nil
@@ -517,12 +539,18 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 		"=== END [" + nonce + "] ===\n" +
 		"The boundary code for this request is " + nonce + ". Answer the person's message in the user_message section, following your instructions."
 
+	if err := a.checkBusinessAI(ctx, in.Business); err != nil {
+		return ChatResult{}, err
+	}
 	ok, err := a.reserveBudget(ctx, len(sysPrompt)+len(userPrompt))
 	if err != nil {
 		return ChatResult{Status: "error", Message: "Could not check the Helper daily limit."}, err
 	}
 	if !ok {
 		return ChatResult{Status: "daily_limit", Message: "Today's Helper limit has been reached. You can still edit the template yourself."}, nil
+	}
+	if err := a.takeBusinessAI(ctx, in.Business); err != nil {
+		return ChatResult{}, err
 	}
 
 	raw, err := a.callJSON(ctx, sysPrompt, userPrompt)
