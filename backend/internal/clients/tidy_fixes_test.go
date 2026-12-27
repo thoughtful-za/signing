@@ -85,7 +85,7 @@ func TestWeeklyTidyDoesNotRedoUndoneChanges(t *testing.T) {
 	enableClientsAI(t, st, "bizU")
 	admin := makeMember("bizU", "uAdmin", "Alice Admin", store.RoleAdmin)
 
-	cf, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "Nomsa Zulu", Phone: "0824445555"})
+	cf, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "Nomsa Zulu", Email: "NOMSA@example.test"})
 	m1, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "Sipho Nkosi", Phone: "083 777 8888"})
 	m2, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "Sipho Nkosi", Phone: "+27837778888"})
 	d1, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "Ayanda Khumalo", Email: "ayanda@example.test"})
@@ -125,8 +125,8 @@ func TestWeeklyTidyDoesNotRedoUndoneChanges(t *testing.T) {
 		t.Fatalf("expected second weekly run")
 	}
 	got, _ := st.GetClient(ctx, "bizU", cf.ID)
-	if got.Phone != "0824445555" {
-		t.Fatalf("undone formatting was reapplied: phone %q", got.Phone)
+	if got.Email != "NOMSA@example.test" {
+		t.Fatalf("undone formatting was reapplied: email %q", got.Email)
 	}
 	for _, id := range []string{m1.ID, m2.ID, d1.ID, d2.ID} {
 		c, _ := st.GetClient(ctx, "bizU", id)
@@ -169,7 +169,7 @@ func TestWeeklyTidyUndoFormatKeepsLaterManualEdits(t *testing.T) {
 	if got.DisplayName != manual {
 		t.Fatalf("undo wiped a later manual edit: name %q", got.DisplayName)
 	}
-	if got.Phone != "0824445555" || got.Email != "Zanele@Example.CO.ZA" {
+	if got.Phone != "+27 82 444 5555" || got.Email != "Zanele@Example.CO.ZA" {
 		t.Fatalf("unchanged tidy fields should be restored: phone %q email %q", got.Phone, got.Email)
 	}
 }
@@ -281,7 +281,7 @@ func TestWeeklyTidyRecoversInterruptedRun(t *testing.T) {
 		t.Fatalf("interrupted change should be undoable: %v", err)
 	}
 	got, _ := st.GetClient(ctx, "bizI", cf.ID)
-	if got.Phone != "0824445555" {
+	if got.Phone != "+27 82 444 5555" {
 		t.Fatalf("undo did not restore phone: %q", got.Phone)
 	}
 	stored, _, _ := st.GetClientTidyReport(ctx, "bizI")

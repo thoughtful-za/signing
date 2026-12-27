@@ -2261,7 +2261,7 @@ curl -X POST 'https://s.thought.bz/v1/businesses/BUSINESS_ID/templates' \
   -H 'Content-Type: application/json' \
   -d '{"name": "Employment Contract", "bodyHtml": "<h1>Employment Contract</h1>", "fields": [{"id": "emp_name", "type": "fullname", "label": "Full name", "party": "client", "required": true}, {"id": "emp_sig", "type": "signature", "label": "Employee signature", "party": "client", "required": true}], "signingTitles": ["Director"], "autoSign": true, "expiryDays": 14}'
 
-A Phone block can include `"phoneFormat": "international"` to show +27 82 111 2222, or `"phoneFormat": "local"` to show 082 111 2222. The chosen format is applied to that block when the package is made, sent, or the value is filled in. If phoneFormat is left out, the value stays as entered. Numbers that are not South African are shown in international format. Client details in a package are the package's own copy, so later changes to a client record do not change an existing package, signing page or PDF.
+A Phone block can include `"phoneFormat": "international"` to show +27 82 111 2222, or `"phoneFormat": "local"` to show 082 111 2222. The chosen format is applied to that block when the package is made, sent, or the value is filled in. If phoneFormat is left out, the value stays as entered, which is how existing templates behave. Client phone numbers are always stored in international +27 form, so a saved client copied into a package brings +27 unless the block chooses local. Search and duplicate matching find a client from either format. Numbers that are not South African are shown in international format. Client details in a package are the package's own copy, so later changes to a client record do not change an existing package, signing page or PDF.
 
 ```
 

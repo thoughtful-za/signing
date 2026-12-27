@@ -895,7 +895,7 @@ func TestWeeklyAITidySafetyBudgetFilterAndUndo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("admin undo format: %v", err)
 	}
-	if restoredFmt.DisplayName != "zanele khumalo" || restoredFmt.Phone != "0824445555" {
+	if restoredFmt.DisplayName != "zanele khumalo" || restoredFmt.Phone != "+27 82 444 5555" {
 		t.Fatalf("format undo did not restore original values: %+v", restoredFmt)
 	}
 

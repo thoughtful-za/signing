@@ -389,6 +389,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
           party,
           maxLength: 80,
           safeForAutoSign: type !== "multiline",
+          ...(type === "phone" ? { phoneFormat: "international" as const } : {}),
         },
       ],
     });
@@ -1041,7 +1042,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                           </select>
                         </label>
                         <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>
-                          Numbers from other countries always show in international format.
+                          As entered keeps what was typed or copied. Numbers from other countries always show in international format.
                         </p>
                       </div>
                     )}

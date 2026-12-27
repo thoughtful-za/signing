@@ -75,6 +75,9 @@ func MaskSensitiveValue(val string) string {
 // replaced by masked strings.
 func MaskClientForResponse(c store.Client) store.Client {
 	out := c
+	// Existing records saved before phones were stored in +27 form are shown
+	// and treated in +27 form. The stored record changes on its next write.
+	out.Phone = StorePhone(c.Phone)
 	if len(c.Fields) > 0 {
 		out.Fields = make([]store.ClientField, len(c.Fields))
 		for i, f := range c.Fields {
@@ -265,4 +268,42 @@ func SuppressionHash(secret, businessID, kind, normalizedValue string) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte("client-suppress:" + businessID + ":" + kind + ":" + normalizedValue))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// StorePhone returns the stored form of a client phone number: international
+// +27 format for South African numbers and international form for other
+// numbers that are clearly international. Values that cannot be parsed
+// confidently are returned trimmed but otherwise unchanged. This is plain
+// data normalization, not AI.
+func StorePhone(phone string) string {
+	raw := strings.TrimSpace(phone)
+	if raw == "" {
+		return ""
+	}
+	for _, r := range raw {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+			return raw
+		}
+	}
+	cleaned := strings.ReplaceAll(raw, "(0)", "")
+	digits := onlyDigits(cleaned)
+	switch {
+	case strings.HasPrefix(cleaned, "+"):
+		if len(digits) < 7 || len(digits) > 15 {
+			return raw
+		}
+	case strings.HasPrefix(digits, "00") && len(digits) > 9:
+	case strings.HasPrefix(digits, "0") && len(digits) == 10:
+	case strings.HasPrefix(digits, "27") && len(digits) == 11:
+	default:
+		return raw
+	}
+	norm := NormalizePhone(raw)
+	if !strings.HasPrefix(norm, "+") {
+		return raw
+	}
+	if strings.HasPrefix(norm, "+27") && len(norm) == 12 {
+		return FormatPhoneDisplay(norm)
+	}
+	return norm
 }

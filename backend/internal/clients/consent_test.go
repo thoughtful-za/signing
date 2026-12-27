@@ -288,8 +288,11 @@ func TestOrganizeAppliesFormattingOnlyChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := st.GetClient(ctx, "bizFmt", c.ID)
-	if got.Phone != "082 111 2222" {
-		t.Fatalf("formatting ran while organizing is off: %q", got.Phone)
+	if got.Phone != "+27 82 111 2222" {
+		t.Fatalf("client phone should be stored in +27 form: %q", got.Phone)
+	}
+	if got.Email != "Lerato@Example.Test" {
+		t.Fatalf("email formatting ran while organizing is off: %q", got.Email)
 	}
 
 	enableClientsAI(t, st, "bizFmt")

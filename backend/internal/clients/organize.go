@@ -360,14 +360,6 @@ func (s *Service) applyFormattingOnlyChanges(ctx context.Context, bizID string) 
 		skips := rep.Undone
 		newName, newEmail, newPhone, newCompany := cur.DisplayName, cur.Email, cur.Phone, cur.CompanyName
 		var notes []string
-		if cur.Phone != "" {
-			if pretty := FormatPhoneDisplay(cur.Phone); pretty != "" && pretty != cur.Phone &&
-				NormalizePhone(pretty) == NormalizePhone(cur.Phone) && NormalizePhone(cur.Phone) != "" &&
-				!formatUndoneBefore(skips, cur.ID, "phone", cur.Phone, pretty) {
-				newPhone = pretty
-				notes = append(notes, fmt.Sprintf("Phone changed from %s to %s", cur.Phone, pretty))
-			}
-		}
 		if cur.Email != "" {
 			if norm := NormalizeEmail(cur.Email); norm != "" && norm != cur.Email &&
 				!formatUndoneBefore(skips, cur.ID, "email", cur.Email, norm) {

@@ -542,13 +542,8 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		var notes []string
 		skips := run.rep.Undone
 
-		if cur.Phone != "" {
-			if pretty := FormatPhoneDisplay(cur.Phone); pretty != "" && pretty != cur.Phone &&
-				!formatUndoneBefore(skips, cur.ID, "phone", cur.Phone, pretty) {
-				newPhone = pretty
-				notes = append(notes, fmt.Sprintf("Phone changed from %s to %s", cur.Phone, pretty))
-			}
-		}
+		// Phone numbers are stored in +27 form by plain normalization, so the
+		// weekly tidy no longer reformats phones.
 		if cur.Email != "" {
 			if norm := NormalizeEmail(cur.Email); norm != "" && norm != cur.Email &&
 				!formatUndoneBefore(skips, cur.ID, "email", cur.Email, norm) {
@@ -1094,7 +1089,7 @@ func (s *Service) UndoTidyChange(ctx context.Context, actor store.Member, change
 				changed = true
 			}
 			if before.Phone != after.Phone && cur.Phone == after.Phone {
-				next.Phone = before.Phone
+				next.Phone = StorePhone(before.Phone)
 				next.PhoneNormalized = NormalizePhone(before.Phone)
 				changed = true
 			}

@@ -240,7 +240,7 @@ func (s *Service) resolveOrCreateClientForEntry(
 			NeedsName:       needsName,
 			Email:           strings.TrimSpace(entry.Email),
 			EmailNormalized: emailNorm,
-			Phone:           strings.TrimSpace(entry.Phone),
+			Phone:           StorePhone(entry.Phone),
 			PhoneNormalized: phoneNorm,
 			CreatedBy:       p.CreatedBy,
 			CreatedByName:   p.CreatedByName,
@@ -283,6 +283,11 @@ func (s *Service) resolveOrCreateClientForEntry(
 		}
 		next := cur
 		changed := applyPackageToClient(&next, p, entry, effStatus, now)
+		if sp := StorePhone(next.Phone); sp != next.Phone {
+			next.Phone = sp
+			next.PhoneNormalized = NormalizePhone(sp)
+			changed = true
+		}
 		if !changed {
 			return cur.ID, nil
 		}
@@ -332,7 +337,7 @@ func applyPackageToClient(c *store.Client, p store.Package, entry PackageClientE
 		changed = true
 	}
 	if c.PhoneNormalized == "" && strings.TrimSpace(entry.Phone) != "" {
-		c.Phone = strings.TrimSpace(entry.Phone)
+		c.Phone = StorePhone(entry.Phone)
 		c.PhoneNormalized = NormalizePhone(entry.Phone)
 		changed = true
 	}
@@ -1120,7 +1125,7 @@ func (s *Service) Create(ctx context.Context, actor store.Member, in CreateInput
 		NeedsName:       false,
 		Email:           strings.TrimSpace(in.Email),
 		EmailNormalized: NormalizeEmail(in.Email),
-		Phone:           strings.TrimSpace(in.Phone),
+		Phone:           StorePhone(in.Phone),
 		PhoneNormalized: NormalizePhone(in.Phone),
 		CompanyName:     strings.TrimSpace(in.CompanyName),
 		Contacts:        cleanContacts(in.Contacts, cid),
@@ -1265,7 +1270,7 @@ func (s *Service) Update(ctx context.Context, actor store.Member, clientID strin
 			}
 		}
 		if in.Phone != nil {
-			ph := strings.TrimSpace(*in.Phone)
+			ph := StorePhone(*in.Phone)
 			if ph != cur.Phone {
 				next.Phone = ph
 				next.PhoneNormalized = NormalizePhone(ph)
@@ -1323,6 +1328,7 @@ func (s *Service) Update(ctx context.Context, actor store.Member, clientID strin
 			changes = append(changes, "field:"+lbl)
 		}
 
+		next.Phone = StorePhone(next.Phone)
 		next.Rev = cur.Rev + 1
 		next.UpdatedAt = now
 		next.LastActivityAt = now
@@ -1925,21 +1931,6 @@ func (s *Service) Suggestions(ctx context.Context, actor store.Member, useAI boo
 		labelName := c.DisplayName
 		if labelName == "" {
 			labelName = "(needs a name)"
-		}
-		if c.Phone != "" {
-			pretty := FormatPhoneDisplay(c.Phone)
-			if pretty != "" && pretty != c.Phone {
-				out = append(out, Suggestion{
-					ID:            "rule:phone:" + c.ID,
-					Kind:          "tidy_phone",
-					Title:         fmt.Sprintf("Format phone for %s", labelName),
-					Reason:        fmt.Sprintf("Change %q to standard format %q", c.Phone, pretty),
-					Source:        "rule",
-					ClientID:      c.ID,
-					ClientName:    labelName,
-					ProposedValue: pretty,
-				})
-			}
 		}
 		if c.Email != "" && c.Email != NormalizeEmail(c.Email) {
 			norm := NormalizeEmail(c.Email)
