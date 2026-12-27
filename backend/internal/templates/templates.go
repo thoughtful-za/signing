@@ -8,6 +8,7 @@ import (
 
 	"github.com/thoughtful-za/signing/internal/business"
 	"github.com/thoughtful-za/signing/internal/crypto"
+	"github.com/thoughtful-za/signing/internal/limits"
 	"github.com/thoughtful-za/signing/internal/pdf"
 	"github.com/thoughtful-za/signing/internal/store"
 	"github.com/thoughtful-za/signing/internal/validate"
@@ -107,7 +108,9 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		return store.Template{}, fmt.Errorf("signing links expire after must be between 1 and 90 days")
 	}
 	now := time.Now().UTC()
-	if t.ID == "" {
+	creating := t.ID == ""
+	wasArchived := false
+	if creating {
 		id, err := crypto.RandomHex(8)
 		if err != nil {
 			return store.Template{}, err
@@ -120,13 +123,33 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		if err != nil {
 			return store.Template{}, err
 		}
+		wasArchived = existing.Archived
 		t.CreatedAt = existing.CreatedAt
 		t.CreatedBy = existing.CreatedBy
+		if len(t.Pictures) == 0 {
+			t.Pictures = existing.Pictures
+		}
 	}
 	t.BusinessID = actor.BusinessID
 	t.UpdatedAt = now
 	if t.InitialsCorner == "" {
 		t.InitialsCorner = "bottom-right"
+	}
+	lim := limits.ForBusiness(biz)
+	if t.ID == "" {
+		return store.Template{}, fmt.Errorf("template id is required")
+	}
+	if err := claimTemplatePictures(ctx, s.Store, &t, lim.MaxPictures); err != nil {
+		return store.Template{}, err
+	}
+	pics := LoadTemplatePictures(ctx, s.Store, t)
+	if err := checkTemplatePages(t, pics, lim.MaxPages); err != nil {
+		return store.Template{}, err
+	}
+	if !t.Archived && (creating || wasArchived) {
+		if err := limits.CheckActiveTemplates(ctx, s.Store, biz); err != nil {
+			return store.Template{}, err
+		}
 	}
 	if err := s.Store.PutTemplate(ctx, t); err != nil {
 		return store.Template{}, err
@@ -158,6 +181,7 @@ func (s *Service) Preview(ctx context.Context, t store.Template) ([]byte, error)
 		RequireInitialsEveryPage:  t.RequireInitialsEveryPage,
 		InitialsCorner:            t.InitialsCorner,
 		ExcludeFinalSignaturePage: t.ExcludeFinalSignaturePage,
+		Pictures:                  LoadTemplatePictures(ctx, s.Store, t),
 	})
 }
 

@@ -89,6 +89,13 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 | POST | `/v1/businesses/{id}/templates` | API key or session | Create a template |
 | POST | `/v1/businesses/{id}/templates/helper` | API key or session | Ask the template Helper about an open template |
 | POST | `/v1/businesses/{id}/templates/import` | API key or session | Convert an uploaded file to template HTML |
+| POST | `/v1/businesses/{id}/pictures` | API key or session | Upload a template picture |
+| GET | `/v1/businesses/{id}/pictures/{pid}` | API key or session | Read a stored template picture |
+| POST | `/v1/businesses/{id}/logo` | API key or session | Upload or replace the business logo |
+| DELETE | `/v1/businesses/{id}/logo` | API key or session | Remove the business logo |
+| GET | `/v1/businesses/{id}/logo` | API key or session | Read the business logo |
+| POST | `/v1/businesses/{id}/limit-feedback` | API key or session | Save an answer after a usage limit |
+| POST | `/v1/limit-feedback` | Session (browser) | Save an answer after the businesses-per-person limit |
 | POST | `/v1/businesses/{id}/templates/import/uploads` | API key or session | Start a chunked template file upload |
 | PUT | `/v1/businesses/{id}/templates/import/uploads/{uploadId}/chunks/{index}` | API key or session | Upload one chunk of a template file |
 | POST | `/v1/businesses/{id}/templates/import/uploads/{uploadId}/complete` | API key or session | Finish a chunked upload and convert the file |
@@ -214,7 +221,7 @@ Errors are JSON: `{"error": "message"}`.
 | `401` | Not signed in, or the API key is invalid or revoked ("sign in to continue"). |
 | `403` | CSRF check failed, verification/2FA pending, role not allowed, or the API key is scoped to another business. |
 | `404` | Resource not found (or not visible). |
-| `429` | Rate limit exceeded (public signing and seal endpoints, per IP per minute). |
+| `429` | Rate limit exceeded. This includes public signing and seal endpoints (per IP per minute), API key traffic (200 calls a minute per business, with Retry-After), and verification codes or sign-in links (5 an hour). |
 | `500` | Unexpected server error. |
 
 Request bodies are JSON and limited to 1 MiB.
@@ -390,6 +397,7 @@ Example response:
 | `400` | Could not send |
 | `401` | Not signed in |
 | `403` | API key used; this route needs a signed-in browser session (code `session_required`) |
+| `429` | Too many verification codes or sign-in links this hour (code `auth_send_limit`). The error says when you can try again. |
 
 ### POST /v1/auth/otp/email/verify
 
@@ -465,6 +473,7 @@ Example response:
 | `200` | Code sent |
 | `400` | Invalid phone number |
 | `403` | API key used; this route needs a signed-in browser session (code `session_required`) |
+| `429` | Too many verification codes or sign-in links this hour (code `auth_send_limit`). The error says when you can try again. |
 
 ### POST /v1/auth/otp/whatsapp/verify
 
@@ -555,7 +564,7 @@ Example response:
 
 **Request an email sign-in link** · Auth: Public
 
-Always answers ok. If the email belongs to an account, a one-time link that expires in 5 minutes is emailed.
+Always answers ok when the request is accepted. If the email belongs to an account, a one-time link that expires in 5 minutes is emailed. The response does not say whether an account exists. At most 5 codes or links an hour.
 
 Request body (JSON):
 
@@ -582,6 +591,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Request accepted |
+| `429` | Too many verification codes or sign-in links this hour (code `auth_send_limit`). The same answer is used whether or not the email has an account. |
 
 ### POST /v1/auth/magic/consume
 
@@ -1107,7 +1117,7 @@ Example response:
 
 **Create a business** · Auth: Session (browser)
 
-The creator becomes the first Admin. Requires a fully verified account with 2FA enabled.
+The creator becomes the first Admin. Requires a fully verified account with 2FA enabled. One person can belong to at most 10 businesses. If that limit is reached, the error names the limit (code `business_limit`).
 
 Request body (JSON):
 
@@ -1179,7 +1189,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Created |
-| `400` | Validation failed or verification/2FA missing |
+| `400` | Validation failed, verification/2FA missing, or the businesses-per-person limit is reached (code `business_limit`) |
 | `403` | API key used; this route needs a signed-in browser session (code `session_required`) |
 
 ### GET /v1/businesses/{id}
@@ -1359,7 +1369,7 @@ Example response:
 
 **Invite a member** · Auth: API key or session
 
-Admin only. Emails an invitation link https://signing.co.za/invite/<token> that expires after 14 days.
+Admin only. Emails an invitation link https://signing.co.za/invite/<token> that expires after 14 days. A business can have at most 100 members, counting pending invitations. If that limit is reached, the error names the limit (code `member_limit`).
 
 Path parameters:
 
@@ -1408,7 +1418,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Invitation created and emailed |
-| `400` | Not an Admin or validation failed |
+| `400` | Not an Admin, validation failed, or the member limit is reached (code `member_limit`) |
 
 ### POST /v1/invites/{token}/accept
 
@@ -2174,7 +2184,7 @@ Example response:
 
 **Create a template** · Auth: API key or session
 
-Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature.
+Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature. A business can keep at most 100 active templates. Archived templates do not count. If that limit is reached, the error names the limit (code `template_limit`).
 
 Path parameters:
 
@@ -2188,7 +2198,7 @@ Request body (JSON):
 |---|---|---|
 | `name` | string | Required. |
 | `kind` | string | Defaults to "html". |
-| `headerHtml / bodyHtml / footerHtml` | string | Template HTML. |
+| `headerHtml / bodyHtml / footerHtml` | string | Template HTML. A template can be at most 50 A4 pages and can contain at most 20 pictures. Pictures are stored separately and referred to with `data-pic`. Remote picture addresses are not kept. An older saved template over the page limit can still be opened and edited, but it cannot be used in a new package until it is shortened. |
 | `fields` | Field[] | Field definitions with id, type, label, party (client or company), maxLength, options, safeForAutoSign, page, x, y, w, h, required. |
 | `viewableByTitles` | string[] | Titles that may view/use the template. |
 | `signingTitles` | string[] | Titles that countersign for the company. |
@@ -2275,7 +2285,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Saved |
-| `400` | Not allowed, missing name, unknown field type, or expiry rule broken |
+| `400` | Not allowed, missing name, unknown field type, expiry rule broken, page or picture limit, or the active template limit (code `template_limit`) |
 
 ### POST /v1/businesses/{id}/templates/helper
 
@@ -2332,14 +2342,14 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Reply, and maybe a focus hint or proposal. `status` can also be `daily_limit` or `not_configured`. |
-| `400` | Empty or too long message, or the template is too large. |
+| `400` | Empty or too long message, the template is too large, or the business has used its 100 AI requests for today (code `ai_limit`). |
 | `403` | Not a Manager or Admin. |
 
 ### POST /v1/businesses/{id}/templates/import
 
 **Convert an uploaded file to template HTML** · Auth: API key or session
 
-Manager or Admin only. Accepts multipart `file` or JSON `{ "fileName", "fileBase64" }` up to 4 MB in this single request. Supports `.docx`, `.pdf` (text PDFs), `.txt`, `.rtf`, `.odt` and `.html`. Files over 4 MB, up to 20 MB, use the chunked upload endpoints below. Files over 20 MB are rejected with a message that names the 20 MB limit. Legacy `.doc` and image-only scanned PDFs are rejected with a clear message. The original file is not stored. The result is HTML for the editor to review. This call does not save a template. If the extracted content is too long for a template, the call fails with a clear message.
+Manager or Admin only. Accepts multipart `file` or JSON `{ "fileName", "fileBase64" }` up to 4 MB in this single request. Supports `.docx`, `.pdf` (text PDFs), `.txt`, `.rtf`, `.odt` and `.html`. Files over 4 MB, up to 20 MB, use the chunked upload endpoints below. Files over 20 MB are rejected with a message that names the 20 MB limit. A template can be at most 50 A4 pages, counted the way the PDF is laid out, not counting a signing record. Pictures from Word, ODT and HTML files are imported up to 20 pictures; extra pictures are left out and named in `warnings`. PDF pictures are left out with a warning. Remote picture addresses are not imported. Legacy `.doc` and image-only scanned PDFs are rejected with a clear message. The original file is not stored. The result is HTML for the editor to review. This call does not save a template. If the extracted content is too long for a template, the call fails with a clear message.
 
 Path parameters:
 
@@ -2369,7 +2379,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Converted HTML, suggested template name, format and any warnings. |
-| `400` | Unsupported type, legacy `.doc`, scanned PDF with no selectable text, over 4 MB on this single request, over 20 MB, over 40 pages, or extracted content too long for a template. |
+| `400` | Unsupported type, legacy `.doc`, scanned PDF with no selectable text, over 4 MB on this single request, over 20 MB, over 50 A4 pages, or extracted content too long for a template. |
 | `403` | Not a Manager or Admin. |
 
 ### POST /v1/businesses/{id}/templates/import/uploads
@@ -2448,7 +2458,7 @@ Path parameters:
 | Status | Meaning |
 |---|---|
 | `200` | Converted HTML, suggested template name, format and any warnings. |
-| `400` | Missing chunks, unsupported type, over 40 pages, unsafe file, or extracted content too long for a template. |
+| `400` | Missing chunks, unsupported type, over 50 A4 pages, unsafe file, or extracted content too long for a template. |
 | `403` | Not a Manager or Admin. |
 | `404` | Upload not found, expired, or not owned by this business and user. |
 
@@ -2942,7 +2952,7 @@ Example response:
 
 **Create a draft package** · Auth: API key or session
 
-Creates a draft from one or more templates and evaluates Company Auto-Sign. Any active role may create packages, limited to templates visible to its Title.
+Creates a draft from one or more templates and evaluates Company Auto-Sign. Any active role may create packages, limited to templates visible to its Title. A package can include at most 10 agreements. If that limit is reached, the error names the limit (code `package_template_limit`).
 
 Path parameters:
 
@@ -3031,7 +3041,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Draft created |
-| `400` | No template, template not visible, expiry rule broken, or invalid Idempotency-Key |
+| `400` | No template, template not visible, expiry rule broken, invalid Idempotency-Key, or more than 10 agreements (code `package_template_limit`) |
 | `409` | Idempotency-Key already used with a different request, or a request with that key is still being processed |
 
 ### GET /v1/businesses/{id}/packages/{pid}
@@ -4035,7 +4045,7 @@ Example response:
 
 **Create an API key** · Auth: Session (browser)
 
-Admin only. The secret is shown once in the response and stored only as a SHA-256 hash.
+Admin only. The secret is shown once in the response and stored only as a SHA-256 hash. A business can have at most 10 active API keys. If that limit is reached, the error names the limit (code `api_key_limit`). API key traffic is limited to 200 calls a minute per business and returns 429 with Retry-After.
 
 Path parameters:
 
@@ -4085,7 +4095,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Key created |
-| `400` | Invalid role |
+| `400` | Invalid role, or the active API key limit is reached (code `api_key_limit`) |
 | `403` | Only an Admin can manage API keys, or an API key was used (code `session_required`) |
 
 ### POST /v1/businesses/{id}/apikeys/{kid}/revoke
@@ -4181,6 +4191,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Turned back on |
+| `400` | The active API key limit is reached (code `api_key_limit`) |
 | `403` | Only an Admin can manage API keys, or an API key was used (code `session_required`) |
 | `404` | No such key in this business, or it was deleted |
 | `409` | The key was stopped when its owner's account was disabled, so it stays off |

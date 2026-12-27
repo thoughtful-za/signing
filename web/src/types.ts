@@ -31,6 +31,7 @@ export type Business = {
   require2faAll: boolean;
   retentionMonths: number;
   brandColor: string;
+  logoKey?: string;
 };
 
 export type Field = {

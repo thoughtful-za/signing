@@ -14,6 +14,7 @@ Status: LIVE. Page: https://signing.co.za/
 - Signing.co.za is an electronic signing service for South African businesses, built by Thought (Pty) Ltd.
 - A business prepares a document, sends one short signing link, the client reads and signs it in the browser, and the finished PDF gets a signing record on its last page.
 - It is free to use today. There are no payments on Signing.co.za today.
+- Free usage limits: 100 active templates per business (archived templates do not count), 100 members per business including pending invitations, 10 businesses per person, 10 active API keys per business, 200 API calls a minute per business for API key traffic, 5 verification codes or sign-in links an hour, 100 AI requests a day per business shared by the template Helper and Clients AI, and 10 agreements per package. There is no limit on clients or on packages sent. Signed files are kept. A business that is already over a limit keeps what it has; only new additions are blocked. When a business limit is reached, Signing.co.za asks the person to slow down and lets them say what limit and monthly cost would suit them. A power-up package is being considered, but it is not available yet. The weekly Clients tidy does not use the daily AI request allowance.
 - The source code is open source under the MIT licence: https://github.com/thoughtful-za/signing
 - The service runs in AWS Cape Town (af-south-1).
 - Emails from Signing.co.za come from noreply@signing.co.za.
@@ -58,6 +59,7 @@ Status: LIVE. Page: https://signing.co.za/signup
 Status: LIVE. Page: https://signing.co.za/signup
 - At sign-up, Signing.co.za sends a one-time code by email and another by WhatsApp, to check that the email address and phone number belong to you.
 - A code stays the same for 4 hours. If you ask for the code again within that time, you get the same code again, so an older message with that code still works. After 5 wrong tries the code stops working.
+- You can ask for at most 5 verification codes or sign-in links an hour, for one email address, one WhatsApp number, or one account. If you ask too often, Signing.co.za tells you when you can try again. Asking for a magic link does not say whether that email has an account.
 - These sign-up codes are different from 2FA codes, which come from an authenticator app.
 
 ## Signing in
@@ -111,7 +113,8 @@ Status: LIVE. Page: https://signing.co.za/app/security, section "Disable my acco
 ## Businesses, team and roles
 Status: LIVE. Pages: https://signing.co.za/app and https://signing.co.za/help/roles
 - After 2FA is on, choose Create Business. You become its first Admin and need a job title, for example Administrator.
-- One account can belong to several businesses. Each business keeps its own role, job title and Specimen for you.
+- One account can belong to several businesses, at most 10. Each business keeps its own role, job title and Specimen for you.
+- A business can have at most 100 members, counting people who have not yet accepted an invitation.
 - An Admin invites people by email and chooses their role. The invited person verifies their WhatsApp number and sets a job title.
 - Roles:
   - Admin: everything in the business. Invites, pauses and removes members, changes roles and job titles, turns Specimens on or off, manages templates, sees every package, moves packages to Trash and restores them, changes business settings, uses Title Matcher, and manages API keys and webhooks. Needs 2FA. A business must always keep at least one active Admin.
@@ -159,11 +162,12 @@ Status: LIVE. Page: https://signing.co.za/app
 - Model: Business, then Document Templates, then Package.
 - A template is written in an A4 editor and can have fields: text, full name, address, date, ID or passport number, phone, email, number, dropdown, radio, checkbox, initials and signature.
 - On a computer or tablet, the template editor shows Get the answers now (on the right in Fill the window, under the page in the normal editor), with the line or ask AI do it for you. That Helper can talk about the open template, scroll to a clause, and suggest an edit. It applies a change only after the person replies yes. The change is shown slowly on the page, Undo still works, and nothing is saved until Save template. The Helper chat is not shown on a phone, because the screen is too small. Only an Admin or Manager can use it.
-- The template toolbar has a Format menu for font, size, text colour, highlight, strikethrough, alignment, line spacing, page breaks and clear formatting. Allowed fonts are Liberation Sans, Liberation Serif and Liberation Mono. Import a file on the Templates list turns a Word .docx, text PDF, .txt, .rtf, .odt or .html file (up to 20 MB) into a new template. Legacy .doc and scanned image-only PDFs are not supported; save as .docx or a text PDF first. Add file in the editor, dragging and dropping a file onto the page, or Attach file in the Helper adds a file to the open template. The Helper asks whether it should go at the cursor or at the end.
+- The template toolbar has a Format menu for font, size, text colour, highlight, strikethrough, alignment, line spacing, page breaks and clear formatting. Allowed fonts are Liberation Sans, Liberation Serif and Liberation Mono. Add picture puts a JPEG, PNG or GIF on the page. A template can have at most 20 pictures and at most 50 A4 pages. Import a file on the Templates list turns a Word .docx, text PDF, .txt, .rtf, .odt or .html file (up to 20 MB) into a new template. Pictures from Word, ODT and HTML files are imported up to the picture limit. PDF pictures are left out. Legacy .doc and scanned image-only PDFs are not supported; save as .docx or a text PDF first. Add file in the editor, dragging and dropping a file onto the page, or Attach file in the Helper adds a file to the open template. The Helper asks whether it should go at the cursor or at the end. An Admin can upload a business logo on the Settings tab. Clients see that logo on the signing page. The logo does not count toward the 20 template pictures and is not added to the PDF.
 - If someone asks an AI box for a Signing.co.za capability that is not built yet, the reply says Signing.co.za is AI driven, so we move quickly and will add this for you. A short feature request is stored for the operator. Off-topic, abusive and permission questions are not stored.
 - ID number, passport, phone and email fields check the format only. They do not verify identity with an outside service.
 - Initials and signatures are separate fields. Initials can be asked for on every page.
-- A package bundles one or more templates into one signing link.
+- A package bundles one or more templates into one signing link. A package can include at most 10 agreements. There is no limit on how many packages you send.
+- A business can keep at most 100 active templates. Archived templates do not count.
 
 ## Template preview links
 Status: LIVE. Page: the Templates tab of your business
@@ -285,7 +289,7 @@ Status: LIVE. Page: https://signing.co.za/app
 
 ## API keys and developers
 Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
-- REST API: https://s.thought.bz with an API key sent as Authorization: Bearer sk_... An Admin creates API keys on the API Keys tab of the business.
+- REST API: https://s.thought.bz with an API key sent as Authorization: Bearer sk_... An Admin creates API keys on the API Keys tab of the business. A business can have at most 10 active API keys. API key traffic is limited to 200 calls a minute for the business. The signed-in website is not limited that way.
 - An Admin chooses a role and job title for each key. The key can do what that role can do in that one business. API keys cannot manage other API keys.
 - Rename a key: on the API Keys tab, choose Rename next to the key, type the new name and save. Only an Admin can rename keys.
 - An API key can sign for the company through the API, using the saved signature of the person who owns the key, without that person confirming. This works only if that person's Specimen is enabled, they have 2FA on, and the owner's current job title is allowed on the agreement. The job title stored on the key is not used for this. The key signs only the agreements its owner is allowed to sign, and the package finishes when every agreement that needs the company is signed.

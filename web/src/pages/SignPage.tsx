@@ -1493,6 +1493,11 @@ export function SignPage() {
           <h1 id="sp-doc-title" className="sp-doc-title">
             {payload.package.name}
           </h1>
+          {payload.business.hasLogo && (
+            <p className="sp-biz-logo">
+              <img src={resolveApiUrl("/v1/sign/" + encodeURIComponent(code) + "/logo")} alt={payload.business.name + " logo"} />
+            </p>
+          )}
           <p className="sp-intro-from">
             Sent by <strong>{payload.business.name}</strong>
             {currentClientName ? " for " + currentClientName : ""}
@@ -1934,6 +1939,11 @@ export function SignPage() {
             <h1 id="sp-doc-title" className="sp-doc-title" ref={listHeadingRef} tabIndex={-1}>
               {payload.package.name}
             </h1>
+            {payload.business.hasLogo && (
+              <p className="sp-biz-logo">
+                <img src={resolveApiUrl("/v1/sign/" + encodeURIComponent(code) + "/logo")} alt={payload.business.name + " logo"} />
+              </p>
+            )}
             <p className="sp-intro-from">
               Sent by <strong>{payload.business.name}</strong>
               {currentClientName ? " for " + currentClientName : ""}
@@ -2129,6 +2139,11 @@ export function SignPage() {
         <h1 id="sp-agree-title" className="sp-doc-title" ref={agreeHeadingRef} tabIndex={-1}>
           {docs[cur].name}
         </h1>
+        {payload.business.hasLogo && (
+          <p className="sp-biz-logo">
+            <img src={resolveApiUrl("/v1/sign/" + encodeURIComponent(code) + "/logo")} alt={payload.business.name + " logo"} />
+          </p>
+        )}
         <p className="sp-intro-from">
           Sent by <strong>{payload.business.name}</strong>
           {currentClientName ? " for " + currentClientName : ""}

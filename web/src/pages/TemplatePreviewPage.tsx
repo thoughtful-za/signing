@@ -29,6 +29,7 @@ type PreviewField = {
 type PreviewDoc = {
   businessName: string;
   templateName: string;
+  hasLogo?: boolean;
   headerHtml: string;
   bodyHtml: string;
   footerHtml: string;
@@ -320,6 +321,11 @@ export function TemplatePreviewPage() {
         <h1 id="tp-title" className="sp-doc-title">
           {doc.templateName}
         </h1>
+        {doc.hasLogo && token && (
+          <p className="tp-biz-logo">
+            <img src={resolveApiUrl("/v1/template-previews/" + encodeURIComponent(token) + "/logo")} alt={doc.businessName + " logo"} />
+          </p>
+        )}
         <p className="tp-from">
           Shared by <strong>{doc.businessName}</strong>. This is a preview of the template, so you can read it but you
           cannot fill it in or sign it here.
@@ -337,7 +343,11 @@ export function TemplatePreviewPage() {
       <div className="tp-m3-paper">
       <div className="sp-docs-stack">
         {doc.layout && doc.layout.pages && doc.layout.pages.length > 0 ? (
-          <PreviewPages layout={doc.layout} fields={doc.fields} />
+          <PreviewPages
+            layout={doc.layout}
+            fields={doc.fields}
+            pictureSrc={(id) => resolveApiUrl("/v1/template-previews/" + encodeURIComponent(token || "") + "/pictures/" + encodeURIComponent(id))}
+          />
         ) : (
           <PreviewPaper doc={doc} />
         )}

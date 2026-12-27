@@ -24,7 +24,7 @@ import (
 // LayoutItem is one drawn thing on a preview page. Coordinates are PDF
 // points, with Y measured from the top of the page.
 type LayoutItem struct {
-	Kind   string  `json:"kind"` // "text", "line" or "rect"
+	Kind   string  `json:"kind"` // "text", "line", "rect" or "image"
 	X      float64 `json:"x"`
 	Y      float64 `json:"y"`
 	W      float64 `json:"w,omitempty"`
@@ -49,6 +49,8 @@ type LayoutItem struct {
 	// ParaAfter is true when a new block inside the same table cell starts
 	// right after this piece, on the same PDF line.
 	ParaAfter bool `json:"paraAfter,omitempty"`
+	// PicID is set on an image item so the preview can load that stored picture.
+	PicID string `json:"picId,omitempty"`
 }
 
 // LayoutPage is one A4 page of the preview.
@@ -67,7 +69,8 @@ type PreviewLayout struct {
 // PDF preview does and returns the layout of every page of that PDF.
 func RenderTemplatePreviewLayout(in RenderInput) (*PreviewLayout, error) {
 	rec := &breakRecorder{hard: map[*textRun]bool{}}
-	b, err := renderPackageRecorded(in, rec)
+	var pics []drawnPicture
+	b, err := renderPackageRecorded(in, rec, &pics)
 	if err != nil {
 		return nil, err
 	}
@@ -77,10 +80,11 @@ func RenderTemplatePreviewLayout(in RenderInput) (*PreviewLayout, error) {
 	}
 	markLineBreaks(l, rec)
 	measureTextWidths(l)
+	addDrawnPictures(l, pics)
 	return l, nil
 }
 
-func renderPackageRecorded(in RenderInput, rec *breakRecorder) ([]byte, error) {
+func renderPackageRecorded(in RenderInput, rec *breakRecorder, pics *[]drawnPicture) ([]byte, error) {
 	b, _, err := RenderPackage(PackageRenderInput{
 		Title:        in.Title,
 		BusinessName: in.BrandName,
@@ -93,14 +97,52 @@ func renderPackageRecorded(in RenderInput, rec *breakRecorder) ([]byte, error) {
 			RequireInitialsEveryPage:  in.RequireInitialsEveryPage,
 			InitialsCorner:            in.InitialsCorner,
 			ExcludeFinalSignaturePage: in.ExcludeFinalSignaturePage,
+			Pictures:                  in.Pictures,
 		}},
 		Values: in.Values,
 		breaks: rec,
+		drawnPics: pics,
 		// Template PDFs always use the current layout.
 		CellBlocksOnNewLines: true,
 		CellListMarkers:      true,
+		DrawPictures:         true,
 	})
 	return b, err
+}
+
+func addDrawnPictures(l *PreviewLayout, pics []drawnPicture) {
+	if l == nil {
+		return
+	}
+	// The renderer draws twice. Keep the last drawing of each picture on each page.
+	type key struct {
+		page int
+		id   string
+	}
+	last := map[key]drawnPicture{}
+	order := []key{}
+	for _, p := range pics {
+		k := key{p.page, p.id}
+		if _, ok := last[k]; !ok {
+			order = append(order, k)
+		}
+		last[k] = p
+	}
+	for _, k := range order {
+		p := last[k]
+		if p.page < 1 || p.page > len(l.Pages) {
+			continue
+		}
+		const mm = 72.0 / 25.4
+		l.Pages[p.page-1].Items = append(l.Pages[p.page-1].Items, LayoutItem{
+			Kind:  "image",
+			X:     p.x * mm,
+			Y:     p.y * mm,
+			W:     p.w * mm,
+			H:     p.h * mm,
+			PicID: p.id,
+		})
+	}
 }
 
 // markLineBreaks matches the recorded drawn lines to the text pieces read back

@@ -22,6 +22,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/clients"
 	"github.com/thoughtful-za/signing/internal/config"
 	"github.com/thoughtful-za/signing/internal/crypto"
+	"github.com/thoughtful-za/signing/internal/limits"
 	"github.com/thoughtful-za/signing/internal/notify"
 	"github.com/thoughtful-za/signing/internal/packages"
 	"github.com/thoughtful-za/signing/internal/pdf"
@@ -112,6 +113,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/auth/2fa/login", s.handleLogin2FA)
 	m.HandleFunc("POST /v1/auth/refresh", s.handleRefresh)
 	m.HandleFunc("POST /v1/auth/logout", s.handleLogout)
+	m.HandleFunc("POST /v1/limit-feedback", s.handlePersonLimitFeedback)
 	m.HandleFunc("POST /v1/auth/logout-all", s.handleLogoutAll)
 	m.HandleFunc("GET /v1/auth/me", s.handleMe)
 	m.HandleFunc("GET /v1/auth/sessions", s.handleSessions)
@@ -208,6 +210,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/webhooks", s.handleCreateWebhook)
 
 	m.HandleFunc("POST /v1/seal/hash", s.handleSealHash)
+	s.pictureRoutes()
 
 	m.HandleFunc("GET /v1/ask", s.handleAskStatus)
 	m.HandleFunc("POST /v1/ask", s.handleAsk)
@@ -368,7 +371,44 @@ func writeOpErr(w http.ResponseWriter, status int, err error) {
 		writeStorageErr(w, err)
 		return
 	}
+	if writePlanLimit(w, err) {
+		return
+	}
 	writeErr(w, status, err.Error())
+}
+
+func writePlanLimit(w http.ResponseWriter, err error) bool {
+	var le *limits.Error
+	if errors.As(err, &le) {
+		writeErrCode(w, 400, le.Code, le.Msg)
+		return true
+	}
+	return false
+}
+
+func writeAuthSendLimit(w http.ResponseWriter, err error) bool {
+	var ae *limits.AuthSendError
+	if errors.As(err, &ae) {
+		w.Header().Set("Retry-After", limits.RetryAfterSeconds(ae.RetryAfter))
+		writeErrCode(w, 429, "auth_send_limit", ae.Msg)
+		return true
+	}
+	if store.IsUnavailable(err) {
+		writeStorageErr(w, err)
+		return true
+	}
+	return false
+}
+
+func (s *Server) guardAuthSend(w http.ResponseWriter, r *http.Request, recipient, accountID string) bool {
+	if err := limits.CheckAuthSend(r.Context(), s.Store, clientIP(r), recipient, accountID); err != nil {
+		if writeAuthSendLimit(w, err) {
+			return false
+		}
+		writeErr(w, 400, err.Error())
+		return false
+	}
+	return true
 }
 
 // writeLookupErr answers a failed record lookup: the given status only when
@@ -403,6 +443,26 @@ func authFailure(err error) error {
 	return err
 }
 
+type apiRateError struct{ msg string }
+
+func (e apiRateError) Error() string { return e.msg }
+
+func (s *Server) takeAPIKeyCall(r *http.Request, k store.APIKey) error {
+	biz, err := s.Store.GetBusiness(r.Context(), k.BusinessID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return storageErr{err: err}
+	}
+	lim := limits.ForBusiness(biz)
+	_, err = s.Store.IncrRate(r.Context(), "api:"+k.BusinessID, time.Minute, lim.APICallsPerMinute)
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, store.ErrConflict) {
+		return apiRateError{msg: limits.ErrAPIRate(lim.APICallsPerMinute).Error()}
+	}
+	return storageErr{err: err}
+}
+
 func (s *Server) current(r *http.Request) (store.User, store.Session, *store.APIKey, error) {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		raw := strings.TrimPrefix(h, "Bearer ")
@@ -430,6 +490,9 @@ func (s *Server) current(r *http.Request) (store.User, store.Session, *store.API
 		}
 		if blocked {
 			return store.User{}, store.Session{}, nil, errString("invalid API key")
+		}
+		if err := s.takeAPIKeyCall(r, k); err != nil {
+			return store.User{}, store.Session{}, nil, err
 		}
 		markKeyUsed(r, &k)
 		return u, store.Session{}, &k, nil
@@ -492,6 +555,12 @@ func (s *Server) requireUserOrKey(w http.ResponseWriter, r *http.Request) (store
 		var se storageErr
 		if errors.As(err, &se) {
 			writeStorageErr(w, se.err)
+			return store.User{}, store.Session{}, nil, false
+		}
+		var rl apiRateError
+		if errors.As(err, &rl) {
+			w.Header().Set("Retry-After", "60")
+			writeErrCode(w, 429, "api_rate_limit", rl.Error())
 			return store.User{}, store.Session{}, nil, false
 		}
 		writeErr(w, 401, "sign in to continue")
@@ -598,6 +667,9 @@ func writeBizErr(w http.ResponseWriter, status int, err error) {
 	}
 	if errors.Is(err, business.Err2FARequired) {
 		writeErrCode(w, status, "2fa_required", err.Error())
+		return
+	}
+	if writePlanLimit(w, err) {
 		return
 	}
 	writeErr(w, status, err.Error())
@@ -713,8 +785,17 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "an account with this email already exists")
 		return
 	}
-	emailErr := s.Auth.SendEmailOTP(r.Context(), u.Email)
-	waErr := s.Auth.SendWhatsAppOTP(r.Context(), u.Phone)
+	var emailErr, waErr error
+	if err := limits.CheckAuthSend(r.Context(), s.Store, clientIP(r), u.Email, u.ID); err != nil {
+		emailErr = err
+	} else {
+		emailErr = s.Auth.SendEmailOTP(r.Context(), u.Email)
+	}
+	if err := limits.CheckAuthSend(r.Context(), s.Store, clientIP(r), u.Phone, u.ID); err != nil {
+		waErr = err
+	} else {
+		waErr = s.Auth.SendWhatsAppOTP(r.Context(), u.Phone)
+	}
 	if emailErr != nil {
 		log.Printf("signup email otp send failed for user %s: %v", u.ID, emailErr)
 	}
@@ -738,6 +819,9 @@ func whatsappErrorText(err error) string {
 func (s *Server) handleSendEmailOTP(w http.ResponseWriter, r *http.Request) {
 	u, _, _, ok := s.requireUser(w, r, false)
 	if !ok {
+		return
+	}
+	if !s.guardAuthSend(w, r, u.Email, u.ID) {
 		return
 	}
 	if err := s.Auth.SendEmailOTP(r.Context(), u.Email); err != nil {
@@ -789,6 +873,9 @@ func (s *Server) handleSendWhatsAppOTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		phone = p
+	}
+	if !s.guardAuthSend(w, r, phone, u.ID) {
+		return
 	}
 	// Send first; only store a corrected number once WhatsApp accepted the code,
 	// so a failed delivery to a mistyped number does not replace the saved one.
@@ -864,10 +951,18 @@ func (s *Server) handleMagic(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid request")
 		return
 	}
-	if email, err := validate.Email(in.Email); err == nil {
+	accountID := ""
+	email, emailOK := validate.Email(in.Email)
+	if emailOK == nil {
 		u, err := s.Store.GetUserByEmail(r.Context(), email)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			writeStorageErr(w, err)
+			return
+		}
+		if err == nil {
+			accountID = u.ID
+		}
+		if !s.guardAuthSend(w, r, email, accountID) {
 			return
 		}
 		if err == nil {
@@ -883,6 +978,8 @@ func (s *Server) handleMagic(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+	} else if !s.guardAuthSend(w, r, strings.ToLower(strings.TrimSpace(in.Email)), "") {
+		return
 	}
 	if err := s.Auth.IssueMagicLink(r.Context(), in.Email, s.Cfg.PublicOrigin); store.IsUnavailable(err) {
 		writeStorageErr(w, err)
@@ -1365,7 +1462,7 @@ func (s *Server) handleInvite(w http.ResponseWriter, r *http.Request) {
 	_ = readJSON(r, &in)
 	inv, token, err := s.Business.Invite(r.Context(), m, in.Email, in.Name, in.Title, in.Role)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeOpErr(w, 400, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"invite": inv, "token": token})
@@ -1850,7 +1947,7 @@ func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	saved, err := s.Templates.Save(r.Context(), m, b, t)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeTemplateLimitErr(w, err)
 		return
 	}
 	missing := pdf.TemplateMissingBlockCodes(saved.HeaderHTML, saved.BodyHTML, saved.FooterHTML, saved.Fields)
@@ -1858,6 +1955,10 @@ func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 	if warnings == nil {
 		warnings = []string{}
 	}
+	picPrefix := "/api/v1/businesses/" + m.BusinessID + "/pictures/"
+	saved.HeaderHTML = pdf.RewritePictureSrc(saved.HeaderHTML, picPrefix)
+	saved.BodyHTML = pdf.RewritePictureSrc(saved.BodyHTML, picPrefix)
+	saved.FooterHTML = pdf.RewritePictureSrc(saved.FooterHTML, picPrefix)
 	writeJSON(w, 200, map[string]any{"template": saved, "warnings": warnings})
 }
 
@@ -1876,6 +1977,10 @@ func (s *Server) handleGetTemplate(w http.ResponseWriter, r *http.Request) {
 	if warnings == nil {
 		warnings = []string{}
 	}
+	picPrefix := "/api/v1/businesses/" + m.BusinessID + "/pictures/"
+	t.HeaderHTML = pdf.RewritePictureSrc(t.HeaderHTML, picPrefix)
+	t.BodyHTML = pdf.RewritePictureSrc(t.BodyHTML, picPrefix)
+	t.FooterHTML = pdf.RewritePictureSrc(t.FooterHTML, picPrefix)
 	writeJSON(w, 200, map[string]any{"template": t, "warnings": warnings})
 }
 
@@ -2549,9 +2654,10 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 		if !d.IncludesClient(currentIdx) {
 			continue
 		}
-		cleanHeader := pdf.SanitizeHTML(d.HeaderHTML)
-		cleanBody := pdf.SanitizeHTML(d.BodyHTML)
-		cleanFooter := pdf.SanitizeHTML(d.FooterHTML)
+		picPrefix := "/api/v1/sign/" + code + "/pictures/"
+		cleanHeader := pdf.RewritePictureSrc(pdf.SanitizeHTML(d.HeaderHTML), picPrefix)
+		cleanBody := pdf.RewritePictureSrc(pdf.SanitizeHTML(d.BodyHTML), picPrefix)
+		cleanFooter := pdf.RewritePictureSrc(pdf.SanitizeHTML(d.FooterHTML), picPrefix)
 		fields := d.Fields
 		if fields == nil {
 			fields = []store.Field{}
@@ -2653,7 +2759,7 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 			CompletedAt: currentClient.CompletedAt,
 			DeclinedAt:  currentClient.DeclinedAt,
 		},
-		"business": map[string]string{"name": biz.Name, "brandColor": biz.BrandColor},
+		"business": map[string]any{"name": biz.Name, "brandColor": biz.BrandColor, "hasLogo": strings.TrimSpace(biz.LogoKey) != ""},
 		// packageBlockLookup: header, footer and body codes may use a block
 		// from another agreement of the package, as the PDF does.
 		"packageBlockLookup": pdf.PackageHeaderFooterFor(snap.RendererVersion),

@@ -9,6 +9,7 @@ import (
 
 	"github.com/thoughtful-za/signing/internal/account"
 	"github.com/thoughtful-za/signing/internal/auth"
+	"github.com/thoughtful-za/signing/internal/limits"
 	"github.com/thoughtful-za/signing/internal/store"
 	"github.com/thoughtful-za/signing/internal/validate"
 )
@@ -38,6 +39,12 @@ func (s *Server) sessionUserWithSession(w http.ResponseWriter, r *http.Request) 
 		var se storageErr
 		if errors.As(err, &se) {
 			writeStorageErr(w, se.err)
+			return store.User{}, store.Session{}, false
+		}
+		var rl apiRateError
+		if errors.As(err, &rl) {
+			w.Header().Set("Retry-After", "60")
+			writeErrCode(w, 429, "api_rate_limit", rl.Error())
 			return store.User{}, store.Session{}, false
 		}
 		writeErr(w, 401, "sign in to continue")
@@ -151,6 +158,16 @@ func (s *Server) handleReenableRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	if rerr == nil {
 		if email, err := validate.Email(in.Email); err == nil {
+			accountID := ""
+			if u, uerr := s.Store.GetUserByEmail(r.Context(), email); uerr == nil {
+				accountID = u.ID
+			} else if uerr != nil && !errors.Is(uerr, store.ErrNotFound) {
+				writeStorageErr(w, uerr)
+				return
+			}
+			if !s.guardAuthSend(w, r, email, accountID) {
+				return
+			}
 			s.Account.SendReenableLink(r.Context(), email)
 		}
 	}
@@ -214,9 +231,22 @@ func (s *Server) handleReenable(w http.ResponseWriter, r *http.Request) {
 
 // disabledLoginResponse is sent only after the password was checked and correct.
 func (s *Server) disabledLoginResponse(w http.ResponseWriter, r *http.Request, u store.User) {
-	s.Account.SendReenableLink(r.Context(), u.Email)
+	sent := true
+	msg := disabledLoginMessage
+	if err := limits.CheckAuthSend(r.Context(), s.Store, clientIP(r), u.Email, u.ID); err != nil {
+		sent = false
+		var ae *limits.AuthSendError
+		if errors.As(err, &ae) {
+			msg = "This account is disabled. " + ae.Msg
+		} else if store.IsUnavailable(err) {
+			writeStorageErr(w, err)
+			return
+		}
+	} else {
+		s.Account.SendReenableLink(r.Context(), u.Email)
+	}
 	writeJSON(w, 403, map[string]any{
-		"error": disabledLoginMessage, "code": "account_disabled", "reenableEmailSent": true, "needs2fa": u.TOTPEnabled,
+		"error": msg, "code": "account_disabled", "reenableEmailSent": sent, "needs2fa": u.TOTPEnabled,
 	})
 }
 

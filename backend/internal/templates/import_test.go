@@ -81,6 +81,28 @@ func TestConvertPDFAndRejectDoc(t *testing.T) {
 	}
 }
 
+func TestConvertHTMLKeepsDataPicturesUpToLimit(t *testing.T) {
+	png := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+	html := `<p>Logo</p><img src="data:image/png;base64,` + png + `" alt="Logo" /><img src="https://example.com/x.png" />`
+	got, err := ConvertUpload("logo.html", []byte(html))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got.HTML, "data-pic=") {
+		t.Fatalf("picture missing: %s", got.HTML)
+	}
+	if strings.Contains(got.HTML, "example.com") {
+		t.Fatalf("remote picture kept: %s", got.HTML)
+	}
+	if len(got.Pictures) != 1 {
+		t.Fatalf("pictures %d", len(got.Pictures))
+	}
+	joined := strings.Join(got.Warnings, " ")
+	if !strings.Contains(joined, "web address") {
+		t.Fatalf("warnings %v", got.Warnings)
+	}
+}
+
 func TestConvertUploadSizeLimit(t *testing.T) {
 	ok := bytes.Repeat([]byte("A"), MaxUploadBytes)
 	copy(ok, []byte("Hello there.\n\nSecond paragraph."))

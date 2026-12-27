@@ -830,7 +830,7 @@
         ],
         "summary": "Request an email sign-in link",
         "operationId": "post__v1_auth_magic",
-        "description": "Always answers ok. If the email belongs to an account, a one-time link that expires in 5 minutes is emailed.",
+        "description": "Always answers ok when the request is accepted. If the email belongs to an account, a one-time link that expires in 5 minutes is emailed. The response does not say whether an account exists. At most 5 codes or links an hour. A 429 with code auth_send_limit is used when the hourly limit is reached, whether or not the email has an account.",
         "security": [],
         "x-auth": "Public",
         "parameters": [
@@ -877,6 +877,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many verification codes or sign-in links this hour (code auth_send_limit). The same answer is used whether or not the email has an account."
           }
         }
       }
@@ -2197,7 +2200,7 @@
         ],
         "summary": "Create a business",
         "operationId": "post__v1_businesses",
-        "description": "The creator becomes the first Admin. Requires a fully verified account with 2FA enabled.\n\nThis input struct has no JSON tags, so the canonical keys are the capitalised Go field names. Decoding is case-insensitive, so name, regNumber, defaultExpiryDays etc. are also accepted.",
+        "description": "The creator becomes the first Admin. Requires a fully verified account with 2FA enabled. One person can belong to at most 10 businesses. Code business_limit when that limit is reached.\n\nThis input struct has no JSON tags, so the canonical keys are the capitalised Go field names. Decoding is case-insensitive, so name, regNumber, defaultExpiryDays etc. are also accepted.",
         "security": [
           {
             "sessionCookie": []
@@ -2938,7 +2941,7 @@
         ],
         "summary": "Invite a member",
         "operationId": "post__v1_businesses_id_invites",
-        "description": "Admin only. Emails an invitation link https://signing.co.za/invite/<token> that expires after 14 days.",
+        "description": "Admin only. Emails an invitation link https://signing.co.za/invite/<token> that expires after 14 days. A business can have at most 100 members, counting pending invitations. Code member_limit when the limit is reached.",
         "security": [
           {
             "apiKey": []
@@ -5129,7 +5132,7 @@
         ],
         "summary": "Create a template",
         "operationId": "post__v1_businesses_id_templates",
-        "description": "Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature.",
+        "description": "Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature. A business can keep at most 100 active templates. Archived templates do not count. Code template_limit when that limit is reached.",
         "security": [
           {
             "apiKey": []
@@ -5476,7 +5479,7 @@
         ],
         "summary": "Ask the template Helper",
         "operationId": "post__v1_businesses_id_templates_helper",
-        "description": "Manager or Admin only. Sends the open template HTML and a chat message to the Helper. The Helper can reply, point to a clause, and propose an edit. This call does not save the template. Document HTML is treated as untrusted input and is not written to logs. Uses the existing daily AI budget.",
+        "description": "Manager or Admin only. Sends the open template HTML and a chat message to the Helper. The Helper can reply, point to a clause, and propose an edit. This call does not save the template. Document HTML is treated as untrusted input and is not written to logs. Uses the existing daily AI budget. A business can make 100 Helper and Clients AI requests a day. Code ai_limit when that limit is reached.",
         "security": [
           {
             "apiKey": []
@@ -7020,7 +7023,7 @@
         ],
         "summary": "Create a draft package",
         "operationId": "post__v1_businesses_id_packages",
-        "description": "Creates a draft from one or more templates and evaluates Company Auto-Sign. Any active role may create packages, limited to templates visible to its Title.\n\nThis input struct has no JSON tags, so the canonical keys are the capitalised Go field names (TemplateIDs, ClientName\u2026). Decoding is case-insensitive, so the web app's camelCase (templateIds, clientName\u2026) is also accepted.",
+        "description": "Creates a draft from one or more templates and evaluates Company Auto-Sign. Any active role may create packages, limited to templates visible to its Title. A package can include at most 10 agreements. Code package_template_limit when that limit is reached.\n\nThis input struct has no JSON tags, so the canonical keys are the capitalised Go field names (TemplateIDs, ClientName\u2026). Decoding is case-insensitive, so the web app's camelCase (templateIds, clientName\u2026) is also accepted.",
         "security": [
           {
             "apiKey": []
@@ -9592,7 +9595,7 @@
         ],
         "summary": "Create an API key",
         "operationId": "post__v1_businesses_id_apikeys",
-        "description": "Admin only. The secret is shown once in the response and stored only as a SHA-256 hash.",
+        "description": "Admin only. The secret is shown once in the response and stored only as a SHA-256 hash. A business can have at most 10 active API keys. Code api_key_limit when that limit is reached. API key traffic is limited to 200 calls a minute per business and returns 429 with Retry-After.",
         "security": [
           {
             "sessionCookie": []
@@ -10345,7 +10348,7 @@
         ],
         "summary": "Turn a deactivated API key back on",
         "operationId": "post__v1_businesses_id_apikeys_kid_reactivate",
-        "description": "Admin only. The key works again with the same secret. A key that was stopped because the account that created it was disabled stays off and cannot be turned back on; create a new key instead.",
+        "description": "Admin only. The key works again with the same secret. A key that was stopped because the account that created it was disabled stays off and cannot be turned back on; create a new key instead. Turning a key back on counts toward the 10 active API keys. Code api_key_limit when that limit is reached.",
         "security": [
           {
             "sessionCookie": []
@@ -12070,7 +12073,7 @@
         ],
         "summary": "Convert an uploaded file to template HTML",
         "operationId": "post__v1_businesses_id_templates_import",
-        "description": "Manager or Admin only. Converts .docx, .pdf, .txt, .rtf, .odt or .html to sanitised HTML. This single request accepts files up to 4 MB. Files over 4 MB, up to 20 MB, use the chunked upload endpoints. Files over 20 MB are rejected with a message that names the 20 MB limit. Does not save a template. The original file is not stored. Legacy .doc is rejected.",
+        "description": "Manager or Admin only. Converts .docx, .pdf, .txt, .rtf, .odt or .html to sanitised HTML. This single request accepts files up to 4 MB. Files over 4 MB, up to 20 MB, use the chunked upload endpoints. Files over 20 MB are rejected with a message that names the 20 MB limit. A template can be at most 50 A4 pages. Pictures from Word, ODT and HTML files are imported up to 20 pictures. PDF pictures are left out with a warning. Does not save a template. The original file is not stored. Legacy .doc is rejected.",
         "security": [
           {
             "apiKey": []
@@ -12380,7 +12383,7 @@
             "description": "Converted HTML, suggested name, format and warnings."
           },
           "400": {
-            "description": "Missing chunks, unsupported, unsafe, over 40 pages, or extracted content too long for a template."
+            "description": "Missing chunks, unsupported, unsafe, over 50 A4 pages, or extracted content too long for a template."
           },
           "403": {
             "description": "Only a Manager or Admin can edit templates."

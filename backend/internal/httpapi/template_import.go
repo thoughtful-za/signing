@@ -60,7 +60,11 @@ func (s *Server) handleTemplateImport(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := templates.ConvertUpload(name, data)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		writeTemplateLimitErr(w, err)
+		return
+	}
+	if err := s.storeImportPictures(r, r.PathValue("id"), &res); err != nil {
+		writeErr(w, 500, "could not store the pictures from that file")
 		return
 	}
 	writeJSON(w, 200, res)
@@ -431,7 +435,9 @@ func (s *Server) assembleImportUpload(r *http.Request, u store.ImportUpload) ([]
 
 func (s *Server) convertImportUpload(r *http.Request, u store.ImportUpload) (store.ImportUpload, templates.ImportResult, error) {
 	if u.Status == "ready" {
-		return u, templates.ImportResult{HTML: u.ResultHTML, Name: u.ResultName, Format: u.ResultFormat, Warnings: u.ResultWarnings}, nil
+		res := templates.ImportResult{HTML: u.ResultHTML, Name: u.ResultName, Format: u.ResultFormat, Warnings: u.ResultWarnings}
+		res.Pictures = s.importPicturesFromHTML(r, u.BusinessID, res.HTML)
+		return u, res, nil
 	}
 	data, err := s.assembleImportUpload(r, u)
 	if err != nil {
@@ -440,6 +446,10 @@ func (s *Server) convertImportUpload(r *http.Request, u store.ImportUpload) (sto
 	res, err := templates.ConvertUpload(u.FileName, data)
 	if err != nil {
 		// The file cannot be converted, so do not keep the uploaded contents.
+		s.dropImportUpload(r, u)
+		return u, templates.ImportResult{}, err
+	}
+	if err := s.storeImportPictures(r, u.BusinessID, &res); err != nil {
 		s.dropImportUpload(r, u)
 		return u, templates.ImportResult{}, err
 	}
@@ -482,7 +492,7 @@ func (s *Server) handleCompleteImportUpload(w http.ResponseWriter, r *http.Reque
 			writeStorageErr(w, err)
 			return
 		}
-		writeErr(w, 400, err.Error())
+		writeTemplateLimitErr(w, err)
 		return
 	}
 	if !in.Keep {

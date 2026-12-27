@@ -89,6 +89,7 @@ export type SignPayload = {
   business: {
     name: string;
     brandColor?: string;
+    hasLogo?: boolean;
   };
   documents: SignDocument[];
   values: Record<string, SignFieldValue>;
@@ -238,6 +239,7 @@ export function normalizeSignPayload(raw: unknown): SignPayload {
     business: {
       name: asString(biz.name, "Sender"),
       brandColor: asString(biz.brandColor) || undefined,
+      hasLogo: Boolean(biz.hasLogo),
     },
     documents: rawDocs.map(normalizeDocument),
     values: normalizeValues(valuesSource),

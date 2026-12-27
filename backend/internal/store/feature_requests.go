@@ -34,12 +34,15 @@ type FeatureLogSnapshot struct {
 
 // FeatureRequest is a short, grouped record of a product capability someone asked for.
 type FeatureRequest struct {
-	ID        string `json:"id"`
-	Summary   string `json:"summary"`
-	Surface   string `json:"surface"`
-	Count     int    `json:"count"`
-	FirstSeen string `json:"firstSeen"`
-	LastSeen  string `json:"lastSeen"`
+	ID         string `json:"id"`
+	Summary    string `json:"summary"`
+	Surface    string `json:"surface"`
+	Count      int    `json:"count"`
+	FirstSeen  string `json:"firstSeen"`
+	LastSeen   string `json:"lastSeen"`
+	BusinessID string `json:"businessId,omitempty"`
+	Limit      string `json:"limit,omitempty"`
+	Answer     string `json:"answer,omitempty"`
 }
 
 var (
@@ -188,8 +191,88 @@ func writeFeatureSnapshot(ctx context.Context, st Store, at time.Time) {
 	_ = st.PutBlob(ctx, Blob{Key: FeatureLogKey, ContentType: "application/json", Bytes: append(body, '\n')})
 }
 
-func (m *Memory) writeFeatureSnapshot(ctx context.Context, at time.Time) { writeFeatureSnapshot(ctx, m, at) }
-func (d *Dynamo) writeFeatureSnapshot(ctx context.Context, at time.Time) { writeFeatureSnapshot(ctx, d, at) }
+func (m *Memory) writeFeatureSnapshot(ctx context.Context, at time.Time) {
+	writeFeatureSnapshot(ctx, m, at)
+}
+func (d *Dynamo) writeFeatureSnapshot(ctx context.Context, at time.Time) {
+	writeFeatureSnapshot(ctx, d, at)
+}
+
+func cleanLimitAnswer(s string) string {
+	s = strings.TrimSpace(s)
+	s = emailish.ReplaceAllString(s, "")
+	s = phoneish.ReplaceAllString(s, "")
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > 400 {
+		s = string([]rune(s)[:400])
+	}
+	return s
+}
+
+func (m *Memory) RecordLimitAnswer(ctx context.Context, businessID, limit, answer string, at time.Time) error {
+	answer = cleanLimitAnswer(answer)
+	limit = strings.TrimSpace(limit)
+	businessID = strings.TrimSpace(businessID)
+	if answer == "" || !knownLimitAnswer(limit) || businessID == "" {
+		return nil
+	}
+	idBytes := sha256.Sum256([]byte(businessID + "\n" + limit + "\n" + answer + "\n" + at.UTC().Format(time.RFC3339Nano)))
+	id := hex.EncodeToString(idBytes[:8])
+	now := at.UTC().Format(time.RFC3339)
+	summary := "Limit answer for " + limit + ": " + answer
+	if utf8.RuneCountInString(summary) > 400 {
+		summary = string([]rune(summary)[:400])
+	}
+	m.mu.Lock()
+	if m.featureReqs == nil {
+		m.featureReqs = map[string]FeatureRequest{}
+	}
+	m.featureReqs[id] = FeatureRequest{
+		ID: id, Summary: summary, Surface: "template-limit", Count: 1,
+		FirstSeen: now, LastSeen: now, BusinessID: businessID, Limit: limit, Answer: answer,
+	}
+	m.mu.Unlock()
+	m.writeFeatureSnapshot(ctx, at)
+	return nil
+}
+
+func (d *Dynamo) RecordLimitAnswer(ctx context.Context, businessID, limit, answer string, at time.Time) error {
+	answer = cleanLimitAnswer(answer)
+	limit = strings.TrimSpace(limit)
+	businessID = strings.TrimSpace(businessID)
+	if answer == "" || !knownLimitAnswer(limit) || businessID == "" {
+		return nil
+	}
+	idBytes := sha256.Sum256([]byte(businessID + "\n" + limit + "\n" + answer + "\n" + at.UTC().Format(time.RFC3339Nano)))
+	id := hex.EncodeToString(idBytes[:8])
+	now := at.UTC().Format(time.RFC3339)
+	summary := "Limit answer for " + limit + ": " + answer
+	if utf8.RuneCountInString(summary) > 400 {
+		summary = string([]rune(summary)[:400])
+	}
+	cur := FeatureRequest{
+		ID: id, Summary: summary, Surface: "template-limit", Count: 1,
+		FirstSeen: now, LastSeen: now, BusinessID: businessID, Limit: limit, Answer: answer,
+	}
+	data, err := encode(cur)
+	if err != nil {
+		return err
+	}
+	if err := d.put(ctx, item{PK: featurePK, SK: "CAP#" + id, Data: data, Type: "feature-request"}); err != nil {
+		return err
+	}
+	d.writeFeatureSnapshot(ctx, at)
+	return nil
+}
+
+func knownLimitAnswer(limit string) bool {
+	switch strings.TrimSpace(limit) {
+	case "pages", "pictures", "templates", "members", "businesses", "api_keys", "package_templates", "ai":
+		return true
+	default:
+		return false
+	}
+}
 
 func sortFeatureRequests(list []FeatureRequest) {
 	sort.Slice(list, func(i, j int) bool {

@@ -1,9 +1,10 @@
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { EmptyState, StatusBadge } from "../components/AppUI";
 import { asList } from "../lists";
 import { cleanKeyName, KEY_NAME_MAX, validateKeyName } from "../keyName";
 import { RoleHelp } from "../components/RoleHelp";
+import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 
 type ApiKeyRow = {
   id: string;
@@ -189,6 +190,7 @@ export function KeysPanel({ businessId }: { businessId: string }) {
   const [creating, setCreating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
+  const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
 
   const [keys, setKeys] = useState<ApiKeyRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -282,6 +284,7 @@ export function KeysPanel({ businessId }: { businessId: string }) {
     if (creating) return;
     setCreating(true);
     setError("");
+    setLimitHit("");
     try {
       const r = await api<{ secret: string; key?: ApiKeyRow }>(`/api/v1/businesses/${businessId}/apikeys`, {
         method: "POST",
@@ -296,7 +299,9 @@ export function KeysPanel({ businessId }: { businessId: string }) {
         void load();
       }
     } catch (err) {
-      setError((err as Error).message || "Could not create API key.");
+      const apiErr = err as ApiError;
+      setError(apiErr.message || "Could not create API key.");
+      setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
     } finally {
       setCreating(false);
     }
@@ -347,7 +352,9 @@ export function KeysPanel({ businessId }: { businessId: string }) {
       );
       focusAfter.current = k.id;
     } catch (err) {
-      setRowError((err as Error).message || "Could not change this API key.");
+      const apiErr = err as ApiError;
+      setRowError(apiErr.message || "Could not change this API key.");
+      setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
       void load();
     } finally {
       setBusyId(null);
@@ -431,9 +438,14 @@ export function KeysPanel({ businessId }: { businessId: string }) {
         </button>
       </form>
 
-      {error && (
+      {error && !limitHit && (
         <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 14 }}>
           <span>{error}</span>
+        </div>
+      )}
+      {error && limitHit && (
+        <div style={{ marginTop: 14 }}>
+          <LimitPrompt businessId={businessId} limit={limitHit} message={error} />
         </div>
       )}
 
@@ -466,11 +478,12 @@ export function KeysPanel({ businessId }: { businessId: string }) {
             <span>{notice}</span>
           </div>
         )}
-        {rowError && (
+        {rowError && !limitHit && (
           <div className="sa-notice sa-notice-error" role="alert">
             <span>{rowError}</span>
           </div>
         )}
+        {rowError && limitHit && <LimitPrompt businessId={businessId} limit={limitHit} message={rowError} />}
 
         {loading ? (
           <p className="sa-card-sub" aria-live="polite">

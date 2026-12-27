@@ -11,6 +11,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/audit"
 	"github.com/thoughtful-za/signing/internal/business"
 	"github.com/thoughtful-za/signing/internal/crypto"
+	"github.com/thoughtful-za/signing/internal/limits"
 	"github.com/thoughtful-za/signing/internal/pdf"
 	"github.com/thoughtful-za/signing/internal/signing"
 	"github.com/thoughtful-za/signing/internal/store"
@@ -36,7 +37,10 @@ func validateTemplateForSending(t store.Template) error {
 	if strings.EqualFold(t.Kind, "pdf") || strings.TrimSpace(t.PDFKey) != "" {
 		return fmt.Errorf("uploaded PDF template %q cannot be sent yet; create an HTML template instead", t.Name)
 	}
-	return pdf.ValidateTemplateHTML(t.Name, t.HeaderHTML, t.BodyHTML, t.FooterHTML)
+	if err := pdf.ValidateTemplateHTML(t.Name, t.HeaderHTML, t.BodyHTML, t.FooterHTML); err != nil {
+		return err
+	}
+	return nil
 }
 
 const AutoSignWarning = "Client input on this field disables Company Auto-Sign, so a [Title] Specimen will need to review and countersign after the client signs. Fill and lock it now to keep Auto-Sign."
@@ -265,6 +269,9 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	if len(in.TemplateIDs) == 0 {
 		return store.Package{}, AutoSignResult{}, fmt.Errorf("pick at least one template")
 	}
+	if err := limits.CheckPackageTemplates(biz, len(in.TemplateIDs)); err != nil {
+		return store.Package{}, AutoSignResult{}, err
+	}
 	var tmpls []store.Template
 	var tmplDays []int
 	for _, id := range in.TemplateIDs {
@@ -296,7 +303,7 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	if in.PresetID != "" {
 		id = in.PresetID
 	}
-// Resolve a saved client ID to an active client in this business and fill blank contact details.
+	// Resolve a saved client ID to an active client in this business and fill blank contact details.
 	resolveSavedClient := func(cid string, name, email, phone *string) (string, error) {
 		cid = strings.TrimSpace(cid)
 		if cid == "" {
@@ -442,7 +449,6 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	return p, auto, nil
 }
 
-
 // UpdateDraftClients updates the client list on a draft package (for example
 // filling in missing names or adding clients if a template's client count grew
 // after the draft was created). Only allowed while the package is still a draft.
@@ -577,6 +583,7 @@ func snapshotFromTemplates(tmpls []store.Template, prefilled map[string]store.Fi
 			SigningTitles:             append([]string(nil), t.SigningTitles...),
 			CompanySignerID:           t.CompanySignerID,
 			AutoSign:                  t.AutoSign,
+			Pictures:                  snapshotPictures(t.Pictures),
 		})
 	}
 	maxClients := 1
@@ -633,6 +640,53 @@ func renderDocsFromSnapshot(snap store.PackageSnapshot) []pdf.DocumentInput {
 			InitialsCorner:            d.InitialsCorner,
 			ExcludeFinalSignaturePage: d.ExcludeFinalSignaturePage,
 		})
+	}
+	return docs
+}
+
+func snapshotPictures(pics []store.TemplatePicture) []store.SnapshotPicture {
+	if len(pics) == 0 {
+		return nil
+	}
+	out := make([]store.SnapshotPicture, 0, len(pics))
+	for _, p := range pics {
+		out = append(out, store.SnapshotPicture{ID: p.ID, Key: p.Key, ContentType: p.ContentType, Width: p.Width, Height: p.Height})
+	}
+	return out
+}
+
+func (s *Service) freezeSnapshotPictures(ctx context.Context, businessID, packageID string, snap *store.PackageSnapshot) error {
+	for i := range snap.Documents {
+		for j := range snap.Documents[i].Pictures {
+			p := &snap.Documents[i].Pictures[j]
+			blob, err := s.Store.GetBlob(ctx, p.Key)
+			if err != nil {
+				return fmt.Errorf("could not keep a picture with the sent package")
+			}
+			key := fmt.Sprintf("pic-pkg/%s/%s/%s", businessID, packageID, p.ID)
+			if err := s.Store.PutBlob(ctx, store.Blob{Key: key, ContentType: blob.ContentType, Bytes: blob.Bytes}); err != nil {
+				return err
+			}
+			p.Key = key
+		}
+	}
+	return nil
+}
+
+func (s *Service) fillDocPictures(ctx context.Context, snap store.PackageSnapshot, docs []pdf.DocumentInput) []pdf.DocumentInput {
+	for i := range docs {
+		if i >= len(snap.Documents) {
+			break
+		}
+		for _, p := range snap.Documents[i].Pictures {
+			blob, err := s.Store.GetBlob(ctx, p.Key)
+			if err != nil {
+				continue
+			}
+			docs[i].Pictures = append(docs[i].Pictures, pdf.PictureAsset{
+				ID: p.ID, Bytes: blob.Bytes, ContentType: p.ContentType, Width: p.Width, Height: p.Height,
+			})
+		}
 	}
 	return docs
 }
@@ -696,6 +750,9 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 			if err := validateTemplateForSending(t); err != nil {
 				return store.Package{}, err
 			}
+			if err := templates.CheckTemplateSendable(ctx, s.Store, t, biz); err != nil {
+				return store.Package{}, err
+			}
 			tmpls = append(tmpls, t)
 		}
 	}
@@ -745,16 +802,22 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 	if err := pdf.CheckPackageBlockCodes(codeDocs, p.Fields, pdf.PackageHeaderFooterFor(snap.RendererVersion)); err != nil {
 		return store.Package{}, err
 	}
+	if !heldOriginal {
+		if err := s.freezeSnapshotPictures(ctx, actor.BusinessID, p.ID, &snap); err != nil {
+			return store.Package{}, err
+		}
+	}
 
 	pdfBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
-		Title:        p.Name,
-		BusinessName: biz.Name,
-		ClientName:   p.ClientName,
-		ClientNames:  packageClientNames(p),
-		ClientRoles:  snap.ClientRoles,
-		Documents:    renderDocsFromSnapshot(snap),
+		Title:                     p.Name,
+		BusinessName:              biz.Name,
+		ClientName:                p.ClientName,
+		ClientNames:               packageClientNames(p),
+		ClientRoles:               snap.ClientRoles,
+		Documents:                 s.fillDocPictures(ctx, snap, renderDocsFromSnapshot(snap)),
+		DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
-		Values:       snap.PrefilledFields,
+		Values:                    snap.PrefilledFields,
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 		CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
@@ -837,14 +900,15 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 		docPDFs = make([]store.DocumentPDF, len(snap.Documents))
 		for i, d := range snap.Documents {
 			docBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
-				Title:                d.Name,
-				BusinessName:         biz.Name,
-				ClientName:           p.ClientName,
-				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				Title:                     d.Name,
+				BusinessName:              biz.Name,
+				ClientName:                p.ClientName,
+				Documents:                 s.fillDocPictures(ctx, snap, []pdf.DocumentInput{renderDocFromSnapshot(d)}),
 				PackageHeaderFooterFields: packageHeaderFooterFields(snap),
-				Values:               snap.PrefilledFields,
-				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
-				CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
+				Values:                    snap.PrefilledFields,
+				CellBlocksOnNewLines:      pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+				CellListMarkers:           pdf.CellListMarkersFor(snap.RendererVersion),
+				DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 			})
 			if err != nil {
 				return store.Package{}, err
@@ -2185,18 +2249,19 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 			}
 			docSigners := buildSignerSummaries(p, docComp)
 			docSignedPDF, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
-				Title:                d.Name,
-				BusinessName:         biz.Name,
-				ClientName:           clientName(p),
-				Documents:            []pdf.DocumentInput{renderDocFromSnapshot(d)},
+				Title:                     d.Name,
+				BusinessName:              biz.Name,
+				ClientName:                clientName(p),
+				Documents:                 s.fillDocPictures(ctx, snap, []pdf.DocumentInput{renderDocFromSnapshot(d)}),
 				PackageHeaderFooterFields: packageHeaderFooterFields(snap),
-				Values:               p.Fields,
-				Marks:                markAssets,
-				PageInitials:         pageInitials,
-				CompanySign:          docComp,
-				SigningDate:          now,
-				CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
-				CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
+				Values:                    p.Fields,
+				Marks:                     markAssets,
+				DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
+				PageInitials:              pageInitials,
+				CompanySign:               docComp,
+				SigningDate:               now,
+				CellBlocksOnNewLines:      pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
+				CellListMarkers:           pdf.CellListMarkersFor(snap.RendererVersion),
 				IncludeRecord: &pdf.LastPageInput{
 					BusinessName:   biz.Name,
 					AgreementName:  d.Name,
@@ -2235,7 +2300,8 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		ClientName:                clientName(p),
 		ClientNames:               packageClientNames(p),
 		ClientRoles:               snap.ClientRoles,
-		Documents:                 docsForSeal(snap, docAssets),
+		Documents:                 s.fillDocPictures(ctx, snap, docsForSeal(snap, docAssets)),
+		DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:                    p.Fields,
 		Marks:                     markAssets,

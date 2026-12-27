@@ -12,6 +12,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/audit"
 	"github.com/thoughtful-za/signing/internal/business"
 	"github.com/thoughtful-za/signing/internal/crypto"
+	"github.com/thoughtful-za/signing/internal/limits"
 	"github.com/thoughtful-za/signing/internal/store"
 	"github.com/thoughtful-za/signing/internal/validate"
 )
@@ -190,6 +191,10 @@ func (s *Server) handleCreateKey(w http.ResponseWriter, r *http.Request) {
 		writeErrCode(w, 403, "2fa_required", "enable 2FA before creating an API key with this role")
 		return
 	}
+	if err := limits.CheckAPIKeys(r.Context(), s.Store, b); err != nil {
+		writeOpErr(w, 400, err)
+		return
+	}
 	raw, _ := crypto.RandomHex(24)
 	id, _ := crypto.RandomHex(8)
 	k := store.APIKey{
@@ -233,6 +238,9 @@ func (s *Server) changeKey(w http.ResponseWriter, r *http.Request, change store.
 			writeStorageErr(w, err)
 			return u, m, key, store.APIKey{}, false
 		}
+		if writePlanLimit(w, err) {
+			return u, m, key, store.APIKey{}, false
+		}
 		writeErr(w, 500, "could not change API key, please try again")
 		return u, m, key, store.APIKey{}, false
 	}
@@ -266,6 +274,40 @@ func (s *Server) handleRevokeKey(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleReactivateKey(w http.ResponseWriter, r *http.Request) {
 	changed := false
+	u, m, _, ok := s.adminForKeys(w, r)
+	if !ok {
+		return
+	}
+	mgr, mok := s.keyManager()
+	if !mok {
+		writeErr(w, 500, "could not change API key")
+		return
+	}
+	cur, err := mgr.GetAPIKey(r.Context(), m.BusinessID, r.PathValue("kid"))
+	if errors.Is(err, store.ErrNotFound) || (err == nil && cur.Deleted) {
+		writeErrCode(w, 404, "key_not_found", "this API key was not found, or it was deleted")
+		return
+	}
+	if err != nil {
+		if store.IsUnavailable(err) {
+			writeStorageErr(w, err)
+			return
+		}
+		writeErr(w, 500, "could not change API key, please try again")
+		return
+	}
+	if cur.Revoked {
+		biz, berr := s.Store.GetBusiness(r.Context(), m.BusinessID)
+		if berr != nil {
+			writeStorageErr(w, berr)
+			return
+		}
+		if err := limits.CheckAPIKeys(r.Context(), s.Store, biz); err != nil {
+			writeOpErr(w, 400, err)
+			return
+		}
+	}
+	_ = u
 	u, m, key, k, ok := s.changeKey(w, r, func(cur store.APIKey) (store.APIKey, bool, error) {
 		if !cur.Revoked {
 			return cur, false, nil

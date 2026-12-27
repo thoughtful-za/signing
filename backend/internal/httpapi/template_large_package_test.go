@@ -23,7 +23,7 @@ func longContractHTML(pages int) string {
 func TestLongTemplatesPackageSendSignPDF(t *testing.T) {
 	h := newHarness(t)
 	biz, _ := h.readyAdmin()
-	body := longContractHTML(40)
+	body := longContractHTML(12)
 	t.Logf("body chars %d", len([]rune(body)))
 	var ids []string
 	for i := 0; i < 2; i++ {
@@ -50,7 +50,7 @@ func TestLongTemplatesPackageSendSignPDF(t *testing.T) {
 	if st != 200 {
 		t.Fatalf("sign view: %d %.300s", st, raw)
 	}
-	if !strings.Contains(string(raw), "Clause 40.40") {
+	if !strings.Contains(string(raw), "Clause 12.40") {
 		t.Fatal("signing view missing end of long agreement")
 	}
 	t.Logf("sign view bytes %d", len(raw))

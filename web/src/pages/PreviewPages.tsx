@@ -10,7 +10,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 // pages keep the same content and numbers but become taller.
 
 export type LayoutItem = {
-  kind: "text" | "line" | "rect";
+  kind: "text" | "line" | "rect" | "image";
   x: number;
   y: number;
   w?: number;
@@ -30,6 +30,7 @@ export type LayoutItem = {
   paraAt?: number[];
   /** True when a new paragraph in the same table cell starts right after this piece. */
   paraAfter?: boolean;
+  picId?: string;
 };
 
 export type PreviewLayout = {
@@ -140,6 +141,7 @@ function A4Page({
   fields,
   pageNo,
   total,
+  pictureSrc,
 }: {
   items: LayoutItem[];
   width: number;
@@ -147,6 +149,7 @@ function A4Page({
   fields: PreviewFieldInfo[];
   pageNo: number;
   total: number;
+  pictureSrc?: (id: string) => string;
 }) {
   const { marks, boxRects } = useMemo(() => markItems(items, fields), [items, fields]);
   const pct = (v: number, of: number) => (v / of) * 100 + "%";
@@ -202,6 +205,24 @@ function A4Page({
       style={{ aspectRatio: width + " / " + height }}
     >
       {items.map((it, i) => {
+        if (it.kind === "image" && it.picId && pictureSrc) {
+          return (
+            <img
+              key={i}
+              className="tp-pg-pic"
+              alt=""
+              src={pictureSrc(it.picId)}
+              style={{
+                position: "absolute",
+                left: pct(it.x, width),
+                top: pct(it.y, height),
+                width: pct(it.w || 0, width),
+                height: pct(it.h || 0, height),
+                objectFit: "contain",
+              }}
+            />
+          );
+        }
         if (it.kind === "rect") {
           const box = boxRects.has(i);
           return (
@@ -402,11 +423,13 @@ function NarrowPage({
   fields,
   pageNo,
   total,
+  pictureSrc,
 }: {
   items: LayoutItem[];
   fields: PreviewFieldInfo[];
   pageNo: number;
   total: number;
+  pictureSrc?: (id: string) => string;
 }) {
   const { marks, boxRects } = useMemo(() => markItems(items, fields), [items, fields]);
   const lines = useMemo(() => groupLines(items), [items]);
@@ -643,6 +666,10 @@ function NarrowPage({
 
   return (
     <div className="tp-page tp-page-narrow" role="group" aria-roledescription="page" aria-label={"Page " + pageNo + " of " + total}>
+      {pictureSrc &&
+        items
+          .filter((it) => it.kind === "image" && it.picId)
+          .map((it, i) => <img key={"pic" + i} className="tp-np-pic" alt="" src={pictureSrc(it.picId || "")} />)}
       {nodes}
       {rules.length > 0 && <hr className="tp-np-rule" />}
       {!items.some((it) => it.kind === "text" && it.y > 770 && /Page \d+ of \d+/.test(it.text || "")) && (
@@ -652,7 +679,7 @@ function NarrowPage({
   );
 }
 
-export function PreviewPages({ layout, fields }: { layout: PreviewLayout; fields: PreviewFieldInfo[] }) {
+export function PreviewPages({ layout, fields, pictureSrc }: { layout: PreviewLayout; fields: PreviewFieldInfo[]; pictureSrc?: (id: string) => string }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
@@ -673,9 +700,9 @@ export function PreviewPages({ layout, fields }: { layout: PreviewLayout; fields
     <div ref={ref} className="tp-pages" data-layout={narrow ? "narrow" : "a4"}>
       {layout.pages.map((p, i) =>
         narrow ? (
-          <NarrowPage key={i} items={p.items || []} fields={fields} pageNo={i + 1} total={total} />
+          <NarrowPage key={i} items={p.items || []} fields={fields} pageNo={i + 1} total={total} pictureSrc={pictureSrc} />
         ) : (
-          <A4Page key={i} items={p.items || []} width={layout.pageWidth} height={layout.pageHeight} fields={fields} pageNo={i + 1} total={total} />
+          <A4Page key={i} items={p.items || []} width={layout.pageWidth} height={layout.pageHeight} fields={fields} pageNo={i + 1} total={total} pictureSrc={pictureSrc} />
         ),
       )}
     </div>

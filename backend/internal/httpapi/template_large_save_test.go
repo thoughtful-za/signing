@@ -9,8 +9,14 @@ func TestSaveAndListLongTemplates(t *testing.T) {
 	h := newHarness(t)
 	biz, _ := h.readyAdmin()
 	var b strings.Builder
-	for b.Len() < 250000 {
-		b.WriteString("<p style=\"text-align: justify\"><strong>Clause.</strong> The tenant shall pay the monthly rent on or before the first day of each month.</p>")
+	for i := 0; i < 18; i++ {
+		b.WriteString(`<hr style="page-break-before: always" />`)
+		for j := 0; j < 8; j++ {
+			b.WriteString("<p style=\"text-align: justify\"><strong>Clause.</strong> The tenant shall pay the monthly rent on or before the first day of each month, and the landlord shall keep the premises in good repair for the whole term of this agreement.</p>")
+		}
+	}
+	for b.Len() < 80000 {
+		b.WriteString("<p>The parties record that this clause is part of the same agreement and does not add a new page by itself when it stays short.</p>")
 	}
 	body := b.String()
 	st, created, raw := h.do("POST", "/api/v1/businesses/"+biz+"/templates", map[string]any{"name": "Long lease", "kind": "html", "bodyHtml": body})
@@ -28,7 +34,7 @@ func TestSaveAndListLongTemplates(t *testing.T) {
 	}
 
 	// Enough long templates to pass the list response limit.
-	for i := 0; i < 18; i++ {
+	for i := 0; i < 60; i++ {
 		st, _, raw = h.do("POST", "/api/v1/businesses/"+biz+"/templates", map[string]any{"name": "Long copy", "kind": "html", "bodyHtml": body})
 		if st != 200 {
 			t.Fatalf("save copy: %d %.200s", st, raw)

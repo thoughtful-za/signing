@@ -1,3 +1,15 @@
+.sg-editable img[data-pic] {
+  max-width: 100%;
+  height: auto;
+  cursor: pointer;
+}
+
+.sg-pic-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 /* Template editor: dark tools around a white A4 page, matching the shared preview. */
 .sg-editor {
   background: #0f1b2d;

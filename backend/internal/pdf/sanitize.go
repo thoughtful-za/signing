@@ -21,14 +21,14 @@ var allowedSanitizeTags = map[string]bool{
 	"table": true, "thead": true, "tbody": true, "tfoot": true,
 	"tr": true, "th": true, "td": true, "caption": true,
 	"section": true, "article": true, "header": true, "footer": true, "main": true,
-	"a": true,
+	"a": true, "img": true,
 }
 
 var dropSubtreeTags = map[string]bool{
 	"script": true, "style": true, "iframe": true, "object": true, "embed": true,
 	"applet": true, "noscript": true, "svg": true, "math": true, "form": true,
 	"input": true, "button": true, "textarea": true, "select": true, "option": true,
-	"link": true, "meta": true, "base": true, "img": true, "picture": true,
+	"link": true, "meta": true, "base": true, "picture": true,
 	"video": true, "audio": true, "source": true, "track": true, "canvas": true,
 	"template": true, "head": true, "title": true,
 }
@@ -84,6 +84,18 @@ func writeSanitizedNode(out *bytes.Buffer, n *html.Node) {
 			}
 			return
 		}
+		if tag == "img" {
+			ok := false
+			for _, a := range n.Attr {
+				if strings.EqualFold(a.Key, "data-pic") && SafePictureID(a.Val) {
+					ok = true
+					break
+				}
+			}
+			if !ok {
+				return
+			}
+		}
 		attrs := filterSanitizedAttrs(tag, n.Attr)
 		out.WriteByte('<')
 		out.WriteString(tag)
@@ -94,7 +106,7 @@ func writeSanitizedNode(out *bytes.Buffer, n *html.Node) {
 			out.WriteString(html.EscapeString(a.Val))
 			out.WriteByte('"')
 		}
-		if tag == "br" || tag == "hr" {
+		if tag == "br" || tag == "hr" || tag == "img" {
 			out.WriteString(" />")
 			return
 		}
@@ -158,9 +170,41 @@ func filterSanitizedAttrs(tag string, attrs []html.Attribute) []html.Attribute {
 	var kept []html.Attribute
 	hasHref := false
 	merged := safeStyle{}
+	imgWidth := 0
 	for _, a := range attrs {
 		key := strings.ToLower(strings.TrimSpace(a.Key))
 		if strings.HasPrefix(key, "on") || key == "src" || key == "srcset" || key == "background" {
+			continue
+		}
+		if tag == "img" {
+			switch key {
+			case "data-pic":
+				if SafePictureID(a.Val) {
+					kept = append(kept, html.Attribute{Key: "data-pic", Val: strings.TrimSpace(a.Val)})
+				}
+			case "alt":
+				alt := strings.TrimSpace(a.Val)
+				if len(alt) > 120 {
+					alt = alt[:120]
+				}
+				kept = append(kept, html.Attribute{Key: "alt", Val: alt})
+			case "width":
+				if w := parsePicWidth(a.Val); w >= 10 && w <= 100 {
+					imgWidth = w
+					kept = append(kept, html.Attribute{Key: "width", Val: strconv.Itoa(w)})
+				}
+			case "data-align", "align":
+				if al := normalizePicAlign(a.Val); al != "" {
+					kept = append(kept, html.Attribute{Key: "data-align", Val: al})
+				}
+			case "style":
+				if w := widthFromStyle(a.Val); w >= 10 && w <= 100 {
+					imgWidth = w
+				}
+				if al := alignFromStyle(a.Val); al != "" {
+					kept = append(kept, html.Attribute{Key: "data-align", Val: al})
+				}
+			}
 			continue
 		}
 		if key == "style" {
@@ -227,6 +271,9 @@ func filterSanitizedAttrs(tag string, attrs []html.Attribute) []html.Attribute {
 				kept = append(kept, html.Attribute{Key: key, Val: strings.TrimSpace(a.Val)})
 			}
 		}
+	}
+	if tag == "img" && imgWidth >= 10 && imgWidth <= 100 {
+		kept = append(kept, html.Attribute{Key: "style", Val: "width: " + strconv.Itoa(imgWidth) + "%"})
 	}
 	if css := merged.css(); css != "" {
 		kept = append(kept, html.Attribute{Key: "style", Val: css})

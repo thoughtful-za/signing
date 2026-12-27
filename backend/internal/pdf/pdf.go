@@ -35,6 +35,7 @@ type RenderInput struct {
 	RequireInitialsEveryPage  bool
 	InitialsCorner            string
 	ExcludeFinalSignaturePage bool
+	Pictures                  []PictureAsset
 }
 
 type DocumentInput struct {
@@ -51,6 +52,7 @@ type DocumentInput struct {
 	RequireInitialsEveryPage  bool
 	InitialsCorner            string
 	ExcludeFinalSignaturePage bool
+	Pictures                  []PictureAsset
 	// CompanySignSet means this agreement uses its own company signature
 	// (CompanySign, which may be nil when this agreement gets none) instead of
 	// the package's CompanySign. It is set only when different agreements were
@@ -145,6 +147,13 @@ type PackageRenderInput struct {
 	// CellListsRendererVersion or later.
 	CellListMarkers bool
 
+	// DrawPictures draws stored template pictures. Templates and packages sent
+	// with renderer version PicturesRendererVersion or later set this.
+	DrawPictures bool
+
+	// drawnPics, when set, records picture positions for the shared preview.
+	drawnPics *[]drawnPicture
+
 	// PackageHeaderFooterFields lists the blocks of the other agreements in
 	// the same package. When one agreement is rendered on its own, its header
 	// and footer codes look these up too, the same way the combined PDF looks
@@ -184,7 +193,7 @@ const PackageHeaderFooterRendererVersion = 3
 
 // CurrentRendererVersion is the renderer version saved in the snapshot of a
 // package sent now.
-const CurrentRendererVersion = PackageHeaderFooterRendererVersion
+const CurrentRendererVersion = PicturesRendererVersion
 
 // PackageHeaderFooterFor reports whether a package snapshot asks for the
 // package-wide header and footer lookup when an agreement is rendered alone.
@@ -235,11 +244,13 @@ func RenderA4(in RenderInput) ([]byte, error) {
 			RequireInitialsEveryPage:  in.RequireInitialsEveryPage,
 			InitialsCorner:            in.InitialsCorner,
 			ExcludeFinalSignaturePage: in.ExcludeFinalSignaturePage,
+			Pictures:                  in.Pictures,
 		}},
 		Values: in.Values,
 		// Template PDFs always use the current layout.
 		CellBlocksOnNewLines: true,
 		CellListMarkers:      true,
+		DrawPictures:         true,
 	})
 	return b, err
 }
@@ -856,6 +867,9 @@ func renderPackagePass(
 			breaks:               in.breaks,
 			cellBlocksOnNewLines: in.CellBlocksOnNewLines || in.CellListMarkers,
 			cellListMarkers:      in.CellListMarkers,
+			drawPictures:         in.DrawPictures,
+			pictures:             pictureMap(d.Pictures),
+			drawnPics:            in.drawnPics,
 			doc:                  doc,
 			docTitle:             docTitle,
 			fieldsByID:           fieldsByID,
@@ -931,8 +945,22 @@ func renderPackagePass(
 		if strings.TrimSpace(bodyHTML) == "" {
 			bodyHTML = "<p>This document is ready for review and signature.</p>"
 		}
+		if in.DrawPictures {
+			if pics := pictureTagsHTML(d.HeaderHTML); pics != "" {
+				if err := hr.renderBody(pics); err != nil {
+					return nil, nil, 0, err
+				}
+			}
+		}
 		if err := hr.renderBody(bodyHTML); err != nil {
 			return nil, nil, 0, err
+		}
+		if in.DrawPictures {
+			if pics := pictureTagsHTML(d.FooterHTML); pics != "" {
+				if err := hr.renderBody(pics); err != nil {
+					return nil, nil, 0, err
+				}
+			}
 		}
 
 		// Render only fields and marks that had NO marker in bodyHtml.

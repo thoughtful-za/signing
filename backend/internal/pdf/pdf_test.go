@@ -236,8 +236,8 @@ func TestRenderPackageFailsClosedOnUnsupportedContentAndMissingImages(t *testing
 			BodyHTML: "<p>See diagram: <img src=\"https://example.com/x.png\" /></p>",
 		}},
 	})
-	if err == nil || !strings.Contains(err.Error(), "unsupported <img>") {
-		t.Fatalf("expected unsupported <img> error, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "picture") {
+		t.Fatalf("expected a picture error, got %v", err)
 	}
 
 	_, _, err = RenderPackage(PackageRenderInput{

@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { EmptyState, StatusBadge } from "../components/AppUI";
+import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { focusSoon } from "../formFocus";
 import {
   ClientContact,
@@ -107,6 +108,7 @@ export function ClientsPanel({
   const [statusFilter, setStatusFilter] = useState("");
   const [kindFilter, setKindFilter] = useState("");
   const [aiNote, setAiNote] = useState("");
+  const [aiLimitHit, setAiLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
   const [searchingAI, setSearchingAI] = useState(false);
 
   // Automatic safe backfill for existing packages
@@ -196,6 +198,7 @@ export function ClientsPanel({
         setNextCursor(r.nextCursor || "");
         if (typeof r.hiddenCount === "number") setHiddenCount(r.hiddenCount);
         if (r.aiMessage) setAiNote(r.aiMessage);
+        setAiLimitHit(limitKindFromError(r.aiMessage || "", r.aiStatus === "ai_limit" ? "ai_limit" : undefined));
         if (
           r.syncPending &&
           !opts?.append &&
@@ -256,9 +259,13 @@ export function ClientsPanel({
         const r = await api<{
           suggestions: ClientSuggestion[];
           aiMessage?: string;
+          aiStatus?: string;
         }>(`/api/v1/businesses/${businessId}/clients/suggestions${qs}`);
         setSuggestions(r.suggestions || []);
         if (r.aiMessage) setSugAINote(r.aiMessage);
+        if (r.aiStatus === "ai_limit") {
+          setAiLimitHit("ai");
+        }
       } catch {
         setSuggestions([]);
       } finally {
@@ -1743,13 +1750,18 @@ export function ClientsPanel({
             </div>
           </form>
 
-          {aiNote && (
+          {aiNote && !aiLimitHit && (
             <div
               className="sa-notice sa-notice-info"
               role="status"
               style={{ marginBottom: 12 }}
             >
               <span>{aiNote}</span>
+            </div>
+          )}
+          {aiLimitHit && (aiNote || sugAINote) && (
+            <div style={{ marginBottom: 12 }}>
+              <LimitPrompt businessId={businessId} limit="ai" message={aiNote || sugAINote} />
             </div>
           )}
 

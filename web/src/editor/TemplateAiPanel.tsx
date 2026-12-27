@@ -1,6 +1,7 @@
 import { attachTemplateFile, IMPORT_SIZE_MESSAGE, MAX_UPLOAD_BYTES } from "./importFile";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
+import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { FieldInfo } from "./sourceHtml";
 import {
   HelperFocus,
@@ -48,6 +49,8 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
   const attachRef = useRef<HTMLInputElement>(null);
   const [attach, setAttach] = useState<{ name: string; base64?: string; uploadId?: string } | null>(null);
   const [attaching, setAttaching] = useState(false);
+  const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
+  const [limitMessage, setLimitMessage] = useState("");
 
   useEffect(() => {
     if (pendingInsert) {
@@ -159,7 +162,13 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
       }
     } catch (err) {
       setWaiting(false);
-      const msg = err instanceof ApiError ? err.message : "The Helper cannot answer right now. You can still edit the template yourself.";
+      const apiErr = err instanceof ApiError ? err : null;
+      const msg = apiErr ? apiErr.message : "The Helper cannot answer right now. You can still edit the template yourself.";
+      const kind = apiErr ? limitKindFromError(apiErr.message || "", apiErr.code) : "";
+      if (kind) {
+        setLimitHit(kind);
+        setLimitMessage(msg);
+      }
       push("assistant", msg.replace(/\u2014/g, "-"));
     }
     focusInput();
@@ -196,6 +205,9 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
           </p>
         )}
       </div>
+      {limitHit && limitMessage && (
+        <LimitPrompt businessId={businessId} limit={limitHit} message={limitMessage} />
+      )}
       <form className="sg-ai-form" onSubmit={onSubmit}>
         <label className="sg-sr" htmlFor="sg-ai-input">
           Message for the Helper

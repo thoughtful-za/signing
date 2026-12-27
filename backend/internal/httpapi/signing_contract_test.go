@@ -268,8 +268,8 @@ func TestUnsupportedTemplateFailsClosedBeforeSend(t *testing.T) {
 		"name": "Image Template", "kind": "html", "bodyHtml": "<p>Logo: <img src='x.png'></p>",
 		"viewableByTitles": []string{"Administrator"}, "signingTitles": []string{"Administrator"},
 	})
-	if st != 400 || !strings.Contains(body["error"].(string), "<img>") {
-		t.Fatalf("<img> template save must fail clearly: %d %v", st, body)
+	if st != 400 || !strings.Contains(strings.ToLower(body["error"].(string)), "picture") {
+		t.Fatalf("unsafe picture template save must fail clearly: %d %v", st, body)
 	}
 
 	// 2. If a pre-existing template in storage has <img> or kind=pdf, sending fails BEFORE creating a link or half-sent package.
@@ -295,8 +295,8 @@ func TestUnsupportedTemplateFailsClosedBeforeSend(t *testing.T) {
 	pkgID := body["package"].(map[string]any)["id"].(string)
 
 	st, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages/"+pkgID+"/send", map[string]any{})
-	if st != 400 || !strings.Contains(body["error"].(string), "<img>") {
-		t.Fatalf("send must fail clearly on <img>: %d %v", st, body)
+	if st != 400 || !strings.Contains(strings.ToLower(body["error"].(string)), "picture") {
+		t.Fatalf("send must fail clearly on a picture that cannot be used: %d %v", st, body)
 	}
 	// Package must still be draft, with NO shortCode, NO PDFKey, NO SnapshotKey.
 	p, err := h.store.GetPackage(t.Context(), bizID, pkgID)

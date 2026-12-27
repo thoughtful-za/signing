@@ -6,7 +6,7 @@ import { parseSafeStyle, safeColor, safeFontFamily, safeStyleCss } from "./forma
 const DROP_WITH_CONTENT = new Set([
   "script", "style", "iframe", "object", "embed", "applet", "noscript",
   "svg", "math", "form", "input", "button", "textarea", "select", "option",
-  "link", "meta", "base", "img", "picture", "video", "audio", "source",
+  "link", "meta", "base", "picture", "video", "audio", "source",
   "track", "canvas", "template", "head", "title", "xml",
 ]);
 
@@ -60,6 +60,21 @@ function cleanNode(n: Node, doc: Document): Node[] {
   if (n.nodeType !== 1) return []; // comments, including Word conditional comments
   const el = n as Element;
   const tag = el.localName.toLowerCase();
+  if (tag === "img") {
+    const id = (el.getAttribute("data-pic") || "").trim();
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) return [];
+    const pic = doc.createElement("img");
+    pic.setAttribute("data-pic", id);
+    pic.setAttribute("alt", (el.getAttribute("alt") || "Picture").slice(0, 120));
+    const width = Math.min(100, Math.max(10, Number.parseInt(el.getAttribute("width") || "50", 10) || 50));
+    pic.setAttribute("width", String(width));
+    const align = (el.getAttribute("data-align") || "left").toLowerCase();
+    pic.setAttribute("data-align", align === "center" || align === "right" ? align : "left");
+    pic.setAttribute("style", "width: " + width + "%");
+    const src = el.getAttribute("src") || "";
+    if (src.startsWith("/api/v1/")) pic.setAttribute("src", src);
+    return [pic];
+  }
   if (DROP_WITH_CONTENT.has(tag) || tag.includes(":")) {
     // Word wraps content in <o:p> sometimes; its text is usually empty or a space.
     if (tag === "o:p") return [];

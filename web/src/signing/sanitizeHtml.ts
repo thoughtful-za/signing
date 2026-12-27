@@ -24,15 +24,18 @@ const ALLOWED_TAGS = new Set([
   "ul", "ol", "li",
   "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption",
   "section", "article", "header", "footer", "main",
-  "a",
+  "a", "img",
 ]);
 
 const DROP_WITH_CONTENT = new Set([
   "script", "style", "iframe", "object", "embed", "applet", "noscript",
   "svg", "math", "form", "input", "button", "textarea", "select", "option",
-  "link", "meta", "base", "img", "picture", "video", "audio", "source",
+  "link", "meta", "base", "picture", "video", "audio", "source",
   "track", "canvas", "template", "head", "title",
 ]);
+
+const SAFE_PIC_ID = /^[A-Za-z0-9_-]{8,64}$/;
+const SAFE_PIC_SRC = /^\/api\/v1\/(sign\/[A-Za-z0-9]+\/pictures\/|template-previews\/[a-z0-9]+\/pictures\/|businesses\/[A-Za-z0-9]+\/pictures\/)[A-Za-z0-9_-]{8,64}$/;
 
 const BLOCK_TAGS = new Set([
   "p", "div", "li", "td", "th", "caption", "blockquote",
@@ -103,6 +106,23 @@ function sanitizeElementTree(node: Node, doc: Document): Node | null {
   const tag = el.tagName.toLowerCase();
   if (DROP_WITH_CONTENT.has(tag)) {
     return null;
+  }
+  if (tag === "img") {
+    const id = (el.getAttribute("data-pic") || "").trim();
+    const src = (el.getAttribute("src") || "").trim();
+    if (!SAFE_PIC_ID.test(id) || (src && !SAFE_PIC_SRC.test(src))) return null;
+    const out = doc.createElement("img");
+    out.setAttribute("data-pic", id);
+    if (src) out.setAttribute("src", src);
+    const alt = (el.getAttribute("alt") || "Picture").slice(0, 120);
+    out.setAttribute("alt", alt);
+    const width = Math.min(100, Math.max(10, Number.parseInt(el.getAttribute("width") || "50", 10) || 50));
+    out.setAttribute("width", String(width));
+    const align = (el.getAttribute("data-align") || "left").toLowerCase();
+    out.setAttribute("data-align", align === "center" || align === "right" ? align : "left");
+    out.setAttribute("style", "width: " + width + "%");
+    out.className = "sp-pic sp-pic-" + (align === "center" || align === "right" ? align : "left");
+    return out;
   }
   if (!ALLOWED_TAGS.has(tag)) {
     const frag = doc.createDocumentFragment();
@@ -184,6 +204,13 @@ function sanitizeHtmlStringFallback(html: string): string {
     const selfRe = new RegExp("<" + tag + "\\b[^>]*\\/?>", "gi");
     s = s.replace(selfRe, "");
   }
+  s = s.replace(/<img\b[^>]*>/gi, (tag) => {
+    const id = /data-pic\s*=\s*["']([A-Za-z0-9_-]{8,64})["']/i.exec(tag);
+    if (!id) return "";
+    const src = /src\s*=\s*["']([^"']+)["']/i.exec(tag);
+    if (src && !SAFE_PIC_SRC.test(src[1])) return "";
+    return tag;
+  });
   // Convert safe text-align to a class, and keep allowlisted font, size and colour.
   s = s.replace(
     /\sstyle\s*=\s*(["'])([^"']*)\1/gi,

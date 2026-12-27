@@ -2,6 +2,8 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "../editor/importFile";
+import { ApiError } from "../api";
+import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState, RoleIllustration } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
@@ -83,6 +85,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [templates, setTemplates] = useState<Template[]>([]);
   const [listLoaded, setListLoaded] = useState(false);
   const [listError, setListError] = useState("");
+  const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
   const [listStatus, setListStatus] = useState("");
   const [query, setQuery] = useState("");
   const [previewOn, setPreviewOn] = useState<Record<string, boolean>>({});
@@ -281,7 +284,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       }
       await loadTemplates();
     } catch (err) {
-      setError((err as Error).message || "Could not save this template.");
+      const apiErr = err as ApiError;
+      setError(apiErr.message || "Could not save this template.");
+      setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
     } finally {
       setSaving(false);
     }
@@ -322,7 +327,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       setSavedMsg("Template unarchived. Your team can use it for packages again.");
       await loadTemplates();
     } catch (err) {
-      setError((err as Error).message || "Could not unarchive this template.");
+      const apiErr = err as ApiError;
+      setError(apiErr.message || "Could not unarchive this template.");
+      setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
     } finally {
       setArchiveBusy(false);
     }
@@ -480,7 +487,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                       setSavedMsg((r.warnings && r.warnings[0]) || "Check the imported document, then press Save template.");
                     } catch (err) {
                       setListStatus("");
-                      setListError((err as Error).message || "That file could not be imported.");
+                      const apiErr = err as ApiError;
+                      setListError(apiErr.message || "That file could not be imported.");
+                      setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
                     }
                   })();
                 }} />
@@ -502,11 +511,12 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             </div>
           )}
 
-          {listError && (
+          {listError && !limitHit && (
             <div className="sa-notice sa-notice-error" role="alert">
               <span>{listError}</span>
             </div>
           )}
+          {listError && limitHit && <LimitPrompt businessId={businessId} limit={limitHit} message={listError} />}
 
           {showSearch && (
             <div className="sa-field tpl-search">
@@ -1034,11 +1044,12 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                 <span>{savedMsg}</span>
               </div>
             )}
-            {error && (
+            {error && !limitHit && (
               <div className="sa-notice sa-notice-error" role="alert">
                 <span>{error}</span>
               </div>
             )}
+            {error && limitHit && <LimitPrompt businessId={businessId} limit={limitHit} message={error} />}
 
             <button
               className="sa-btn sa-btn-primary"
