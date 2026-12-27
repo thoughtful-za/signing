@@ -121,6 +121,23 @@ func readJSONLimit(r *http.Request, dest any, n int64) error {
 	return jsonDecodeLimit(r, dest, n)
 }
 
+var errImportIncomplete = errors.New("that upload is not complete")
+
+// validImportUploadID accepts only the ids this server creates: 16 random
+// bytes written as 32 lowercase hex characters. Anything else is "not found".
+func validImportUploadID(id string) bool {
+	if len(id) != 32 {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 func importChunkKey(businessID, uploadID string, index int) string {
 	return fmt.Sprintf("tmp-imports/%s/%s/%d", businessID, uploadID, index)
 }
@@ -170,6 +187,10 @@ func (s *Server) dropImportUpload(r *http.Request, u store.ImportUpload) {
 func (s *Server) loadOwnedUpload(w http.ResponseWriter, r *http.Request, userID string) (store.ImportUpload, bool) {
 	biz := r.PathValue("id")
 	id := r.PathValue("uploadId")
+	if !validImportUploadID(id) {
+		writeErr(w, 404, "that upload was not found")
+		return store.ImportUpload{}, false
+	}
 	u, err := s.Store.GetImportUpload(r.Context(), biz, id)
 	if err != nil {
 		writeLookupErr(w, err, 404, "that upload was not found")
@@ -305,14 +326,38 @@ func (s *Server) handlePutImportChunk(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "that chunk is the wrong size")
 		return
 	}
+	key := importChunkKey(up.BusinessID, up.ID, index)
 	if err := s.Store.PutBlob(r.Context(), store.Blob{
-		Key: importChunkKey(up.BusinessID, up.ID, index), ContentType: "application/octet-stream", Bytes: data,
+		Key: key, ContentType: "application/octet-stream", Bytes: data,
 	}); err != nil {
 		writeStorageErr(w, err)
 		return
 	}
-	up.ReceivedMask |= 1 << uint(index)
-	if err := s.Store.PutImportUpload(r.Context(), up); err != nil {
+	// The chunk is stored before the record is checked again. If the upload was
+	// completed, cancelled or expired while this chunk was being written, remove
+	// the chunk so it is not left behind, and do not write the old record back.
+	fresh, err := s.Store.GetImportUpload(r.Context(), up.BusinessID, up.ID)
+	if err != nil || fresh.Status != "open" || time.Now().After(fresh.ExpiresAt) {
+		_ = s.Store.DeleteBlob(r.Context(), key)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeStorageErr(w, err)
+			return
+		}
+		if err == nil && fresh.Status == "open" {
+			writeErr(w, 404, "that upload was not found")
+			return
+		}
+		if err == nil {
+			writeErr(w, 400, "that upload is already complete")
+			return
+		}
+		writeErr(w, 404, "that upload was not found")
+		return
+	}
+	// Completion checks which chunk objects exist, so chunks sent at the same
+	// time cannot lose each other. The mask is kept only as a hint.
+	fresh.ReceivedMask |= 1 << uint(index)
+	if err := s.Store.PutImportUpload(r.Context(), fresh); err != nil {
 		writeStorageErr(w, err)
 		return
 	}
@@ -358,14 +403,20 @@ func (s *Server) assembleImportUpload(r *http.Request, u store.ImportUpload) ([]
 	if u.Status == "ready" {
 		return nil, nil
 	}
-	if !allChunksReceived(u) {
-		return nil, errors.New("that upload is not complete")
+	if u.ChunkCount <= 0 || u.ChunkCount > 32 {
+		return nil, errImportIncomplete
 	}
 	buf := make([]byte, 0, u.Size)
 	for i := 0; i < u.ChunkCount; i++ {
 		b, err := s.Store.GetBlob(r.Context(), importChunkKey(u.BusinessID, u.ID, i))
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, errImportIncomplete
+		}
 		if err != nil {
 			return nil, err
+		}
+		if len(b.Bytes) != expectedChunkLen(u, i) {
+			return nil, errImportIncomplete
 		}
 		buf = append(buf, b.Bytes...)
 	}
@@ -388,6 +439,8 @@ func (s *Server) convertImportUpload(r *http.Request, u store.ImportUpload) (sto
 	}
 	res, err := templates.ConvertUpload(u.FileName, data)
 	if err != nil {
+		// The file cannot be converted, so do not keep the uploaded contents.
+		s.dropImportUpload(r, u)
 		return u, templates.ImportResult{}, err
 	}
 	for i := 0; i < u.ChunkCount; i++ {
@@ -446,6 +499,10 @@ func (s *Server) handleDeleteImportUpload(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Cache-Control", "no-store")
 	user, _, ok := s.requireTemplateEditorUser(w, r)
 	if !ok {
+		return
+	}
+	if !validImportUploadID(r.PathValue("uploadId")) {
+		writeErr(w, 404, "that upload was not found")
 		return
 	}
 	up, err := s.Store.GetImportUpload(r.Context(), r.PathValue("id"), r.PathValue("uploadId"))

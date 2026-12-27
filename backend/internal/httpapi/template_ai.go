@@ -47,6 +47,10 @@ func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid request")
 		return
 	}
+	if strings.TrimSpace(in.UploadID) != "" && !validImportUploadID(strings.TrimSpace(in.UploadID)) {
+		writeErr(w, 400, "that attached file could not be read")
+		return
+	}
 	if strings.TrimSpace(in.UploadID) != "" {
 		up, err := s.Store.GetImportUpload(r.Context(), r.PathValue("id"), strings.TrimSpace(in.UploadID))
 		if err != nil || up.UserID != u.ID || up.BusinessID != r.PathValue("id") {

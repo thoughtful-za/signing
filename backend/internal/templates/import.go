@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -37,7 +38,10 @@ const (
 	maxUncompressed    = 40 << 20
 	maxZipFiles        = 80
 	maxImportPages     = 40
-	maxImportHTMLChars = 36000
+	maxImportHTMLChars = 250000
+	// importConvertTimeout bounds how long one file conversion may run, well
+	// inside the 29 second Lambda timeout.
+	importConvertTimeout = 15 * time.Second
 )
 
 var (
@@ -50,6 +54,7 @@ var (
 	ErrImportScanned = errors.New("this PDF looks like a scanned image with no selectable text. Save it as a text PDF or Word .docx, then try again")
 	ErrImportUnsafe  = errors.New("that file could not be opened safely")
 	ErrImportTooLong = errors.New("that document is too long to turn into a template in one go. Please use a shorter document")
+	ErrImportSlow    = errors.New("that file took too long to read. Please try again with a smaller file, or save it as Word .docx")
 )
 
 type ImportResult struct {
@@ -83,7 +88,7 @@ func ConvertUpload(filename string, data []byte) (ImportResult, error) {
 	case ".odt":
 		html, warnings, err = odtToHTML(data)
 	case ".pdf":
-		html, warnings, err = pdfToHTML(data)
+		html, warnings, err = pdfToHTML(data, time.Now().Add(importConvertTimeout))
 	case ".doc":
 		return ImportResult{}, ErrImportDoc
 	default:
@@ -695,7 +700,7 @@ var (
 	pdfBulletRe  = regexp.MustCompile(`^[•\-*]\s+(.+)$`)
 )
 
-func pdfToHTML(data []byte) (string, []string, error) {
+func pdfToHTML(data []byte, deadline time.Time) (string, []string, error) {
 	if !bytes.HasPrefix(data, []byte("%PDF")) {
 		return "", nil, ErrImportUnsafe
 	}
@@ -705,37 +710,49 @@ func pdfToHTML(data []byte) (string, []string, error) {
 	}
 	var streams [][]byte
 	var expanded int
-	for _, m := range pdfStreamRe.FindAllSubmatch(data, -1) {
-		raw := m[1]
-		if zr, err := zlib.NewReader(bytes.NewReader(raw)); err == nil {
-			remain := maxUncompressed - expanded
-			if remain <= 0 {
-				zr.Close()
-				return "", nil, ErrImportUnsafe
-			}
-			out, err := io.ReadAll(io.LimitReader(zr, int64(remain)+1))
-			zr.Close()
-			if err != nil || len(out) > remain {
-				return "", nil, ErrImportUnsafe
-			}
-			expanded += len(out)
-			streams = append(streams, out)
-		} else {
-			expanded += len(raw)
-			if expanded > maxUncompressed {
-				return "", nil, ErrImportUnsafe
-			}
-			streams = append(streams, raw)
+	for _, m := range pdfStreamRe.FindAllSubmatchIndex(data, -1) {
+		if time.Now().After(deadline) {
+			return "", nil, ErrImportSlow
 		}
+		raw := data[m[2]:m[3]]
+		dict := pdfStreamDict(data[:m[0]])
+		if pdfDictIsNotText(dict) {
+			// Images, fonts, metadata and compressed object tables are never
+			// document text. Skipping them keeps large PDFs fast.
+			continue
+		}
+		remain := maxUncompressed - expanded
+		if remain <= 0 {
+			return "", nil, ErrImportUnsafe
+		}
+		out, ok, bad := decodePDFStream(dict, raw, remain)
+		if bad {
+			return "", nil, ErrImportUnsafe
+		}
+		if !ok {
+			continue
+		}
+		out = stripPDFInlineImages(out)
+		if !pdfLooksLikeContent(out) {
+			continue
+		}
+		expanded += len(out)
+		streams = append(streams, out)
 	}
 	cmap := parsePDFToUnicodeCMaps(streams)
 
 	var lines []string
 	for _, st := range streams {
-		lines = append(lines, extractPDFStreamLines(st, cmap)...)
+		if time.Now().After(deadline) {
+			return "", nil, ErrImportSlow
+		}
+		lines = append(lines, extractPDFStreamLines(st, cmap, deadline)...)
 	}
-	if len(lines) == 0 {
-		lines = extractPDFStreamLines(data, cmap)
+	if len(lines) == 0 && len(streams) == 0 {
+		lines = extractPDFStreamLines(data, cmap, deadline)
+	}
+	if time.Now().After(deadline) {
+		return "", nil, ErrImportSlow
 	}
 	if len(lines) == 0 {
 		return "", nil, ErrImportScanned
@@ -746,6 +763,289 @@ func pdfToHTML(data []byte) (string, []string, error) {
 	}
 	warnings := []string{"PDF layout was converted to editable text. Please review headings, lists and tables."}
 	return html, warnings, nil
+}
+
+// pdfStreamDict returns the object dictionary just before a stream.
+func pdfStreamDict(before []byte) []byte {
+	start := bytes.LastIndex(before, []byte(" obj"))
+	if start < 0 || len(before)-start > 8192 {
+		start = len(before) - 8192
+		if start < 0 {
+			start = 0
+		}
+	}
+	return before[start:]
+}
+
+// pdfLooksLikeContent reports whether a decoded stream looks like PDF content
+// operators rather than binary data. Content streams are almost all printable
+// text; picture or padding bytes are not.
+func pdfLooksLikeContent(st []byte) bool {
+	if len(st) == 0 {
+		return false
+	}
+	sample := st
+	if len(sample) > 64<<10 {
+		sample = sample[:64<<10]
+	}
+	bad := 0
+	for _, c := range sample {
+		if c == '\t' || c == '\n' || c == '\r' || c == '\f' {
+			continue
+		}
+		if c < 0x20 || c > 0x7e {
+			bad++
+		}
+	}
+	if bad*20 > len(sample) {
+		return false
+	}
+	return bytes.Contains(st, []byte("BT"))
+}
+
+func pdfDictIsNotText(dict []byte) bool {
+	for _, marker := range []string{"/Image", "/FontFile", "/Metadata", "/XRef", "/DCTDecode", "/JPXDecode", "/CCITTFaxDecode", "/JBIG2Decode"} {
+		if bytes.Contains(dict, []byte(marker)) {
+			return true
+		}
+	}
+	return false
+}
+
+// decodePDFStream decodes FlateDecode, ASCII85Decode and ASCIIHexDecode, alone
+// or combined. ok is false when the stream uses a filter it cannot read. bad
+// is true when the decoded data would pass the expansion limit.
+func decodePDFStream(dict, raw []byte, remain int) (out []byte, ok bool, bad bool) {
+	filters := pdfDictFilters(dict)
+	data := raw
+	for _, f := range filters {
+		switch f {
+		case "ASCII85Decode":
+			d, err := decodeASCII85(data)
+			if err != nil {
+				return nil, false, false
+			}
+			data = d
+		case "ASCIIHexDecode":
+			d, err := decodeASCIIHex(data)
+			if err != nil {
+				return nil, false, false
+			}
+			data = d
+		case "FlateDecode":
+			d, over, good := inflatePDF(data, remain)
+			if over {
+				return nil, false, true
+			}
+			if !good {
+				return nil, false, false
+			}
+			data = d
+		default:
+			return nil, false, false
+		}
+	}
+	if len(filters) == 0 {
+		if d, over, good := inflatePDF(raw, remain); over {
+			return nil, false, true
+		} else if good {
+			data = d
+		}
+	}
+	if len(data) > remain {
+		return nil, false, true
+	}
+	return data, true, false
+}
+
+func inflatePDF(data []byte, remain int) (out []byte, over bool, ok bool) {
+	zr, err := zlib.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, false, false
+	}
+	d, err := io.ReadAll(io.LimitReader(zr, int64(remain)+1))
+	zr.Close()
+	if len(d) > remain {
+		return nil, true, false
+	}
+	if err != nil {
+		return nil, false, false
+	}
+	return d, false, true
+}
+
+func pdfDictFilters(dict []byte) []string {
+	i := bytes.Index(dict, []byte("/Filter"))
+	if i < 0 {
+		return nil
+	}
+	rest := bytes.TrimSpace(dict[i+len("/Filter"):])
+	var names []string
+	if len(rest) > 0 && rest[0] == '[' {
+		end := bytes.IndexByte(rest, ']')
+		if end < 0 {
+			return nil
+		}
+		for _, part := range bytes.Fields(rest[1:end]) {
+			names = append(names, strings.TrimPrefix(string(part), "/"))
+		}
+		return names
+	}
+	if len(rest) > 0 && rest[0] == '/' {
+		j := 1
+		for j < len(rest) && rest[j] != ' ' && rest[j] != '/' && rest[j] != '\n' && rest[j] != '\r' && rest[j] != '\t' && rest[j] != '>' {
+			j++
+		}
+		return []string{string(rest[1:j])}
+	}
+	return nil
+}
+
+func decodeASCII85(data []byte) ([]byte, error) {
+	data = bytes.TrimSpace(data)
+	if bytes.HasPrefix(data, []byte("<~")) {
+		data = data[2:]
+	}
+	if i := bytes.Index(data, []byte("~>")); i >= 0 {
+		data = data[:i]
+	}
+	out := make([]byte, 0, len(data)*4/5+4)
+	var group [5]byte
+	n := 0
+	flush := func(count int) {
+		for k := count; k < 5; k++ {
+			group[k] = 'u'
+		}
+		v := uint32(0)
+		for k := 0; k < 5; k++ {
+			v = v*85 + uint32(group[k]-'!')
+		}
+		b := [4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}
+		out = append(out, b[:count-1]...)
+	}
+	for _, c := range data {
+		switch {
+		case c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '\f' || c == 0:
+			continue
+		case c == 'z' && n == 0:
+			out = append(out, 0, 0, 0, 0)
+			continue
+		case c < '!' || c > 'u':
+			return nil, errors.New("bad ascii85")
+		}
+		group[n] = c
+		n++
+		if n == 5 {
+			flush(5)
+			n = 0
+		}
+	}
+	if n > 0 {
+		if n == 1 {
+			return nil, errors.New("bad ascii85")
+		}
+		flush(n)
+	}
+	return out, nil
+}
+
+func decodeASCIIHex(data []byte) ([]byte, error) {
+	var clean []byte
+	for _, c := range data {
+		if c == '>' {
+			break
+		}
+		if c == ' ' || c == '\n' || c == '\r' || c == '\t' {
+			continue
+		}
+		clean = append(clean, c)
+	}
+	if len(clean)%2 == 1 {
+		clean = append(clean, '0')
+	}
+	out := make([]byte, hex.DecodedLen(len(clean)))
+	if _, err := hex.Decode(out, clean); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func isPDFSpace(c byte) bool {
+	return c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '\f' || c == 0
+}
+
+func isPDFDelim(c byte) bool {
+	return isPDFSpace(c) || c == '/' || c == '(' || c == ')' || c == '<' || c == '>' || c == '[' || c == ']' || c == '{' || c == '}' || c == '%'
+}
+
+// indexPDFToken finds token as a whole word at or after from.
+func indexPDFToken(st []byte, from int, token string) int {
+	for i := from; i+len(token) <= len(st); i++ {
+		if string(st[i:i+len(token)]) != token {
+			continue
+		}
+		if i > 0 && !isPDFDelim(st[i-1]) {
+			continue
+		}
+		if i+len(token) < len(st) && !isPDFDelim(st[i+len(token)]) {
+			continue
+		}
+		return i
+	}
+	return -1
+}
+
+// stripPDFInlineImages removes BI ... ID <bytes> EI sections from a content
+// stream so picture bytes are not read as text.
+func stripPDFInlineImages(st []byte) []byte {
+	if !bytes.Contains(st, []byte("ID")) || !bytes.Contains(st, []byte("BI")) {
+		return st
+	}
+	var out bytes.Buffer
+	i := 0
+	for i < len(st) {
+		j := indexPDFToken(st, i, "BI")
+		if j < 0 {
+			out.Write(st[i:])
+			break
+		}
+		id := indexPDFToken(st, j+2, "ID")
+		if id < 0 || id-(j+2) > 600 {
+			out.Write(st[i : j+2])
+			i = j + 2
+			continue
+		}
+		k := id + 2
+		if k < len(st) && isPDFSpace(st[k]) {
+			k++
+		}
+		end := indexPDFToken(st, k, "EI")
+		if end < 0 {
+			out.Write(st[i:j])
+			break
+		}
+		out.Write(st[i:j])
+		out.WriteByte(' ')
+		i = end + 2
+	}
+	return out.Bytes()
+}
+
+// pdfStreamIsImage reports whether the object dictionary just before a stream
+// describes an image.
+func pdfStreamIsImage(before []byte) bool {
+	start := bytes.LastIndex(before, []byte("<<"))
+	if obj := bytes.LastIndex(before, []byte(" obj")); obj > start {
+		start = obj
+	}
+	if start < 0 {
+		start = 0
+	}
+	if len(before)-start > 4096 {
+		start = len(before) - 4096
+	}
+	dict := before[start:]
+	return bytes.Contains(dict, []byte("/Image"))
 }
 
 func parsePDFToUnicodeCMaps(streams [][]byte) map[uint16]rune {
@@ -901,7 +1201,7 @@ func decodePDFLiteral(raw string) string {
 	return sb.String()
 }
 
-func extractPDFStreamLines(st []byte, cmap map[uint16]rune) []string {
+func extractPDFStreamLines(st []byte, cmap map[uint16]rune, deadline time.Time) []string {
 	var lines []string
 	blocks := pdfBTRe.FindAllSubmatch(st, -1)
 	for _, blk := range blocks {
@@ -922,7 +1222,12 @@ func extractPDFStreamLines(st []byte, cmap map[uint16]rune) []string {
 		var numStack []float64
 		lastY := 0.0
 		hasY := false
+		steps := 0
 		for i < len(body) {
+			steps++
+			if steps%4096 == 0 && time.Now().After(deadline) {
+				return lines
+			}
 			c := body[i]
 			if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
 				i++
@@ -1022,6 +1327,12 @@ func extractPDFStreamLines(st []byte, cmap map[uint16]rune) []string {
 			start := i
 			for i < len(body) && body[i] != ' ' && body[i] != '\t' && body[i] != '\r' && body[i] != '\n' && body[i] != '(' && body[i] != '<' && body[i] != '[' && body[i] != ']' {
 				i++
+			}
+			if i == start {
+				// A stray delimiter such as ']' outside an array. Skip it so
+				// the scan always moves forward.
+				i++
+				continue
 			}
 			tok := body[start:i]
 			if n, err := strconv.ParseFloat(tok, 64); err == nil {
