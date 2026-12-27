@@ -1,3 +1,4 @@
+import { afterAuthPath, afterAuthQuery, rememberAfterAuth } from "../afterAuth";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
@@ -551,6 +552,8 @@ function InlineVerificationRows(props: VerifyRowProps) {
 
 export function SignupPage() {
   const nav = useNavigate();
+  const [signupParams] = useSearchParams();
+  rememberAfterAuth(signupParams.get("next"));
   const [step, setStep] = useState<"gate" | "form" | "verify">("gate");
   const [code, setCode] = useState("");
   const [fullName, setFullName] = useState("");
@@ -822,12 +825,12 @@ export function SignupPage() {
               initialWhatsappError={deliveryState.whatsappError}
               signupContext={{ fullName, password }}
               focusCodeOnMount
-              onAllVerified={() => nav("/app")}
+              onAllVerified={() => nav(afterAuthPath("/app"))}
             />
           )}
 
           <div className="sh-auth-switch">
-            Already have an account? <Link to="/login">Sign in</Link>
+            Already have an account? <Link to={afterAuthQuery("/login")}>Sign in</Link>
           </div>
         </section>
 
@@ -867,6 +870,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } =
   const nav = useNavigate();
   const [searchParams] = useSearchParams();
   const initial2fa = searchParams.get("step") === "2fa";
+  rememberAfterAuth(searchParams.get("next"));
   const after2fa = searchParams.get("next") === "/verify" ? "/verify" : "/app";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -897,7 +901,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } =
     api<{ pending2fa: boolean; needsVerification: boolean }>("/api/v1/auth/me")
       .then((me) => {
         if (cancelled || !me.pending2fa) return;
-        setAfter2faDest(me.needsVerification ? "/verify" : "/app");
+        setAfter2faDest(me.needsVerification ? "/verify" : afterAuthPath("/app"));
         setNeed2fa(true);
       })
       .catch(() => undefined);
@@ -959,12 +963,12 @@ export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } =
       }
       const res = r.data;
       if (res.pending2fa) {
-        setAfter2faDest(res.needsVerification ? "/verify" : "/app");
+        setAfter2faDest(res.needsVerification ? "/verify" : afterAuthPath("/app"));
         setNeed2fa(true);
         return;
       }
       if (onSignedIn) await onSignedIn();
-      nav(res.needsVerification ? "/verify" : "/app", { replace: true });
+      nav(res.needsVerification ? "/verify" : afterAuthPath("/app"), { replace: true });
     } catch (err) {
       const msg = (err as Error).message;
       failLogin(msg, msg.toLowerCase().includes("password is required") ? "login-password" : "login-email");
@@ -1176,7 +1180,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } =
           )}
 
           <div className="sh-auth-switch">
-            New to Signing.co.za? <Link to="/signup">Create an account</Link>
+            New to Signing.co.za? <Link to={afterAuthQuery("/signup")}>Create an account</Link>
           </div>
         </section>
 
@@ -1216,7 +1220,7 @@ export function VerifyGatePage() {
     api<{ user: { email: string; phone: string; emailVerified: boolean; phoneVerified: boolean }; needsVerification: boolean }>("/api/v1/auth/me")
       .then((res) => {
         if (!res.needsVerification) {
-          nav("/app");
+          nav(afterAuthPath("/app"));
           return;
         }
         setMe(res.user);
@@ -1252,7 +1256,7 @@ export function VerifyGatePage() {
               initialPhoneE164={me.phone}
               initialEmailVerified={me.emailVerified}
               initialPhoneVerified={me.phoneVerified}
-              onAllVerified={() => nav("/app")}
+              onAllVerified={() => nav(afterAuthPath("/app"))}
             />
           )}
         </section>

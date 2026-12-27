@@ -52,11 +52,3 @@ func (m *Memory) BackfillSignerIndex(_ context.Context) error {
 	m.signerBackfill = SignerBackfillState{Done: true, UpdatedAt: time.Now().UTC()}
 	return nil
 }
-
-func (m *Memory) ClearSignerIndexForTest(_ context.Context) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.signerIndex = map[string]map[string]SignerIndexEntry{}
-	m.signerBackfill = SignerBackfillState{}
-	return nil
-}

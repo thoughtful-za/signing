@@ -65,7 +65,7 @@ func TestBusinessSummaryCounts(t *testing.T) {
 	if body["templates"].(float64) != 1 {
 		t.Fatalf("templates %v", body["templates"])
 	}
-	if body["documentsSigned"].(float64) != 1 {
+	if body["documentsSigned"].(float64) != 2 {
 		t.Fatalf("signed %v", body["documentsSigned"])
 	}
 	for _, k := range []string{"name", "packages", "members"} {

@@ -3,6 +3,8 @@ package httpapi
 import (
 	"net/http"
 	"sort"
+	"strconv"
+	"sync"
 	"time"
 
 	"github.com/thoughtful-za/signing/internal/audit"
@@ -24,12 +26,47 @@ type signedDocumentView struct {
 	Status               string                `json:"status"`
 	SignedAt             time.Time             `json:"signedAt"`
 	ClientIndexes        []int                 `json:"clientIndexes,omitempty"`
-	SignedForCompany     bool                  `json:"signedForCompany,omitempty"`
 	FinishedPDFAvailable bool                  `json:"finishedPdfAvailable"`
 	CombinedPDFAvailable bool                  `json:"combinedPdfAvailable"`
 	WaitingForCompany    bool                  `json:"waitingForCompany,omitempty"`
 	SeparateDocumentPDFs bool                  `json:"separateDocumentPdfs,omitempty"`
 	Agreements           []signedAgreementView `json:"agreements"`
+}
+
+const (
+	signedListDefaultLimit = 50
+	signedListMaxLimit     = 100
+	businessNameCacheTTL   = 10 * time.Minute
+)
+
+type businessNameEntry struct {
+	name string
+	at   time.Time
+}
+
+var businessNameCache = struct {
+	sync.Mutex
+	m map[string]businessNameEntry
+}{m: map[string]businessNameEntry{}}
+
+func (s *Server) businessName(r *http.Request, id string) string {
+	businessNameCache.Lock()
+	if e, ok := businessNameCache.m[id]; ok && time.Since(e.at) < businessNameCacheTTL {
+		businessNameCache.Unlock()
+		return e.name
+	}
+	businessNameCache.Unlock()
+	b, err := s.Store.GetBusiness(r.Context(), id)
+	if err != nil {
+		return ""
+	}
+	businessNameCache.Lock()
+	if len(businessNameCache.m) > 5000 {
+		businessNameCache.m = map[string]businessNameEntry{}
+	}
+	businessNameCache.m[id] = businessNameEntry{name: b.Name, at: time.Now()}
+	businessNameCache.Unlock()
+	return b.Name
 }
 
 func (s *Server) signedDocumentRoutes() {
@@ -61,15 +98,40 @@ func (s *Server) handleListSignedDocuments(w http.ResponseWriter, r *http.Reques
 		writeStorageErr(w, err)
 		return
 	}
-	list, err := s.signedDocumentsFor(r, u)
+	limit := signedListDefaultLimit
+	if v := r.URL.Query().Get("limit"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			limit = n
+		}
+	}
+	if limit > signedListMaxLimit {
+		limit = signedListMaxLimit
+	}
+	offset := 0
+	if v := r.URL.Query().Get("cursor"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			offset = n
+		}
+	}
+	list, next, err := s.signedDocumentsFor(r, u, offset, limit)
 	if err != nil {
 		writeStorageErr(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"documents": list})
+	resp := map[string]any{"documents": list}
+	if next > 0 {
+		resp["nextCursor"] = strconv.Itoa(next)
+	}
+	writeJSON(w, 200, resp)
 }
 
-func (s *Server) signedDocumentsFor(r *http.Request, u store.User) ([]signedDocumentView, error) {
+// signerVisiblePackage reports whether a package belongs in personal history.
+// An older trash flag hides a package unless it was fully signed.
+func signerVisiblePackage(p store.Package) bool {
+	return !store.PackageInTrash(p)
+}
+
+func (s *Server) signerIndexRows(r *http.Request, u store.User) ([]store.SignerIndexEntry, error) {
 	seen := map[string]bool{}
 	var keys []store.SignerIndexEntry
 	add := func(pk string) error {
@@ -77,7 +139,17 @@ func (s *Server) signedDocumentsFor(r *http.Request, u store.User) ([]signedDocu
 		if err != nil {
 			return err
 		}
-		keys = append(keys, rows...)
+		for _, row := range rows {
+			if row.Kind != "" && row.Kind != store.SignerKindClient {
+				continue
+			}
+			id := row.BusinessID + "/" + row.PackageID
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			keys = append(keys, row)
+		}
 		return nil
 	}
 	if u.EmailVerified {
@@ -94,33 +166,41 @@ func (s *Server) signedDocumentsFor(r *http.Request, u store.User) ([]signedDocu
 			}
 		}
 	}
-	if err := add("SIGNERUSER#" + u.ID); err != nil {
-		return nil, err
+	sort.SliceStable(keys, func(i, j int) bool {
+		return keys[i].SignedAt.After(keys[j].SignedAt)
+	})
+	return keys, nil
+}
+
+// signedDocumentsFor returns one page of the list. It reads the package for
+// each row on the page only, and never loads a snapshot. next is 0 at the end.
+func (s *Server) signedDocumentsFor(r *http.Request, u store.User, offset, limit int) ([]signedDocumentView, int, error) {
+	keys, err := s.signerIndexRows(r, u)
+	if err != nil {
+		return nil, 0, err
 	}
 	out := []signedDocumentView{}
-	for _, row := range keys {
-		id := row.BusinessID + "/" + row.PackageID
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
+	i := offset
+	for ; i < len(keys) && len(out) < limit; i++ {
+		row := keys[i]
 		p, err := s.Store.GetPackage(r.Context(), row.BusinessID, row.PackageID)
 		if err != nil {
 			if store.IsUnavailable(err) {
-				return nil, err
+				return nil, 0, err
 			}
 			continue
 		}
-		view, ok := s.signedDocumentView(r, u, p)
+		view, ok := s.signedDocumentSummary(r, u, p)
 		if !ok {
 			continue
 		}
 		out = append(out, view)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		return out[i].SignedAt.After(out[j].SignedAt)
-	})
-	return out, nil
+	next := 0
+	if i < len(keys) {
+		next = i
+	}
+	return out, next, nil
 }
 
 func (s *Server) loadSignedDocument(w http.ResponseWriter, r *http.Request) (store.User, store.Package, signedDocumentView, bool) {
@@ -145,30 +225,8 @@ func (s *Server) loadSignedDocument(w http.ResponseWriter, r *http.Request) (sto
 	return u, p, view, true
 }
 
-func (s *Server) signedDocumentView(r *http.Request, u store.User, p store.Package) (signedDocumentView, bool) {
-	matches := store.MatchSignedPackage(u, p)
-	if len(matches) == 0 {
-		return signedDocumentView{}, false
-	}
-	if p.DeletedAt != nil && store.PackageHasBeenSigned(p) {
-		p.DeletedAt = nil
-	}
-	clientIdx := store.ClientIndexesForUser(u, p)
-	company := false
+func clientSignedAt(p store.Package, clientIdx []int) time.Time {
 	var signedAt time.Time
-	for _, m := range matches {
-		if m.Kind == store.SignerKindCompany {
-			// A staff member only keeps personal-history access to documents they
-			// signed on behalf of a business while they are still an active member
-			// of that business. Client signatures (e.g. their own contract) always stay.
-			if mem, merr := s.Store.GetMember(r.Context(), p.BusinessID, u.ID); merr == nil && mem.Status == store.MemberActive {
-				company = true
-			}
-		}
-	}
-	if len(clientIdx) == 0 && !company {
-		return signedDocumentView{}, false
-	}
 	for _, c := range p.EffectiveClients() {
 		if c.CompletedAt == nil {
 			continue
@@ -181,31 +239,40 @@ func (s *Server) signedDocumentView(r *http.Request, u store.User, p store.Packa
 			}
 		}
 	}
-	if company && signedAt.IsZero() {
-		signedAt = p.UpdatedAt.UTC()
+	return signedAt
+}
+
+// signedDocumentSummary builds a list row without loading the snapshot.
+func (s *Server) signedDocumentSummary(r *http.Request, u store.User, p store.Package) (signedDocumentView, bool) {
+	clientIdx := store.ClientIndexesForUser(u, p)
+	if len(clientIdx) == 0 || !signerVisiblePackage(p) {
+		return signedDocumentView{}, false
 	}
-	bizName := ""
-	if b, err := s.Store.GetBusiness(r.Context(), p.BusinessID); err == nil {
-		bizName = b.Name
-	}
-	agreements, allAgreements := s.signedAgreementsFor(r, p, clientIdx, company)
 	finishedAvail := p.Status == store.PkgSigned && (p.SignedPDFKey != "" || signedDocsReady(p))
-	combinedAvail := finishedAvail && (company || allAgreements || len(agreements) == 1)
 	return signedDocumentView{
 		BusinessID:           p.BusinessID,
-		BusinessName:         bizName,
+		BusinessName:         s.businessName(r, p.BusinessID),
 		PackageID:            p.ID,
 		PackageName:          p.Name,
 		Status:               p.Status,
-		SignedAt:             signedAt,
+		SignedAt:             clientSignedAt(p, clientIdx),
 		ClientIndexes:        clientIdx,
-		SignedForCompany:     company,
 		FinishedPDFAvailable: finishedAvail,
-		CombinedPDFAvailable: combinedAvail,
 		WaitingForCompany:    packages.WaitingForCompany(p),
 		SeparateDocumentPDFs: len(p.DocumentPDFs) > 0,
-		Agreements:           agreements,
+		Agreements:           []signedAgreementView{},
 	}, true
+}
+
+func (s *Server) signedDocumentView(r *http.Request, u store.User, p store.Package) (signedDocumentView, bool) {
+	view, ok := s.signedDocumentSummary(r, u, p)
+	if !ok {
+		return signedDocumentView{}, false
+	}
+	agreements, allAgreements := s.signedAgreementsFor(r, p, view.ClientIndexes)
+	view.Agreements = agreements
+	view.CombinedPDFAvailable = (view.FinishedPDFAvailable || view.WaitingForCompany) && (allAgreements || len(agreements) == 1)
+	return view, true
 }
 
 func signedDocsReady(p store.Package) bool {
@@ -220,32 +287,34 @@ func signedDocsReady(p store.Package) bool {
 	return true
 }
 
-func (s *Server) signedAgreementsFor(r *http.Request, p store.Package, clientIdx []int, company bool) ([]signedAgreementView, bool) {
+// signedAgreementsFor lists the agreements this signer may see, and whether
+// that is every agreement in the package. If the snapshot cannot be read it
+// fails closed: only client 1, who is part of every agreement, gets the list.
+func (s *Server) signedAgreementsFor(r *http.Request, p store.Package, clientIdx []int) ([]signedAgreementView, bool) {
 	out := []signedAgreementView{}
 	summaries, _, _, _ := s.Packages.ListPackageDocuments(r.Context(), p)
 	snap, err := s.Packages.LoadSnapshot(r.Context(), p)
 	if err != nil {
+		onlyFirst := len(clientIdx) > 0
+		for _, idx := range clientIdx {
+			if idx > 1 {
+				onlyFirst = false
+			}
+		}
+		if !onlyFirst {
+			return out, false
+		}
 		for _, d := range summaries {
 			out = append(out, signedAgreementView{Index: d.Index, Name: d.Name, Filename: d.Filename})
 		}
-		return out, len(summaries) <= 1 || company
+		return out, true
 	}
 	allow := map[int]bool{}
-	if company && len(clientIdx) == 0 {
-		for i := range snap.Documents {
-			allow[i+1] = true
-		}
-	} else {
-		for i, d := range snap.Documents {
-			if company {
+	for i, d := range snap.Documents {
+		for _, idx := range clientIdx {
+			if d.IncludesClient(idx) {
 				allow[i+1] = true
-				continue
-			}
-			for _, idx := range clientIdx {
-				if d.IncludesClient(idx) {
-					allow[i+1] = true
-					break
-				}
+				break
 			}
 		}
 	}
@@ -287,60 +356,63 @@ func (s *Server) signerMaySeeAgreement(r *http.Request, u store.User, p store.Pa
 	return false
 }
 
+func (s *Server) writeSignerPDF(w http.ResponseWriter, r *http.Request, u store.User, p store.Package, data []byte, kind, filename string) {
+	if kind == packages.PDFKindSigned {
+		_, _ = s.Audit.Append(r.Context(), audit.Entry{
+			PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_signed_pdf", State: p.Status,
+			ActorType: "signer", UserID: u.ID, Name: u.FullName, IP: clientIP(r), UserAgent: r.UserAgent(),
+		})
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", contentDispositionHeader(r, filename))
+	w.Header().Set("X-Signing-Pdf-Kind", kind)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
+}
+
 func (s *Server) handleSignedDocumentPDF(w http.ResponseWriter, r *http.Request) {
 	u, p, view, ok := s.loadSignedDocument(w, r)
 	if !ok {
 		return
 	}
-	if p.Status != store.PkgSigned || (p.SignedPDFKey == "" && !signedDocsReady(p)) {
-		if packages.WaitingForCompany(p) && p.SnapshotKey != "" {
-			data, err := s.Packages.WaitingCopyPDF(r.Context(), p)
-			if err != nil {
-				writeOpErr(w, 404, err)
-				return
-			}
-			w.Header().Set("Content-Type", "application/pdf")
-			w.Header().Set("Content-Disposition", `inline; filename="`+WaitingPDFFilename+`"`)
-			w.Header().Set("X-Signing-Pdf-Kind", packages.PDFKindWaiting)
-			w.Header().Set("Cache-Control", "no-store")
-			_, _ = w.Write(data)
-			return
-		}
+	finished := p.Status == store.PkgSigned && (p.SignedPDFKey != "" || signedDocsReady(p))
+	waiting := !finished && packages.WaitingForCompany(p) && p.SnapshotKey != ""
+	if !finished && !waiting {
 		writeErr(w, 404, "the finished signed PDF is not ready yet")
 		return
 	}
 	// On multi-client packages where this signer is only on a subset of
-	// agreements, never serve the combined package PDF containing another
-	// client's private agreement.
-	if !view.SignedForCompany {
-		_, allIncluded := s.signedAgreementsFor(r, p, view.ClientIndexes, false)
-		if !allIncluded {
-			if len(view.Agreements) == 1 {
-				data, kind, filename, derr := s.Packages.DocumentPDFForPackage(r.Context(), p, view.Agreements[0].Index-1, false)
-				if derr != nil {
-					writeDocPDFErr(w, derr)
-					return
-				}
-				if kind == packages.PDFKindSigned {
-					_, _ = s.Audit.Append(r.Context(), audit.Entry{
-						PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_signed_pdf", State: p.Status,
-						ActorType: "signer", UserID: u.ID, Name: u.FullName, IP: clientIP(r), UserAgent: r.UserAgent(),
-					})
-				}
-				w.Header().Set("Content-Type", "application/pdf")
-				w.Header().Set("Content-Disposition", contentDispositionHeader(r, filename))
-				w.Header().Set("X-Signing-Pdf-Kind", kind)
-				w.Header().Set("Cache-Control", "no-store")
-				_, _ = w.Write(data)
+	// agreements, never serve the whole-package PDF (finished or waiting copy),
+	// which contains another client's private agreement.
+	_, allIncluded := s.signedAgreementsFor(r, p, view.ClientIndexes)
+	if !allIncluded {
+		if len(view.Agreements) == 1 {
+			data, kind, filename, derr := s.Packages.DocumentPDFForPackage(r.Context(), p, view.Agreements[0].Index-1, false)
+			if derr != nil {
+				writeDocPDFErr(w, derr)
 				return
 			}
-			writeErr(w, 403, "download each of your agreements separately from this page")
+			s.writeSignerPDF(w, r, u, p, data, kind, filename)
 			return
 		}
+		writeErr(w, 403, "download each of your agreements separately from this page")
+		return
+	}
+	if waiting {
+		data, err := s.Packages.WaitingCopyPDF(r.Context(), p)
+		if err != nil {
+			writeOpErr(w, 404, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Content-Disposition", `inline; filename="`+WaitingPDFFilename+`"`)
+		w.Header().Set("X-Signing-Pdf-Kind", packages.PDFKindWaiting)
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(data)
+		return
 	}
 	key := p.SignedPDFKey
 	if key == "" && len(p.DocumentPDFs) > 0 {
-		// Combined download still uses the package signed PDF when present.
 		writeErr(w, 404, "the finished signed PDF is not ready yet")
 		return
 	}
@@ -349,19 +421,7 @@ func (s *Server) handleSignedDocumentPDF(w http.ResponseWriter, r *http.Request)
 		writeLookupErr(w, err, 404, "signed PDF not found")
 		return
 	}
-	_, _ = s.Audit.Append(r.Context(), audit.Entry{
-		PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_signed_pdf", State: p.Status,
-		ActorType: "signer", UserID: u.ID, Name: u.FullName, IP: clientIP(r), UserAgent: r.UserAgent(),
-	})
-	name := "signed-document.pdf"
-	if view.PackageName != "" {
-		name = "signed-" + p.ID + ".pdf"
-	}
-	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	w.Header().Set("X-Signing-Pdf-Kind", packages.PDFKindSigned)
-	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(blob.Bytes)
+	s.writeSignerPDF(w, r, u, p, blob.Bytes, packages.PDFKindSigned, "signed-"+p.ID+".pdf")
 }
 
 func (s *Server) handleListSignedDocumentPDFs(w http.ResponseWriter, r *http.Request) {
@@ -394,16 +454,6 @@ func (s *Server) handleSignedDocumentPDFByIndex(w http.ResponseWriter, r *http.R
 		writeDocPDFErr(w, err)
 		return
 	}
-	if kind == packages.PDFKindSigned {
-		_, _ = s.Audit.Append(r.Context(), audit.Entry{
-			PackageID: p.ID, BusinessID: p.BusinessID, Action: "downloaded_signed_pdf", State: p.Status,
-			ActorType: "signer", UserID: u.ID, Name: u.FullName, IP: clientIP(r), UserAgent: r.UserAgent(),
-		})
-	}
-	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", contentDispositionHeader(r, filename))
-	w.Header().Set("X-Signing-Pdf-Kind", kind)
 	w.Header().Set("X-Signing-Pdf-Scope", "document")
-	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(data)
+	s.writeSignerPDF(w, r, u, p, data, kind, filename)
 }

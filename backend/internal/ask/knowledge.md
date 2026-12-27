@@ -287,8 +287,8 @@ Status: LIVE. Page: the Clients tab of your business
 Status: LIVE. Page: https://signing.co.za/app
 - Every view, signature and download is recorded in an audit trail that cannot be edited.
 - Unsigned packages can go to Trash and are kept for a retention period set by the Admin, 12 months by default. An Admin can restore them during that time.
-- A package that has been signed, including a partly signed package, cannot be moved to Trash. Signed packages are kept forever for the business and for the people who signed them.
-- A signed-in person can open Signed documents at https://signing.co.za/app/signed to see every document they signed with the verified email or WhatsApp number on their account, including documents signed before the account existed. They can download the finished signed PDF. These copies cannot be deleted.
+- Once at least one person has finished signing, the package is kept forever and cannot be moved to Trash. Signed packages are kept forever for the business and for the people who signed them.
+- A signed-in person can open Signed documents at https://signing.co.za/app/signed to see every document they signed as a client with the verified email or WhatsApp number on their account, including documents signed before the account existed. Company signatures, including Auto-Sign, stay in the business workspace and are not listed there. They can download the finished signed PDF. These copies cannot be deleted.
 
 ## API keys and developers
 Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs

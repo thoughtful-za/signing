@@ -39,8 +39,14 @@ func TestPackageHasBeenSignedTreatsPartialAsSigned(t *testing.T) {
 	if PackageHasBeenSigned(Package{Status: PkgSent}) {
 		t.Fatal("sent with no marks is unsigned")
 	}
-	if !PackageHasBeenSigned(Package{Status: PkgHalfSigned}) {
-		t.Fatal("half-signed is treated as signed")
+	if PackageHasBeenSigned(Package{Status: PkgHalfSigned, Marks: []AppliedMark{{FieldID: "sig"}}}) {
+		t.Fatal("a mark without a finished signature must not lock the package")
+	}
+	if !PackageHasBeenSigned(Package{Status: PkgPendingReview}) {
+		t.Fatal("pending review means a client finished")
+	}
+	if PackageInTrash(Package{Status: PkgPendingReview, DeletedAt: ptrTime(time.Now())}) != true {
+		t.Fatal("old trash on an unfinished package stays in Trash")
 	}
 	if PackageInTrash(Package{Status: PkgSigned, DeletedAt: ptrTime(time.Now())}) {
 		t.Fatal("signed packages are never in Trash")

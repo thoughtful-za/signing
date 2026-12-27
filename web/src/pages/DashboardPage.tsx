@@ -112,6 +112,27 @@ export function DashboardPage({
 }) {
   const [summaries, setSummaries] = useState<Record<string, BizSummary>>({});
   const [statsLoaded, setStatsLoaded] = useState(false);
+  const [hasSignedDocs, setHasSignedDocs] = useState(false);
+
+  // Cheap check: one small page of the signed-document list, and only when
+  // this account has no business. A brand-new user keeps the onboarding dashboard.
+  useEffect(() => {
+    let cancelled = false;
+    if (businessesLoading || businesses.length > 0) {
+      setHasSignedDocs(false);
+      return;
+    }
+    api<{ documents?: unknown[] }>("/api/v1/signed-documents?limit=1")
+      .then((r) => {
+        if (!cancelled) setHasSignedDocs((r.documents || []).length > 0);
+      })
+      .catch(() => {
+        if (!cancelled) setHasSignedDocs(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [businesses, businessesLoading]);
 
   useEffect(() => {
     onReloadBusinesses();
@@ -208,26 +229,25 @@ export function DashboardPage({
   const completedCount = steps.filter((s) => s.done).length;
   const nextStep = steps.find((s) => !s.done) || null;
   const pct = Math.round((completedCount / steps.length) * 100);
+  const signerHome = !businessesLoading && businesses.length === 0 && hasSignedDocs;
 
   return (
     <>
       <GuideBanner
         title={`Welcome, ${firstName}`}
         description={
-          !businessesLoading && businesses.length === 0
+          signerHome
             ? "Every document you have signed using your verified email or WhatsApp number stays under Signed documents forever. You do not need a business to view or download them."
             : "This is your home base on Signing.co.za. Pick a business workspace below, or follow the checklist to send your first signable document."
         }
         role={completedCount === steps.length ? "concierge-celebrating" : "concierge"}
         badge={
-          businesses.length > 0 ? (
-            <StatusBadge tone={totpDone ? "enabled" : "pending"}>
-              {totpDone ? "2FA active" : "2FA not set up yet"}
-            </StatusBadge>
-          ) : undefined
+          <StatusBadge tone={totpDone ? "enabled" : "pending"}>
+            {totpDone ? "2FA active" : "2FA not set up yet"}
+          </StatusBadge>
         }
         actions={
-          !businessesLoading && businesses.length === 0 ? (
+          signerHome ? (
             <Link className="sa-btn sa-btn-primary" to="/app/signed">
               Open signed documents
             </Link>
@@ -268,23 +288,7 @@ export function DashboardPage({
         </div>
       )}
 
-      {businesses.length > 0 && (
-        <section className="sa-card">
-          <div className="sa-between">
-            <div>
-              <h2 className="sa-card-title">Signed documents</h2>
-              <p className="sa-card-sub" style={{ marginBottom: 0 }}>
-                Documents you have signed stay here. You can open or download the finished PDF.
-              </p>
-            </div>
-            <Link className="sa-btn sa-btn-secondary sa-btn-sm" to="/app/signed">
-              Open signed documents
-            </Link>
-          </div>
-        </section>
-      )}
-
-      <div className={!businessesLoading && businesses.length === 0 ? undefined : "sg-m3-supporting-pane"}>
+      <div className={signerHome ? undefined : "sg-m3-supporting-pane"}>
         <section className="sa-card" aria-labelledby="dash-biz-heading">
           <div className="sa-between" style={{ marginBottom: 14 }}>
             <div>
@@ -305,6 +309,7 @@ export function DashboardPage({
               Loading your businesses…
             </p>
           ) : businesses.length === 0 ? (
+            signerHome ? (
             <EmptyState
               role="rescue-resting"
               title="Here just for your signed documents?"
@@ -318,6 +323,25 @@ export function DashboardPage({
                 </Link>
               }
             />
+            ) : (
+            <EmptyState
+              role="rescue-resting"
+              title="No businesses yet"
+              description={
+                totpDone
+                  ? "Create your first business to build document templates and send signing links to clients or staff."
+                  : "Turn on 2-step sign-in (2FA) first, then create your business in under a minute."
+              }
+              action={
+                <Link
+                  className="sa-btn sa-btn-primary"
+                  to={totpDone ? "/app/businesses/new" : "/app/security?next=/app/businesses/new"}
+                >
+                  {totpDone ? "Create your first business" : "Set up 2FA first"}
+                </Link>
+              }
+            />
+            )
           ) : (
             <div className="sg-m3-feed sg-m3-feed-2">
               {businesses.map((b) => {
@@ -350,8 +374,8 @@ export function DashboardPage({
             </div>
           )}
         </section>
-        {(businessesLoading || businesses.length > 0) && (
 
+        {!signerHome && (
         <aside className="sa-card sg-m3-pane-sticky" aria-labelledby="dash-checklist-heading">
           <div className="sa-between" style={{ marginBottom: 8 }}>
             <h2 id="dash-checklist-heading" className="sa-card-title" style={{ marginBottom: 0 }}>

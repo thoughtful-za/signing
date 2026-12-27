@@ -1,3 +1,4 @@
+import { afterAuthPath } from "./afterAuth";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "./api";
@@ -49,7 +50,7 @@ function MagicConsume({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
           nav(res.needsVerification ? "/login?step=2fa&next=/verify" : "/login?step=2fa", { replace: true });
           return;
         }
-        nav(res.needsVerification ? "/verify" : "/app", { replace: true });
+        nav(res.needsVerification ? "/verify" : afterAuthPath("/app"), { replace: true });
       })
       .catch((err) => setError((err as Error).message));
   }, [token, nav, onSignedIn]);
@@ -267,11 +268,11 @@ export default function App() {
         <Route path="/app/b/:id" element={user ? <WorkspacePage /> : <Navigate to="/login" />} />
         <Route
           path="/app/signed"
-          element={user ? <SignedDocumentsPage /> : <Navigate to="/login" />}
+          element={user ? <SignedDocumentsPage /> : <Navigate to="/login?next=/app/signed" />}
         />
         <Route
           path="/app/signed/:biz/:pid"
-          element={user ? <SignedDocumentDetailPage /> : <Navigate to="/login" />}
+          element={user ? <SignedDocumentDetailPage /> : <Navigate to="/login?next=/app/signed" />}
         />
         <Route
           path="/app/profile"

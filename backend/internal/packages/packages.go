@@ -2468,7 +2468,7 @@ func (s *Service) VisiblePackages(ctx context.Context, actor store.Member, inclu
 		if store.PackageInTrash(p) && includeTrash && actor.Role != store.RoleAdmin && actor.Role != store.RoleFiler {
 			continue
 		}
-		if p.DeletedAt != nil && store.PackageHasBeenSigned(p) {
+		if p.DeletedAt != nil && store.PackageFullySigned(p) {
 			p.DeletedAt = nil
 		}
 		check := p

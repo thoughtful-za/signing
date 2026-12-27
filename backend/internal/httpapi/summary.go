@@ -58,7 +58,7 @@ func (s *Server) handleBusinessSummary(w http.ResponseWriter, r *http.Request) {
 	if pkgs, err := s.Store.ListPackages(ctx, m.BusinessID); err == nil && tmplErr == nil {
 		signed := 0
 		for _, p := range pkgs {
-			if p.Status != store.PkgSigned || p.DeletedAt != nil {
+			if p.Status != store.PkgSigned {
 				continue
 			}
 			if business.CanViewPackage(m, p, tmpls) {
@@ -68,7 +68,7 @@ func (s *Server) handleBusinessSummary(w http.ResponseWriter, r *http.Request) {
 		out["documentsSigned"] = signed
 		sent := 0
 		for _, pk := range pkgs {
-			if pk.DeletedAt != nil || pk.Status == store.PkgDraft {
+			if store.PackageInTrash(pk) || pk.Status == store.PkgDraft {
 				continue
 			}
 			if business.CanViewPackage(m, pk, tmpls) {

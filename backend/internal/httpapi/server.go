@@ -2117,7 +2117,7 @@ func (s *Server) loadVisiblePackage(w http.ResponseWriter, r *http.Request) (sto
 	if p.DeletedAt != nil {
 		check.DeletedAt = nil
 	}
-	if p.DeletedAt != nil && store.PackageHasBeenSigned(p) {
+	if p.DeletedAt != nil && store.PackageFullySigned(p) {
 		p.DeletedAt = nil
 	}
 	if !business.CanViewPackage(m, check, tmpls) {
@@ -2627,6 +2627,9 @@ func publicPackage(p store.Package) publicPackageView {
 				break
 			}
 		}
+	}
+	if p.DeletedAt != nil && store.PackageFullySigned(p) {
+		p.DeletedAt = nil
 	}
 	return publicPackageView{
 		ID: p.ID, Name: p.Name, Status: p.Status, ShortCode: p.ShortCode, ExpiresAt: p.ExpiresAt,

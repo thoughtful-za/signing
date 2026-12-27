@@ -32,10 +32,10 @@ type Memory struct {
 
 	templates map[string]Template
 
-	tplPreviews   map[string]TemplatePreviewLink
-	tplPreviewTok map[string]TemplatePreviewLink
-	packages      map[string]Package
-	codeIndex     map[string]string
+	tplPreviews    map[string]TemplatePreviewLink
+	tplPreviewTok  map[string]TemplatePreviewLink
+	packages       map[string]Package
+	codeIndex      map[string]string
 	signerIndex    map[string]map[string]SignerIndexEntry
 	signerBackfill SignerBackfillState
 

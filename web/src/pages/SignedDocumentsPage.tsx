@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, resolveApiUrl } from "../api";
+import { clearAfterAuth } from "../afterAuth";
 import { EmptyState, StatusBadge } from "../components/AppUI";
 
 type Agreement = { index: number; name: string; filename?: string };
@@ -58,13 +59,31 @@ export function SignedDocumentsPage() {
   const [docs, setDocs] = useState<SignedDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [nextCursor, setNextCursor] = useState("");
+  const [moreBusy, setMoreBusy] = useState(false);
 
   useEffect(() => {
-    api<{ documents: SignedDoc[] }>("/api/v1/signed-documents")
-      .then((r) => setDocs(r.documents || []))
+    clearAfterAuth();
+    api<{ documents: SignedDoc[]; nextCursor?: string }>("/api/v1/signed-documents")
+      .then((r) => {
+        setDocs(r.documents || []);
+        setNextCursor(r.nextCursor || "");
+      })
       .catch((e) => setError((e as Error).message || "Could not load your signed documents."))
       .finally(() => setLoading(false));
   }, []);
+
+  function showMore() {
+    if (!nextCursor || moreBusy) return;
+    setMoreBusy(true);
+    api<{ documents: SignedDoc[]; nextCursor?: string }>("/api/v1/signed-documents?cursor=" + encodeURIComponent(nextCursor))
+      .then((r) => {
+        setDocs((prev) => prev.concat(r.documents || []));
+        setNextCursor(r.nextCursor || "");
+      })
+      .catch((e) => setError((e as Error).message || "Could not load more signed documents."))
+      .finally(() => setMoreBusy(false));
+  }
 
   return (
     <section className="sa-card">
@@ -116,6 +135,13 @@ export function SignedDocumentsPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {nextCursor && (
+        <div className="sa-row" style={{ marginTop: 14 }}>
+          <button type="button" className="sa-btn sa-btn-secondary sa-btn-sm" disabled={moreBusy} onClick={showMore}>
+            {moreBusy ? "Loading…" : "Show more"}
+          </button>
         </div>
       )}
     </section>

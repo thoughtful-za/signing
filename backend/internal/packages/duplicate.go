@@ -530,7 +530,7 @@ func (s *Service) DuplicatePreview(ctx context.Context, actor store.Member, p st
 		return out, err
 	}
 	out.PackageID, out.PackageName = p.ID, p.Name
-	out.InTrash = p.DeletedAt != nil
+	out.InTrash = store.PackageInTrash(p)
 	olds := packageClients(p)
 	pinOf := func(idx int) bool {
 		for _, c := range olds {

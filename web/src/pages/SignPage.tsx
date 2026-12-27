@@ -1479,9 +1479,9 @@ export function SignPage() {
                 <Link to="/app/signed">See the documents you have signed</Link>
               ) : (
                 <>
-                  Keep the documents you sign. <Link to="/signup">Create an account</Link>
+                  Keep the documents you sign. <Link to="/signup?next=/app/signed">Create an account</Link>
                   {" or "}
-                  <Link to="/login">sign in</Link>.
+                  <Link to="/login?next=/app/signed">sign in</Link>.
                 </>
               )}
             </p>

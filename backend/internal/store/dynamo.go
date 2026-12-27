@@ -107,6 +107,19 @@ func (c faultMarkingClient) Scan(ctx context.Context, in *dynamodb.ScanInput, op
 	return out, markFault(err)
 }
 
+// UpdateItem is forwarded so atomic counters (IncrWindowCounter) use the
+// single UpdateItem write in production instead of falling back to IncrRate.
+// If the wrapped client cannot update, the caller falls back as before.
+func (c faultMarkingClient) UpdateItem(ctx context.Context, in *dynamodb.UpdateItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error) {
+	upd, ok := c.dynamoAPI.(dynamoUpdater)
+	if !ok {
+		return nil, errNoUpdateItem
+	}
+	cacheClear(ctx)
+	out, err := upd.UpdateItem(ctx, in, optFns...)
+	return out, markFault(err)
+}
+
 func (d *Dynamo) WithBlobs(put func(context.Context, Blob) error, get func(context.Context, string) (Blob, error), del func(context.Context, string) error) {
 	d.s3put, d.s3get, d.s3del = put, get, del
 }
@@ -695,6 +708,8 @@ func (d *Dynamo) RateWindowEnd(ctx context.Context, key string) (time.Time, erro
 
 // IncrWindowCounter atomically increments a fixed-window counter in a single
 // UpdateItem write (0 RCUs, 1 WCU), used for high-frequency API rate limits.
+var errNoUpdateItem = errors.New("dynamo client does not support UpdateItem")
+
 type dynamoUpdater interface {
 	UpdateItem(ctx context.Context, params *dynamodb.UpdateItemInput, optFns ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error)
 }
@@ -723,6 +738,9 @@ func (d *Dynamo) IncrWindowCounter(ctx context.Context, key string, expiresAt ti
 		},
 		ReturnValues: types.ReturnValueUpdatedNew,
 	})
+	if errors.Is(err, errNoUpdateItem) {
+		return d.IncrRate(ctx, key, time.Until(expiresAt), limit)
+	}
 	if err != nil {
 		return 0, err
 	}

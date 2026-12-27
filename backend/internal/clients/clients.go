@@ -42,7 +42,7 @@ func (s *Service) now() time.Time {
 // EffectivePackageStatus returns the current status of a package,
 // accounting for Trash and link expiry.
 func EffectivePackageStatus(p store.Package, now time.Time) string {
-	if p.DeletedAt != nil {
+	if store.PackageInTrash(p) {
 		return "trash"
 	}
 	switch p.Status {

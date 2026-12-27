@@ -479,7 +479,7 @@ func (s *Service) CompanyAgreementStates(ctx context.Context, p store.Package, s
 				st.Eligible = append(st.Eligible, m.Name+" ("+m.Title+")")
 			}
 		}
-		waiting := p.DeletedAt == nil && p.ClientCompletedAt != nil && (p.Status == store.PkgPendingReview || p.Status == store.PkgHalfSigned)
+		waiting := !store.PackageInTrash(p) && p.ClientCompletedAt != nil && (p.Status == store.PkgPendingReview || p.Status == store.PkgHalfSigned)
 		st.CanSign = waiting && viewerReady && memberAllowedOnDoc(viewer, d)
 		out = append(out, st)
 	}

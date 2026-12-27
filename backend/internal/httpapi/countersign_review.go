@@ -234,7 +234,7 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 	clientDone := p.ClientCompletedAt != nil
 	needsCompany := haveSnap && needsCompanySignature(snap)
 	routed := haveSnap && routedToMember(snap, m)
-	waiting := p.DeletedAt == nil && needsCompany && clientDone &&
+	waiting := !store.PackageInTrash(p) && needsCompany && clientDone &&
 		(p.Status == store.PkgPendingReview || p.Status == store.PkgHalfSigned)
 
 	type signer struct {
@@ -375,7 +375,7 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 	case store.PkgDraft:
 		add("draft", "This package has not been sent to the client yet.")
 	}
-	if p.Status != store.PkgDraft && !haveSnap && p.DeletedAt == nil {
+	if p.Status != store.PkgDraft && !haveSnap && !store.PackageInTrash(p) {
 		add("legacy", "This package was sent with an older version of Signing.co.za and cannot be signed here.")
 	}
 	if haveSnap && !needsCompany && p.Status != store.PkgSigned {
@@ -384,7 +384,7 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 	if p.Status != store.PkgDraft && haveSnap && !clientDone && p.Status != store.PkgSigned && p.Status != store.PkgDeclined {
 		add("client_not_finished", "The client has not finished signing yet.")
 	}
-	companyOpen := haveSnap && needsCompany && p.DeletedAt == nil && p.Status != store.PkgSigned && p.Status != store.PkgDeclined && p.Status != store.PkgCancelled && p.Status != store.PkgDraft
+	companyOpen := haveSnap && needsCompany && !store.PackageInTrash(p) && p.Status != store.PkgSigned && p.Status != store.PkgDeclined && p.Status != store.PkgCancelled && p.Status != store.PkgDraft
 	if companyOpen {
 		if !routed {
 			who := strings.Join(titles, ", ")

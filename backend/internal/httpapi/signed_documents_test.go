@@ -71,9 +71,6 @@ func TestSignedDocumentsIncludeEarlierPackagesAndSurviveTrashFlag(t *testing.T) 
 	if err := h.store.PutPackage(t.Context(), p); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ClearSignerIndexForTest(t.Context()); err != nil {
-		t.Fatal(err)
-	}
 
 	h.cookie = nil
 	h.refreshCSRF()
@@ -100,8 +97,12 @@ func TestSignedPackageCannotBeDeletedAndPartialCounts(t *testing.T) {
 	h.do("POST", "/api/v1/sign/"+code+"/consent", map[string]any{})
 	h.do("POST", "/api/v1/sign/"+code+"/marks", map[string]any{"fieldId": "sig", "kind": "signature", "method": "draw", "imagePng": makeTestPNGDataURL(t, 60, 20, false)})
 	st, body, _ := h.do("POST", "/api/v1/businesses/"+biz+"/packages/"+pkgID+"/delete", map[string]any{})
-	if st != 400 || !strings.Contains(body["error"].(string), "kept forever") {
-		t.Fatalf("partly signed delete: %d %v", st, body)
+	if st != 200 {
+		t.Fatalf("a client who only placed a mark and did not finish must not lock the package, got %d %v", st, body)
+	}
+	st, body, _ = h.do("POST", "/api/v1/businesses/"+biz+"/packages/"+pkgID+"/restore", map[string]any{})
+	if st != 200 {
+		t.Fatalf("restore %d %v", st, body)
 	}
 	finishClientSign(t, h, code)
 	st, body, _ = h.do("POST", "/api/v1/businesses/"+biz+"/packages/"+pkgID+"/delete", map[string]any{})
@@ -363,10 +364,10 @@ func TestSignedDocumentsMultiClientPDFIsolationAndRemovedStaff(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Active company signer sees the package...
+	// A company signer does not get the package in personal history.
 	st, body, _ = h.do("GET", "/api/v1/signed-documents", nil)
-	if st != 200 || len(body["documents"].([]any)) != 1 {
-		t.Fatalf("expected active company signer to see 1 doc, got %d %v", st, body)
+	if st != 200 || len(body["documents"].([]any)) != 0 {
+		t.Fatalf("company signer must not see company-only docs in personal history, got %d %v", st, body)
 	}
 	// ...but once removed from the business, they must NOT see company-only signed docs!
 	mem, err := h.store.GetMember(t.Context(), biz, adminID)

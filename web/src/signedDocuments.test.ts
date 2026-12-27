@@ -12,8 +12,7 @@ describe("Signed document pages", () => {
     expect(sign).toContain("Create an account");
     expect(sign).toContain("See the documents you have signed");
     expect(list).toContain("cannot be deleted");
-    expect(detail).toContain("trashBlockedReason");
-    expect(detail).toContain("Move to Trash");
+    expect(detail).not.toContain("Move to Trash");
     expect(sign).not.toContain("\u2014");
     expect(list).not.toContain("\u2014");
   });

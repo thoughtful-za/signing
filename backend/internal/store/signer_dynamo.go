@@ -143,31 +143,3 @@ func (d *Dynamo) BackfillSignerIndex(ctx context.Context) error {
 		UpdatedAt: time.Now().UTC(),
 	})
 }
-
-func (d *Dynamo) ClearSignerIndexForTest(ctx context.Context) error {
-	var start map[string]types.AttributeValue
-	for {
-		out, err := d.client.Scan(ctx, &dynamodb.ScanInput{
-			TableName:         aws.String(d.table),
-			ExclusiveStartKey: start,
-		})
-		if err != nil {
-			return err
-		}
-		var items []item
-		if err := attributevalue.UnmarshalListOfMaps(out.Items, &items); err != nil {
-			return err
-		}
-		for _, it := range items {
-			if it.Type == "signer-index" || it.Type == "signer-backfill" {
-				if err := d.deleteKey(ctx, it.PK, it.SK); err != nil {
-					return err
-				}
-			}
-		}
-		if len(out.LastEvaluatedKey) == 0 {
-			return nil
-		}
-		start = out.LastEvaluatedKey
-	}
-}

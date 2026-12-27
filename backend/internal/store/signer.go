@@ -74,26 +74,32 @@ func NormalizeSignerPhone(phone string) string {
 	return ""
 }
 
-// PackageInTrash reports whether a package is in Trash. Signed packages are
-// never treated as trashed, even if an older delete flag is still stored.
-func PackageInTrash(p Package) bool {
-	return p.DeletedAt != nil && !PackageHasBeenSigned(p)
+// PackageFullySigned reports whether the package is finished and sealed.
+// Only a fully signed package that was moved to Trash earlier comes back.
+func PackageFullySigned(p Package) bool {
+	return p.Status == PkgSigned
 }
 
-// PackageHasBeenSigned reports whether anyone has started or finished signing.
-// A partly signed package is treated as signed for keeping the record.
+// PackageInTrash reports whether a package is in Trash. A fully signed package
+// is never treated as trashed, even if an older delete flag is still stored.
+// An older delete flag on a package that was never finished keeps it in Trash,
+// so its signing link stays closed.
+func PackageInTrash(p Package) bool {
+	return p.DeletedAt != nil && !PackageFullySigned(p)
+}
+
+// PackageHasBeenSigned reports whether at least one party has completed signing.
+// Once that happens the package is kept forever and cannot be moved to Trash.
+// A client who only placed a mark and did not finish does not count.
 func PackageHasBeenSigned(p Package) bool {
 	switch p.Status {
-	case PkgHalfSigned, PkgPendingReview, PkgSigned:
+	case PkgPendingReview, PkgSigned:
 		return true
 	}
 	if p.ClientCompletedAt != nil {
 		return true
 	}
 	if p.CompanySignedBy != "" || len(p.CompanyDocSigns) > 0 {
-		return true
-	}
-	if len(p.Marks) > 0 {
 		return true
 	}
 	for _, c := range p.EffectiveClients() {
@@ -152,25 +158,6 @@ func SignerIndexEntries(p Package) []signerIndexWrite {
 			add("SIGNERPHONE#"+phone, sk, entry)
 		}
 	}
-	addCompany := func(userID string, at time.Time) {
-		if userID == "" {
-			return
-		}
-		if at.IsZero() {
-			at = p.UpdatedAt
-		}
-		entry := SignerIndexEntry{
-			BusinessID: p.BusinessID, PackageID: p.ID,
-			Kind: SignerKindCompany, SignedAt: at.UTC(),
-		}
-		add("SIGNERUSER#"+userID, signerIndexSK(p.BusinessID, p.ID, "CO", 0), entry)
-	}
-	if p.CompanySignedBy != "" {
-		addCompany(p.CompanySignedBy, p.UpdatedAt)
-	}
-	for _, s := range p.CompanyDocSigns {
-		addCompany(s.SignedBy, s.SignedAt)
-	}
 	return out
 }
 
@@ -193,8 +180,10 @@ type IdentityMatch struct {
 	Kind        string
 }
 
-// MatchSignedPackage returns how user is tied to package p, using only
-// identities the account has verified. An empty result means no match.
+// MatchSignedPackage returns how user is tied to package p as a client, using
+// only identities the account has verified. Company signatures stay in the
+// business workspace and are not part of personal history. An empty result
+// means no match.
 func MatchSignedPackage(u User, p Package) []IdentityMatch {
 	var out []IdentityMatch
 	email := ""
@@ -218,16 +207,6 @@ func MatchSignedPackage(u User, p Package) []IdentityMatch {
 		phoneOK := phone != "" && NormalizeSignerPhone(c.Phone) == phone && NormalizeSignerPhone(c.Phone) != ""
 		if emailOK || phoneOK {
 			out = append(out, IdentityMatch{ClientIndex: idx, Kind: SignerKindClient})
-		}
-	}
-	if u.ID != "" && p.CompanySignedBy == u.ID {
-		out = append(out, IdentityMatch{Kind: SignerKindCompany})
-	} else if u.ID != "" {
-		for _, s := range p.CompanyDocSigns {
-			if s.SignedBy == u.ID {
-				out = append(out, IdentityMatch{Kind: SignerKindCompany})
-				break
-			}
 		}
 	}
 	return out

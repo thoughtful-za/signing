@@ -93,9 +93,6 @@ type Store interface {
 	// BackfillSignerIndex copies lookup rows for packages signed before the
 	// index existed. It is run once, not on every history request.
 	BackfillSignerIndex(ctx context.Context) error
-	// ClearSignerIndexForTest removes lookup rows so a test can prove backfill
-	// finds documents signed before the index existed.
-	ClearSignerIndexForTest(ctx context.Context) error
 
 	AppendAudit(ctx context.Context, e AuditEvent) error
 	ListAudit(ctx context.Context, packageID string) ([]AuditEvent, error)

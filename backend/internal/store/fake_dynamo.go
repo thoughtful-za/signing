@@ -264,8 +264,13 @@ func (f *FakeDynamoClient) Query(_ context.Context, in *dynamodb.QueryInput, _ .
 		if !ok || av.Value != want {
 			continue
 		}
-		if skPrefix != "" { sv, sok := it[skAttr].(*types.AttributeValueMemberS); if !sok || !strings.HasPrefix(sv.Value, skPrefix) { continue } }
-			matched = append(matched, cloneAVMap(it))
+		if skPrefix != "" {
+			sv, sok := it[skAttr].(*types.AttributeValueMemberS)
+			if !sok || !strings.HasPrefix(sv.Value, skPrefix) {
+				continue
+			}
+		}
+		matched = append(matched, cloneAVMap(it))
 	}
 	sort.Slice(matched, func(i, j int) bool {
 		a, _ := matched[i][skAttr].(*types.AttributeValueMemberS)

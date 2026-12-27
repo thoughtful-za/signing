@@ -225,7 +225,7 @@ type Template struct {
 	// HTMLOmitted is set on list responses that leave out headerHtml, bodyHtml
 	// and footerHtml because the full list would be too large. Load the
 	// template with GET /v1/businesses/{id}/templates/{tid} to get its HTML.
-	HTMLOmitted bool      `json:"htmlOmitted,omitempty"`
+	HTMLOmitted bool `json:"htmlOmitted,omitempty"`
 	// Pictures lists the stored pictures used by this template. Image bytes
 	// are kept in blob storage, not in the HTML.
 	Pictures  []TemplatePicture `json:"pictures,omitempty"`
@@ -272,22 +272,22 @@ type AppliedMark struct {
 }
 
 type DocumentSnapshot struct {
-	TemplateID                string   `json:"templateId"`
-	Name                      string   `json:"name"`
-	Kind                      string   `json:"kind,omitempty"`
-	PDFKey                    string   `json:"pdfKey,omitempty"`
-	HeaderHTML                string   `json:"headerHtml"`
-	BodyHTML                  string   `json:"bodyHtml"`
-	FooterHTML                string   `json:"footerHtml"`
-	Fields                    []Field  `json:"fields"`
-	ClientCount               int      `json:"clientCount,omitempty"`
-	ClientRoles               []string `json:"clientRoles,omitempty"`
-	RequireInitialsEveryPage  bool     `json:"requireInitialsEveryPage"`
-	InitialsCorner            string   `json:"initialsCorner"`
-	ExcludeFinalSignaturePage bool     `json:"excludeFinalSignaturePage"`
-	SigningTitles             []string `json:"signingTitles,omitempty"`
-	CompanySignerID           string   `json:"companySignerId,omitempty"`
-	AutoSign                  bool     `json:"autoSign,omitempty"`
+	TemplateID                string            `json:"templateId"`
+	Name                      string            `json:"name"`
+	Kind                      string            `json:"kind,omitempty"`
+	PDFKey                    string            `json:"pdfKey,omitempty"`
+	HeaderHTML                string            `json:"headerHtml"`
+	BodyHTML                  string            `json:"bodyHtml"`
+	FooterHTML                string            `json:"footerHtml"`
+	Fields                    []Field           `json:"fields"`
+	ClientCount               int               `json:"clientCount,omitempty"`
+	ClientRoles               []string          `json:"clientRoles,omitempty"`
+	RequireInitialsEveryPage  bool              `json:"requireInitialsEveryPage"`
+	InitialsCorner            string            `json:"initialsCorner"`
+	ExcludeFinalSignaturePage bool              `json:"excludeFinalSignaturePage"`
+	SigningTitles             []string          `json:"signingTitles,omitempty"`
+	CompanySignerID           string            `json:"companySignerId,omitempty"`
+	AutoSign                  bool              `json:"autoSign,omitempty"`
 	Pictures                  []SnapshotPicture `json:"pictures,omitempty"`
 }
 

@@ -8430,7 +8430,7 @@
         ],
         "summary": "Move an unsigned package to trash (soft delete)",
         "operationId": "post__v1_businesses_id_packages_pid_delete",
-        "description": "Admin or Filer only. A package that has been signed, including a partly signed package, is kept forever and cannot be moved to Trash.",
+        "description": "Admin or Filer only. Once at least one person has finished signing, the package is kept forever and cannot be moved to Trash. A client who only placed a signature or initials and did not finish does not lock the package.",
         "security": [
           {
             "apiKey": []

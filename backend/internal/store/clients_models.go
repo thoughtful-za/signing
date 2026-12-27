@@ -11,8 +11,8 @@ const (
 	ClientStatusMerged  = "merged"
 	ClientStatusRemoved = "removed"
 
-	ClientSourcePackage    = "package"
-	ClientSourceManual     = "manual"
+	ClientSourcePackage      = "package"
+	ClientSourceManual       = "manual"
 	ClientSourceAIApproved   = "ai_approved"
 	ClientSourceAIWeeklyTidy = "ai_weekly_tidy"
 )
@@ -179,9 +179,9 @@ type ClientTidySkip struct {
 	Kind     string `json:"kind"` // "merge" or "format"
 	ClientID string `json:"clientId"`
 	OtherID  string `json:"otherId,omitempty"` // merge: the other client of the pair
-	Field    string `json:"field,omitempty"`  // format: displayName, email, phone, companyName
-	Before   string `json:"before,omitempty"` // format: value restored by the undo
-	After    string `json:"after,omitempty"`  // format: value the tidy had written
+	Field    string `json:"field,omitempty"`   // format: displayName, email, phone, companyName
+	Before   string `json:"before,omitempty"`  // format: value restored by the undo
+	After    string `json:"after,omitempty"`   // format: value the tidy had written
 }
 
 type ClientTidyReport struct {

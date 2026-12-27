@@ -239,7 +239,7 @@ There is no limit on clients or on packages sent. Signed files are kept. If a bu
 
 ## 8a. Signed documents
 
-If you create an account, or you already have one, open Signed documents at https://signing.co.za/app/signed. The list shows every document you signed with the verified email or WhatsApp number on your account, including documents you signed before you created the account. You can open a document and download the finished signed PDF. These copies stay there and cannot be deleted. A package with several clients shows only the agreements you were part of.
+If you create an account, or you already have one, open Signed documents at https://signing.co.za/app/signed. The list shows every document you signed as a client with the verified email or WhatsApp number on your account, including documents you signed before you created the account. Documents you signed for a business as a company signer, including Auto-Sign, stay in that business workspace and are not listed here. You can open a document and download the finished signed PDF. These copies stay there and cannot be deleted. A package with several clients shows only the agreements you were part of.
 
 ## 9. Settings, Trash and help
 
@@ -249,7 +249,7 @@ On the Settings tab, an Admin can tick Require 2FA for all members, set Signing 
 
 ### Trash
 
-Unsigned packages moved to Trash appear on the Trash tab. An Admin can press Restore to bring one back. Duplicate also works from Trash. A package that has been signed, including a partly signed package, cannot be moved to Trash. Signed packages are kept forever.
+Unsigned packages moved to Trash appear on the Trash tab. An Admin can press Restore to bring one back. Duplicate also works from Trash. Once at least one person has finished signing, the package is kept forever and cannot be moved to Trash. A client who only placed a signature or initials and did not finish does not lock the package.
 
 ### Get the answers now
 

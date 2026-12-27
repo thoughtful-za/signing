@@ -102,8 +102,6 @@ type ReviewResponse = {
   companyStillNeeded?: string;
   companyStuck?: string;
   canDecline: boolean;
-  canMoveToTrash?: boolean;
-  trashBlockedReason?: string;
 };
 
 type AuditEvent = {
@@ -660,26 +658,6 @@ export function PackageDetailPage() {
         {p.deletedAt && (
           <div className="sa-notice sa-notice-warn" role="status">
             <span>This package is in the Trash.</span>
-          </div>
-        )}
-        {data.trashBlockedReason && (
-          <div className="sa-notice sa-notice-info" role="status">
-            <span>{data.trashBlockedReason}</span>
-          </div>
-        )}
-        {data.canMoveToTrash && !p.deletedAt && (
-          <div className="sa-row" style={{ marginTop: 12 }}>
-            <button
-              className="sa-btn sa-btn-secondary sa-btn-sm"
-              type="button"
-              onClick={() => {
-                void api(`/api/v1/businesses/${id}/packages/${pid}/delete`, { method: "POST", body: "{}" })
-                  .then(() => load())
-                  .catch((e) => setError((e as Error).message || "Could not move this package to Trash."));
-              }}
-            >
-              Move to Trash
-            </button>
           </div>
         )}
         {data.legacy && (

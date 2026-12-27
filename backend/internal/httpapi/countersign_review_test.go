@@ -319,7 +319,8 @@ func TestCountersignDeletedPackageRefused(t *testing.T) {
 	if st != 400 {
 		t.Fatalf("a package the client has signed cannot be moved to Trash, got %d %v", st, body)
 	}
-	// An older delete flag must not hide a signed package or block the company signature.
+	// An older delete flag on a package that is not fully signed keeps it in Trash,
+	// so the company signature stays blocked.
 	p, err := f.h.store.GetPackage(t.Context(), f.bizID, pkgID)
 	if err != nil {
 		t.Fatal(err)
@@ -330,8 +331,8 @@ func TestCountersignDeletedPackageRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, _, _ = f.h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkgID+"/countersign", map[string]any{})
-	if st != 200 {
-		t.Fatalf("countersign of a signed package with an old Trash flag should still work, got %d", st)
+	if st == 200 {
+		t.Fatalf("countersign of a package waiting for the company with an old Trash flag must stay blocked, got %d", st)
 	}
 }
 
