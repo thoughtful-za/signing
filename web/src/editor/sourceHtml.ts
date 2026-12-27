@@ -6,6 +6,7 @@
 // back, a node that is still as it was loaded gives back its original source,
 // and only nodes that changed are written out again.
 import { parseFragment } from "parse5";
+import { parseSafeStyle, safeStyleCss } from "./formatAllow";
 
 export type FieldInfo = { id: string; label: string; party: string; type: string; partyLabel?: string };
 
@@ -423,10 +424,8 @@ function cleanStartTag(el: Element): string {
   for (const a of Array.from(el.attributes)) {
     if (EDITOR_ATTRS.has(a.name)) continue;
     if (a.name === "style") {
-      // Browser editing copies visual styles (font size, word spacing) onto new
-      // spans. Only text alignment matters in a template.
-      const al = alignFromStyle(a.value);
-      if (al && ALIGN_TAGS.has(tag)) out += ' style="text-align: ' + al + '"';
+      const css = safeStyleCss(parseSafeStyle(a.value, ALIGN_TAGS.has(tag)));
+      if (css) out += ' style="' + escapeAttr(css) + '"';
       continue;
     }
     if (a.name.startsWith("on")) continue;
@@ -436,11 +435,6 @@ function cleanStartTag(el: Element): string {
 }
 
 const ALIGN_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "td", "th"]);
-
-function alignFromStyle(style: string): string {
-  const m = /(?:^|;)\s*text-align\s*:\s*(left|center|right|justify)\b/i.exec(style);
-  return m ? m[1].toLowerCase() : "";
-}
 
 function serializeNewElement(el: Element, model: EditorModel): string {
   const tag = el.localName;

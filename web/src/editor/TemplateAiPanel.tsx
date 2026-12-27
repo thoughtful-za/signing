@@ -29,12 +29,14 @@ type Props = {
   getDocument: () => DocValue;
   onFocus: (focus: HelperFocus) => void;
   onApply: (proposal: HelperProposal, stamp: string) => Promise<{ ok: boolean; reason?: string }>;
+  pendingInsert?: string | null;
+  onInsertChoice?: (where: "cursor" | "end") => void;
 };
 
 const WELCOME =
   "I'm the Helper. I can read this template with you. Ask me to find a clause, or to suggest a change. I'll only change the page after you say yes. Nothing is saved until you press Save template.";
 
-export default function TemplateAiPanel({ businessId, fields, getDocument, onFocus, onApply }: Props) {
+export default function TemplateAiPanel({ businessId, fields, getDocument, onFocus, onApply, pendingInsert, onInsertChoice }: Props) {
   const [turns, setTurns] = useState<HelperTurn[]>([{ role: "assistant", content: WELCOME }]);
   const [draft, setDraft] = useState("");
   const [waiting, setWaiting] = useState(false);
@@ -42,6 +44,15 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
   const [pending, setPending] = useState<{ proposal: HelperProposal; stamp: string } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const attachRef = useRef<HTMLInputElement>(null);
+  const [attach, setAttach] = useState<{ name: string; base64: string } | null>(null);
+
+  useEffect(() => {
+    if (pendingInsert) {
+      push("assistant", "I've read the file. Should I put it at the cursor, or at the end of the document?");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingInsert]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
@@ -85,6 +96,20 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
       focusInput();
       return;
     }
+    if (pendingInsert && onInsertChoice) {
+      if (/\b(cursor|here|caret)\b/i.test(text)) {
+        onInsertChoice("cursor");
+        push("assistant", "I've put the file at the cursor. Undo still works. Nothing is saved until you press Save template.");
+        focusInput();
+        return;
+      }
+      if (/\b(end|bottom|last)\b/i.test(text)) {
+        onInsertChoice("end");
+        push("assistant", "I've put the file at the end. Undo still works. Nothing is saved until you press Save template.");
+        focusInput();
+        return;
+      }
+    }
 
     setWaiting(true);
     try {
@@ -99,9 +124,12 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
           bodyHtml: doc.bodyHtml,
           footerHtml: doc.footerHtml,
           fields: fields.map((f) => ({ id: f.id, label: f.label, type: f.type, party: f.party })),
+          fileName: attach?.name,
+          fileBase64: attach?.base64,
         }),
       });
       setWaiting(false);
+      setAttach(null);
       if (res.status === "daily_limit" || res.status === "not_configured" || res.status === "error") {
         push("assistant", res.message || "The Helper cannot answer right now. You can still edit the template yourself.");
         focusInput();
@@ -185,6 +213,23 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
             }
           }}
         />
+        <button type="button" className="sg-ai-attach" disabled={waiting || applying} onClick={() => attachRef.current?.click()}>
+          Attach file
+        </button>
+        <input ref={attachRef} type="file" hidden accept=".docx,.pdf,.txt,.rtf,.odt,.html,.htm,.doc" onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          void file.arrayBuffer().then((buf) => {
+            const bytes = new Uint8Array(buf);
+            let bin = "";
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            setAttach({ name: file.name, base64: btoa(bin) });
+            push("assistant", "I've got " + file.name + ". Tell me what you want me to do with it.");
+            focusInput();
+          });
+        }} />
+        {attach && <p className="sg-ai-attach-name">{attach.name}</p>}
         <button type="submit" className="sg-ai-send" disabled={waiting || applying || !draft.trim()}>
           Send
         </button>

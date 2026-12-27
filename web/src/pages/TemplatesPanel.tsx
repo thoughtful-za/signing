@@ -436,9 +436,43 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </p>
             </div>
             {canManage ? (
+              <span className="tpl-new-actions">
               <Link className="sa-btn sa-btn-primary sa-btn-sm" to="?tab=templates&template=new" data-sg-control="tpl.new">
                 + New template
               </Link>
+              <label className="sa-btn sa-btn-secondary sa-btn-sm">
+                Import a file
+                <input type="file" hidden accept=".docx,.pdf,.txt,.rtf,.odt,.html,.htm,.doc" onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  void (async () => {
+                    setListError("");
+                    try {
+                      const buf = await file.arrayBuffer();
+                      const bytes = new Uint8Array(buf);
+                      let bin = "";
+                      const chunk = 0x8000;
+                      for (let i = 0; i < bytes.length; i += chunk) {
+                        bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+                      }
+                      const r = await api<{ html: string; name: string; warnings?: string[] }>(`/api/v1/businesses/${businessId}/templates/import`, {
+                        method: "POST",
+                        body: JSON.stringify({ fileName: file.name, fileBase64: btoa(bin) }),
+                      });
+                      const next = defaultTemplate();
+                      next.name = r.name || "Imported template";
+                      next.bodyHtml = r.html;
+                      setSearchParams({ tab: "templates", template: "new" });
+                      openTemplate(next, "new");
+                      setSavedMsg((r.warnings && r.warnings[0]) || "Check the imported document, then press Save template.");
+                    } catch (err) {
+                      setListError((err as Error).message || "That file could not be imported.");
+                    }
+                  })();
+                }} />
+              </label>
+              </span>
             ) : (
               <span className="tpl-new-locked">
                 <button className="sa-btn sa-btn-primary sa-btn-sm" type="button" disabled data-sg-control="tpl.new">

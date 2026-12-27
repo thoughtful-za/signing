@@ -129,6 +129,45 @@ func TestTemplateHelperShareIsHalfAndLeavesPublicReserve(t *testing.T) {
 	}
 }
 
+func TestTemplateHelperKeepsAlignmentOnlyProposal(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reply := `{"reply":"Shall I centre the heading?","proposal":{"part":"bodyHtml","find":"<h2>Notice</h2>","replace":"<h2 style=\"text-align: center\">Notice</h2>","summary":"Centre the heading"}}`
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"candidates": []map[string]any{{"content": map[string]any{"parts": []map[string]any{{"text": reply}}}}},
+		})
+	}))
+	defer srv.Close()
+	ai := NewAIService(AIConfig{APIKey: "fake-test-key", BaseURL: srv.URL, DailyBudgetUSD: 2}, store.NewMemory())
+	res, err := ai.Chat(context.Background(), ChatRequest{Message: "Centre the heading", BodyHTML: "<h2>Notice</h2>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Proposal == nil || !strings.Contains(res.Proposal.Replace, "text-align: center") {
+		t.Fatalf("alignment-only proposal must be kept: %+v", res)
+	}
+}
+
+func TestTemplateHelperTellsUserWhenProposalRejected(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reply := `{"reply":"I can rewrite that sentence.","proposal":{"part":"bodyHtml","find":"<p>Missing</p>","replace":"<p>New</p>","summary":"Change"}}`
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"candidates": []map[string]any{{"content": map[string]any{"parts": []map[string]any{{"text": reply}}}}},
+		})
+	}))
+	defer srv.Close()
+	ai := NewAIService(AIConfig{APIKey: "fake-test-key", BaseURL: srv.URL, DailyBudgetUSD: 2}, store.NewMemory())
+	res, err := ai.Chat(context.Background(), ChatRequest{Message: "Change it", BodyHTML: "<p>Hello</p>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Proposal != nil || !res.ProposalRejected {
+		t.Fatalf("rejected proposal must be reported: %+v", res)
+	}
+	if !strings.Contains(res.Reply, "couldn't prepare that change safely") {
+		t.Fatalf("user must hear the rejection: %s", res.Reply)
+	}
+}
+
 func TestVisibleQuoteDropsTagsAndTokens(t *testing.T) {
 	if got := visibleQuote("<h2>3. Notice</h2>"); got != "3. Notice" {
 		t.Fatalf("got %q", got)

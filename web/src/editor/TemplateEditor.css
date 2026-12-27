@@ -115,6 +115,35 @@
   flex: 1 1 auto;
 }
 
+.sg-format-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 180px;
+  padding: 10px;
+  left: auto;
+  right: 0;
+}
+.sg-format-pop label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.sg-format-pop select {
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #16243a;
+  color: #f1f5f9;
+}
+@font-face { font-family: "Liberation Sans"; src: url("/fonts/LiberationSans-Regular.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "Liberation Sans"; src: url("/fonts/LiberationSans-Bold.ttf") format("truetype"); font-weight: 700; }
+@font-face { font-family: "Liberation Serif"; src: url("/fonts/LiberationSerif-Regular.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "Liberation Serif"; src: url("/fonts/LiberationSerif-Bold.ttf") format("truetype"); font-weight: 700; }
+@font-face { font-family: "Liberation Mono"; src: url("/fonts/LiberationMono-Regular.ttf") format("truetype"); font-weight: 400; }
+
 .sg-heading select {
   min-height: 40px;
   border-radius: 8px;

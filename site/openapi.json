@@ -4,7 +4,7 @@
     "title": "signing.co.za API",
     "version": "1.0.0",
     "summary": "REST API of the signing.co.za signing platform",
-    "description": "The Signing.co.za REST API lets your own systems do what people do on Signing.co.za, the signing platform for South African businesses. You can manage businesses, roles and Titles, and Specimens (saved signatures). You can create document templates and signing packages, send out short links, and follow client signing. You can also read the audit trail, which only ever has entries added to it, manage API keys, register webhooks, and add the signing widget to your own site.\n\n- https://s.thought.bz: Dedicated external REST API host for integrations (servers, scripts, other systems such as he3). Paths start with /v1, plus /health.\n- https://signing.co.za/api: The same backend, served from signing.co.za itself for the Signing.co.za web app, so its __Host- session cookies stay first-party. Paths start with /api/v1, plus /api/health.\n\nAuthentication: integrations send `Authorization: Bearer sk_...` (API key created by a business Admin). The web app uses __Host- session cookies plus X-CSRF-Token.\n\nSealing status: Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The finished PDF contains the full signed agreement, the client's filled-in details, their initials and signatures, any company countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail, which you can read with GET /v1/businesses/{id}/packages/{pid}/audit. A certificate seal that shows any later change is planned.\n\nWebhooks: Webhook endpoints can be registered and listed today, and each registration returns a secret once. Today the backend does not yet send outbound webhook requests, so no delivery payload or signature header is defined yet. Until delivery is live, check progress by polling GET /v1/businesses/{id}/packages/{pid} for the package status and GET /v1/businesses/{id}/packages/{pid}/audit for the audit trail.\n\nDocs: https://signing.co.za/docs · Markdown: https://signing.co.za/docs.md · llms.txt: https://signing.co.za/llms.txt",
+    "description": "The Signing.co.za REST API lets your own systems do what people do on Signing.co.za, the signing platform for South African businesses. You can manage businesses, roles and Titles, and Specimens (saved signatures). You can create document templates and signing packages, send out short links, and follow client signing. You can also read the audit trail, which only ever has entries added to it, manage API keys, register webhooks, and add the signing widget to your own site.\n\n- https://s.thought.bz: Dedicated external REST API host for integrations (servers, scripts, other systems such as he3). Paths start with /v1, plus /health.\n- https://signing.co.za/api: The same backend, served from signing.co.za itself for the Signing.co.za web app, so its __Host- session cookies stay first-party. Paths start with /api/v1, plus /api/health.\n\nAuthentication: integrations send `Authorization: Bearer sk_...` (API key created by a business Admin). The web app uses __Host- session cookies plus X-CSRF-Token.\n\nSealing status: Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The finished PDF contains the full signed agreement, the client's filled-in details, their initials and signatures, any company countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail, which you can read with GET /v1/businesses/{id}/packages/{pid}/audit. A certificate seal that shows any later change is planned.\n\nWebhooks: Webhook endpoints can be registered and listed today, and each registration returns a secret once. Today the backend does not yet send outbound webhook requests, so no delivery payload or signature header is defined yet. Until delivery is live, check progress by polling GET /v1/businesses/{id}/packages/{pid} for the package status and GET /v1/businesses/{id}/packages/{pid}/audit for the audit trail.\n\nDocs: https://signing.co.za/docs \u00b7 Markdown: https://signing.co.za/docs.md \u00b7 llms.txt: https://signing.co.za/llms.txt",
     "license": {
       "name": "MIT",
       "identifier": "MIT"
@@ -113,7 +113,7 @@
                   }
                 },
                 "example": {
-                  "csrf": "3c9e1b…"
+                  "csrf": "3c9e1b\u2026"
                 }
               }
             }
@@ -291,7 +291,7 @@
                 },
                 "example": {
                   "user": {
-                    "id": "7f3a…",
+                    "id": "7f3a\u2026",
                     "fullName": "Thandi Mokoena",
                     "email": "thandi@example.co.za",
                     "phone": "+27821234567",
@@ -301,7 +301,7 @@
                   },
                   "pending2fa": false,
                   "needsVerification": false,
-                  "csrf": "3c9e1b…"
+                  "csrf": "3c9e1b\u2026"
                 }
               }
             }
@@ -472,7 +472,7 @@
                 },
                 "example": {
                   "user": {
-                    "id": "7f3a…",
+                    "id": "7f3a\u2026",
                     "fullName": "Thandi Mokoena",
                     "email": "thandi@example.co.za",
                     "phone": "+27821234567",
@@ -670,7 +670,7 @@
                 },
                 "example": {
                   "user": {
-                    "id": "7f3a…",
+                    "id": "7f3a\u2026",
                     "fullName": "Thandi Mokoena",
                     "email": "thandi@example.co.za",
                     "phone": "+27821234567",
@@ -795,7 +795,7 @@
                 },
                 "example": {
                   "user": {
-                    "id": "7f3a…",
+                    "id": "7f3a\u2026",
                     "fullName": "Thandi Mokoena",
                     "email": "thandi@example.co.za",
                     "phone": "+27821234567",
@@ -805,7 +805,7 @@
                   },
                   "pending2fa": false,
                   "needsVerification": false,
-                  "csrf": "3c9e1b…"
+                  "csrf": "3c9e1b\u2026"
                 }
               }
             }
@@ -963,7 +963,7 @@
                 },
                 "example": {
                   "user": {
-                    "id": "7f3a…",
+                    "id": "7f3a\u2026",
                     "fullName": "Thandi Mokoena",
                     "email": "thandi@example.co.za",
                     "phone": "+27821234567",
@@ -973,7 +973,7 @@
                   },
                   "pending2fa": false,
                   "needsVerification": false,
-                  "csrf": "3c9e1b…"
+                  "csrf": "3c9e1b\u2026"
                 }
               }
             }
@@ -1068,7 +1068,7 @@
                 },
                 "example": {
                   "user": {
-                    "id": "7f3a…",
+                    "id": "7f3a\u2026",
                     "fullName": "Thandi Mokoena",
                     "email": "thandi@example.co.za",
                     "phone": "+27821234567",
@@ -1152,7 +1152,7 @@
                   }
                 },
                 "example": {
-                  "csrf": "3c9e1b…"
+                  "csrf": "3c9e1b\u2026"
                 }
               }
             }
@@ -1377,7 +1377,7 @@
                 },
                 "example": {
                   "user": {
-                    "id": "7f3a…",
+                    "id": "7f3a\u2026",
                     "fullName": "Thandi Mokoena",
                     "email": "thandi@example.co.za",
                     "phone": "+27821234567",
@@ -1390,7 +1390,7 @@
                   "memberships": [
                     {
                       "businessId": "b1c2d3e4f5a6b7c8d9e0",
-                      "userId": "7f3a…",
+                      "userId": "7f3a\u2026",
                       "name": "Thandi Mokoena",
                       "title": "Administrator",
                       "role": "Admin",
@@ -1525,12 +1525,12 @@
                 "example": {
                   "sessions": [
                     {
-                      "id": "s1…",
-                      "userId": "7f3a…",
-                      "familyId": "f1…",
+                      "id": "s1\u2026",
+                      "userId": "7f3a\u2026",
+                      "familyId": "f1\u2026",
                       "deviceLabel": "Chrome on macOS",
                       "ip": "196.x.x.x",
-                      "userAgent": "Mozilla/5.0 …",
+                      "userAgent": "Mozilla/5.0 \u2026",
                       "pending2fa": false,
                       "revoked": false,
                       "accessExpires": "2026-12-20T10:25:00Z",
@@ -1542,10 +1542,10 @@
                       "current": true
                     }
                   ],
-                  "currentSessionId": "s1…",
+                  "currentSessionId": "s1\u2026",
                   "groups": [
                     {
-                      "key": "s1…",
+                      "key": "s1\u2026",
                       "deviceName": "Chrome on macOS",
                       "deviceKind": "computer",
                       "deviceKindLabel": "Computer browser",
@@ -1555,7 +1555,7 @@
                       "matchedBy": "single",
                       "signIns": [
                         {
-                          "id": "s1…",
+                          "id": "s1\u2026",
                           "createdAt": "2026-12-20T09:00:00Z",
                           "lastActive": "2026-12-20T10:10:00Z",
                           "current": true
@@ -1708,7 +1708,7 @@
                 },
                 "example": {
                   "secret": "JBSWY3DPEHPK3PXP",
-                  "otpauth": "otpauth://totp/signing.co.za:thandi@example.co.za?secret=…"
+                  "otpauth": "otpauth://totp/signing.co.za:thandi@example.co.za?secret=\u2026"
                 }
               }
             }
@@ -1786,8 +1786,8 @@
                 },
                 "example": {
                   "recoveryCodes": [
-                    "…",
-                    "…"
+                    "\u2026",
+                    "\u2026"
                   ]
                 }
               }
@@ -2022,7 +2022,7 @@
                 },
                 "example": {
                   "user": {
-                    "id": "7f3a…",
+                    "id": "7f3a\u2026",
                     "fullName": "Thandi Mokoena",
                     "email": "thandi@example.co.za",
                     "phone": "+27821234567",
@@ -2170,7 +2170,7 @@
                       "redirectUrl": "",
                       "retentionMonths": 12,
                       "require2faAll": false,
-                      "createdBy": "7f3a…",
+                      "createdBy": "7f3a\u2026",
                       "createdAt": "2026-12-20T10:00:00Z",
                       "updatedAt": "2026-12-20T10:00:00Z"
                     }
@@ -2259,7 +2259,7 @@
                   },
                   "DefaultExpiryDays": {
                     "type": "integer",
-                    "description": "Signing-link expiry, 1–90 days; defaults to 30."
+                    "description": "Signing-link expiry, 1\u201390 days; defaults to 30."
                   },
                   "RetentionMonths": {
                     "type": "integer",
@@ -2398,13 +2398,13 @@
                     "redirectUrl": "",
                     "retentionMonths": 12,
                     "require2faAll": false,
-                    "createdBy": "7f3a…",
+                    "createdBy": "7f3a\u2026",
                     "createdAt": "2026-12-20T10:00:00Z",
                     "updatedAt": "2026-12-20T10:00:00Z"
                   },
                   "member": {
                     "businessId": "b1c2d3e4f5a6b7c8d9e0",
-                    "userId": "7f3a…",
+                    "userId": "7f3a\u2026",
                     "name": "Thandi Mokoena",
                     "title": "Administrator",
                     "role": "Admin",
@@ -2589,13 +2589,13 @@
                     "redirectUrl": "",
                     "retentionMonths": 12,
                     "require2faAll": false,
-                    "createdBy": "7f3a…",
+                    "createdBy": "7f3a\u2026",
                     "createdAt": "2026-12-20T10:00:00Z",
                     "updatedAt": "2026-12-20T10:00:00Z"
                   },
                   "member": {
                     "businessId": "b1c2d3e4f5a6b7c8d9e0",
-                    "userId": "7f3a…",
+                    "userId": "7f3a\u2026",
                     "name": "Thandi Mokoena",
                     "title": "Administrator",
                     "role": "Admin",
@@ -2696,7 +2696,7 @@
                   },
                   "defaultExpiryDays": {
                     "type": "integer",
-                    "description": "1–90; changed only when non-zero."
+                    "description": "1\u201390; changed only when non-zero."
                   },
                   "retentionMonths": {
                     "type": "integer",
@@ -2809,7 +2809,7 @@
                     "redirectUrl": "",
                     "retentionMonths": 12,
                     "require2faAll": false,
-                    "createdBy": "7f3a…",
+                    "createdBy": "7f3a\u2026",
                     "createdAt": "2026-12-20T10:00:00Z",
                     "updatedAt": "2026-12-20T10:00:00Z"
                   }
@@ -2913,7 +2913,7 @@
                   "members": [
                     {
                       "businessId": "b1c2d3e4f5a6b7c8d9e0",
-                      "userId": "7f3a…",
+                      "userId": "7f3a\u2026",
                       "name": "Thandi Mokoena",
                       "title": "Administrator",
                       "role": "Admin",
@@ -2984,7 +2984,7 @@
                   },
                   "title": {
                     "type": "string",
-                    "description": "Optional Title, 2–60 characters."
+                    "description": "Optional Title, 2\u201360 characters."
                   },
                   "role": {
                     "type": "string",
@@ -3057,12 +3057,12 @@
                     "name": "Lerato Nkosi",
                     "title": "HR Manager",
                     "role": "Manager",
-                    "invitedBy": "7f3a…",
+                    "invitedBy": "7f3a\u2026",
                     "accepted": false,
                     "expiresAt": "2027-01-03T10:00:00Z",
                     "createdAt": "2026-12-20T10:00:00Z"
                   },
-                  "token": "9f8e…"
+                  "token": "9f8e\u2026"
                 }
               }
             }
@@ -3174,7 +3174,7 @@
                 "example": {
                   "member": {
                     "businessId": "b1c2d3e4f5a6b7c8d9e0",
-                    "userId": "7f3a…",
+                    "userId": "7f3a\u2026",
                     "name": "Thandi Mokoena",
                     "title": "Administrator",
                     "role": "Admin",
@@ -3788,11 +3788,11 @@
                 "example": {
                   "specimen": {
                     "businessId": "b1c2d3e4f5a6b7c8d9e0",
-                    "userId": "7f3a…",
+                    "userId": "7f3a\u2026",
                     "enabled": true,
                     "activeVersion": 2,
-                    "signatureKey": "specimens/b1c2…/7f3a…/sig-20261220100000",
-                    "initialsKey": "specimens/b1c2…/7f3a…/ini-20261220100000",
+                    "signatureKey": "specimens/b1c2\u2026/7f3a\u2026/sig-20261220100000",
+                    "initialsKey": "specimens/b1c2\u2026/7f3a\u2026/ini-20261220100000",
                     "updatedAt": "2026-12-20T10:00:00Z"
                   }
                 }
@@ -3895,11 +3895,11 @@
                   "versions": [
                     {
                       "businessId": "b1c2d3e4f5a6b7c8d9e0",
-                      "userId": "7f3a…",
+                      "userId": "7f3a\u2026",
                       "version": 2,
-                      "signatureKey": "specimens/…",
-                      "initialsKey": "specimens/…",
-                      "actorId": "7f3a…",
+                      "signatureKey": "specimens/\u2026",
+                      "initialsKey": "specimens/\u2026",
+                      "actorId": "7f3a\u2026",
                       "actorName": "Thandi Mokoena",
                       "action": "capture",
                       "createdAt": "2026-12-20T10:00:00Z"
@@ -4007,11 +4007,11 @@
                 "example": {
                   "specimen": {
                     "businessId": "b1c2d3e4f5a6b7c8d9e0",
-                    "userId": "7f3a…",
+                    "userId": "7f3a\u2026",
                     "enabled": true,
                     "activeVersion": 2,
-                    "signatureKey": "specimens/b1c2…/7f3a…/sig-20261220100000",
-                    "initialsKey": "specimens/b1c2…/7f3a…/ini-20261220100000",
+                    "signatureKey": "specimens/b1c2\u2026/7f3a\u2026/sig-20261220100000",
+                    "initialsKey": "specimens/b1c2\u2026/7f3a\u2026/ini-20261220100000",
                     "updatedAt": "2026-12-20T10:00:00Z"
                   }
                 }
@@ -4252,11 +4252,11 @@
                 "example": {
                   "specimen": {
                     "businessId": "b1c2d3e4f5a6b7c8d9e0",
-                    "userId": "7f3a…",
+                    "userId": "7f3a\u2026",
                     "enabled": true,
                     "activeVersion": 3,
-                    "signatureKey": "specimens/b1c2…/7f3a…/sig-20261225120000",
-                    "initialsKey": "specimens/b1c2…/7f3a…/ini-20261220100000",
+                    "signatureKey": "specimens/b1c2\u2026/7f3a\u2026/sig-20261225120000",
+                    "initialsKey": "specimens/b1c2\u2026/7f3a\u2026/ini-20261220100000",
                     "updatedAt": "2026-12-25T12:00:00Z"
                   },
                   "part": "signature"
@@ -4585,7 +4585,7 @@
                   "people": [
                     {
                       "businessId": "b1c2d3e4f5a6b7c8d9e0",
-                      "userId": "7f3a…",
+                      "userId": "7f3a\u2026",
                       "name": "Thandi Mokoena",
                       "title": "Administrator",
                       "role": "Admin",
@@ -4602,7 +4602,7 @@
                       "name": "Employment Contract",
                       "kind": "html",
                       "headerHtml": "",
-                      "bodyHtml": "<h1>Employment Contract</h1><p>…</p>",
+                      "bodyHtml": "<h1>Employment Contract</h1><p>\u2026</p>",
                       "footerHtml": "",
                       "pdfKey": "",
                       "fields": [
@@ -4651,7 +4651,7 @@
                       "excludeFinalSignaturePage": false,
                       "expiryDays": 14,
                       "archived": false,
-                      "createdBy": "7f3a…",
+                      "createdBy": "7f3a\u2026",
                       "createdAt": "2026-12-20T10:05:00Z",
                       "updatedAt": "2026-12-20T10:05:00Z"
                     }
@@ -5063,7 +5063,7 @@
                       "name": "Employment Contract",
                       "kind": "html",
                       "headerHtml": "",
-                      "bodyHtml": "<h1>Employment Contract</h1><p>…</p>",
+                      "bodyHtml": "<h1>Employment Contract</h1><p>\u2026</p>",
                       "footerHtml": "",
                       "pdfKey": "",
                       "fields": [
@@ -5112,7 +5112,7 @@
                       "excludeFinalSignaturePage": false,
                       "expiryDays": 14,
                       "archived": false,
-                      "createdBy": "7f3a…",
+                      "createdBy": "7f3a\u2026",
                       "createdAt": "2026-12-20T10:05:00Z",
                       "updatedAt": "2026-12-20T10:05:00Z"
                     }
@@ -5399,7 +5399,7 @@
                     "name": "Employment Contract",
                     "kind": "html",
                     "headerHtml": "",
-                    "bodyHtml": "<h1>Employment Contract</h1><p>…</p>",
+                    "bodyHtml": "<h1>Employment Contract</h1><p>\u2026</p>",
                     "footerHtml": "",
                     "pdfKey": "",
                     "fields": [
@@ -5448,7 +5448,7 @@
                     "excludeFinalSignaturePage": false,
                     "expiryDays": 14,
                     "archived": false,
-                    "createdBy": "7f3a…",
+                    "createdBy": "7f3a\u2026",
                     "createdAt": "2026-12-20T10:05:00Z",
                     "updatedAt": "2026-12-20T10:05:00Z"
                   }
@@ -5562,6 +5562,14 @@
                         }
                       }
                     }
+                  },
+                  "fileName": {
+                    "type": "string",
+                    "description": "Optional attached file name."
+                  },
+                  "fileBase64": {
+                    "type": "string",
+                    "description": "Optional attached file bytes, base64. Converted and treated as untrusted data. Not stored."
                   }
                 }
               }
@@ -5837,7 +5845,7 @@
                     "name": "Employment Contract",
                     "kind": "html",
                     "headerHtml": "",
-                    "bodyHtml": "<h1>Employment Contract</h1><p>…</p>",
+                    "bodyHtml": "<h1>Employment Contract</h1><p>\u2026</p>",
                     "footerHtml": "",
                     "pdfKey": "",
                     "fields": [
@@ -5886,7 +5894,7 @@
                     "excludeFinalSignaturePage": false,
                     "expiryDays": 14,
                     "archived": false,
-                    "createdBy": "7f3a…",
+                    "createdBy": "7f3a\u2026",
                     "createdAt": "2026-12-20T10:05:00Z",
                     "updatedAt": "2026-12-20T10:05:00Z"
                   }
@@ -6098,7 +6106,7 @@
                     "name": "Employment Contract",
                     "kind": "html",
                     "headerHtml": "",
-                    "bodyHtml": "<h1>Employment Contract</h1><p>…</p>",
+                    "bodyHtml": "<h1>Employment Contract</h1><p>\u2026</p>",
                     "footerHtml": "",
                     "pdfKey": "",
                     "fields": [
@@ -6147,7 +6155,7 @@
                     "excludeFinalSignaturePage": false,
                     "expiryDays": 14,
                     "archived": false,
-                    "createdBy": "7f3a…",
+                    "createdBy": "7f3a\u2026",
                     "createdAt": "2026-12-20T10:05:00Z",
                     "updatedAt": "2026-12-20T10:05:00Z"
                   }
@@ -6946,7 +6954,7 @@
                       "templateIds": [
                         "a1b2c3d4e5f60718"
                       ],
-                      "createdBy": "7f3a…",
+                      "createdBy": "7f3a\u2026",
                       "createdByName": "Thandi Mokoena",
                       "createdByTitle": "Administrator",
                       "status": "sent",
@@ -6968,9 +6976,9 @@
                       "requireWhatsapp": false,
                       "redirectUrl": "",
                       "message": "",
-                      "pdfKey": "packages/b1c2…/9a8b…/frozen.pdf",
+                      "pdfKey": "packages/b1c2\u2026/9a8b\u2026/frozen.pdf",
                       "signedPdfKey": "",
-                      "pdfHash": "5e884898da28…",
+                      "pdfHash": "5e884898da28\u2026",
                       "consented": false,
                       "createdAt": "2026-12-20T10:10:00Z",
                       "updatedAt": "2026-12-20T10:10:00Z"
@@ -7008,7 +7016,7 @@
         ],
         "summary": "Create a draft package",
         "operationId": "post__v1_businesses_id_packages",
-        "description": "Creates a draft from one or more templates and evaluates Company Auto-Sign. Any active role may create packages, limited to templates visible to its Title.\n\nThis input struct has no JSON tags, so the canonical keys are the capitalised Go field names (TemplateIDs, ClientName…). Decoding is case-insensitive, so the web app's camelCase (templateIds, clientName…) is also accepted.",
+        "description": "Creates a draft from one or more templates and evaluates Company Auto-Sign. Any active role may create packages, limited to templates visible to its Title.\n\nThis input struct has no JSON tags, so the canonical keys are the capitalised Go field names (TemplateIDs, ClientName\u2026). Decoding is case-insensitive, so the web app's camelCase (templateIds, clientName\u2026) is also accepted.",
         "security": [
           {
             "apiKey": []
@@ -7276,7 +7284,7 @@
                     "templateIds": [
                       "a1b2c3d4e5f60718"
                     ],
-                    "createdBy": "7f3a…",
+                    "createdBy": "7f3a\u2026",
                     "createdByName": "Thandi Mokoena",
                     "createdByTitle": "Administrator",
                     "status": "draft",
@@ -7298,9 +7306,9 @@
                     "requireWhatsapp": false,
                     "redirectUrl": "",
                     "message": "",
-                    "pdfKey": "packages/b1c2…/9a8b…/frozen.pdf",
+                    "pdfKey": "packages/b1c2\u2026/9a8b\u2026/frozen.pdf",
                     "signedPdfKey": "",
-                    "pdfHash": "5e884898da28…",
+                    "pdfHash": "5e884898da28\u2026",
                     "consented": false,
                     "createdAt": "2026-12-20T10:10:00Z",
                     "updatedAt": "2026-12-20T10:10:00Z"
@@ -7499,7 +7507,7 @@
                     "templateIds": [
                       "a1b2c3d4e5f60718"
                     ],
-                    "createdBy": "7f3a…",
+                    "createdBy": "7f3a\u2026",
                     "createdByName": "Thandi Mokoena",
                     "createdByTitle": "Administrator",
                     "status": "sent",
@@ -7521,9 +7529,9 @@
                     "requireWhatsapp": false,
                     "redirectUrl": "",
                     "message": "",
-                    "pdfKey": "packages/b1c2…/9a8b…/frozen.pdf",
+                    "pdfKey": "packages/b1c2\u2026/9a8b\u2026/frozen.pdf",
                     "signedPdfKey": "",
-                    "pdfHash": "5e884898da28…",
+                    "pdfHash": "5e884898da28\u2026",
                     "consented": false,
                     "createdAt": "2026-12-20T10:10:00Z",
                     "updatedAt": "2026-12-20T10:10:00Z"
@@ -7731,7 +7739,7 @@
                     "templateIds": [
                       "a1b2c3d4e5f60718"
                     ],
-                    "createdBy": "7f3a…",
+                    "createdBy": "7f3a\u2026",
                     "createdByName": "Thandi Mokoena",
                     "createdByTitle": "Administrator",
                     "status": "sent",
@@ -7753,9 +7761,9 @@
                     "requireWhatsapp": false,
                     "redirectUrl": "",
                     "message": "",
-                    "pdfKey": "packages/b1c2…/9a8b…/frozen.pdf",
+                    "pdfKey": "packages/b1c2\u2026/9a8b\u2026/frozen.pdf",
                     "signedPdfKey": "",
-                    "pdfHash": "5e884898da28…",
+                    "pdfHash": "5e884898da28\u2026",
                     "consented": false,
                     "createdAt": "2026-12-20T10:10:00Z",
                     "updatedAt": "2026-12-20T10:10:00Z"
@@ -7951,7 +7959,7 @@
                     "templateIds": [
                       "a1b2c3d4e5f60718"
                     ],
-                    "createdBy": "7f3a…",
+                    "createdBy": "7f3a\u2026",
                     "createdByName": "Thandi Mokoena",
                     "createdByTitle": "Administrator",
                     "status": "signed",
@@ -7973,9 +7981,9 @@
                     "requireWhatsapp": false,
                     "redirectUrl": "",
                     "message": "",
-                    "pdfKey": "packages/b1c2…/9a8b…/frozen.pdf",
-                    "signedPdfKey": "packages/b1c2…/9a8b…/signed.pdf",
-                    "pdfHash": "5e884898da28…",
+                    "pdfKey": "packages/b1c2\u2026/9a8b\u2026/frozen.pdf",
+                    "signedPdfKey": "packages/b1c2\u2026/9a8b\u2026/signed.pdf",
+                    "pdfHash": "5e884898da28\u2026",
                     "consented": false,
                     "createdAt": "2026-12-20T10:10:00Z",
                     "updatedAt": "2026-12-20T10:10:00Z"
@@ -8501,7 +8509,7 @@
                       "templateIds": [
                         "a1b2c3d4e5f60718"
                       ],
-                      "createdBy": "7f3a…",
+                      "createdBy": "7f3a\u2026",
                       "createdByName": "Thandi Mokoena",
                       "createdByTitle": "Administrator",
                       "status": "sent",
@@ -8523,14 +8531,14 @@
                       "requireWhatsapp": false,
                       "redirectUrl": "",
                       "message": "",
-                      "pdfKey": "packages/b1c2…/9a8b…/frozen.pdf",
+                      "pdfKey": "packages/b1c2\u2026/9a8b\u2026/frozen.pdf",
                       "signedPdfKey": "",
-                      "pdfHash": "5e884898da28…",
+                      "pdfHash": "5e884898da28\u2026",
                       "consented": false,
                       "createdAt": "2026-12-20T10:10:00Z",
                       "updatedAt": "2026-12-20T10:10:00Z",
                       "deletedAt": "2026-12-21T08:00:00Z",
-                      "deletedBy": "7f3a…",
+                      "deletedBy": "7f3a\u2026",
                       "deletedByName": "Thandi Mokoena"
                     }
                   ]
@@ -8700,7 +8708,7 @@
                       "name": "Employment Contract",
                       "kind": "html",
                       "headerHtml": "",
-                      "bodyHtml": "<h1>Employment Contract</h1><p>…</p>",
+                      "bodyHtml": "<h1>Employment Contract</h1><p>\u2026</p>",
                       "footerHtml": "",
                       "fields": [
                         {
@@ -9404,12 +9412,12 @@
                       "action": "drafted",
                       "state": "draft",
                       "actorType": "member",
-                      "userId": "7f3a…",
+                      "userId": "7f3a\u2026",
                       "name": "Thandi Mokoena",
                       "title": "Administrator",
                       "role": "Admin",
                       "prevHash": "",
-                      "hash": "2c26b46b68ff…",
+                      "hash": "2c26b46b68ff\u2026",
                       "createdAt": "2026-12-20T10:10:00Z"
                     },
                     {
@@ -9419,13 +9427,13 @@
                       "action": "sent",
                       "state": "sent",
                       "actorType": "member",
-                      "userId": "7f3a…",
+                      "userId": "7f3a\u2026",
                       "name": "Thandi Mokoena",
                       "title": "Administrator",
                       "role": "Admin",
                       "detail": "https://signing.co.za/s/Qm7xK2pL9vTa",
-                      "prevHash": "2c26b46b68ff…",
-                      "hash": "fcde2b2edba5…",
+                      "prevHash": "2c26b46b68ff\u2026",
+                      "hash": "fcde2b2edba5\u2026",
                       "createdAt": "2026-12-20T10:11:00Z"
                     }
                   ]
@@ -9550,7 +9558,7 @@
                       "prefix": "4f8a1c2e",
                       "role": "Clerk",
                       "title": "Administrator",
-                      "userId": "7f3a…",
+                      "userId": "7f3a\u2026",
                       "scopes": null,
                       "revoked": false,
                       "createdAt": "2026-12-20T10:00:00Z",
@@ -9707,12 +9715,12 @@
                     "prefix": "4f8a1c2e",
                     "role": "Clerk",
                     "title": "Administrator",
-                    "userId": "7f3a…",
+                    "userId": "7f3a\u2026",
                     "scopes": null,
                     "revoked": false,
                     "createdAt": "2026-12-20T10:00:00Z"
                   },
-                  "secret": "sk_4f8a1c2e…(shown once)"
+                  "secret": "sk_4f8a1c2e\u2026(shown once)"
                 }
               }
             }
@@ -10026,7 +10034,7 @@
                     "events": [],
                     "createdAt": "2026-12-20T10:00:00Z"
                   },
-                  "secret": "5d41402abc4b…(shown once)"
+                  "secret": "5d41402abc4b\u2026(shown once)"
                 }
               }
             }
@@ -10097,7 +10105,7 @@
                   }
                 },
                 "example": {
-                  "signature": "a3f1…"
+                  "signature": "a3f1\u2026"
                 }
               }
             }
@@ -10572,7 +10580,7 @@
                     "prefix": "4f8a1c2e",
                     "role": "Clerk",
                     "title": "Administrator",
-                    "userId": "7f3a…",
+                    "userId": "7f3a\u2026",
                     "scopes": null,
                     "revoked": false,
                     "createdAt": "2026-12-20T10:00:00Z",
@@ -12047,6 +12055,92 @@
           },
           "403": {
             "description": "Forbidden for this role"
+          }
+        }
+      }
+    },
+    "/v1/businesses/{id}/templates/import": {
+      "post": {
+        "tags": [
+          "Templates"
+        ],
+        "summary": "Convert an uploaded file to template HTML",
+        "operationId": "post__v1_businesses_id_templates_import",
+        "description": "Manager or Admin only. Converts .docx, .pdf, .txt, .rtf, .odt or .html to sanitised HTML. Does not save a template. The original file is not stored. Legacy .doc is rejected.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "API key or session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for requests that change data when no Authorization header is sent (browser sessions). Must equal the __Host-signing-csrf cookie."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fileName",
+                  "fileBase64"
+                ],
+                "properties": {
+                  "fileName": {
+                    "type": "string"
+                  },
+                  "fileBase64": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Converted HTML, suggested name, format and warnings."
+          },
+          "400": {
+            "description": "Unsupported, too large, empty, or unsafe file."
+          },
+          "403": {
+            "description": "Only a Manager or Admin can edit templates."
           }
         }
       }

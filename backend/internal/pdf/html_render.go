@@ -26,6 +26,7 @@ type textStyle struct {
 	italic    bool
 	underline bool
 	mono      bool
+	family    string
 	size      float64
 	r, g, b   int
 }
@@ -364,16 +365,17 @@ func (r *htmlRenderer) renderBlockElement(n *html.Node, base textStyle, listDept
 		return nil
 	case "h1", "h2", "h3", "h4", "h5", "h6":
 		size := map[string]float64{"h1": 16, "h2": 13.5, "h3": 12, "h4": 11, "h5": 10.5, "h6": 10}[tag]
-		hStyle := textStyle{bold: true, size: size, r: 17, g: 32, b: 52}
+		hStyle := applyNodeTextStyle(n, textStyle{bold: true, size: size, r: 17, g: 32, b: 52})
 		r.ensureSpace(14)
 		r.doc.Ln(2.5)
 		items := r.collectItems(n, hStyle, false)
-		r.renderInlineItems(items, x, width, size*0.46, 2.0, align)
+		r.renderInlineItems(items, x, width, lineHeightFor(hStyle.size, size*0.46), 2.0, align)
 		return nil
 	case "p":
-		items := r.collectItems(n, base, false)
+		pStyle := applyNodeTextStyle(n, base)
+		items := r.collectItems(n, pStyle, false)
 		if len(items) > 0 {
-			r.renderInlineItems(items, x, width, 5.2, 2.6, align)
+			r.renderInlineItems(items, x, width, lineHeightFor(pStyle.size, 5.2), 2.6, align)
 		}
 		return nil
 	case "div", "section", "article", "header", "footer", "main":
@@ -381,7 +383,7 @@ func (r *htmlRenderer) renderBlockElement(n *html.Node, base textStyle, listDept
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
 			children = append(children, c)
 		}
-		return r.renderBlockList(children, base, listDepth, x, width, align)
+		return r.renderBlockList(children, applyNodeTextStyle(n, base), listDepth, x, width, align)
 	case "blockquote":
 		r.doc.Ln(1.5)
 		startY := r.doc.GetY()
@@ -425,12 +427,23 @@ func (r *htmlRenderer) renderBlockElement(n *html.Node, base textStyle, listDept
 	case "table":
 		return r.renderTable(n, base, x, width)
 	default:
-		items := r.collectItems(n, base, false)
+		items := r.collectItems(n, applyNodeTextStyle(n, base), false)
 		if len(items) > 0 {
 			r.renderInlineItems(items, x, width, 5.2, 2.2, align)
 		}
 		return nil
 	}
+}
+
+func lineHeightFor(size, fallback float64) float64 {
+	if size <= 0 {
+		return fallback
+	}
+	h := size * 0.46
+	if h < fallback {
+		return fallback
+	}
+	return h
 }
 
 func (r *htmlRenderer) renderInlineParagraph(nodes []*html.Node, base textStyle, x, width float64, preservePlainNewlines bool, align string) error {
@@ -1068,7 +1081,7 @@ func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineI
 					}
 				}
 			}
-			childStyle := style
+			childStyle := applyNodeTextStyle(n, style)
 			switch tag {
 			case "b", "strong":
 				childStyle.bold = true
@@ -1078,12 +1091,15 @@ func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineI
 				childStyle.underline = true
 			case "code":
 				childStyle.mono = true
+				childStyle.family = fontFamilyMono
 				childStyle.size = style.size * 0.92
 			case "small":
 				childStyle.size = style.size * 0.85
 			case "a":
 				childStyle.underline = true
-				childStyle.r, childStyle.g, childStyle.b = 1, 125, 71
+				if childStyle.r == style.r && childStyle.g == style.g && childStyle.b == style.b {
+					childStyle.r, childStyle.g, childStyle.b = 1, 125, 71
+				}
 			}
 			if r.cellListMarkers && (tag == "ul" || tag == "ol") {
 				walkList(n, childStyle, indent)
@@ -1183,7 +1199,7 @@ func (r *htmlRenderer) collectNodeItems(n *html.Node, style textStyle, preserveW
 				}
 			}
 		}
-		childStyle := style
+		childStyle := applyNodeTextStyle(n, style)
 		switch tag {
 		case "b", "strong":
 			childStyle.bold = true
@@ -1193,12 +1209,15 @@ func (r *htmlRenderer) collectNodeItems(n *html.Node, style textStyle, preserveW
 			childStyle.underline = true
 		case "code":
 			childStyle.mono = true
+			childStyle.family = fontFamilyMono
 			childStyle.size = style.size * 0.92
 		case "small":
 			childStyle.size = style.size * 0.85
 		case "a":
 			childStyle.underline = true
-			childStyle.r, childStyle.g, childStyle.b = 1, 125, 71
+			if childStyle.r == style.r && childStyle.g == style.g && childStyle.b == style.b {
+				childStyle.r, childStyle.g, childStyle.b = 1, 125, 71
+			}
 		}
 		return r.collectItems(n, childStyle, preserveWS)
 	}
@@ -1287,10 +1306,38 @@ func trimRuns(runs []textRun) []textRun {
 	return runs
 }
 
+func applyNodeTextStyle(n *html.Node, style textStyle) textStyle {
+	out := style
+	if n == nil {
+		return out
+	}
+	for _, a := range n.Attr {
+		k := strings.ToLower(strings.TrimSpace(a.Key))
+		if k != "style" {
+			continue
+		}
+		st := parseSafeStyle(a.Val, false)
+		if st.Font != "" {
+			out.family = fontFamilyForPDF(st.Font)
+			out.mono = st.Font == "Liberation Mono"
+		}
+		if pt := FontSizePt(st.Size); pt > 0 {
+			out.size = pt
+		}
+		if r, g, b, ok := ColorRGB(st.Color); ok {
+			out.r, out.g, out.b = r, g, b
+		}
+	}
+	return out
+}
+
 func (r *htmlRenderer) applyStyle(s textStyle) {
 	fam := fontFamilySans
 	st := ""
-	if s.mono {
+	if s.family != "" {
+		fam = s.family
+	}
+	if s.mono || fam == fontFamilyMono {
 		fam = fontFamilyMono
 	} else {
 		if s.bold {

@@ -8,6 +8,8 @@ import {
   isNoReply,
   isYesReply,
   preservesBlocks,
+  blockSignature,
+  formattingOnlyChange,
 } from "./templateAi";
 
 describe("template helper edits", () => {
@@ -38,6 +40,14 @@ describe("template helper edits", () => {
     expect(isYesReply("Please change clause 2")).toBe(false);
     expect(cleanPart("header")).toBe("headerHtml");
     expect(docStamp("<p>A</p>", "<p>B</p>", "")).not.toBe(docStamp("<p>A</p>", "<p>C</p>", ""));
+  });
+
+  it("treats an alignment-only edit as a real change", () => {
+    const before = '<h2>Notice</h2>';
+    const after = '<h2 style="text-align: center">Notice</h2>';
+    expect(blockSignature(before)).not.toBe(blockSignature(after));
+    expect(formattingOnlyChange(before, after)).toBe(true);
+    expect(applyFindReplace(before, before, after)).toBe(after);
   });
 
   it("never uses an em dash in helper wording checks", () => {

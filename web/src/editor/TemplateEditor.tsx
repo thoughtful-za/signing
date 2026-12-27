@@ -15,6 +15,7 @@ import {
   stripTags,
   waitMs,
 } from "./templateAi";
+import { TOOLBAR_COLORS, TOOLBAR_FONTS, TOOLBAR_SIZES } from "./formatAllow";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -63,6 +64,9 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [active, setActive] = useState<Part>("bodyHtml");
   const [insertOpen, setInsertOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pendingInsert, setPendingInsert] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [fillTip, setFillTip] = useState(false);
   const [pagesOpen, setPagesOpen] = useState(true);
@@ -390,6 +394,50 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     rememberSelection();
   };
 
+  const applyInlineStyle = (prop: string, value: string) => {
+    if (view !== "doc") return;
+    restoreSelection();
+    const sel = document.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      setNote("Select the words you want to change first.");
+      return;
+    }
+    const span = document.createElement("span");
+    span.setAttribute("style", prop + ": " + value);
+    const range = sel.getRangeAt(0);
+    try {
+      range.surroundContents(span);
+    } catch {
+      const html = "<span style=\"" + prop + ": " + value + "\">" + range.toString().replace(/</g, "&lt;") + "</span>";
+      document.execCommand("insertHTML", false, html);
+    }
+    markEdited(active);
+    rememberSelection();
+  };
+
+  const insertImportedHtml = (html: string, where: "cursor" | "end") => {
+    if (view !== "doc") switchView("doc");
+    if (where === "end") {
+      const el = partRefs.current.bodyHtml;
+      if (el) {
+        el.focus({ preventScroll: true });
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        r.collapse(false);
+        const sel = document.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(r);
+        setActive("bodyHtml");
+      }
+    } else {
+      restoreSelection();
+    }
+    document.execCommand("insertHTML", false, html);
+    markEdited(where === "end" ? "bodyHtml" : active);
+    setPendingInsert(null);
+    setNote("The file is on the page. Press Undo if you want it back. Nothing is saved until you press Save template.");
+  };
+
   const insertHtml = (html: string) => {
     restoreSelection();
     const ok = document.execCommand("insertHTML", false, html);
@@ -507,9 +555,18 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   useEffect(() => {
     if (mode === "normal") return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && mode === "window") {
-        e.stopPropagation();
-        setMode("normal");
+      if (e.key === "Escape") {
+        if (formatOpen || tableOpen || insertOpen) {
+          e.stopPropagation();
+          setFormatOpen(false);
+          setTableOpen(false);
+          setInsertOpen(false);
+          return;
+        }
+        if (mode === "window") {
+          e.stopPropagation();
+          setMode("normal");
+        }
       }
     };
     document.addEventListener("keydown", onKey);
@@ -519,7 +576,31 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [mode]);
+  }, [mode, formatOpen, tableOpen, insertOpen]);
+
+  useEffect(() => {
+    if (!formatOpen && !tableOpen && !insertOpen) return;
+    const close = (e: Event) => {
+      const t = e.target as Node | null;
+      if (t && rootRef.current?.querySelector(".sg-bar")?.contains(t)) return;
+      setFormatOpen(false);
+      setTableOpen(false);
+      setInsertOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setFormatOpen(false);
+        setTableOpen(false);
+        setInsertOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [formatOpen, tableOpen, insertOpen]);
 
   useEffect(() => {
     // The page shell isolates its layers, which would keep the answers bar above
@@ -716,7 +797,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     holder.appendChild(fragment);
     const sig = (n: Node) =>
       n.nodeType === 1
-        ? (n as HTMLElement).outerHTML.replace(/ data-sg-n="\d+"/g, "").replace(/ style="[^"]*"/g, "")
+        ? (n as HTMLElement).outerHTML.replace(/ data-sg-n="\d+"/g, "")
         : (n.textContent || "").replace(/\s+/g, " ");
     const kidsOf = (root: Node) => Array.from(root.childNodes).filter((n) => !(n.nodeType === 3 && !(n.textContent || "").trim()));
     const oldKids = kidsOf(el);
@@ -914,6 +995,68 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         {toolBtn("Centre", "Align centre", () => exec("justifyCenter"))}
         {toolBtn("Right", "Align right", () => exec("justifyRight"))}
         {toolBtn("Justify", "Justify", () => exec("justifyFull"))}
+        <span className="sg-sep" aria-hidden="true" />
+        <span className="sg-pop-wrap">
+          <button type="button" className="sg-tool sg-tool-text" aria-expanded={formatOpen} disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => { setFormatOpen((v) => !v); setTableOpen(false); setInsertOpen(false); }}>
+            Format
+          </button>
+          {formatOpen && (
+            <span className="sg-pop sg-format-pop" role="group" aria-label="Font, size and colour">
+              <label>
+                Font
+                <select aria-label="Font" defaultValue="" onMouseDown={() => rememberSelection()} onChange={(e) => { if (e.target.value) applyInlineStyle("font-family", e.target.value); e.target.value = ""; }}>
+                  <option value="" disabled>Choose</option>
+                  {TOOLBAR_FONTS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                </select>
+              </label>
+              <label>
+                Size
+                <select aria-label="Font size" defaultValue="" onMouseDown={() => rememberSelection()} onChange={(e) => { if (e.target.value) applyInlineStyle("font-size", e.target.value); e.target.value = ""; }}>
+                  <option value="" disabled>Choose</option>
+                  {TOOLBAR_SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </label>
+              <label>
+                Colour
+                <select aria-label="Text colour" defaultValue="" onMouseDown={() => rememberSelection()} onChange={(e) => { if (e.target.value) applyInlineStyle("color", e.target.value); e.target.value = ""; }}>
+                  <option value="" disabled>Choose</option>
+                  {TOOLBAR_COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </label>
+            </span>
+          )}
+        </span>
+        <button type="button" className="sg-tool sg-tool-text" disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => fileRef.current?.click()}>
+          Add file
+        </button>
+        <input ref={fileRef} type="file" hidden accept=".docx,.pdf,.txt,.rtf,.odt,.html,.htm,.doc" onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file || !businessId) return;
+          void (async () => {
+            setNote("Reading the file. Please wait.");
+            try {
+              const buf = await file.arrayBuffer();
+              const bytes = new Uint8Array(buf);
+              let bin = "";
+              for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+              const { api } = await import("../api");
+              const res = await api<{ html: string; warnings?: string[] }>(`/v1/businesses/${businessId}/templates/import`, {
+                method: "POST",
+                body: JSON.stringify({ fileName: file.name, fileBase64: btoa(bin) }),
+              });
+              setPendingInsert(res.html);
+              if (showAi) {
+                setNote("The file is ready. Tell the Helper whether it should go at the cursor or at the end.");
+              } else {
+                insertImportedHtml(res.html, "end");
+              }
+              if (res.warnings?.length) setNote(res.warnings.join(" "));
+            } catch (err) {
+              setNote((err as Error).message || "That file could not be added.");
+            }
+          })();
+        }} />
         <span className="sg-sep" aria-hidden="true" />
         <span className="sg-pop-wrap">
           <button type="button" className="sg-tool sg-tool-text" aria-expanded={tableOpen} disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => { setTableOpen((v) => !v); setInsertOpen(false); }}>
@@ -1140,6 +1283,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           getDocument={currentDoc}
           onFocus={onHelperFocus}
           onApply={onHelperApply}
+          pendingInsert={pendingInsert}
+          onInsertChoice={(where) => {
+            if (pendingInsert) insertImportedHtml(pendingInsert, where);
+          }}
         />
       )}
       </div>

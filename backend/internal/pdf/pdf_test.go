@@ -488,20 +488,23 @@ func TestEveryAgreementPageHasDocumentFooterNotSigningRecordFooter(t *testing.T)
 }
 
 func TestHeaderFooterTokensTableCellMarksAndSafeAlignment(t *testing.T) {
-	// 1. Sanitiser keeps ONLY text-align (left/center/right/justify) and align on headings/paragraphs/cells,
-	//    stripping all other CSS properties.
+	// 1. Sanitiser keeps safe text-align, named colours and bounded fonts,
+	//    and strips other CSS properties.
 	inHTML := "<h2 style=\"text-align: center; color: red; background: url(https://evil.example/x)\">Centred Heading</h2>" +
 		"<p align=\"right\" style=\"font-size: 99px\">Right para</p>" +
 		"<table><tr><td style=\"text-align: center; position: fixed\">Cell</td></tr></table>" +
 		"<span style=\"text-align: center\">Not alignable</span>"
 	clean := SanitizeHTML(inHTML)
-	if !strings.Contains(clean, "style=\"text-align: center\"") {
+	if !strings.Contains(clean, "text-align: center") {
 		t.Fatalf("sanitiser dropped safe text-align: %s", clean)
 	}
 	if !strings.Contains(clean, "align=\"right\"") {
 		t.Fatalf("sanitiser dropped safe align attribute: %s", clean)
 	}
-	for _, bad := range []string{"color:", "background:", "evil.example", "font-size", "position:"} {
+	if !strings.Contains(clean, "color: #b91c1c") {
+		t.Fatalf("sanitiser dropped safe colour: %s", clean)
+	}
+	for _, bad := range []string{"background:", "evil.example", "font-size", "position:"} {
 		if strings.Contains(clean, bad) {
 			t.Fatalf("sanitiser kept unsafe style %q: %s", bad, clean)
 		}

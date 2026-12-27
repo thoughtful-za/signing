@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"time"
 
+	"encoding/base64"
+	"strings"
+
 	"github.com/thoughtful-za/signing/internal/store"
 	"github.com/thoughtful-za/signing/internal/templates"
 )
@@ -40,13 +43,33 @@ func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in templates.ChatRequest
-	if err := readJSON(r, &in); err != nil {
+	if err := readJSONLimit(r, &in, 8<<20); err != nil {
 		writeErr(w, 400, "invalid request")
 		return
+	}
+	if strings.TrimSpace(in.FileBase64) != "" {
+		raw, decErr := base64.StdEncoding.DecodeString(strings.TrimSpace(in.FileBase64))
+		if decErr != nil {
+			writeErr(w, 400, "that attached file could not be read")
+			return
+		}
+		conv, convErr := templates.ConvertUpload(in.FileName, raw)
+		if convErr != nil {
+			in.AttachNote = convErr.Error()
+		} else {
+			in.AttachHTML = conv.HTML
+			if len(conv.Warnings) > 0 {
+				in.AttachNote = strings.Join(conv.Warnings, " ")
+			}
+		}
+		in.FileBase64 = ""
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 22*time.Second)
 	defer cancel()
 	res, err := s.templateAI().Chat(ctx, in)
+	if err == nil && res.Unmet && res.UnmetSummary != "" {
+		_ = s.Store.RecordFeatureRequest(r.Context(), "template-helper", res.UnmetSummary, time.Now())
+	}
 	switch {
 	case errors.Is(err, templates.ErrBadChat), errors.Is(err, templates.ErrDocTooLarge):
 		writeErr(w, 400, err.Error())

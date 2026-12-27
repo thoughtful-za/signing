@@ -1,4 +1,5 @@
 import { SignAppliedMark, SignFieldValue } from "./types";
+import { parseSafeStyle, safeColor, safeFontFamily, safeStyleCss } from "../editor/formatAllow";
 
 /**
  * Client-side defence-in-depth HTML sanitiser and whole-tree field slot builder.
@@ -128,6 +129,11 @@ function sanitizeElementTree(node: Node, doc: Document): Node | null {
   if (keptClasses.length > 0) {
     out.setAttribute("class", keptClasses.join(" "));
   }
+  const parsed = parseSafeStyle(el.getAttribute("style") || "", false);
+  if (!parsed.font) parsed.font = safeFontFamily(el.getAttribute("face") || "");
+  if (!parsed.color) parsed.color = safeColor(el.getAttribute("color") || "");
+  const css = safeStyleCss({ align: "", font: parsed.font, size: parsed.size, color: parsed.color });
+  if (css) out.setAttribute("style", css);
 
   if (tag === "a") {
     const href = el.getAttribute("href");
@@ -168,12 +174,17 @@ function sanitizeHtmlStringFallback(html: string): string {
     const selfRe = new RegExp("<" + tag + "\\b[^>]*\\/?>", "gi");
     s = s.replace(selfRe, "");
   }
-  // Convert safe text-align in style="..." to class="sp-align-..." before dropping style
+  // Convert safe text-align to a class, and keep allowlisted font, size and colour.
   s = s.replace(
     /\sstyle\s*=\s*(["'])([^"']*)\1/gi,
     (_m, _q, val: string) => {
       const align = extractSafeAlign(null, val);
-      return align ? ' class="sp-align-' + align + '"' : "";
+      const parsed = parseSafeStyle(val, false);
+      const css = safeStyleCss({ align: "", font: parsed.font, size: parsed.size, color: parsed.color });
+      let out = "";
+      if (align) out += ' class="sp-align-' + align + '"';
+      if (css) out += ' style="' + css + '"';
+      return out;
     },
   );
   s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");

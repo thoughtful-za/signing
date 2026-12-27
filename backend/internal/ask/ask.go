@@ -208,6 +208,8 @@ type Result struct {
 	OutputTokens int     `json:"-"`
 	CostUSD      float64 `json:"-"`
 	Unknown      bool    `json:"-"` // the model said the knowledge does not cover it
+	Unmet        bool    `json:"unmet,omitempty"`
+	UnmetSummary string  `json:"-"`
 }
 
 type content struct {
@@ -314,6 +316,13 @@ func (s *Service) Ask(ctx context.Context, ip string, in Request) (Result, error
 	}
 	_ = usedUnits
 	base.Status, base.Answer = StatusOK, answer
+	if meta.Unknown && LooksLikeCapability(q) {
+		base.Unmet = true
+		base.UnmetSummary = CapabilitySummary(q)
+		if !strings.Contains(strings.ToLower(base.Answer), "move quickly") {
+			base.Answer = strings.TrimSpace(base.Answer + UnmetReply)
+		}
+	}
 	recipe := ""
 	modelMode := ""
 	var params map[string]string

@@ -150,6 +150,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/businesses/{id}/templates", s.handleListTemplates)
 	m.HandleFunc("POST /v1/businesses/{id}/templates", s.handleSaveTemplate)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/helper", s.handleTemplateHelper)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/import", s.handleTemplateImport)
 	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}", s.handleGetTemplate)
 	m.HandleFunc("PUT /v1/businesses/{id}/templates/{tid}", s.handleSaveTemplate)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/archive", s.handleArchiveTemplate)
@@ -562,6 +563,10 @@ func clientIP(r *http.Request) string {
 func readJSON(r *http.Request, dest any) error {
 	defer r.Body.Close()
 	return json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(dest)
+}
+
+func jsonDecodeLimit(r *http.Request, dest any, n int64) error {
+	return json.NewDecoder(io.LimitReader(r.Body, n)).Decode(dest)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

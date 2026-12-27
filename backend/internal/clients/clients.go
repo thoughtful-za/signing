@@ -9,10 +9,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thoughtful-za/signing/internal/ask"
 	"github.com/thoughtful-za/signing/internal/business"
 	"github.com/thoughtful-za/signing/internal/crypto"
 	"github.com/thoughtful-za/signing/internal/store"
 )
+
+func askLooksLikeClientsCapability(q string) bool {
+	return ask.LooksLikeCapability(q)
+}
 
 var (
 	ErrForbidden = errors.New("you do not have permission for this client action")
@@ -825,6 +830,12 @@ func (s *Service) List(ctx context.Context, actor store.Member, q ListQuery) (Li
 	}
 	res.AIStatus = status
 	res.AIMessage = msg
+	if strings.Contains(strings.ToLower(msg), "move quickly") {
+		_ = s.Store.RecordFeatureRequest(ctx, "clients-ai", trimmedQ, s.now())
+	} else if askLooksLikeClientsCapability(trimmedQ) && len(aiMatches) == 0 {
+		res.AIMessage = strings.TrimSpace(msg + " Signing.co.za is AI driven, so we move quickly and will add this for you.")
+		_ = s.Store.RecordFeatureRequest(ctx, "clients-ai", trimmedQ, s.now())
+	}
 	if len(aiMatches) > q.Limit {
 		aiMatches = aiMatches[:q.Limit]
 	}

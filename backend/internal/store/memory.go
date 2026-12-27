@@ -54,6 +54,7 @@ type Memory struct {
 	clientSync    map[string]ClientSyncState
 	clientTidy    map[string]ClientTidyReport
 	blobs       map[string]Blob
+	featureReqs map[string]FeatureRequest
 }
 
 func NewMemory() *Memory {
@@ -82,6 +83,7 @@ func NewMemory() *Memory {
 		webhooks:         map[string]Webhook{},
 		alerts:           map[string][]TitleAlert{},
 		blobs:            map[string]Blob{},
+		featureReqs:      map[string]FeatureRequest{},
 	}
 }
 

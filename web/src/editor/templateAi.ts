@@ -102,6 +102,15 @@ export function stripTags(html: string): string {
   return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** Compare editor blocks without dropping style, so alignment-only edits count as a change. */
+export function blockSignature(html: string): string {
+  return html.replace(/ data-sg-n="\d+"/g, "").replace(/\s+/g, " ").trim();
+}
+
+export function formattingOnlyChange(before: string, after: string): boolean {
+  return stripTags(before) === stripTags(after) && blockSignature(before) !== blockSignature(after);
+}
+
 export function waitMs(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }

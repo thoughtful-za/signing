@@ -63,6 +63,16 @@ func writeSanitizedNode(out *bytes.Buffer, n *html.Node) {
 		if dropSubtreeTags[tag] {
 			return
 		}
+		if tag == "font" || tag == "center" {
+			// Convert legacy Word tags into a span or div that can carry safe styles.
+			if tag == "center" {
+				n = cloneAs(n, "div")
+				tag = "div"
+			} else {
+				n = cloneAs(n, "span")
+				tag = "span"
+			}
+		}
 		if !allowedSanitizeTags[tag] {
 			// Unwrap unknown elements but preserve their safe child content.
 			for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -135,16 +145,37 @@ func normalizeSafeAlign(val string) string {
 func filterSanitizedAttrs(tag string, attrs []html.Attribute) []html.Attribute {
 	var kept []html.Attribute
 	hasHref := false
+	merged := safeStyle{}
 	for _, a := range attrs {
 		key := strings.ToLower(strings.TrimSpace(a.Key))
 		if strings.HasPrefix(key, "on") || key == "src" || key == "srcset" || key == "background" {
 			continue
 		}
 		if key == "style" {
-			if isAlignableTag(tag) {
-				if al := extractSafeTextAlign(a.Val); al != "" {
-					kept = append(kept, html.Attribute{Key: "style", Val: "text-align: " + al})
-				}
+			st := parseSafeStyle(a.Val, isAlignableTag(tag))
+			if st.Align != "" {
+				merged.Align = st.Align
+			}
+			if st.Font != "" {
+				merged.Font = st.Font
+			}
+			if st.Size != "" {
+				merged.Size = st.Size
+			}
+			if st.Color != "" {
+				merged.Color = st.Color
+			}
+			continue
+		}
+		if key == "color" && (tag == "font" || tag == "span") {
+			if c := SafeColor(a.Val); c != "" {
+				merged.Color = c
+			}
+			continue
+		}
+		if (key == "face" || key == "font-family") && (tag == "font" || tag == "span") {
+			if f := SafeFontFamily(a.Val); f != "" {
+				merged.Font = f
 			}
 			continue
 		}
@@ -176,6 +207,9 @@ func filterSanitizedAttrs(tag string, attrs []html.Attribute) []html.Attribute {
 			}
 		}
 	}
+	if css := merged.css(); css != "" {
+		kept = append(kept, html.Attribute{Key: "style", Val: css})
+	}
 	if tag == "a" && hasHref {
 		kept = append(kept,
 			html.Attribute{Key: "rel", Val: "noopener noreferrer"},
@@ -183,6 +217,22 @@ func filterSanitizedAttrs(tag string, attrs []html.Attribute) []html.Attribute {
 		)
 	}
 	return kept
+}
+
+func cloneAs(n *html.Node, tag string) *html.Node {
+	out := &html.Node{Type: html.ElementNode, Data: tag, Attr: append([]html.Attribute{}, n.Attr...)}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		out.AppendChild(cloneNode(c))
+	}
+	return out
+}
+
+func cloneNode(n *html.Node) *html.Node {
+	cp := &html.Node{Type: n.Type, DataAtom: n.DataAtom, Data: n.Data, Attr: append([]html.Attribute{}, n.Attr...)}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		cp.AppendChild(cloneNode(c))
+	}
+	return cp
 }
 
 func sanitizeHref(raw string) string {

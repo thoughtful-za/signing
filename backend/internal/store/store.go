@@ -128,4 +128,7 @@ type Store interface {
 	PutBlob(ctx context.Context, b Blob) error
 	GetBlob(ctx context.Context, key string) (Blob, error)
 	DeleteBlob(ctx context.Context, key string) error
+
+	RecordFeatureRequest(ctx context.Context, surface, summary string, at time.Time) error
+	ListFeatureRequests(ctx context.Context) ([]FeatureRequest, error)
 }

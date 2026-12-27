@@ -9,6 +9,13 @@
   align-items: flex-start;
 }
 
+.tpl-new-actions {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 .tpl-new-locked {
   display: inline-flex;
   flex-direction: column;

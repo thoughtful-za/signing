@@ -354,6 +354,10 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face { font-family: "Liberation Sans"; src: url("/fonts/LiberationSans-Regular.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "Liberation Serif"; src: url("/fonts/LiberationSerif-Regular.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "Liberation Serif"; src: url("/fonts/LiberationSerif-Bold.ttf") format("truetype"); font-weight: 700; }
+@font-face { font-family: "Liberation Mono"; src: url("/fonts/LiberationMono-Regular.ttf") format("truetype"); font-weight: 400; }
 
 .tp-pages {
   display: flex;

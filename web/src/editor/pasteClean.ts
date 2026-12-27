@@ -1,6 +1,7 @@
 // Cleans HTML pasted into the template editor: no scripts, no Word or Google Docs junk,
 // only the tags and attributes the document renderer understands.
 import { ALLOWED_TAGS } from "./sourceHtml";
+import { parseSafeStyle, safeColor, safeFontFamily, safeStyleCss } from "./formatAllow";
 
 const DROP_WITH_CONTENT = new Set([
   "script", "style", "iframe", "object", "embed", "applet", "noscript",
@@ -91,10 +92,13 @@ function cleanNode(n: Node, doc: Document): Node[] {
   }
 
   const out = doc.createElement(outTag);
-  if (ALIGNABLE.has(outTag) || tag === "center") {
-    const al = tag === "center" ? "center" : alignOf(el);
-    if (al) out.setAttribute("style", "text-align: " + al);
-  }
+  const parsed = parseSafeStyle(el.getAttribute("style") || "", ALIGNABLE.has(outTag) || tag === "center");
+  if (tag === "center") parsed.align = "center";
+  else if (!parsed.align && ALIGNABLE.has(outTag)) parsed.align = alignOf(el);
+  if (!parsed.font) parsed.font = safeFontFamily(el.getAttribute("face") || "");
+  if (!parsed.color) parsed.color = safeColor(el.getAttribute("color") || "");
+  const css = safeStyleCss(parsed);
+  if (css) out.setAttribute("style", css);
   if (outTag === "a") {
     const href = safeHref(el.getAttribute("href") || "");
     if (href) out.setAttribute("href", href);

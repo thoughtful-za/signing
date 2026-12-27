@@ -91,7 +91,6 @@ describe("sanitizeDocumentHtml, prepareDocumentHtml and renderStaticDocumentHtml
     expect(clean).not.toContain("<img");
     expect(clean).not.toContain("tracker.example");
     expect(clean).not.toContain("onclick");
-    expect(clean).not.toContain("style=");
     expect(clean).not.toContain("javascript:");
     expect(clean).toContain('class="sp-align-center"');
     expect(clean).toContain("<strong>safe text</strong>");

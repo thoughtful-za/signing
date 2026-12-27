@@ -88,6 +88,7 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 | GET | `/v1/businesses/{id}/templates` | API key or session | List templates |
 | POST | `/v1/businesses/{id}/templates` | API key or session | Create a template |
 | POST | `/v1/businesses/{id}/templates/helper` | API key or session | Ask the template Helper about an open template |
+| POST | `/v1/businesses/{id}/templates/import` | API key or session | Convert an uploaded file to template HTML |
 | GET | `/v1/businesses/{id}/templates/{tid}` | API key or session | Get a template |
 | PUT | `/v1/businesses/{id}/templates/{tid}` | API key or session | Replace a template |
 | POST | `/v1/businesses/{id}/templates/{tid}/archive` | API key or session | Archive a template |
@@ -2294,6 +2295,31 @@ Request body (JSON):
 | `bodyHtml` | string | Current document HTML. |
 | `footerHtml` | string | Current footer HTML. |
 | `fields` | array | Optional block list, each with `id`, `label`, `type` and `party`. |
+| `fileName` | string | Optional attached file name. |
+| `fileBase64` | string | Optional attached file bytes, base64. The file is converted and treated as untrusted data. It is not stored. |
+
+### POST /v1/businesses/{id}/templates/import
+
+**Convert an uploaded file to template HTML** · Auth: API key or session
+
+Manager or Admin only. Accepts multipart `file` or JSON `{ "fileName", "fileBase64" }`. Supports `.docx`, `.pdf`, `.txt`, `.rtf`, `.odt` and `.html`. Legacy `.doc` is rejected with a clear message. The original file is not stored. The result is HTML for the editor to review. This call does not save a template.
+
+Path parameters:
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | string | Business ID. |
+
+Example response:
+
+```json
+{
+  "html": "<h1>Lease</h1><p>Pay rent monthly.</p>",
+  "name": "lease",
+  "format": "txt",
+  "warnings": []
+}
+```
 
 Example request:
 

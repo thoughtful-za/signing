@@ -114,5 +114,8 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
 		status = ask.LogUnknown
 	}
 	res.ID = s.saveAskRecord(r.Context(), res, status, started)
+	if res.Unmet && res.UnmetSummary != "" {
+		_ = s.Store.RecordFeatureRequest(r.Context(), "public-answers", res.UnmetSummary, time.Now())
+	}
 	writeJSON(w, 200, res)
 }

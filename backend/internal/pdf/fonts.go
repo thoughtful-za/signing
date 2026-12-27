@@ -6,8 +6,8 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-// Embedded Liberation Sans and Liberation Mono TrueType fonts (SIL OFL 1.1).
-// See fonts/LICENSE.txt for full licence terms.
+// Embedded Liberation Sans, Liberation Serif and Liberation Mono TrueType fonts
+// (SIL OFL 1.1). See fonts/LICENSE.txt for full licence terms.
 //
 //go:embed fonts/LiberationSans-Regular.ttf
 var fontSansRegular []byte
@@ -21,12 +21,25 @@ var fontSansItalic []byte
 //go:embed fonts/LiberationSans-BoldItalic.ttf
 var fontSansBoldItalic []byte
 
+//go:embed fonts/LiberationSerif-Regular.ttf
+var fontSerifRegular []byte
+
+//go:embed fonts/LiberationSerif-Bold.ttf
+var fontSerifBold []byte
+
+//go:embed fonts/LiberationSerif-Italic.ttf
+var fontSerifItalic []byte
+
+//go:embed fonts/LiberationSerif-BoldItalic.ttf
+var fontSerifBoldItalic []byte
+
 //go:embed fonts/LiberationMono-Regular.ttf
 var fontMonoRegular []byte
 
 const (
-	fontFamilySans = "LiberationSans"
-	fontFamilyMono = "LiberationMono"
+	fontFamilySans  = "LiberationSans"
+	fontFamilySerif = "LiberationSerif"
+	fontFamilyMono  = "LiberationMono"
 )
 
 func registerFonts(doc *fpdf.Fpdf) {
@@ -34,5 +47,9 @@ func registerFonts(doc *fpdf.Fpdf) {
 	doc.AddUTF8FontFromBytes(fontFamilySans, "B", fontSansBold)
 	doc.AddUTF8FontFromBytes(fontFamilySans, "I", fontSansItalic)
 	doc.AddUTF8FontFromBytes(fontFamilySans, "BI", fontSansBoldItalic)
+	doc.AddUTF8FontFromBytes(fontFamilySerif, "", fontSerifRegular)
+	doc.AddUTF8FontFromBytes(fontFamilySerif, "B", fontSerifBold)
+	doc.AddUTF8FontFromBytes(fontFamilySerif, "I", fontSerifItalic)
+	doc.AddUTF8FontFromBytes(fontFamilySerif, "BI", fontSerifBoldItalic)
 	doc.AddUTF8FontFromBytes(fontFamilyMono, "", fontMonoRegular)
 }
