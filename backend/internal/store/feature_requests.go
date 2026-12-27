@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,6 +19,18 @@ const (
 	featureDailyNewCap = 40
 	featureMaxSum      = 120
 )
+
+// FeatureLogKey is the readable copy of all grouped feature requests, kept
+// under the private ask-log/ prefix in the documents bucket so it can be read
+// with the same access as the answers-box usage log. ask-report.py only lists
+// ask-log/YYYY/MM/DD/, so this subfolder never changes its counts.
+const FeatureLogKey = "ask-log/feature-requests/snapshot.json"
+
+// FeatureLogSnapshot is the JSON written to FeatureLogKey.
+type FeatureLogSnapshot struct {
+	UpdatedAt string           `json:"updatedAt"`
+	Requests  []FeatureRequest `json:"requests"`
+}
 
 // FeatureRequest is a short, grouped record of a product capability someone asked for.
 type FeatureRequest struct {
@@ -54,11 +67,19 @@ func FeatureID(surface, summary string) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-func (m *Memory) RecordFeatureRequest(_ context.Context, surface, summary string, at time.Time) error {
+func (m *Memory) RecordFeatureRequest(ctx context.Context, surface, summary string, at time.Time) error {
+	saved, err := m.recordFeatureRequest(surface, summary, at)
+	if err == nil && saved {
+		m.writeFeatureSnapshot(ctx, at)
+	}
+	return err
+}
+
+func (m *Memory) recordFeatureRequest(surface, summary string, at time.Time) (bool, error) {
 	summary = NormalizeFeatureSummary(summary)
 	surface = strings.TrimSpace(surface)
 	if summary == "" || surface == "" {
-		return nil
+		return false, nil
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -71,13 +92,13 @@ func (m *Memory) RecordFeatureRequest(_ context.Context, surface, summary string
 		old.Count++
 		old.LastSeen = now
 		m.featureReqs[id] = old
-		return nil
+		return true, nil
 	}
 	if len(m.featureReqs) >= featureMaxItems {
-		return nil
+		return false, nil
 	}
 	m.featureReqs[id] = FeatureRequest{ID: id, Summary: summary, Surface: surface, Count: 1, FirstSeen: now, LastSeen: now}
-	return nil
+	return true, nil
 }
 
 func (m *Memory) ListFeatureRequests(_ context.Context) ([]FeatureRequest, error) {
@@ -91,10 +112,18 @@ func (m *Memory) ListFeatureRequests(_ context.Context) ([]FeatureRequest, error
 }
 
 func (d *Dynamo) RecordFeatureRequest(ctx context.Context, surface, summary string, at time.Time) error {
+	saved, err := d.recordFeatureRequest(ctx, surface, summary, at)
+	if err == nil && saved {
+		d.writeFeatureSnapshot(ctx, at)
+	}
+	return err
+}
+
+func (d *Dynamo) recordFeatureRequest(ctx context.Context, surface, summary string, at time.Time) (bool, error) {
 	summary = NormalizeFeatureSummary(summary)
 	surface = strings.TrimSpace(surface)
 	if summary == "" || surface == "" {
-		return nil
+		return false, nil
 	}
 	id := FeatureID(surface, summary)
 	now := at.UTC().Format(time.RFC3339)
@@ -106,24 +135,27 @@ func (d *Dynamo) RecordFeatureRequest(ctx context.Context, surface, summary stri
 	} else if errors.Is(err, ErrNotFound) {
 		n, rerr := d.IncrRate(ctx, "featnew:"+at.UTC().Format("2006-01-02"), 24*time.Hour, 1)
 		if rerr == nil && n > featureDailyNewCap {
-			return nil
+			return false, nil
 		}
 		items, qerr := d.queryPK(ctx, featurePK)
 		if qerr != nil {
-			return qerr
+			return false, qerr
 		}
 		if len(items) >= featureMaxItems {
-			return nil
+			return false, nil
 		}
 		cur = FeatureRequest{ID: id, Summary: summary, Surface: surface, Count: 1, FirstSeen: now, LastSeen: now}
 	} else {
-		return err
+		return false, err
 	}
 	data, err := encode(cur)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return d.put(ctx, item{PK: featurePK, SK: "CAP#" + id, Data: data, Type: "feature-request"})
+	if err := d.put(ctx, item{PK: featurePK, SK: "CAP#" + id, Data: data, Type: "feature-request"}); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (d *Dynamo) ListFeatureRequests(ctx context.Context) ([]FeatureRequest, error) {
@@ -139,4 +171,31 @@ func (d *Dynamo) ListFeatureRequests(ctx context.Context) ([]FeatureRequest, err
 		}
 	}
 	return out, nil
+}
+
+// writeFeatureSnapshot copies the grouped feature requests to FeatureLogKey.
+// A failure never affects the saved DynamoDB record or the user's answer.
+func writeFeatureSnapshot(ctx context.Context, st Store, at time.Time) {
+	list, err := st.ListFeatureRequests(ctx)
+	if err != nil {
+		return
+	}
+	sortFeatureRequests(list)
+	body, err := json.MarshalIndent(FeatureLogSnapshot{UpdatedAt: at.UTC().Format(time.RFC3339), Requests: list}, "", "  ")
+	if err != nil {
+		return
+	}
+	_ = st.PutBlob(ctx, Blob{Key: FeatureLogKey, ContentType: "application/json", Bytes: append(body, '\n')})
+}
+
+func (m *Memory) writeFeatureSnapshot(ctx context.Context, at time.Time) { writeFeatureSnapshot(ctx, m, at) }
+func (d *Dynamo) writeFeatureSnapshot(ctx context.Context, at time.Time) { writeFeatureSnapshot(ctx, d, at) }
+
+func sortFeatureRequests(list []FeatureRequest) {
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].LastSeen != list[j].LastSeen {
+			return list[i].LastSeen > list[j].LastSeen
+		}
+		return list[i].ID < list[j].ID
+	})
 }
