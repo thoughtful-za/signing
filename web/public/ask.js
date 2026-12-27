@@ -77,7 +77,7 @@
     { q: "How do I create an account?", a: "Open the sign-up page and enter the invitation code. Then enter your name, email and mobile number, and verify the codes sent by email and WhatsApp.", link: ["/signup", "Create an account"] },
     { q: "How do I send a document to sign?", a: "Sign in, open your business, create a package from a template and send it. Copy the short signing link and share it with the person who must sign.", link: ["/app", "Open your dashboard"] },
     { q: "I got a signing link. How do I sign?", a: "Open the link, read the document, agree to sign electronically, then apply your initials and signature and choose Submit. You do not need an account.", link: ["/features", "See features"] },
-    { q: "Can I take payments with Signing.co.za?", a: "Not yet. Paying, including invoices and EFT or PayShap payments, is not released yet.", link: ["/features", "See features"] }
+    { q: "Can I take payments with Signing.co.za?", a: "Not yet. Get paid, including invoices and EFT or PayShap payments, is not released yet.", link: ["/features", "See features"] }
   ];
 
   var css = [

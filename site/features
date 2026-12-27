@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Features | Signing.co.za | Signing, Sealing &amp; Paying</title>
+<title>Features | Signing.co.za | Signing, Sealing &amp; Get paid</title>
 <meta name="description" content="Signing.co.za features: templates and short-link signing, preformatted client inputs, A4 initials and signatures, the signing record and audit trail, REST API, embed.js and MIT open source. Certificate sealing and PDF verification are planned.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://signing.co.za/features">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Signing.co.za">
 <meta property="og:title" content="Features | Signing.co.za">
-<meta property="og:description" content="From first draft to Encrypted and Locked PDF: Signing, Sealing and Paying, plus developer APIs and open source.">
+<meta property="og:description" content="From first draft to Encrypted and Locked PDF: Signing, Sealing and Get paid, plus developer APIs and open source.">
 <meta property="og:url" content="https://signing.co.za/features">
 <meta property="og:image" content="https://signing.co.za/toolkit/brand/signing-icon-navy-padded-1024.png">
 <meta property="og:locale" content="en_ZA">
@@ -771,7 +771,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
     <div class="fx-wrap fx-hero-in">
       <p class="fx-eyebrow"><span class="fx-dot" aria-hidden="true"></span>Signing.co.za Features</p>
       <h1 id="fx-title">Every agreement, from first draft to <span class="fx-accent">Encrypted and Locked PDF</span>.</h1>
-      <p class="fx-lead">Signing.co.za takes your agreements through <strong>Signing</strong>, <strong>Sealing</strong> and, soon, <strong>Paying</strong>. You build a template, send your client one short link, and collect their initials and signature. When everyone has signed, Signing.co.za makes a PDF with a signing record and writes the file's SHA-256 fingerprint in the audit trail. A certificate seal that shows any later change is planned. The APIs are open, the source code is MIT-licensed, and nothing ties you to us.</p>
+      <p class="fx-lead">Signing.co.za takes your agreements through <strong>Signing</strong>, <strong>Sealing</strong> and, soon, <strong>Get paid</strong>. You build a template, send your client one short link, and collect their initials and signature. When everyone has signed, Signing.co.za makes a PDF with a signing record and writes the file's SHA-256 fingerprint in the audit trail. A certificate seal that shows any later change is planned. The APIs are open, the source code is MIT-licensed, and nothing ties you to us.</p>
       <div class="fx-hero-cta">
         <a class="sh-btn sh-btn-seal" href="/signup">Get started</a>
         <a class="sh-btn sh-btn-outline" href="/docs">Read API Reference</a>
@@ -781,11 +781,11 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
         <button type="button" class="fx-pill is-active" data-filter="all" aria-pressed="true">All</button>
         <button type="button" class="fx-pill" data-filter="signing" aria-pressed="false">Signing <span class="fx-pill-tag">Live</span></button>
         <button type="button" class="fx-pill" data-filter="sealing" aria-pressed="false">Sealing <span class="fx-pill-tag">Encrypted &amp; Locked PDF</span></button>
-        <button type="button" class="fx-pill" data-filter="paying" aria-pressed="false">Paying <span class="fx-pill-tag fx-pill-soon">To be released</span></button>
+        <button type="button" class="fx-pill" data-filter="paying" aria-pressed="false">Get paid <span class="fx-pill-tag fx-pill-soon">To be released</span></button>
         <button type="button" class="fx-pill" data-filter="developers" aria-pressed="false">Developers &amp; Open Source</button>
       </div>
 
-      <div class="fx-flow" aria-label="Three-phase flow: Signing, Sealing, Paying">
+      <div class="fx-flow" aria-label="Three-phase flow: Signing, Sealing, Get paid">
         <a class="fx-flow-step" href="#signing">
           <img src="/toolkit/brand/dogs/dog-concierge-512.png" alt="Helper" width="72" height="72" loading="eager">
           <span class="fx-flow-text"><span class="fx-flow-name">Signing</span><span class="fx-flow-sub">Live</span></span>
@@ -798,7 +798,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
         <span class="fx-flow-arrow" aria-hidden="true">→</span>
         <a class="fx-flow-step" href="#paying">
           <img src="/toolkit/brand/dogs/dog-rescue-512.png" alt="Tracker" width="72" height="72" loading="eager">
-          <span class="fx-flow-text"><span class="fx-flow-name">Paying</span><span class="fx-flow-sub">To be released</span></span>
+          <span class="fx-flow-text"><span class="fx-flow-name">Get paid</span><span class="fx-flow-sub">To be released</span></span>
         </a>
       </div>
     </div>
@@ -921,7 +921,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
         </div>
         <div class="fx-sec-copy">
           <p class="fx-sec-kicker">Section 03 · <span class="fx-badge fx-badge-soon">To be released</span></p>
-          <h2 id="paying-title">Paying</h2>
+          <h2 id="paying-title">Get paid</h2>
           <p class="fx-sec-desc">Tracker will take each sealed agreement on to the invoice, the payment and the report. These features are planned and not live yet.</p>
         </div>
       </header>

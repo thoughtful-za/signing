@@ -869,7 +869,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
   <section class="g-section" id="what" aria-labelledby="what-title">
     <div class="g-wrap">
       <header class="g-sec-head">
-        <p class="g-kicker">Part 1</p>
+        <p class="g-kicker">Step 1</p>
         <h2 id="what-title">What is 2FA?</h2>
       </header>
       <div class="g-split">
@@ -905,7 +905,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
       <header class="g-sec-head g-sec-head-dog">
         <img src="/toolkit/brand/dogs/dog-concierge-512.png" alt="Helper" width="512" height="512" loading="lazy">
         <div>
-          <p class="g-kicker">Part 2</p>
+          <p class="g-kicker">Step 2</p>
           <h2 id="need-title">What you need</h2>
           <p class="g-sec-desc">Two things, and you may already have both.</p>
         </div>
@@ -949,7 +949,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
       <header class="g-sec-head g-sec-head-dog">
         <img src="/toolkit/brand/dogs/dog-watchdog-inspecting-512.png" alt="Security checking the setup" width="512" height="512" loading="lazy">
         <div>
-          <p class="g-kicker">Part 3</p>
+          <p class="g-kicker">Step 3</p>
           <h2 id="steps-title">Set it up, step by step</h2>
           <p class="g-sec-desc">Five steps. Do them in order, and only move on when the one before is done.</p>
         </div>
@@ -1134,7 +1134,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
       <header class="g-sec-head g-sec-head-dog">
         <img src="/toolkit/brand/dogs/dog-guardian-verifying-512.png" alt="Protector checking a sign-in" width="512" height="512" loading="lazy">
         <div>
-          <p class="g-kicker">Part 4</p>
+          <p class="g-kicker">Step 4</p>
           <h2 id="login-title">What signing in looks like afterwards</h2>
         </div>
       </header>
@@ -1173,7 +1173,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
       <header class="g-sec-head g-sec-head-dog">
         <img src="/toolkit/brand/dogs/dog-rescue-nudging-512.png" alt="Tracker helping you find the problem" width="512" height="512" loading="lazy">
         <div>
-          <p class="g-kicker">Part 5</p>
+          <p class="g-kicker">Step 5</p>
           <h2 id="problems-title">If something goes wrong</h2>
           <p class="g-sec-desc">Find your problem below. Most have a quick fix.</p>
         </div>
@@ -1242,7 +1242,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
   <section class="g-section g-section-alt" id="faq" aria-labelledby="faq-title">
     <div class="g-wrap">
       <header class="g-sec-head">
-        <p class="g-kicker">Part 6</p>
+        <p class="g-kicker">Step 6</p>
         <h2 id="faq-title">Common questions</h2>
       </header>
       <div class="g-faq">

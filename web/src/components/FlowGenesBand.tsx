@@ -47,7 +47,7 @@ const PHASES: PhaseMeta[] = [
   },
   {
     key: "paying",
-    label: "Paying",
+    label: "Get paid",
     subtitle: "Invoices, EFT and PayShap payments, and reports",
     dogName: "Tracker",
     dogRole: "Follows invoices and matches payments",
@@ -127,7 +127,7 @@ const STEPS: FlowStep[] = [
     num: "06",
     label: "Invoice Client",
     phase: "paying",
-    phaseLabel: "Paying",
+    phaseLabel: "Get paid",
     dogName: "Tracker",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     headline: "The signed terms will become a ZAR invoice",
@@ -140,7 +140,7 @@ const STEPS: FlowStep[] = [
     num: "07",
     label: "Payment Collection",
     phase: "paying",
-    phaseLabel: "Paying",
+    phaseLabel: "Get paid",
     dogName: "Tracker",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     headline: "Collect EFT and PayShap payments and match them to the bank",
@@ -153,7 +153,7 @@ const STEPS: FlowStep[] = [
     num: "08",
     label: "Report",
     phase: "paying",
-    phaseLabel: "Paying",
+    phaseLabel: "Get paid",
     dogName: "Tracker",
     dogImg: "/toolkit/brand/dogs/dog-rescue-512.png",
     headline: "See what was signed, what was paid and what is due for renewal",
@@ -188,7 +188,7 @@ export function FlowGenesBand() {
         <header className="fg-header">
           <div className="fg-eyebrow">
             <span className="fg-eyebrow-dot" aria-hidden="true" />
-            <span>Signing, Sealing and Paying</span>
+            <span>Signing, Sealing and Get paid</span>
           </div>
           <h2 id="fg-band-heading" className="fg-title">
             From the first draft of an agreement to the payment at the end
@@ -196,7 +196,7 @@ export function FlowGenesBand() {
           <p className="fg-subtitle">
             The work happens in three parts:{" "}
             <strong>Signing</strong>, <strong>Sealing</strong>, and{" "}
-            <strong>Paying</strong>. One of our dogs looks after each step. Click any step below to see what happens, from the agreement through to the report.
+            <strong>Get paid</strong>. One of our dogs looks after each step. Click any step below to see what happens, from the agreement through to the report.
           </p>
         </header>
 
@@ -292,7 +292,7 @@ export function FlowGenesBand() {
               </g>
             </svg>
 
-            <div className="fg-phases" role="group" aria-label="Signing, Sealing, and Paying workflow">
+            <div className="fg-phases" role="group" aria-label="Signing, Sealing, and Get paid workflow">
               {PHASES.map((phase) => {
                 const phaseActive = activeStep.phase === phase.key;
                 const phaseSteps = phase.stepIds.map((id) => STEPS[id]);

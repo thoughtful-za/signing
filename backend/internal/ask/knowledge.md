@@ -33,7 +33,7 @@ LIVE today:
 - Help guides: https://signing.co.za/help/enable-2fa and https://signing.co.za/help/roles
 
 NOT BUILT YET:
-- Payments: invoices, EFT and PayShap payment collection, and payment reports. Page: https://signing.co.za/features
+- Get paid: invoices, EFT and PayShap payment collection, and payment reports. On the site this section is called Get paid, and it is marked To be released. Page: https://signing.co.za/features
 - A certificate seal on the finished PDF (the GlobalSign AATL certificate). Today no certificate is applied.
 - The public PDF checker page where anyone could check a PDF. Today /verify is the page where you confirm your email and WhatsApp number at sign-up.
 - Browser Drop & Seal.
@@ -283,6 +283,12 @@ Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
 - Rename a key: on the API Keys tab, choose Rename next to the key, type the new name and save. Only an Admin can rename keys.
 - An API key can sign for the company through the API, using the saved signature of the person who owns the key, without that person confirming. This works only if that person's Specimen is enabled, they have 2FA on, and the owner's current job title is allowed on the agreement. The job title stored on the key is not used for this. The key signs only the agreements its owner is allowed to sign, and the package finishes when every agreement that needs the company is signed.
 - embed.js opens a signing link inside another website: https://signing.co.za/embed.js
+- Handing the API to your AI: the Signing.co.za API works well with AI assistants such as ChatGPT, Claude or Gemini. A person only needs to do three things, and their AI can do the rest:
+  1. Sign up at https://signing.co.za/signup (sign-up needs an invitation code) and create a business, or sign in if they already have one.
+  2. Create an API key: an Admin opens the business, chooses the API Keys tab, types a Key label, chooses a Permission role and presses Create API key, then copies the sk_ secret, which is shown only once.
+  3. Give their AI the API key and the API Reference, either https://signing.co.za/docs.md (Markdown) or https://signing.co.za/openapi.json (OpenAPI 3.1 spec), and tell it what they want done, for example "create a template and send it to this client". The AI can then call the API at https://s.thought.bz with the key as Authorization: Bearer sk_...
+- Keep the API key private: share it only with an AI tool the person trusts, and deactivate or delete the key on the API Keys tab if it is ever exposed.
+- The Get the answers now button in the bottom right corner can explain these steps too.
 - Webhook addresses can be saved, but delivery is not active yet.
 
 ## Multiple clients on one agreement or package

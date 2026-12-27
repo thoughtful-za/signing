@@ -73,7 +73,7 @@ export function PricingPage({ user }: { user?: { id: string; fullName?: string }
         <section className="pr-section pr-section-alt" id="paying" aria-labelledby="pay-title">
           <div className="pr-wrap">
             <header className="pr-sec-head">
-              <p className="pr-kicker">Paying <span className="pr-badge pr-badge-soon">To be released</span></p>
+              <p className="pr-kicker">Get paid <span className="pr-badge pr-badge-soon">To be released</span></p>
               <h2 id="pay-title">Future payment collection</h2>
               <p className="pr-sec-desc">Signing stays R0. Payment collection is a planned extra, and it is not live yet.</p>
             </header>

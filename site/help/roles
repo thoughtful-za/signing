@@ -940,7 +940,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
       <header class="g-sec-head g-sec-head-dog">
         <img src="/toolkit/brand/dogs/dog-watchdog-inspecting-512.png" alt="Security looking closely at the choices" width="512" height="512" loading="lazy">
         <div>
-          <p class="g-kicker">Part 1</p>
+          <p class="g-kicker">Step 1</p>
           <h2 id="choose-title">Which role should I give?</h2>
           <p class="g-sec-desc">Find the situation that sounds most like the person you are inviting. A good rule: give the smallest role that lets the person do their job. An Admin can change it later.</p>
         </div>
@@ -978,7 +978,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
   <section class="g-section g-section-alt" id="roles" aria-labelledby="roles-title">
     <div class="g-wrap">
       <header class="g-sec-head">
-        <p class="g-kicker">Part 2</p>
+        <p class="g-kicker">Step 2</p>
         <h2 id="roles-title">The four roles</h2>
         <p class="g-sec-desc">Every role can prepare documents for signing. Only the Admin looks after the team and the business itself.</p>
       </header>
@@ -1066,7 +1066,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
       <header class="g-sec-head g-sec-head-dog">
         <img src="/toolkit/brand/dogs/dog-guardian-verifying-512.png" alt="" width="512" height="512" loading="lazy">
         <div>
-          <p class="g-kicker">Part 3</p>
+          <p class="g-kicker">Step 3</p>
           <h2 id="table-title">What each role can do</h2>
           <p class="g-sec-desc">A tick means the role can do it. A cross means it cannot. Where a note is needed, it is written in the cell.</p>
         </div>
@@ -1116,7 +1116,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
       <header class="g-sec-head g-sec-head-dog">
         <img src="/toolkit/brand/dogs/dog-rescue-nudging-512.png" alt="" width="512" height="512" loading="lazy">
         <div>
-          <p class="g-kicker">Part 4</p>
+          <p class="g-kicker">Step 4</p>
           <h2 id="three-title">Role, job title and Specimen: three different things</h2>
           <p class="g-sec-desc">People often mix these up. Each one answers a different question.</p>
         </div>
@@ -1148,7 +1148,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
       <header class="g-sec-head g-sec-head-dog">
         <img src="/toolkit/brand/dogs/dog-concierge-512.png" alt="" width="512" height="512" loading="lazy">
         <div>
-          <p class="g-kicker">Part 5</p>
+          <p class="g-kicker">Step 5</p>
           <h2 id="change-title">Changing someone's role</h2>
           <p class="g-sec-desc">Only an Admin can choose or change a role, and both happen on the Team tab.</p>
         </div>
@@ -1188,7 +1188,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
   <section class="g-section g-section-alt" id="faq" aria-labelledby="faq-title">
     <div class="g-wrap">
       <header class="g-sec-head">
-        <p class="g-kicker">Part 6</p>
+        <p class="g-kicker">Step 6</p>
         <h2 id="faq-title">Common questions</h2>
       </header>
       <div class="g-faq">

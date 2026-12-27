@@ -1,13 +1,13 @@
 # Signing.co.za
 
-> Signing.co.za is an electronic signing platform for South African businesses (Part 1, live): businesses, roles and Titles, Specimens, document templates, signing packages with short links, client signing, an append-only hash-chained audit trail, API keys, webhook registration and an embeddable signing widget. Built by Thought (Pty) Ltd. Source: https://github.com/thoughtful-za/signing (MIT).
+> Signing.co.za is an electronic signing platform for South African businesses: businesses, roles and Titles, Specimens, document templates, signing packages with short links, client signing, an append-only hash-chained audit trail, API keys, webhook registration and an embeddable signing widget. Built by Thought (Pty) Ltd. Source: https://github.com/thoughtful-za/signing (MIT).
 
 ## Documentation
 
 - [User Guide](https://signing.co.za/help): step-by-step guide for people, with screenshots of the live screens.
 - [User Guide (Markdown)](https://signing.co.za/help.md): the same User Guide for AI assistants, with the URL map, tab and button names, and common questions.
 - [API Reference (Markdown)](https://signing.co.za/docs.md): complete API Reference in Markdown, one entry per endpoint with auth, parameters, request and response examples, status codes, quickstart, webhooks and embed.js.
-- [OpenAPI 3.1 specification](https://signing.co.za/openapi.json): machine-readable spec covering every live Part 1 route.
+- [OpenAPI 3.1 specification](https://signing.co.za/openapi.json): machine-readable spec covering every live API route.
 - [API Reference (HTML)](https://signing.co.za/docs): browsable docs with code samples in curl, JavaScript, Python and PHP.
 - [Whitepaper](https://signing.co.za/whitepaper): product and compliance background.
 - [UI toolkit](https://signing.co.za/toolkit/ui): design system, brand tokens, logos and components.

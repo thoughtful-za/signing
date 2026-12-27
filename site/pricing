@@ -865,7 +865,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
     <div class="fx-wrap">
       <header class="fx-sec-head">
         <div class="fx-sec-copy">
-          <p class="fx-sec-kicker">Paying · <span class="fx-badge fx-badge-soon">To be released</span></p>
+          <p class="fx-sec-kicker">Get paid · <span class="fx-badge fx-badge-soon">To be released</span></p>
           <h2 id="pay-title">Future payment collection</h2>
           <p class="fx-sec-desc">Signing stays R0. Payment collection is a planned extra, and it is not live yet.</p>
         </div>
