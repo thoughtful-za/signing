@@ -60,8 +60,30 @@ func process(raw []byte, maxUpload, longSide, maxBytes, quality int) (Processed,
 	return encodeFitted(img, longSide, maxBytes, quality)
 }
 
+const (
+	maxRasterDimension = 8000
+	maxRasterPixels    = 40_000_000
+)
+
+func checkDimensions(w, h int) error {
+	if w < 1 || h < 1 {
+		return fmt.Errorf("that picture has no size")
+	}
+	if w > maxRasterDimension || h > maxRasterDimension || int64(w)*int64(h) > maxRasterPixels {
+		return fmt.Errorf("that picture is too wide or tall to use safely")
+	}
+	return nil
+}
+
 func decodeRaster(raw []byte) (image.Image, string, error) {
 	if len(raw) >= 3 && raw[0] == 0xff && raw[1] == 0xd8 && raw[2] == 0xff {
+		cfg, err := jpeg.DecodeConfig(bytes.NewReader(raw))
+		if err != nil {
+			return nil, "", fmt.Errorf("that JPEG picture could not be read")
+		}
+		if err := checkDimensions(cfg.Width, cfg.Height); err != nil {
+			return nil, "", err
+		}
 		img, err := jpeg.Decode(bytes.NewReader(raw))
 		if err != nil {
 			return nil, "", fmt.Errorf("that JPEG picture could not be read")
@@ -69,6 +91,13 @@ func decodeRaster(raw []byte) (image.Image, string, error) {
 		return img, "jpeg", nil
 	}
 	if len(raw) >= 8 && bytes.Equal(raw[:8], []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}) {
+		cfg, err := png.DecodeConfig(bytes.NewReader(raw))
+		if err != nil {
+			return nil, "", fmt.Errorf("that PNG picture could not be read")
+		}
+		if err := checkDimensions(cfg.Width, cfg.Height); err != nil {
+			return nil, "", err
+		}
 		img, err := png.Decode(bytes.NewReader(raw))
 		if err != nil {
 			return nil, "", fmt.Errorf("that PNG picture could not be read")
@@ -76,6 +105,13 @@ func decodeRaster(raw []byte) (image.Image, string, error) {
 		return img, "png", nil
 	}
 	if len(raw) >= 6 && (bytes.HasPrefix(raw, []byte("GIF87a")) || bytes.HasPrefix(raw, []byte("GIF89a"))) {
+		cfg, err := gif.DecodeConfig(bytes.NewReader(raw))
+		if err != nil {
+			return nil, "", fmt.Errorf("that GIF picture could not be read")
+		}
+		if err := checkDimensions(cfg.Width, cfg.Height); err != nil {
+			return nil, "", err
+		}
 		img, err := gif.Decode(bytes.NewReader(raw))
 		if err != nil {
 			return nil, "", fmt.Errorf("that GIF picture could not be read")
@@ -193,11 +229,20 @@ func flattenWhite(img image.Image) image.Image {
 				out.Set(x, y, color.White)
 				continue
 			}
-			// Un-premultiply and blend onto white.
+			// RGBA() values are already alpha-premultiplied, so compositing
+			// over opaque white is src_premul + (1 - alpha).
 			aa := float64(a) / 65535
-			nr := uint8((float64(r)/65535*aa + (1 - aa)) * 255)
-			ng := uint8((float64(g)/65535*aa + (1 - aa)) * 255)
-			nb := uint8((float64(bl)/65535*aa + (1 - aa)) * 255)
+			blend := func(c uint32) uint8 {
+				v := float64(c)/65535 + (1 - aa)
+				if v > 1 {
+					v = 1
+				}
+				if v < 0 {
+					v = 0
+				}
+				return uint8(v*255 + 0.5)
+			}
+			nr, ng, nb := blend(r), blend(g), blend(bl)
 			out.Set(x, y, color.RGBA{R: nr, G: ng, B: nb, A: 255})
 		}
 	}

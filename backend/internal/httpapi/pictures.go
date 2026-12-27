@@ -12,6 +12,10 @@ import (
 	"github.com/thoughtful-za/signing/internal/picture"
 	"github.com/thoughtful-za/signing/internal/store"
 	"github.com/thoughtful-za/signing/internal/templates"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"strconv"
 )
 
 func (s *Server) pictureRoutes() {
@@ -229,14 +233,54 @@ func (s *Server) handleGetBusinessLogo(w http.ResponseWriter, r *http.Request) {
 	s.writeLogo(w, r, b)
 }
 
+const signingPINCookieName = "signing_pin_ok"
+
+func (s *Server) signPINCookieToken(code string, expUnix int64) string {
+	mac := hmac.New(sha256.New, []byte(s.Cfg.SessionSecret+"|signing-pin-asset"))
+	_, _ = mac.Write([]byte(code + "|" + strconv.FormatInt(expUnix, 10)))
+	return strconv.FormatInt(expUnix, 10) + "." + hex.EncodeToString(mac.Sum(nil))
+}
+
+func (s *Server) setSigningPINCookie(w http.ResponseWriter, code string) {
+	exp := time.Now().UTC().Add(2 * time.Hour).Unix()
+	http.SetCookie(w, &http.Cookie{
+		Name:     cookieName(signingPINCookieName, s.Cfg.CookieSecure),
+		Value:    s.signPINCookieToken(code, exp),
+		Path:     "/",
+		MaxAge:   7200,
+		HttpOnly: true,
+		Secure:   s.Cfg.CookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (s *Server) hasValidSigningPINCookie(r *http.Request, code string) bool {
+	c, err := r.Cookie(cookieName(signingPINCookieName, s.Cfg.CookieSecure))
+	if err != nil || c.Value == "" {
+		return false
+	}
+	parts := strings.SplitN(c.Value, ".", 2)
+	if len(parts) != 2 {
+		return false
+	}
+	exp, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || time.Now().UTC().Unix() > exp {
+		return false
+	}
+	want := s.signPINCookieToken(code, exp)
+	return hmac.Equal([]byte(c.Value), []byte(want))
+}
+
 func (s *Server) handlePublicSignPicture(w http.ResponseWriter, r *http.Request) {
-	p, snap, ok := s.publicPackage(w, r)
+	_, snap, currentIdx, ok := s.publicPackageReadOnly(w, r)
 	if !ok {
 		return
 	}
-	_ = p
 	pid := r.PathValue("pid")
 	for _, d := range snap.Documents {
+		if !d.IncludesClient(currentIdx) {
+			continue
+		}
 		for _, pic := range d.Pictures {
 			if pic.ID == pid {
 				b, err := s.Store.GetBlob(r.Context(), pic.Key)
@@ -253,7 +297,7 @@ func (s *Server) handlePublicSignPicture(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) handlePublicSignLogo(w http.ResponseWriter, r *http.Request) {
-	p, _, ok := s.publicPackage(w, r)
+	p, _, _, ok := s.publicPackageReadOnly(w, r)
 	if !ok {
 		return
 	}
@@ -293,14 +337,19 @@ func (s *Server) handlePublicPreviewLogo(w http.ResponseWriter, r *http.Request)
 	s.writeLogo(w, r, biz)
 }
 
-func (s *Server) publicPackage(w http.ResponseWriter, r *http.Request) (store.Package, store.PackageSnapshot, bool) {
+func (s *Server) publicPackageReadOnly(w http.ResponseWriter, r *http.Request) (store.Package, store.PackageSnapshot, int, bool) {
+	code := r.PathValue("code")
 	pin := signingPIN(r, "")
-	p, snap, err := s.Packages.PublicOpen(r.Context(), r.PathValue("code"), pin, clientIP(r), r.UserAgent())
+	pinOK := pin == "" && s.hasValidSigningPINCookie(r, code)
+	p, snap, idx, err := s.Packages.OpenPublicReadOnly(r.Context(), code, pin, pinOK)
 	if err != nil {
 		writePublicSignErr(w, err)
-		return store.Package{}, store.PackageSnapshot{}, false
+		return store.Package{}, store.PackageSnapshot{}, 0, false
 	}
-	return p, snap, true
+	if idx <= 0 {
+		idx = 1
+	}
+	return p, snap, idx, true
 }
 
 func (s *Server) publicPreviewTemplate(w http.ResponseWriter, r *http.Request) (store.Template, store.Business, bool) {
@@ -339,17 +388,24 @@ func (s *Server) writeLogo(w http.ResponseWriter, r *http.Request, b store.Busin
 		writeErr(w, 404, "logo not found")
 		return
 	}
-	writePicture(w, blob)
+	w.Header().Set("Cache-Control", "private, no-cache")
+	writePictureWithCache(w, blob, false)
 }
 
 func writePicture(w http.ResponseWriter, b store.Blob) {
+	writePictureWithCache(w, b, true)
+}
+
+func writePictureWithCache(w http.ResponseWriter, b store.Blob, cacheable bool) {
 	ct := picture.SafeContentType(b.ContentType)
 	if ct == "" {
 		ct = "image/jpeg"
 	}
 	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Cache-Control", "private, max-age=300")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if cacheable {
+		w.Header().Set("Cache-Control", "private, max-age=300")
+	}
 	w.WriteHeader(200)
 	_, _ = w.Write(b.Bytes)
 }

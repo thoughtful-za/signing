@@ -419,10 +419,13 @@
 .sa-biz-logo {
   display: block;
   max-height: 72px;
-  max-width: 220px;
+  max-width: 240px;
   width: auto;
   height: auto;
   object-fit: contain;
+  background: #ffffff;
+  padding: 6px 12px;
+  border-radius: 8px;
 }
 
 .sp-prose hr,

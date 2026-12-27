@@ -113,7 +113,7 @@ def main():
     print("Feature requests last seen since %s: %d (snapshot updated %s)" % (a.since, len(rows), sast(snap.get("updatedAt"))))
     for r in rows:
         print("- [%s] %s | id %s | asked %s time(s) | first %s | last %s" % (
-            safe(r.get("surface"), 30), safe(r.get("summary")), safe(r.get("id"), 20),
+            safe(r.get("surface"), 30), safe(r.get("summary"), 450), safe(r.get("id"), 28),
             safe(r.get("count"), 8), sast(r.get("firstSeen")), sast(r.get("lastSeen"))))
 
 

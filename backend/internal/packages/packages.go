@@ -660,7 +660,7 @@ func (s *Service) freezeSnapshotPictures(ctx context.Context, businessID, packag
 			if err != nil {
 				return fmt.Errorf("could not keep a picture with the sent package")
 			}
-			key := fmt.Sprintf("pic-pkg/%s/%s/%s", businessID, packageID, p.ID)
+			key := fmt.Sprintf("pic-pkg/%s/%s/%d-%s", businessID, packageID, i, p.ID)
 			if err := s.Store.PutBlob(ctx, store.Blob{Key: key, ContentType: blob.ContentType, Bytes: blob.Bytes}); err != nil {
 				return err
 			}
@@ -799,10 +799,8 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 	if err := pdf.CheckPackageBlockCodes(codeDocs, p.Fields, pdf.PackageHeaderFooterFor(snap.RendererVersion)); err != nil {
 		return store.Package{}, err
 	}
-	if !heldOriginal {
-		if err := s.freezeSnapshotPictures(ctx, actor.BusinessID, p.ID, &snap); err != nil {
-			return store.Package{}, err
-		}
+	if err := s.freezeSnapshotPictures(ctx, actor.BusinessID, p.ID, &snap); err != nil {
+		return store.Package{}, err
 	}
 
 	pdfBytes, _, err := pdf.RenderPackage(pdf.PackageRenderInput{
@@ -1005,6 +1003,10 @@ func packageClientNames(p store.Package) map[int]string {
 }
 
 func (s *Service) openPublicPackageForClient(ctx context.Context, code, pin string, requireEditable bool) (store.Package, store.PackageClient, int, error) {
+	return s.openPublicPackageForClientOpt(ctx, code, pin, requireEditable, false)
+}
+
+func (s *Service) openPublicPackageForClientOpt(ctx context.Context, code, pin string, requireEditable, pinAlreadyVerified bool) (store.Package, store.PackageClient, int, error) {
 	p, err := s.Store.GetPackageByCode(ctx, code)
 	if err != nil {
 		if !errors.Is(err, store.ErrNotFound) {
@@ -1040,7 +1042,7 @@ func (s *Service) openPublicPackageForClient(ctx context.Context, code, pin stri
 			pinHash = p.PINHash
 		}
 	}
-	if pinProtected {
+	if pinProtected && !pinAlreadyVerified {
 		if pinHash == "" || pin == "" || !crypto.EqualHash(crypto.SHA256Hex(pin), pinHash) {
 			return store.Package{}, store.PackageClient{}, 0, fmt.Errorf("enter the PIN to open this document")
 		}
@@ -1057,6 +1059,22 @@ func (s *Service) openPublicPackageForClient(ctx context.Context, code, pin stri
 		}
 	}
 	return p, client, idx, nil
+}
+
+// OpenPublicReadOnly loads a public package and its snapshot for read-only
+// asset requests (pictures and business logo) without recording a viewed event.
+// When pinAlreadyVerified is true (verified by a signed short-lived cookie set
+// when the client unlocked the PIN), the PIN check is skipped.
+func (s *Service) OpenPublicReadOnly(ctx context.Context, code, pin string, pinAlreadyVerified bool) (store.Package, store.PackageSnapshot, int, error) {
+	p, _, idx, err := s.openPublicPackageForClientOpt(ctx, code, pin, false, pinAlreadyVerified)
+	if err != nil {
+		return store.Package{}, store.PackageSnapshot{}, 0, err
+	}
+	snap, err := s.LoadSnapshot(ctx, p)
+	if err != nil {
+		return store.Package{}, store.PackageSnapshot{}, 0, err
+	}
+	return p, snap, idx, nil
 }
 
 func (s *Service) PublicOpen(ctx context.Context, code, pin, ip, ua string) (store.Package, store.PackageSnapshot, error) {

@@ -585,6 +585,7 @@ export function SettingsPanel({
   const [error, setError] = useState("");
   const [logoBusy, setLogoBusy] = useState(false);
   const [hasLogo, setHasLogo] = useState(Boolean(business.logoKey));
+  const [logoVersion, setLogoVersion] = useState(0);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -637,7 +638,7 @@ export function SettingsPanel({
           {hasLogo && (
             <p>
               <img
-                src={"/api/v1/businesses/" + encodeURIComponent(business.id) + "/logo"}
+                src={"/api/v1/businesses/" + encodeURIComponent(business.id) + "/logo?v=" + logoVersion}
                 alt={business.name + " logo"}
                 className="sa-biz-logo"
               />
@@ -671,6 +672,7 @@ export function SettingsPanel({
                       const data = (await res.json()) as { error?: string; business?: Business };
                       if (!res.ok) throw new Error(data.error || "Could not save the logo.");
                       setHasLogo(true);
+                      setLogoVersion(Date.now());
                       if (data.business) onSaved?.(data.business);
                       setMsg("Logo saved. Clients will see it on the signing page.");
                     } catch (err) {

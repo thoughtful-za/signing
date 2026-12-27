@@ -40,9 +40,9 @@ export function LimitPrompt({
   }
 
   return (
-    <div className="sa-notice sa-notice-error" role="alert">
-      <span>{message}</span>
-      <p style={{ margin: "8px 0 0" }}>
+    <div className="sa-notice sa-notice-error" role="alert" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
+      <strong>{message ? message.charAt(0).toUpperCase() + message.slice(1) : ""}</strong>
+      <p style={{ margin: 0, lineHeight: 1.5 }}>
         Please slow down a little. We are thinking about a power-up package, but we do not have one yet.
         What limit would you want, and what monthly cost would be reasonable for you?
       </p>
@@ -55,7 +55,7 @@ export function LimitPrompt({
           <label className="sa-label" htmlFor={"limit-answer-" + limit}>
             Your answer
           </label>
-          <textarea
+          <textarea style={{ width: "100%", boxSizing: "border-box" }}
             id={"limit-answer-" + limit}
             className="sa-input"
             rows={3}

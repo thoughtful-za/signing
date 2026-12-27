@@ -18,6 +18,7 @@ import {
 import { safeColor, safeFontFamily, safeFontSize, safeLineHeight, TOOLBAR_COLORS, TOOLBAR_FONTS, TOOLBAR_HIGHLIGHTS, TOOLBAR_LINE_HEIGHTS, TOOLBAR_SIZES } from "./formatAllow";
 import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "./importFile";
 import { attachEditorPictureSrc, countPictures, MAX_TEMPLATE_PICTURES, pictureHtml, uploadTemplatePicture } from "./pictures";
+import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -73,6 +74,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const fileRef = useRef<HTMLInputElement>(null);
   const picRef = useRef<HTMLInputElement>(null);
   const [pickedPic, setPickedPic] = useState<HTMLImageElement | null>(null);
+  const [picLimitMsg, setPicLimitMsg] = useState("");
   const [pendingInsert, setPendingInsert] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [fillTip, setFillTip] = useState(false);
@@ -565,8 +567,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       return;
     }
     const htmlNow = PARTS.map((p) => partRefs.current[p.key]?.innerHTML || "").join("");
+    setPicLimitMsg("");
     if (countPictures(htmlNow) >= MAX_TEMPLATE_PICTURES) {
-      setNote("This template already has 20 pictures. Please remove one before adding another.");
+      setPicLimitMsg("This template already has 20 pictures. Please remove one before adding another.");
+      setNote("");
       return;
     }
     try {
@@ -577,7 +581,14 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       markEdited(active);
       setNote("The picture is on the page. Click it to change the size or alignment.");
     } catch (err) {
-      setNote((err as Error).message || "That picture could not be added.");
+      const e = err as Error & { code?: string };
+      const msg = e.message || "That picture could not be added.";
+      if (limitKindFromError(msg, e.code) === "pictures") {
+        setPicLimitMsg(msg);
+        setNote("");
+      } else {
+        setNote(msg);
+      }
     }
   };
 
@@ -1407,6 +1418,11 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           : "You are editing the HTML code. Choose Document to go back to the page view."}
         {expanded ? " Press Esc or the exit button to go back." : ""}
       </p>
+      {picLimitMsg && businessId && (
+        <div style={{ marginBottom: 8 }}>
+          <LimitPrompt businessId={businessId} limit="pictures" message={picLimitMsg} />
+        </div>
+      )}
       {pickedPic && (
         <div className="sg-pic-tools" role="group" aria-label="Picture size and alignment">
           <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => changePickedPic("smaller")}>Smaller</button>

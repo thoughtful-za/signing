@@ -39,22 +39,33 @@ func newImportPicture(raw []byte) (ImportPicture, error) {
 	return ImportPicture{ID: id, Width: proc.Width, Height: proc.Height, ContentType: proc.ContentType, Bytes: proc.Bytes}, nil
 }
 
-func pictureLimitWarning(kept, skipped int) string {
-	if skipped <= 0 {
+func pictureLimitWarning(overLimit int) string {
+	if overLimit <= 0 {
 		return ""
 	}
-	return fmt.Sprintf("%d pictures were left out because a template can have at most %d pictures.", skipped, limits.DefaultMaxPictures)
+	return fmt.Sprintf("%d pictures were left out because a template can have at most %d pictures.", overLimit, limits.DefaultMaxPictures)
 }
 
 func htmlImportWithPictures(raw string) (string, []ImportPicture, []string) {
 	var warnings []string
 	var pics []ImportPicture
-	skipped := 0
+	overLimit := 0
+	unsupported := 0
+	overSize := 0
 	remote := 0
+	totalBytes := 0
 	root := &html.Node{Type: html.ElementNode, DataAtom: atom.Div, Data: "div"}
 	nodes, err := html.ParseFragment(strings.NewReader(raw), root)
 	if err != nil {
 		return pdf.SanitizeHTML(raw), nil, nil
+	}
+	removed := map[*html.Node]bool{}
+	dropNode := func(n *html.Node) {
+		if n.Parent != nil {
+			n.Parent.RemoveChild(n)
+		} else {
+			removed[n] = true
+		}
 	}
 	var rewrite func(*html.Node)
 	rewrite = func(n *html.Node) {
@@ -67,22 +78,28 @@ func htmlImportWithPictures(raw string) (string, []ImportPicture, []string) {
 			}
 			if strings.HasPrefix(strings.ToLower(src), "data:image/") {
 				if len(pics) >= limits.DefaultMaxPictures {
-					skipped++
-					n.Parent.RemoveChild(n)
+					overLimit++
+					dropNode(n)
 					return
 				}
 				rawImg, err := decodeDataURL(src)
 				if err != nil {
-					skipped++
-					n.Parent.RemoveChild(n)
+					unsupported++
+					dropNode(n)
 					return
 				}
 				pic, err := newImportPicture(rawImg)
 				if err != nil {
-					skipped++
-					n.Parent.RemoveChild(n)
+					unsupported++
+					dropNode(n)
 					return
 				}
+				if totalBytes+len(pic.Bytes) > limits.PicturesTotalMaxBytes {
+					overSize++
+					dropNode(n)
+					return
+				}
+				totalBytes += len(pic.Bytes)
 				pics = append(pics, pic)
 				n.Attr = []html.Attribute{
 					{Key: "data-pic", Val: pic.ID},
@@ -96,9 +113,7 @@ func htmlImportWithPictures(raw string) (string, []ImportPicture, []string) {
 			if src != "" {
 				remote++
 			}
-			if n.Parent != nil {
-				n.Parent.RemoveChild(n)
-			}
+			dropNode(n)
 			return
 		}
 		for c := n.FirstChild; c != nil; {
@@ -112,18 +127,30 @@ func htmlImportWithPictures(raw string) (string, []ImportPicture, []string) {
 	}
 	var buf bytes.Buffer
 	for _, n := range nodes {
+		if removed[n] {
+			continue
+		}
 		_ = html.Render(&buf, n)
 	}
 	if remote > 0 {
 		warnings = append(warnings, "Pictures that use a web address were left out. Please add those pictures with Add picture.")
 	}
-	if w := pictureLimitWarning(len(pics), skipped); w != "" {
+	if w := pictureLimitWarning(overLimit); w != "" {
 		warnings = append(warnings, w)
+	}
+	if overSize > 0 {
+		warnings = append(warnings, "Some pictures were left out so the template stays small enough to save and send.")
+	}
+	if unsupported > 0 {
+		warnings = append(warnings, "Some pictures from the HTML file could not be imported.")
 	}
 	return buf.String(), pics, warnings
 }
 
 func decodeDataURL(src string) ([]byte, error) {
+	if len(src) > 6<<20 {
+		return nil, fmt.Errorf("picture too large")
+	}
 	comma := strings.IndexByte(src, ',')
 	if comma < 0 || !strings.Contains(strings.ToLower(src[:comma]), ";base64") {
 		return nil, fmt.Errorf("not a picture")
@@ -140,14 +167,16 @@ func pdfPictureSkipWarning(data []byte) []string {
 
 func docxXMLToHTMLWithPictures(zr *zip.Reader, docXML []byte) (string, []ImportPicture, []string, error) {
 	rels := readDocxImageRels(zr)
-	html, err := docxXMLToHTML(docXML)
+	htmlOut, err := docxXMLToHTML(docXML)
 	if err != nil {
 		return "", nil, nil, err
 	}
 	var pics []ImportPicture
 	var warnings []string
-	skipped := 0
-	used := 0
+	overLimit := 0
+	unsupported := 0
+	overSize := 0
+	totalBytes := 0
 	media := listZipPrefix(zr, "word/media/")
 	// Place pictures in document order when the XML names them, otherwise add
 	// remaining media files at the end.
@@ -163,47 +192,58 @@ func docxXMLToHTMLWithPictures(zr *zip.Reader, docXML []byte) (string, []ImportP
 		seen[name] = true
 		raw, err := readZipFile(zr, name)
 		if err != nil {
-			skipped++
+			unsupported++
 			continue
 		}
 		if !picture.LooksLikeRaster(raw) {
-			skipped++
+			unsupported++
 			continue
 		}
 		if len(pics) >= limits.DefaultMaxPictures {
-			skipped++
+			overLimit++
 			continue
 		}
 		pic, err := newImportPicture(raw)
 		if err != nil {
-			skipped++
+			unsupported++
 			continue
 		}
+		if totalBytes+len(pic.Bytes) > limits.PicturesTotalMaxBytes {
+			overSize++
+			continue
+		}
+		totalBytes += len(pic.Bytes)
 		pics = append(pics, pic)
-		html += pdf.PictureHTML(pic.ID, 50, "left", "Picture")
-		used++
+		htmlOut += pdf.PictureHTML(pic.ID, 50, "left", "Picture")
 	}
 	for _, name := range media {
 		if !seen[name] {
-			skipped++
+			unsupported++
 		}
 	}
-	if w := pictureLimitWarning(used, skipped); w != "" {
+	if w := pictureLimitWarning(overLimit); w != "" {
 		warnings = append(warnings, w)
-	} else if skipped > 0 {
+	}
+	if overSize > 0 {
+		warnings = append(warnings, "Some pictures were left out so the template stays small enough to save and send.")
+	}
+	if unsupported > 0 {
 		warnings = append(warnings, "Some pictures from the Word file could not be imported.")
 	}
-	return html, pics, warnings, nil
+	return htmlOut, pics, warnings, nil
 }
 
 func odtXMLToHTMLWithPictures(zr *zip.Reader, docXML []byte) (string, []ImportPicture, []string, error) {
-	html, err := odtXMLToHTML(docXML)
+	htmlOut, err := odtXMLToHTML(docXML)
 	if err != nil {
 		return "", nil, nil, err
 	}
 	var pics []ImportPicture
 	var warnings []string
-	skipped := 0
+	overLimit := 0
+	unsupported := 0
+	overSize := 0
+	totalBytes := 0
 	hrefs := odtPictureHrefs(docXML)
 	if len(hrefs) == 0 {
 		hrefs = listZipPrefix(zr, "Pictures/")
@@ -212,31 +252,40 @@ func odtXMLToHTMLWithPictures(zr *zip.Reader, docXML []byte) (string, []ImportPi
 		name := strings.TrimPrefix(href, "./")
 		raw, err := readZipFile(zr, name)
 		if err != nil {
-			skipped++
+			unsupported++
 			continue
 		}
 		if !picture.LooksLikeRaster(raw) {
-			skipped++
+			unsupported++
 			continue
 		}
 		if len(pics) >= limits.DefaultMaxPictures {
-			skipped++
+			overLimit++
 			continue
 		}
 		pic, err := newImportPicture(raw)
 		if err != nil {
-			skipped++
+			unsupported++
 			continue
 		}
+		if totalBytes+len(pic.Bytes) > limits.PicturesTotalMaxBytes {
+			overSize++
+			continue
+		}
+		totalBytes += len(pic.Bytes)
 		pics = append(pics, pic)
-		html += pdf.PictureHTML(pic.ID, 50, "left", "Picture")
+		htmlOut += pdf.PictureHTML(pic.ID, 50, "left", "Picture")
 	}
-	if w := pictureLimitWarning(len(pics), skipped); w != "" {
+	if w := pictureLimitWarning(overLimit); w != "" {
 		warnings = append(warnings, w)
-	} else if skipped > 0 {
+	}
+	if overSize > 0 {
+		warnings = append(warnings, "Some pictures were left out so the template stays small enough to save and send.")
+	}
+	if unsupported > 0 {
 		warnings = append(warnings, "Some pictures from the ODT file could not be imported.")
 	}
-	return html, pics, warnings, nil
+	return htmlOut, pics, warnings, nil
 }
 
 func listZipPrefix(zr *zip.Reader, prefix string) []string {
@@ -265,7 +314,7 @@ func readDocxImageRels(zr *zip.Reader) map[string]string {
 		if !ok || se.Name.Local != "Relationship" {
 			continue
 		}
-		id, target, typ := "", "", ""
+		id, target, typ, mode := "", "", "", ""
 		for _, a := range se.Attr {
 			switch a.Name.Local {
 			case "Id":
@@ -274,14 +323,25 @@ func readDocxImageRels(zr *zip.Reader) map[string]string {
 				target = a.Value
 			case "Type":
 				typ = a.Value
+			case "TargetMode":
+				mode = a.Value
 			}
 		}
-		if id == "" || target == "" || !strings.Contains(typ, "/image") {
+		if id == "" || target == "" || !strings.Contains(typ, "/image") || strings.EqualFold(mode, "External") {
+			continue
+		}
+		lower := strings.ToLower(strings.TrimSpace(target))
+		if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "file:") {
 			continue
 		}
 		target = strings.TrimPrefix(target, "/")
 		if !strings.HasPrefix(target, "word/") {
 			target = path.Clean("word/" + target)
+		} else {
+			target = path.Clean(target)
+		}
+		if !strings.HasPrefix(target, "word/") {
+			continue
 		}
 		out[id] = target
 	}

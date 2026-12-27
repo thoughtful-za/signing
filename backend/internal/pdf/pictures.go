@@ -340,70 +340,52 @@ func RewritePictureSrc(raw, srcPrefix string) string {
 	return b.String()
 }
 
+var rawImgTagRe = regexp.MustCompile("(?is)<img\\b[^>]*>")
+
 // HidePicturesForHelper replaces picture tags with short markers so the Helper
-// never receives image bytes, and can keep the pictures in place.
+// never receives image bytes, and can keep the pictures in place without
+// changing any surrounding HTML or text entities.
 func HidePicturesForHelper(raw string) string {
 	if raw == "" || !strings.Contains(strings.ToLower(raw), "<img") {
 		return raw
 	}
-	nodes, err := parseHTMLFragment(raw)
-	if err != nil {
-		return raw
-	}
-	var b strings.Builder
-	var write func(*html.Node)
-	write = func(n *html.Node) {
-		if n.Type == html.TextNode {
-			b.WriteString(n.Data)
-			return
+	return rawImgTagRe.ReplaceAllStringFunc(raw, func(tag string) string {
+		nodes, err := parseHTMLFragment(tag)
+		if err != nil {
+			return ""
 		}
-		if n.Type == html.ElementNode && strings.EqualFold(n.Data, "img") {
-			if ref, ok := pictureRefFromNode(n); ok {
-				b.WriteString("[[picture:")
-				b.WriteString(ref.ID)
-				b.WriteString("]]")
-				return
+		for _, n := range nodes {
+			if n.Type == html.ElementNode && strings.EqualFold(n.Data, "img") {
+				if ref, ok := pictureRefFromNode(n); ok {
+					return "[[picture:" + ref.ID + "]]"
+				}
 			}
-			return
 		}
-		if n.Type != html.ElementNode {
-			for c := n.FirstChild; c != nil; c = c.NextSibling {
-				write(c)
-			}
-			return
-		}
-		tag := strings.ToLower(n.Data)
-		b.WriteByte('<')
-		b.WriteString(tag)
-		for _, a := range n.Attr {
-			b.WriteByte(' ')
-			b.WriteString(a.Key)
-			b.WriteString(`="`)
-			b.WriteString(html.EscapeString(a.Val))
-			b.WriteByte('"')
-		}
-		if tag == "br" || tag == "hr" {
-			b.WriteString(" />")
-			return
-		}
-		b.WriteByte('>')
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			write(c)
-		}
-		b.WriteString("</")
-		b.WriteString(tag)
-		b.WriteByte('>')
-	}
-	for _, n := range nodes {
-		write(n)
-	}
-	return b.String()
+		return ""
+	})
 }
 
 var helperPicRe = regexp.MustCompile(`\[\[picture:([A-Za-z0-9_-]{8,64})\]\]`)
 
-// RestorePicturesFromHelper puts picture tags back after a Helper edit.
+// RestorePicturesFromHelper puts the original picture tags back after a Helper
+// edit so exact-match Find strings match the current template HTML byte-for-byte.
 func RestorePicturesFromHelper(edited, original string) string {
+	rawTags := map[string]string{}
+	for _, tag := range rawImgTagRe.FindAllString(original, -1) {
+		nodes, err := parseHTMLFragment(tag)
+		if err != nil {
+			continue
+		}
+		for _, n := range nodes {
+			if n.Type == html.ElementNode && strings.EqualFold(n.Data, "img") {
+				if ref, ok := pictureRefFromNode(n); ok {
+					if _, exists := rawTags[ref.ID]; !exists {
+						rawTags[ref.ID] = tag
+					}
+				}
+			}
+		}
+	}
 	pics := map[string]PictureRef{}
 	for _, ref := range FindPictures(original) {
 		pics[ref.ID] = ref
@@ -412,6 +394,9 @@ func RestorePicturesFromHelper(edited, original string) string {
 		sub := helperPicRe.FindStringSubmatch(m)
 		if len(sub) < 2 {
 			return ""
+		}
+		if orig, ok := rawTags[sub[1]]; ok {
+			return orig
 		}
 		ref, ok := pics[sub[1]]
 		if !ok {

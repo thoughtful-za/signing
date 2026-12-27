@@ -28,7 +28,7 @@ const (
 
 	// PictureUploadMaxBytes is the largest picture file a person may upload
 	// before the server downscales it.
-	PictureUploadMaxBytes = 8 << 20
+	PictureUploadMaxBytes = 4 << 20
 
 	// LogoLongSide is the longest side of a stored business logo.
 	LogoLongSide = 800

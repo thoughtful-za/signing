@@ -911,7 +911,16 @@ func (s *Service) Duplicate(ctx context.Context, actor store.Member, biz store.B
 	_ = tmplDays
 
 	if wording == "original" {
-		held := store.PackageSnapshot{Documents: wp.origDocs, RendererVersion: pdf.CellBlocksRendererVersion}
+		rv := pdf.CellBlocksRendererVersion
+		if srcSnap, serr := s.LoadSnapshot(ctx, src); serr == nil && srcSnap.RendererVersion > rv {
+			rv = srcSnap.RendererVersion
+		}
+		for _, d := range wp.origDocs {
+			if len(d.Pictures) > 0 && rv < pdf.PicturesRendererVersion {
+				rv = pdf.PicturesRendererVersion
+			}
+		}
+		held := store.PackageSnapshot{Documents: wp.origDocs, RendererVersion: rv}
 		b, err := json.Marshal(held)
 		if err != nil {
 			return res, err
@@ -997,7 +1006,6 @@ type DuplicateCheckInput struct {
 	ClientName *string `json:"clientName,omitempty"`
 	Clients    []DuplicateClientInput `json:"clients,omitempty"`
 }
-
 func (s *Service) oldDetailsOfSource(ctx context.Context, np store.Package) ([]oldDetail, bool) {
 	if np.DuplicatedFrom == "" {
 		return nil, false

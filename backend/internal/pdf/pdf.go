@@ -225,9 +225,21 @@ type decodedClientInit struct {
 	img         decodedImage
 }
 
+type bandPicture struct {
+	name     string
+	format   string
+	id       string
+	align    string
+	widthPct int
+	imgW     int
+	imgH     int
+}
+
 type docHeaderFooter struct {
 	headerLines []string
 	footerText  string
+	headerPic   *bandPicture
+	footerPic   *bandPicture
 }
 
 // RenderA4 renders a single template/document preview to A4 PDF bytes.
@@ -465,6 +477,45 @@ func renderPackagePass(
 	if compInitImg != nil {
 		registerImg(*compInitImg)
 	}
+	if in.DrawPictures {
+		registeredBand := map[string]bool{}
+		pickBand := func(rawHTML string, pics map[string]PictureAsset) *bandPicture {
+			for _, ref := range FindPictures(rawHTML) {
+				asset, ok := pics[ref.ID]
+				if !ok || len(asset.Bytes) == 0 || asset.Width < 1 || asset.Height < 1 {
+					continue
+				}
+				format := "JPG"
+				if strings.Contains(asset.ContentType, "png") {
+					format = "PNG"
+				}
+				name := "bandpic_" + ref.ID
+				if !registeredBand[name] {
+					opts := fpdf.ImageOptions{ImageType: format, ReadDpi: false}
+					doc.RegisterImageOptionsReader(name, opts, bytes.NewReader(asset.Bytes))
+					registeredBand[name] = true
+				}
+				return &bandPicture{
+					name:     name,
+					format:   format,
+					id:       ref.ID,
+					align:    ref.Align,
+					widthPct: ref.Width,
+					imgW:     asset.Width,
+					imgH:     asset.Height,
+				}
+			}
+			return nil
+		}
+		for i, d := range in.Documents {
+			pm := pictureMap(d.Pictures)
+			if len(pm) == 0 {
+				continue
+			}
+			docMeta[i].headerPic = pickBand(d.HeaderHTML, pm)
+			docMeta[i].footerPic = pickBand(d.FooterHTML, pm)
+		}
+	}
 	perDocCompany := false
 	for _, d := range in.Documents {
 		if d.CompanySignSet {
@@ -640,7 +691,7 @@ func renderPackagePass(
 		if stamp && (corner == "top-left" || corner == "top-right") {
 			drawCornerInitialsFor(corner, compInitForDoc(dIdx))
 		}
-		if dIdx >= 0 && dIdx < len(docMeta) && len(docMeta[dIdx].headerLines) > 0 {
+		if dIdx >= 0 && dIdx < len(docMeta) && (len(docMeta[dIdx].headerLines) > 0 || docMeta[dIdx].headerPic != nil) {
 			hx := pageMarginLeft
 			hw := contentWidthA4
 			if stamp && corner == "top-left" {
@@ -650,7 +701,52 @@ func renderPackagePass(
 				hw = contentWidthA4 - 50
 			}
 			lines := docMeta[dIdx].headerLines
-			if len(lines) == 1 {
+			if bp := docMeta[dIdx].headerPic; bp != nil && hw > 16 {
+				maxH := 11.5
+				maxW := hw * float64(bp.widthPct) / 100
+				if maxW > 48 {
+					maxW = 48
+				}
+				if len(lines) > 0 && maxW > hw*0.42 {
+					maxW = hw * 0.42
+				}
+				if maxW < 10 {
+					maxW = 10
+				}
+				pw := maxW
+				ph := pw * float64(bp.imgH) / float64(bp.imgW)
+				if ph > maxH {
+					ph = maxH
+					pw = ph * float64(bp.imgW) / float64(bp.imgH)
+				}
+				py := 6.5 + (maxH-ph)/2
+				px := hx
+				switch bp.align {
+				case "right":
+					px = hx + hw - pw
+					hw -= pw + 3
+				case "center":
+					if len(lines) == 0 {
+						px = hx + (hw-pw)/2
+					} else {
+						hx += pw + 3
+						hw -= pw + 3
+					}
+				default:
+					hx += pw + 3
+					hw -= pw + 3
+				}
+				opts := fpdf.ImageOptions{ImageType: bp.format, ReadDpi: false}
+				doc.ImageOptions(bp.name, px, py, pw, ph, false, opts, 0, "")
+				if in.drawnPics != nil {
+					*in.drawnPics = append(*in.drawnPics, drawnPicture{
+						page: pno, x: px, y: py, w: pw, h: ph, id: bp.id,
+					})
+				}
+			}
+			if len(lines) == 0 {
+				// Header picture only.
+			} else if len(lines) == 1 {
 				doc.SetFont(fontFamilySans, "", 8.5)
 				doc.SetTextColor(100, 116, 139)
 				doc.SetXY(hx, 9.5)
@@ -718,6 +814,49 @@ func renderPackagePass(
 		} else if stamp && corner == "bottom-right" {
 			fw = contentWidthA4 - 50
 			align = "L"
+		}
+		if dIdx >= 0 && dIdx < len(docMeta) && docMeta[dIdx].footerPic != nil && fw > 16 {
+			bp := docMeta[dIdx].footerPic
+			maxH := 9.0
+			maxW := fw * float64(bp.widthPct) / 100
+			if maxW > 36 {
+				maxW = 36
+			}
+			if maxW > fw*0.32 {
+				maxW = fw * 0.32
+			}
+			if maxW < 8 {
+				maxW = 8
+			}
+			pw := maxW
+			ph := pw * float64(bp.imgH) / float64(bp.imgW)
+			if ph > maxH {
+				ph = maxH
+				pw = ph * float64(bp.imgW) / float64(bp.imgH)
+			}
+			py := plan.ruleY + 1.5
+			px := fx
+			switch bp.align {
+			case "right":
+				px = fx + fw - pw
+				fw -= pw + 3
+				if align == "C" {
+					align = "L"
+				}
+			default:
+				fx += pw + 3
+				fw -= pw + 3
+				if align == "C" {
+					align = "R"
+				}
+			}
+			opts := fpdf.ImageOptions{ImageType: bp.format, ReadDpi: false}
+			doc.ImageOptions(bp.name, px, py, pw, ph, false, opts, 0, "")
+			if in.drawnPics != nil {
+				*in.drawnPics = append(*in.drawnPics, drawnPicture{
+					page: pno, x: px, y: py, w: pw, h: ph, id: bp.id,
+				})
+			}
 		}
 		doc.SetFont(fontFamilySans, "", footerFontSize)
 		doc.SetTextColor(100, 116, 139)
@@ -945,22 +1084,8 @@ func renderPackagePass(
 		if strings.TrimSpace(bodyHTML) == "" {
 			bodyHTML = "<p>This document is ready for review and signature.</p>"
 		}
-		if in.DrawPictures {
-			if pics := pictureTagsHTML(d.HeaderHTML); pics != "" {
-				if err := hr.renderBody(pics); err != nil {
-					return nil, nil, 0, err
-				}
-			}
-		}
 		if err := hr.renderBody(bodyHTML); err != nil {
 			return nil, nil, 0, err
-		}
-		if in.DrawPictures {
-			if pics := pictureTagsHTML(d.FooterHTML); pics != "" {
-				if err := hr.renderBody(pics); err != nil {
-					return nil, nil, 0, err
-				}
-			}
 		}
 
 		// Render only fields and marks that had NO marker in bodyHtml.

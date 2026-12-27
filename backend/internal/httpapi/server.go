@@ -2546,6 +2546,9 @@ func (s *Server) handlePublicSign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := r.PathValue("code")
+	if pin != "" {
+		s.setSigningPINCookie(w, code)
+	}
 	currentClient, currentIdx, _ := p.ClientByCode(code)
 	if currentIdx <= 0 {
 		currentIdx = 1
