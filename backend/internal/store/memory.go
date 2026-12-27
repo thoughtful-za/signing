@@ -34,20 +34,23 @@ type Memory struct {
 
 	tplPreviews   map[string]TemplatePreviewLink
 	tplPreviewTok map[string]TemplatePreviewLink
-	packages  map[string]Package
-	codeIndex map[string]string
+	packages      map[string]Package
+	codeIndex     map[string]string
+
+	signerIndex    map[string]map[string]SignerIndexEntry
+	signerBackfill SignerBackfillState
 
 	idempotency map[string]IdempotencyRecord
 
 	audit map[string][]AuditEvent
 
-	apiKeys     map[string]APIKey
-	userSeen    map[string]time.Time
-	keyUsed     map[string]time.Time
-	apiHash     map[string]string
-	webhooks    map[string]Webhook
-	alerts      map[string][]TitleAlert
-	alertStates map[string]TitleAlertState
+	apiKeys       map[string]APIKey
+	userSeen      map[string]time.Time
+	keyUsed       map[string]time.Time
+	apiHash       map[string]string
+	webhooks      map[string]Webhook
+	alerts        map[string][]TitleAlert
+	alertStates   map[string]TitleAlertState
 	clients       map[string]Client
 	clientHistory map[string][]ClientHistoryEvent
 	clientMerges  map[string]ClientMergeSnapshot
@@ -78,6 +81,7 @@ func NewMemory() *Memory {
 		templates:        map[string]Template{},
 		packages:         map[string]Package{},
 		codeIndex:        map[string]string{},
+		signerIndex:      map[string]map[string]SignerIndexEntry{},
 		audit:            map[string][]AuditEvent{},
 		apiKeys:          map[string]APIKey{},
 		apiHash:          map[string]string{},
@@ -552,6 +556,7 @@ func (m *Memory) PutPackage(_ context.Context, p Package) error {
 	for _, c := range p.AllShortCodes() {
 		m.codeIndex[c] = pkgKey(p.BusinessID, p.ID)
 	}
+	m.indexSignerPackageLocked(p)
 	return nil
 }
 

@@ -123,6 +123,7 @@ func (s *Server) routes() {
 	m.HandleFunc("PATCH /v1/auth/profile", s.handleProfile)
 	s.accountRoutes()
 	s.clientRoutes()
+	s.signedDocumentRoutes()
 
 	m.HandleFunc("GET /v1/businesses", s.handleListBusinesses)
 	m.HandleFunc("POST /v1/businesses", s.handleCreateBusiness)
@@ -1972,6 +1973,9 @@ func (s *Server) loadVisiblePackage(w http.ResponseWriter, r *http.Request) (sto
 	if p.DeletedAt != nil {
 		check.DeletedAt = nil
 	}
+	if p.DeletedAt != nil && store.PackageHasBeenSigned(p) {
+		p.DeletedAt = nil
+	}
 	if !business.CanViewPackage(m, check, tmpls) {
 		writeErr(w, 403, "you cannot view this document")
 		return store.Member{}, store.Package{}, false
@@ -2324,7 +2328,7 @@ func (s *Server) handleTrash(w http.ResponseWriter, r *http.Request) {
 	}
 	trash := []store.Package{}
 	for _, p := range list {
-		if p.DeletedAt != nil {
+		if store.PackageInTrash(p) {
 			trash = append(trash, p)
 		}
 	}

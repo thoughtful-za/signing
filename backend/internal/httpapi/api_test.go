@@ -558,14 +558,25 @@ func TestAutoSignExpiryVisibilityAuditDeleteAPI(t *testing.T) {
 	}
 
 	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages/"+pkgID+"/delete", map[string]any{})
+	if status != 400 {
+		t.Fatalf("signed package must not be deleted, got %d %v", status, body)
+	}
+	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages", map[string]any{
+		"name": "Unsigned draft", "templateIds": []string{tmplID}, "clientName": "Draft Client",
+	})
 	if status != 200 {
-		t.Fatalf("delete %v", body)
+		t.Fatalf("unsigned draft %v", body)
+	}
+	draftID := body["package"].(map[string]any)["id"].(string)
+	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages/"+draftID+"/delete", map[string]any{})
+	if status != 200 {
+		t.Fatalf("delete unsigned %v", body)
 	}
 	status, body, _ = h.do("GET", "/api/v1/businesses/"+bizID+"/trash", nil)
 	if status != 200 {
 		t.Fatal("trash")
 	}
-	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages/"+pkgID+"/restore", map[string]any{})
+	status, body, _ = h.do("POST", "/api/v1/businesses/"+bizID+"/packages/"+draftID+"/restore", map[string]any{})
 	if status != 200 {
 		t.Fatalf("restore %v", body)
 	}

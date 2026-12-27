@@ -211,7 +211,7 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	if actor.Status != "" && actor.Status != store.MemberActive {
 		return store.Package{}, fmt.Errorf("only an active member can sign for the company")
 	}
-	if p.DeletedAt != nil {
+	if store.PackageInTrash(p) {
 		return store.Package{}, fmt.Errorf("this package is in the Trash, so it cannot be signed for the company")
 	}
 	if p.Status != store.PkgPendingReview && p.Status != store.PkgHalfSigned {
@@ -257,7 +257,7 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	retrySealOnly := false
 	p, err = s.updatePackage(ctx, p.BusinessID, p.ID, func(cur *store.Package) (bool, error) {
 		signedNow, remaining, retrySealOnly = nil, nil, false
-		if cur.DeletedAt != nil {
+		if store.PackageInTrash(*cur) {
 			return false, fmt.Errorf("this package is in the Trash, so it cannot be signed for the company")
 		}
 		if cur.Status != store.PkgPendingReview && cur.Status != store.PkgHalfSigned {

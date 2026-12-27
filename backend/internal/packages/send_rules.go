@@ -43,7 +43,7 @@ func canManagePackage(actor store.Member, p store.Package) bool {
 // When clientIndex > 0, only that client's link is checked/refreshed.
 func (s *Service) resendExisting(ctx context.Context, actor store.Member, p store.Package, clientIndex int) (store.Package, error) {
 	for attempt := 0; attempt < 5; attempt++ {
-		if p.DeletedAt != nil {
+		if store.PackageInTrash(p) {
 			return store.Package{}, fmt.Errorf("this package is in the Trash; restore it before sending")
 		}
 		switch p.Status {
@@ -190,7 +190,7 @@ func errCompleted() error {
 // clientEditableNow re-checks, on the freshly loaded package, what
 // openPublicPackage checked when the request started.
 func clientEditableNow(p store.Package) error {
-	if p.DeletedAt != nil {
+	if store.PackageInTrash(p) {
 		return fmt.Errorf("this document is no longer available")
 	}
 	if p.Status == store.PkgDeclined {

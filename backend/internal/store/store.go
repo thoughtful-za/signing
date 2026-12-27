@@ -85,6 +85,17 @@ type Store interface {
 	GetPackage(ctx context.Context, businessID, id string) (Package, error)
 	GetPackageByCode(ctx context.Context, code string) (Package, error)
 	ListPackages(ctx context.Context, businessID string) ([]Package, error)
+	// ListSignerIndex returns packages indexed for one verified identity key,
+	// such as SIGNEREMAIL#a@example.co.za. Lookups use this index, not a table scan.
+	ListSignerIndex(ctx context.Context, pk string) ([]SignerIndexEntry, error)
+	GetSignerBackfillState(ctx context.Context) (SignerBackfillState, error)
+	PutSignerBackfillState(ctx context.Context, st SignerBackfillState) error
+	// BackfillSignerIndex copies lookup rows for packages signed before the
+	// index existed. It is run once, not on every history request.
+	BackfillSignerIndex(ctx context.Context) error
+	// ClearSignerIndexForTest removes lookup rows so a test can prove backfill
+	// finds documents signed before the index existed.
+	ClearSignerIndexForTest(ctx context.Context) error
 
 	AppendAudit(ctx context.Context, e AuditEvent) error
 	ListAudit(ctx context.Context, packageID string) ([]AuditEvent, error)

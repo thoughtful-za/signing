@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { readSignedInHint } from "../signedInHint";
 import { ApiError, api, resolveApiUrl } from "../api";
 import { AgreementDownloads } from "../components/AgreementDownloads";
 import { RoleIllustration, StatusBadge } from "../components/AppUI";
@@ -1471,6 +1472,19 @@ export function SignPage() {
             <div className="sp-inline-error" role="alert" style={{ marginTop: 12 }}>
               {pdfError}
             </div>
+          )}
+          {!isEmbed && (
+            <p className="sp-state-desc" style={{ marginTop: 16, marginBottom: 0 }}>
+              {readSignedInHint() ? (
+                <Link to="/app/signed">See the documents you have signed</Link>
+              ) : (
+                <>
+                  Keep the documents you sign. <Link to="/signup">Create an account</Link>
+                  {" or "}
+                  <Link to="/login">sign in</Link>.
+                </>
+              )}
+            </p>
           )}
         </section>
       </div>,
