@@ -206,8 +206,12 @@ export function ReenableRequestLink({ email }: { email: string }) {
       return;
     }
     setBusy(true);
-    await accountRequest("/v1/auth/account/re-enable/request", { method: "POST", body: { email } });
+    const res = await accountRequest("/v1/auth/account/re-enable/request", { method: "POST", body: { email } });
     setBusy(false);
+    if (!res.ok) {
+      setMsg(res.data.error || "Could not send that link. Try again later.");
+      return;
+    }
     setSent(true);
   }
 

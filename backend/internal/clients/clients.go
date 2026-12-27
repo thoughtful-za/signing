@@ -821,7 +821,7 @@ func (s *Service) List(ctx context.Context, actor store.Member, q ListQuery) (Li
 		return res, nil
 	}
 
-	aiMatches, status, msg, unmetSum, err := s.AI.SearchClients(ctx, trimmedQ, candidates)
+	aiMatches, status, msg, unmetSum, err := s.AI.SearchClients(ctx, actor.BusinessID, trimmedQ, candidates)
 	if err != nil {
 		res.Clients = []store.Client{}
 		res.AIStatus = "error"
@@ -2025,7 +2025,7 @@ func (s *Service) Suggestions(ctx context.Context, actor store.Member, useAI boo
 		return res, nil
 	}
 
-	aiSugs, status, msg, err := s.AI.SuggestImprovements(ctx, list, canCreateClient(actor.Role))
+	aiSugs, status, msg, err := s.AI.SuggestImprovements(ctx, actor.BusinessID, list, canCreateClient(actor.Role))
 	if err != nil {
 		res.AIStatus = "error"
 		res.AIMessage = "AI suggestions could not run right now. Built-in checks still work."

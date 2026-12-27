@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/thoughtful-za/signing/internal/ask"
+	"github.com/thoughtful-za/signing/internal/limits"
 	"github.com/thoughtful-za/signing/internal/store"
 )
 
@@ -320,7 +321,18 @@ func (a *AIService) callJSON(ctx context.Context, systemPrompt, userPrompt strin
 	return strings.TrimSpace(text.String()), nil
 }
 
-func (a *AIService) SearchClients(ctx context.Context, query string, list []store.Client) ([]store.Client, string, string, string, error) {
+func (a *AIService) aiRates() interface {
+	IncrRate(ctx context.Context, key string, window time.Duration, limit int) (int, error)
+	PeekRate(ctx context.Context, key string) (int, error)
+} {
+	r, _ := a.Rates.(interface {
+		IncrRate(ctx context.Context, key string, window time.Duration, limit int) (int, error)
+		PeekRate(ctx context.Context, key string) (int, error)
+	})
+	return r
+}
+
+func (a *AIService) SearchClients(ctx context.Context, businessID, query string, list []store.Client) ([]store.Client, string, string, string, error) {
 	if !a.Configured() {
 		return nil, "not_configured", "AI search is not turned on right now.", "", nil
 	}
@@ -336,12 +348,25 @@ func (a *AIService) SearchClients(ctx context.Context, query string, list []stor
 		"If the query asks for a Clients capability Signing.co.za does not have, set unmet true and unmetSummary to a short capability name with no personal data."
 	userPrompt := fmt.Sprintf("<user_query>%s</user_query>\n<client_records_untrusted_data>\n%s\n</client_records_untrusted_data>", safeQuery, string(dataJSON))
 
+	biz := store.Business{ID: businessID}
+	if err := limits.CheckAIRequests(ctx, a.aiRates(), biz, a.Now()); err != nil {
+		if le, ok := err.(*limits.Error); ok {
+			return nil, "ai_limit", le.Msg, "", nil
+		}
+		return nil, "error", "Could not check AI daily budget.", "", err
+	}
 	ok, err := a.reserveBudget(ctx, len(sysPrompt)+len(userPrompt))
 	if err != nil {
 		return nil, "error", "Could not check AI daily budget.", "", err
 	}
 	if !ok {
 		return nil, "daily_limit", "Today's AI helper limit has been reached. Standard search and filters still work.", "", nil
+	}
+	if err := limits.TakeAIRequest(ctx, a.aiRates(), biz, a.Now()); err != nil {
+		if le, ok := err.(*limits.Error); ok {
+			return nil, "ai_limit", le.Msg, "", nil
+		}
+		return nil, "error", "Could not check AI daily budget.", "", err
 	}
 
 	raw, err := a.callJSON(ctx, sysPrompt, userPrompt)
@@ -384,7 +409,7 @@ func (a *AIService) SearchClients(ctx context.Context, query string, list []stor
 	return matched, "ok", msg, unmetSum, nil
 }
 
-func (a *AIService) SuggestImprovements(ctx context.Context, list []store.Client, allowMerge bool) ([]Suggestion, string, string, error) {
+func (a *AIService) SuggestImprovements(ctx context.Context, businessID string, list []store.Client, allowMerge bool) ([]Suggestion, string, string, error) {
 	if !a.Configured() {
 		return nil, "not_configured", "AI suggestions are not turned on right now.", nil
 	}
@@ -398,12 +423,25 @@ func (a *AIService) SuggestImprovements(ctx context.Context, list []store.Client
 		"At most 8 suggestions. Use ONLY ref codes that exist in <client_records_untrusted_data>. Never use em dashes."
 	userPrompt := fmt.Sprintf("<client_records_untrusted_data>\n%s\n</client_records_untrusted_data>", string(dataJSON))
 
+	biz := store.Business{ID: businessID}
+	if err := limits.CheckAIRequests(ctx, a.aiRates(), biz, a.Now()); err != nil {
+		if le, ok := err.(*limits.Error); ok {
+			return nil, "ai_limit", le.Msg, nil
+		}
+		return nil, "error", "Could not check AI daily budget.", err
+	}
 	ok, err := a.reserveBudget(ctx, len(sysPrompt)+len(userPrompt))
 	if err != nil {
 		return nil, "error", "Could not check AI daily budget.", err
 	}
 	if !ok {
 		return nil, "daily_limit", "Today's AI helper limit has been reached. Built-in tidy and duplicate checks still work.", nil
+	}
+	if err := limits.TakeAIRequest(ctx, a.aiRates(), biz, a.Now()); err != nil {
+		if le, ok := err.(*limits.Error); ok {
+			return nil, "ai_limit", le.Msg, nil
+		}
+		return nil, "error", "Could not check AI daily budget.", err
 	}
 
 	raw, err := a.callJSON(ctx, sysPrompt, userPrompt)

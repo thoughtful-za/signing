@@ -1,9 +1,26 @@
 import { FormEvent, useState } from "react";
 import { api } from "../api";
 
-export function limitKindFromError(message: string, code?: string): "pages" | "pictures" | "" {
+export type LimitKind =
+  | "pages"
+  | "pictures"
+  | "templates"
+  | "members"
+  | "businesses"
+  | "api_keys"
+  | "package_templates"
+  | "ai"
+  | "";
+
+export function limitKindFromError(message: string, code?: string): LimitKind {
   if (code === "page_limit" || /a4 pages|too many pages/i.test(message)) return "pages";
   if (code === "picture_limit" || /at most \d+ pictures|pictures were left out/i.test(message)) return "pictures";
+  if (code === "template_limit" || /active templates/i.test(message)) return "templates";
+  if (code === "member_limit" || /members, including pending/i.test(message)) return "members";
+  if (code === "business_limit" || /belong to \d+ businesses/i.test(message)) return "businesses";
+  if (code === "api_key_limit" || /active API keys/i.test(message)) return "api_keys";
+  if (code === "package_template_limit" || /at most \d+ agreements/i.test(message)) return "package_templates";
+  if (code === "ai_limit" || /AI requests for today/i.test(message)) return "ai";
   return "";
 }
 
@@ -12,8 +29,8 @@ export function LimitPrompt({
   limit,
   message,
 }: {
-  businessId: string;
-  limit: "pages" | "pictures";
+  businessId?: string;
+  limit: Exclude<LimitKind, "">;
   message: string;
 }) {
   const [answer, setAnswer] = useState("");
@@ -27,7 +44,10 @@ export function LimitPrompt({
     setBusy(true);
     setError("");
     try {
-      const res = await api<{ message?: string }>(`/api/v1/businesses/${businessId}/limit-feedback`, {
+      const path = businessId
+        ? `/api/v1/businesses/${businessId}/limit-feedback`
+        : "/api/v1/limit-feedback";
+      const res = await api<{ message?: string }>(path, {
         method: "POST",
         body: JSON.stringify({ limit, answer: answer.trim() }),
       });

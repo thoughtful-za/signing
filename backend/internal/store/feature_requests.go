@@ -191,8 +191,12 @@ func writeFeatureSnapshot(ctx context.Context, st Store, at time.Time) {
 	_ = st.PutBlob(ctx, Blob{Key: FeatureLogKey, ContentType: "application/json", Bytes: append(body, '\n')})
 }
 
-func (m *Memory) writeFeatureSnapshot(ctx context.Context, at time.Time) { writeFeatureSnapshot(ctx, m, at) }
-func (d *Dynamo) writeFeatureSnapshot(ctx context.Context, at time.Time) { writeFeatureSnapshot(ctx, d, at) }
+func (m *Memory) writeFeatureSnapshot(ctx context.Context, at time.Time) {
+	writeFeatureSnapshot(ctx, m, at)
+}
+func (d *Dynamo) writeFeatureSnapshot(ctx context.Context, at time.Time) {
+	writeFeatureSnapshot(ctx, d, at)
+}
 
 func cleanLimitAnswer(s string) string {
 	s = strings.TrimSpace(s)
@@ -209,7 +213,7 @@ func (m *Memory) RecordLimitAnswer(ctx context.Context, businessID, limit, answe
 	answer = cleanLimitAnswer(answer)
 	limit = strings.TrimSpace(limit)
 	businessID = strings.TrimSpace(businessID)
-	if answer == "" || (limit != "pages" && limit != "pictures") || businessID == "" {
+	if answer == "" || !knownLimitAnswer(limit) || businessID == "" {
 		return nil
 	}
 	idBytes := sha256.Sum256([]byte(businessID + "\n" + limit + "\n" + answer + "\n" + at.UTC().Format(time.RFC3339Nano)))
@@ -236,7 +240,7 @@ func (d *Dynamo) RecordLimitAnswer(ctx context.Context, businessID, limit, answe
 	answer = cleanLimitAnswer(answer)
 	limit = strings.TrimSpace(limit)
 	businessID = strings.TrimSpace(businessID)
-	if answer == "" || (limit != "pages" && limit != "pictures") || businessID == "" {
+	if answer == "" || !knownLimitAnswer(limit) || businessID == "" {
 		return nil
 	}
 	idBytes := sha256.Sum256([]byte(businessID + "\n" + limit + "\n" + answer + "\n" + at.UTC().Format(time.RFC3339Nano)))
@@ -259,6 +263,15 @@ func (d *Dynamo) RecordLimitAnswer(ctx context.Context, businessID, limit, answe
 	}
 	d.writeFeatureSnapshot(ctx, at)
 	return nil
+}
+
+func knownLimitAnswer(limit string) bool {
+	switch strings.TrimSpace(limit) {
+	case "pages", "pictures", "templates", "members", "businesses", "api_keys", "package_templates", "ai":
+		return true
+	default:
+		return false
+	}
 }
 
 func sortFeatureRequests(list []FeatureRequest) {

@@ -52,12 +52,14 @@ You need an invitation code to create an account. If you do not have one, email 
 4. Press Create account & send codes.
 5. Type the code from your email in the Email row and press Verify. Then type the code from WhatsApp in the WhatsApp row and press Verify. If an address or number is wrong, press Edit next to it.
 
+You can ask for at most 5 verification codes or sign-in links an hour, for one email address, one WhatsApp number, or one account. If you ask too often, Signing.co.za tells you when you can try again.
+
 ![The Sign up page at signing.co.za/signup](https://signing.co.za/help/shots/signup.png)
 
 ### Sign in
 
 1. Open https://signing.co.za/login.
-2. Type your email and password, or press Email me a magic link. The link works for 5 minutes.
+2. Type your email and password, or press Email me a magic link. The link works for 5 minutes. Asking for a magic link does not say whether that email has an account.
 3. If 2FA is on, type the 6-digit code from your authenticator app.
 
 ### Create your business
@@ -65,7 +67,7 @@ You need an invitation code to create an account. If you do not have one, email 
 Prerequisite: turn on 2FA first. You need it before you can create a business. See section 2.
 
 1. On the Dashboard (https://signing.co.za/app), choose Create business.
-2. Type the Company or organisation name and Your job title in this business, then create it. You become the first Admin.
+2. Type the Company or organisation name and Your job title in this business, then create it. You become the first Admin. One person can belong to at most 10 businesses.
 3. Choose Open workspace on the business card.
 
 ![A business workspace, opened on the Packages tab](https://signing.co.za/help/shots/workspace-overview.png)
@@ -103,7 +105,7 @@ A saved signature shows a lock because it cannot be edited in place. To change i
 Each person has a role: Admin, Manager, Filer or Clerk. The role decides what they can manage. Their job title decides which templates they can use and which agreements they can sign for the company.
 
 1. Open your business and choose the Team tab (?tab=team).
-2. Under Invite a team member, fill in Full name, Work email, Job title and Role, then press Invite member.
+2. Under Invite a team member, fill in Full name, Work email, Job title and Role, then press Invite member. A business can have at most 100 members, counting people who have not yet accepted an invitation.
 3. In the Current team table, an Admin can use Edit role, Edit job title, Pause, and Enable Specimen or Disable Specimen.
 
 Role guide: https://signing.co.za/help/roles
@@ -119,7 +121,7 @@ The Clients tab keeps a record of the people and companies you send packages to.
 3. To add someone yourself, press Add client, type at least their name, and press Save client.
 4. ID, passport, tax and bank numbers stay hidden until you press Show.
 5. Permissions by role: Admin can view, search, create, edit, combine, delete (hide) and undelete every client. Manager can view, search, create, edit, combine and delete (hide) clients; only Admin can undelete. Filer can view and search only. Clerk can search, view and pick any client for a new package, and can create, edit, combine and delete (hide) only clients they created.
-6. Weekly AI tidy: once a week, AI tidies formatting and combines clear duplicates (such as the same phone number) automatically, keeping previous values and merged records reversible so an Admin can undo them. Records are only combined automatically when they share a phone number or email address. Records that appear to be different people (such as different names or ID numbers), and pairs only suggested by AI, are flagged in the top report instead of combined. If an Admin undoes a change, the weekly tidy does not make that change again. The report at the top of the Clients tab only covers the clients the current user can see.
+6. Weekly AI tidy: once a week, AI tidies formatting and combines clear duplicates (such as the same phone number) automatically, keeping previous values and merged records reversible so an Admin can undo them. The weekly tidy does not use the business's daily AI request allowance. Records are only combined automatically when they share a phone number or email address. Records that appear to be different people (such as different names or ID numbers), and pairs only suggested by AI, are flagged in the top report instead of combined. If an Admin undoes a change, the weekly tidy does not make that change again. The report at the top of the Clients tab only covers the clients the current user can see.
 
 ![The Clients tab, with the weekly AI tidy report at the top. Select a client on the left to see their details.](https://signing.co.za/help/shots/clients.png)
 
@@ -155,7 +157,7 @@ Fill the window opens the editor like a word processor: the toolbar runs across 
 
 On a computer or tablet, the template editor also shows Get the answers now, with the line or ask AI do it for you. That is the Helper. You can keep talking to it about the open template. It can scroll to a clause and point at it. If it suggests a change, reply yes to apply it, or no to leave the page as it is. In Fill the window the Helper is on the right of the page. In the normal editor it is under the page. The change is shown slowly on the page so you can see where it happened. Undo still works. The change is not saved until you press Save template. The Helper is not shown on a phone, because the screen is too small.
 
-The toolbar has a Format menu for font, size, text colour, highlight, strikethrough, alignment, line spacing, page breaks and clear formatting. You can also ask the Helper to centre headings, make a clause bold, highlight a line, or tidy the whole contract. Choose Add picture to put a JPEG, PNG or GIF on the page, such as a company logo. Click the picture to make it smaller or larger, or to line it up on the left, centre or right. A picture placed in the Header or Footer repeats on every page in the PDF. A template can have at most 20 pictures and at most 50 A4 pages. Choose Import a file on the Templates list to turn a Word .docx, text PDF, text, RTF, ODT or HTML file (up to 20 MB) into a new template. Pictures from Word, ODT and HTML files come in up to that picture limit. If some pictures are left out, Signing.co.za tells you. Pictures in a PDF are left out. Legacy Word .doc files and scanned image-only PDFs need to be saved as .docx or a text PDF first. In the editor, use Add file, drag and drop a file onto the page, or use Attach file in the Helper to add a file into the open template. The Helper will ask whether it should go at the cursor or at the end. If you ask for something Signing.co.za can't do yet, we record a short feature request and tell you that because this is AI driven, we move quickly and will add it for you. If a template is over the page or picture limit, Signing.co.za says how many pages or pictures it has and does not cut the document. You can write what limit you would want.
+The toolbar has a Format menu for font, size, text colour, highlight, strikethrough, alignment, line spacing, page breaks and clear formatting. You can also ask the Helper to centre headings, make a clause bold, highlight a line, or tidy the whole contract. Choose Add picture to put a JPEG, PNG or GIF on the page, such as a company logo. Click the picture to make it smaller or larger, or to line it up on the left, centre or right. A picture placed in the Header or Footer repeats on every page in the PDF. A template can have at most 20 pictures and at most 50 A4 pages. A business can keep at most 100 active templates. Archived templates do not use that allowance. The Helper and Clients AI share 100 AI requests a day for the business. Choose Import a file on the Templates list to turn a Word .docx, text PDF, text, RTF, ODT or HTML file (up to 20 MB) into a new template. Pictures from Word, ODT and HTML files come in up to that picture limit. If some pictures are left out, Signing.co.za tells you. Pictures in a PDF are left out. Legacy Word .doc files and scanned image-only PDFs need to be saved as .docx or a text PDF first. In the editor, use Add file, drag and drop a file onto the page, or use Attach file in the Helper to add a file into the open template. The Helper will ask whether it should go at the cursor or at the end. If you ask for something Signing.co.za can't do yet, we record a short feature request and tell you that because this is AI driven, we move quickly and will add it for you. If a template is over the page or picture limit, Signing.co.za says how many pages or pictures it has and does not cut the document. You can write what limit you would want.
 
 On a phone, the editor shows a note suggesting you do not use a phone for editing and use a computer or tablet instead. It is only a suggestion, and you can still edit on the phone. In Fill the window on a phone, the Pages list is a narrow strip that you can close. There is no Helper chat on a phone.
 
@@ -171,7 +173,7 @@ If a yellow warning says the template uses a code such as {{client_name}} but ha
 
 ## 6. Packages and sending
 
-A package bundles one or more templates into a signing link for a client. Signing.co.za does not send the link for you. You copy it and share it yourself, for example by WhatsApp or email.
+A package bundles one or more templates into a signing link for a client. A package can include at most 10 agreements. There is no limit on how many packages you send, and signed files are kept. Signing.co.za does not send the link for you. You copy it and share it yourself, for example by WhatsApp or email.
 
 1. Open your business. The Packages tab opens first (?tab=packages).
 2. Under Create a signing package, type a Package name.
@@ -207,7 +209,7 @@ If the link has expired, the client can ask the sender to send it again. The sen
 
 ## 8. API keys and automation
 
-An API key lets software, or an AI tool, work with one business through the Signing.co.za API. Only an Admin can manage API keys.
+An API key lets software, or an AI tool, work with one business through the Signing.co.za API. Only an Admin can manage API keys. A business can have at most 10 active API keys. API key traffic is limited to 200 calls a minute for the business. The signed-in website is not limited that way.
 
 1. Open your business and choose the API Keys tab (?tab=keys).
 2. Under REST API keys, type a Key label, choose a Permission role, and press Create API key.
@@ -217,6 +219,21 @@ An API key lets software, or an AI tool, work with one business through the Sign
 An API key can sign for the company through the API, using the saved signature of the Admin who created it, if that person's Specimen is enabled, they have 2FA on, and their job title is allowed on the agreement. Webhook addresses can be saved, but webhooks are not delivered yet.
 
 Every endpoint is in the API Reference: https://signing.co.za/docs and https://signing.co.za/docs.md.
+
+## Free usage limits
+
+Signing.co.za is free to use. These limits keep the service fair:
+
+- 100 active templates per business. Archived templates do not count.
+- 100 members per business, including pending invitations.
+- 10 businesses per person.
+- 10 active API keys per business.
+- 200 API calls a minute per business for API key traffic.
+- 5 verification codes or sign-in links an hour.
+- 100 AI requests a day per business, shared by the template Helper and Clients AI.
+- 10 agreements per package.
+
+There is no limit on clients or on packages sent. Signed files are kept. If a business already has more than a limit, it keeps what it has. Only new additions are blocked. When a business limit is reached, Signing.co.za asks you to slow down and lets you say what limit and monthly cost would suit you. A power-up package is being considered, but it is not available yet.
 
 ## 9. Settings, Trash and help
 

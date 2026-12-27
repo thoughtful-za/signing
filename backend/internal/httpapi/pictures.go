@@ -33,6 +33,9 @@ func (s *Server) pictureRoutes() {
 }
 
 func writeTemplateLimitErr(w http.ResponseWriter, err error) {
+	if writePlanLimit(w, err) {
+		return
+	}
 	msg := err.Error()
 	low := strings.ToLower(msg)
 	switch {
@@ -45,13 +48,9 @@ func writeTemplateLimitErr(w http.ResponseWriter, err error) {
 	}
 }
 
-func (s *Server) handleLimitFeedback(w http.ResponseWriter, r *http.Request) {
-	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+func (s *Server) handlePersonLimitFeedback(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
 	if !ok {
-		return
-	}
-	if m.Role != store.RoleAdmin && m.Role != store.RoleManager {
-		writeErr(w, 403, "only a Manager or Admin can edit templates")
 		return
 	}
 	var in struct {
@@ -63,8 +62,58 @@ func (s *Server) handleLimitFeedback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit := strings.TrimSpace(in.Limit)
-	if limit != "pages" && limit != "pictures" {
-		writeErr(w, 400, "please say whether this is about pages or pictures")
+	if limit != "businesses" {
+		writeErr(w, 400, "please say which limit this is about")
+		return
+	}
+	answer := strings.TrimSpace(in.Answer)
+	if answer == "" {
+		writeErr(w, 400, "please write a short answer")
+		return
+	}
+	if len([]rune(answer)) > 400 {
+		writeErr(w, 400, "please keep the answer shorter")
+		return
+	}
+	if _, err := s.Store.IncrRate(r.Context(), "limitfb:person:"+u.ID, time.Hour, 6); err != nil {
+		rateLimited(w, err, "", "too many requests")
+		return
+	}
+	bizID := "person:" + u.ID
+	if list, err := s.Store.ListBusinessesForUser(r.Context(), u.ID); err == nil && len(list) > 0 {
+		bizID = list[0].ID
+	}
+	if err := s.Store.RecordLimitAnswer(r.Context(), bizID, limit, answer, time.Now()); err != nil {
+		writeStorageErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "message": "Thank you. We have saved your answer."})
+}
+
+func (s *Server) handleLimitFeedback(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in struct {
+		Limit  string `json:"limit"`
+		Answer string `json:"answer"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	limit := strings.TrimSpace(in.Limit)
+	if !limits.KnownFeedbackLimit(limit) {
+		writeErr(w, 400, "please say which limit this is about")
+		return
+	}
+	if (limit == "pages" || limit == "pictures" || limit == "templates" || limit == "ai") && m.Role != store.RoleAdmin && m.Role != store.RoleManager {
+		writeErr(w, 403, "only a Manager or Admin can edit templates")
+		return
+	}
+	if (limit == "members" || limit == "api_keys") && m.Role != store.RoleAdmin {
+		writeErr(w, 403, "only an Admin can change this")
 		return
 	}
 	answer := strings.TrimSpace(in.Answer)

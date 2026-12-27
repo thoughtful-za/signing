@@ -11,6 +11,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/audit"
 	"github.com/thoughtful-za/signing/internal/business"
 	"github.com/thoughtful-za/signing/internal/crypto"
+	"github.com/thoughtful-za/signing/internal/limits"
 	"github.com/thoughtful-za/signing/internal/pdf"
 	"github.com/thoughtful-za/signing/internal/store"
 )
@@ -204,17 +205,17 @@ type DuplicatePreviewClient struct {
 }
 
 type DuplicateResult struct {
-	Package        store.Package      `json:"package"`
-	DuplicatedFrom string             `json:"duplicatedFrom"`
-	WordingUsed    string             `json:"wordingUsed"`
-	Wording        WordingInfo        `json:"wording"`
-	TeamValues     []DuplicateValue   `json:"teamValues"`
-	DroppedValues  []DuplicateDropped `json:"droppedValues"`
-	NeedsCheck     bool               `json:"needsCheck"`
-	PINNeeded      bool               `json:"pinNeeded"`
-	NameMentionsOldClient bool        `json:"nameMentionsOldClient,omitempty"`
-	MessageMentionsOldClient bool     `json:"messageMentionsOldClient,omitempty"`
-	NextSteps      []string           `json:"nextSteps"`
+	Package                  store.Package      `json:"package"`
+	DuplicatedFrom           string             `json:"duplicatedFrom"`
+	WordingUsed              string             `json:"wordingUsed"`
+	Wording                  WordingInfo        `json:"wording"`
+	TeamValues               []DuplicateValue   `json:"teamValues"`
+	DroppedValues            []DuplicateDropped `json:"droppedValues"`
+	NeedsCheck               bool               `json:"needsCheck"`
+	PINNeeded                bool               `json:"pinNeeded"`
+	NameMentionsOldClient    bool               `json:"nameMentionsOldClient,omitempty"`
+	MessageMentionsOldClient bool               `json:"messageMentionsOldClient,omitempty"`
+	NextSteps                []string           `json:"nextSteps"`
 }
 
 func norm(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
@@ -643,6 +644,9 @@ func (s *Service) Duplicate(ctx context.Context, actor store.Member, biz store.B
 	if err := s.canDuplicateSource(ctx, actor, src); err != nil {
 		return res, err
 	}
+	if err := limits.CheckPackageTemplates(biz, len(src.TemplateIDs)); err != nil {
+		return res, err
+	}
 	wp, err := s.planWording(ctx, actor, src)
 	if err != nil {
 		return res, err
@@ -860,23 +864,23 @@ func (s *Service) Duplicate(ctx context.Context, actor store.Member, biz store.B
 	}
 	now := time.Now().UTC()
 	np := store.Package{
-		ID:              id,
-		BusinessID:      src.BusinessID,
-		Name:            src.Name,
-		TemplateIDs:     append([]string(nil), src.TemplateIDs...),
-		CreatedBy:       actor.UserID,
-		CreatedByName:   actor.Name,
-		CreatedByTitle:  actor.Title,
-		Status:          store.PkgDraft,
-		ExpiryDays:      src.ExpiryDays,
-		ExpiryOverride:  src.ExpiryOverride,
-		Fields:          fields,
-		RequireWhatsApp: src.RequireWhatsApp,
-		RedirectURL:     src.RedirectURL,
-		Message:         src.Message,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-		DuplicatedFrom:  src.ID,
+		ID:                  id,
+		BusinessID:          src.BusinessID,
+		Name:                src.Name,
+		TemplateIDs:         append([]string(nil), src.TemplateIDs...),
+		CreatedBy:           actor.UserID,
+		CreatedByName:       actor.Name,
+		CreatedByTitle:      actor.Title,
+		Status:              store.PkgDraft,
+		ExpiryDays:          src.ExpiryDays,
+		ExpiryOverride:      src.ExpiryOverride,
+		Fields:              fields,
+		RequireWhatsApp:     src.RequireWhatsApp,
+		RedirectURL:         src.RedirectURL,
+		Message:             src.Message,
+		CreatedAt:           now,
+		UpdatedAt:           now,
+		DuplicatedFrom:      src.ID,
 		DuplicateNeedsCheck: true,
 		DuplicateWording:    wording,
 	}
@@ -978,7 +982,6 @@ func (s *Service) duplicateResult(ctx context.Context, np store.Package, info Wo
 	return res
 }
 
-
 // DuplicateCheckView is what the check step shows for a duplicate draft.
 type DuplicateCheckView struct {
 	PackageID                string            `json:"packageId"`
@@ -1003,7 +1006,7 @@ type DuplicateCheckInput struct {
 	Message *string                     `json:"message,omitempty"`
 	PIN     string                      `json:"pin,omitempty"`
 	// ClientName sets the new client's name, for a duplicate made without one.
-	ClientName *string `json:"clientName,omitempty"`
+	ClientName *string                `json:"clientName,omitempty"`
 	Clients    []DuplicateClientInput `json:"clients,omitempty"`
 }
 func (s *Service) oldDetailsOfSource(ctx context.Context, np store.Package) ([]oldDetail, bool) {

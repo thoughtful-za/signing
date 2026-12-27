@@ -85,7 +85,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [templates, setTemplates] = useState<Template[]>([]);
   const [listLoaded, setListLoaded] = useState(false);
   const [listError, setListError] = useState("");
-  const [limitHit, setLimitHit] = useState<"pages" | "pictures" | "">("");
+  const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
   const [listStatus, setListStatus] = useState("");
   const [query, setQuery] = useState("");
   const [previewOn, setPreviewOn] = useState<Record<string, boolean>>({});
@@ -327,7 +327,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       setSavedMsg("Template unarchived. Your team can use it for packages again.");
       await loadTemplates();
     } catch (err) {
-      setError((err as Error).message || "Could not unarchive this template.");
+      const apiErr = err as ApiError;
+      setError(apiErr.message || "Could not unarchive this template.");
+      setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
     } finally {
       setArchiveBusy(false);
     }

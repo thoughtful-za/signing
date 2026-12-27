@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api } from "../api";
+import { api, ApiError } from "../api";
+import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { GuideBanner } from "../components/AppUI";
 import { cleanOTP, focusField, focusSoon, isDesktopPointer } from "../formFocus";
 
@@ -10,6 +11,7 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
   const [local, setLocal] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
   const [sentNotice, setSentNotice] = useState("");
   const [sending, setSending] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -70,8 +72,10 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
       await onJoined?.();
       nav("/app");
     } catch (err) {
-      const msg = (err as Error).message || "Could not join this business. Check your details and try again.";
+      const apiErr = err as ApiError;
+      const msg = apiErr.message || "Could not join this business. Check your details and try again.";
       setError(msg);
+      setLimitHit(limitKindFromError(msg, apiErr.code));
       const lower = msg.toLowerCase();
       if (lower.includes("code")) focusSoon(() => otpRef.current, true);
     } finally {
@@ -87,11 +91,12 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
         role="concierge"
       />
 
-      {error && (
+      {error && !limitHit && (
         <div id="inv-error" className="sa-notice sa-notice-error" role="alert">
           <span>{error}</span>
         </div>
       )}
+      {error && limitHit && <LimitPrompt limit={limitHit} message={error} />}
 
       {sentNotice && (
         <div className="sa-notice sa-notice-ok" role="status">

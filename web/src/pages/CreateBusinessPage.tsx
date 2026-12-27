@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, is2FARequiredError } from "../api";
+import { api, ApiError, is2FARequiredError } from "../api";
+import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import {
   GuideBanner,
   RoleIllustration,
@@ -56,6 +57,7 @@ export function CreateBusinessPage({
   const [name, setName] = useState("");
   const [title, setTitle] = useState("Administrator");
   const [error, setError] = useState("");
+  const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
   const [fieldError, setFieldError] = useState<"name" | "title" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [serverRequires2FA, setServerRequires2FA] = useState(false);
@@ -78,6 +80,7 @@ export function CreateBusinessPage({
     e.preventDefault();
     if (submitting) return;
     setError("");
+    setLimitHit("");
     setFieldError(null);
 
     const trimmedName = collapseSpace(name);
@@ -109,7 +112,9 @@ export function CreateBusinessPage({
         setServerRequires2FA(true);
         return;
       }
-      setError((err as Error).message || "Could not create the business. Please try again.");
+      const apiErr = err as ApiError;
+      setError(apiErr.message || "Could not create the business. Please try again.");
+      setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
       focusSoon(() => nameRef.current);
     } finally {
       setSubmitting(false);
@@ -227,11 +232,12 @@ export function CreateBusinessPage({
               />
             </div>
 
-            {error && (
+            {error && !limitHit && (
               <p id="biz-form-error" className="sa-notice sa-notice-error" role="alert">
                 {error}
               </p>
             )}
+            {error && limitHit && <LimitPrompt limit={limitHit} message={error} />}
 
             <div className="sa-row">
               <button
