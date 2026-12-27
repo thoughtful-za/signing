@@ -119,7 +119,12 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 | POST | `/v1/businesses/{id}/packages/{pid}/countersign` | API key or session | Countersign for the company |
 | POST | `/v1/businesses/{id}/packages/{pid}/decline` | API key or session | Decline a package |
 | GET | `/v1/businesses/{id}/packages/{pid}/pdf` | API key or session | Download the PDF |
-| POST | `/v1/businesses/{id}/packages/{pid}/delete` | API key or session | Move a package to trash (soft delete) |
+| POST | `/v1/businesses/{id}/packages/{pid}/delete` | API key or session | Move an unsigned package to trash (soft delete) |
+| GET | `/v1/signed-documents` | Session (browser) | List documents the signed-in person has signed |
+| GET | `/v1/signed-documents/{biz}/{pid}` | Session (browser) | Get one signed document from that history |
+| GET | `/v1/signed-documents/{biz}/{pid}/pdf` | Session (browser) | Download the finished signed PDF from that history |
+| GET | `/v1/signed-documents/{biz}/{pid}/documents` | Session (browser) | List agreements in a signed document history item |
+| GET | `/v1/signed-documents/{biz}/{pid}/documents/{n}/pdf` | Session (browser) | Download one agreement PDF from signed document history |
 | POST | `/v1/businesses/{id}/packages/{pid}/restore` | API key or session | Restore a package from trash |
 | GET | `/v1/businesses/{id}/trash` | API key or session | List trashed packages |
 | GET | `/v1/sign/{code}` | Public | Open a signing link |
@@ -1022,6 +1027,47 @@ Example response:
 |---|---|
 | `200` | Password saved |
 | `400` | Too short |
+
+### GET /v1/signed-documents
+
+**List documents the signed-in person has signed** · Auth: Session (browser)
+
+Returns every document this person signed with a verified email or phone on the account, across all businesses, including documents signed before the account was created. Matching never uses an unverified identity. A package with several clients shows only what this signer was part of. Signed copies stay available even if an older Trash flag is still stored. API keys cannot use this route.
+
+Example request:
+
+```bash
+curl -X GET 'https://s.thought.bz/v1/signed-documents' \
+  -b cookies.txt -c cookies.txt
+```
+
+| Status | Meaning |
+|---|---|
+| `200` | List of signed documents |
+| `401` | Not signed in |
+| `403` | Email and WhatsApp are not both verified, or an API key was used |
+
+### GET /v1/signed-documents/{biz}/{pid}
+
+**Get one signed document from that history** · Auth: Session (browser)
+
+Returns 404 if this person did not sign the package.
+
+### GET /v1/signed-documents/{biz}/{pid}/pdf
+
+**Download the finished signed PDF from that history** · Auth: Session (browser)
+
+Returns the finished signed PDF when it is ready. While the company has not signed yet, this returns the waiting copy.
+
+### GET /v1/signed-documents/{biz}/{pid}/documents
+
+**List agreements in a signed document history item** · Auth: Session (browser)
+
+### GET /v1/signed-documents/{biz}/{pid}/documents/{n}/pdf
+
+**Download one agreement PDF from signed document history** · Auth: Session (browser)
+
+`n` is 1-based. Only agreements this signer was part of are returned.
 
 ### PATCH /v1/auth/profile
 
@@ -3416,9 +3462,9 @@ Response: Binary application/pdf.
 
 ### POST /v1/businesses/{id}/packages/{pid}/delete
 
-**Move a package to trash (soft delete)** · Auth: API key or session
+**Move an unsigned package to trash (soft delete)** · Auth: API key or session
 
-Admin or Filer only.
+Admin or Filer only. A package that has been signed, including a partly signed package, is kept forever and cannot be moved to Trash.
 
 Path parameters:
 
@@ -3445,7 +3491,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Moved to trash |
-| `400` | Not allowed |
+| `400` | Not allowed, or the package has been signed and is kept forever |
 
 ### POST /v1/businesses/{id}/packages/{pid}/restore
 

@@ -126,6 +126,12 @@ export function AppShell({
                 >
                   Dashboard
                 </Link>
+                <Link
+                  className={`sa-nav-link ${location.pathname.startsWith("/app/signed") ? "is-active" : ""}`}
+                  to="/app/signed"
+                >
+                  Signed documents
+                </Link>
 
                 <div className="sa-dropdown-wrap" ref={bizRef}>
                   <button
@@ -263,6 +269,12 @@ export function AppShell({
                 to="/app"
               >
                 Dashboard
+              </Link>
+              <Link
+                className={`sa-nav-link ${location.pathname.startsWith("/app/signed") ? "is-active" : ""}`}
+                to="/app/signed"
+              >
+                Signed documents
               </Link>
               <Link
                 className={`sa-nav-link ${location.pathname === "/app/profile" ? "is-active" : ""}`}

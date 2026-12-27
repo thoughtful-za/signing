@@ -14,6 +14,7 @@ import { InviteAcceptPage } from "./pages/InviteAcceptPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SecurityPage } from "./pages/SecurityPage";
 import { SignPage } from "./pages/SignPage";
+import { SignedDocumentDetailPage, SignedDocumentsPage } from "./pages/SignedDocumentsPage";
 import { TemplatePreviewPage } from "./pages/TemplatePreviewPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
@@ -264,6 +265,14 @@ export default function App() {
           }
         />
         <Route path="/app/b/:id" element={user ? <WorkspacePage /> : <Navigate to="/login" />} />
+        <Route
+          path="/app/signed"
+          element={user ? <SignedDocumentsPage /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/app/signed/:biz/:pid"
+          element={user ? <SignedDocumentDetailPage /> : <Navigate to="/login" />}
+        />
         <Route
           path="/app/profile"
           element={

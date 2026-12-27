@@ -767,7 +767,7 @@ export function SettingsPanel({
               Deleted-document retention (months)
             </label>
             <span className="sa-hint">
-              How many months soft-deleted packages stay recoverable in Trash (default 12).
+              How many months unsigned packages in Trash stay recoverable (default 12). Signed packages are kept forever and cannot be moved to Trash.
             </span>
             <input
               id="ret" data-sg-control="settings.retention"
@@ -845,8 +845,7 @@ export function TrashPanel({ businessId }: { businessId: string }) {
     <section className="sa-card" data-sg-control="trash.list">
       <h2 className="sa-card-title">Trash</h2>
       <p className="sa-card-sub">
-        Soft-deleted packages stay here for your business retention window and can be restored at
-        any time.
+        Unsigned packages moved to Trash stay here and can be restored. Signed packages are kept forever and cannot be moved to Trash.
       </p>
 
       {error && (

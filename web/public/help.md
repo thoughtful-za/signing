@@ -18,6 +18,7 @@ Screenshots use made-up sample data, such as Acme Trading (Pty) Ltd and Thabo Mo
 | Create account | https://signing.co.za/signup | Invitation code, details, email and WhatsApp codes |
 | Sign in | https://signing.co.za/login | Password or email magic link |
 | Dashboard | https://signing.co.za/app | Your businesses |
+| Signed documents | https://signing.co.za/app/signed | Documents you have signed |
 | Security and 2FA | https://signing.co.za/app/security | Turn on two-factor authentication |
 | Business workspace | https://signing.co.za/app/b/{businessId} | Opens on the Packages tab |
 | Packages | https://signing.co.za/app/b/{businessId}?tab=packages | Create, send and track packages |
@@ -202,6 +203,7 @@ Clients do not need an account. They open the signing link in any browser on a p
 4. Select Sign here or Initial here. In Add your signature, choose Draw, Upload or Typed. Apply signature to all remaining and Apply initials to all remaining fill the rest in one go.
 5. Tick I have read this agreement and I agree to sign it electronically under the South African Electronic Communications and Transactions Act (Act 25 of 2002).
 6. Press Submit signed agreement. When everything is signed, the client can open or download the signed PDF.
+7. After signing, the page offers a quiet link to create an account or sign in, if you want to keep the documents you have signed. Signing itself still needs no account.
 
 ![What the client sees when they open a signing link.](https://signing.co.za/help/shots/client-sign.png)
 
@@ -235,15 +237,19 @@ Signing.co.za is free to use. These limits keep the service fair:
 
 There is no limit on clients or on packages sent. Signed files are kept. If a business already has more than a limit, it keeps what it has. Only new additions are blocked. When a business limit is reached, Signing.co.za asks you to slow down and lets you say what limit and monthly cost would suit you. A power-up package is being considered, but it is not available yet.
 
+## 8a. Signed documents
+
+If you create an account, or you already have one, open Signed documents at https://signing.co.za/app/signed. The list shows every document you signed with the verified email or WhatsApp number on your account, including documents you signed before you created the account. You can open a document and download the finished signed PDF. These copies stay there and cannot be deleted. A package with several clients shows only the agreements you were part of.
+
 ## 9. Settings, Trash and help
 
 ### Settings
 
-On the Settings tab, an Admin can tick Require 2FA for all members, set Signing links expire after (1 to 90 days) and Deleted-document retention (months), then press Save settings. An Admin can also upload, replace or remove the business logo. Clients see that logo on the signing page. The logo is not added to the PDF. You can still add the same logo to a template with Add picture.
+On the Settings tab, an Admin can tick Require 2FA for all members, set Signing links expire after (1 to 90 days) and Deleted-document retention (months), then press Save settings. Retention applies only to unsigned packages in Trash. Signed packages are kept forever and cannot be deleted. An Admin can also upload, replace or remove the business logo. Clients see that logo on the signing page. The logo is not added to the PDF. You can still add the same logo to a template with Add picture.
 
 ### Trash
 
-Packages moved to Trash appear on the Trash tab. An Admin can press Restore to bring one back. Duplicate also works from Trash.
+Unsigned packages moved to Trash appear on the Trash tab. An Admin can press Restore to bring one back. Duplicate also works from Trash. A package that has been signed, including a partly signed package, cannot be moved to Trash. Signed packages are kept forever.
 
 ### Get the answers now
 

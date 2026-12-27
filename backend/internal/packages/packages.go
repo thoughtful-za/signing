@@ -1017,7 +1017,7 @@ func (s *Service) openPublicPackageForClientOpt(ctx context.Context, code, pin s
 		}
 		return store.Package{}, store.PackageClient{}, 0, fmt.Errorf("this signing link is not valid")
 	}
-	if p.DeletedAt != nil {
+	if store.PackageInTrash(p) {
 		return store.Package{}, store.PackageClient{}, 0, fmt.Errorf("this document is no longer available")
 	}
 	client, idx, ok := p.ClientByCode(code)
@@ -1629,7 +1629,7 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 	p, err = s.updatePackageFrom(ctx, p.BusinessID, p.ID, &loaded, func(cur *store.Package) (bool, error) {
 		firstClientCompletion = false
 		becameAllDone = false
-		if cur.DeletedAt != nil {
+		if store.PackageInTrash(*cur) {
 			return false, fmt.Errorf("this document is no longer available")
 		}
 		if cur.Status == store.PkgDeclined {
@@ -1726,7 +1726,7 @@ func (s *Service) ClientDecline(ctx context.Context, code, pin, reason, ip, ua s
 	reason = strings.TrimSpace(reason)
 	now := time.Now().UTC()
 	updated, err := s.updatePackageFrom(ctx, p.BusinessID, p.ID, &p, func(cur *store.Package) (bool, error) {
-		if cur.DeletedAt != nil {
+		if store.PackageInTrash(*cur) {
 			return false, fmt.Errorf("this document is no longer available")
 		}
 		if cur.Status == store.PkgSigned {
@@ -1912,7 +1912,7 @@ func (s *Service) Decline(ctx context.Context, actor store.Member, pkgID, reason
 		return fmt.Errorf("only the person who created this package, an Admin or a Manager can decline it")
 	}
 	for attempt := 0; attempt < 5; attempt++ {
-		if p.DeletedAt != nil {
+		if store.PackageInTrash(p) {
 			return fmt.Errorf("this package is in the Trash, so it cannot be declined")
 		}
 		switch p.Status {
@@ -2459,11 +2459,14 @@ func (s *Service) VisiblePackages(ctx context.Context, actor store.Member, inclu
 	loadedTemplates := false
 	var out []store.Package
 	for _, p := range all {
-		if p.DeletedAt != nil && !includeTrash {
+		if store.PackageInTrash(p) && !includeTrash {
 			continue
 		}
-		if p.DeletedAt != nil && includeTrash && actor.Role != store.RoleAdmin && actor.Role != store.RoleFiler {
+		if store.PackageInTrash(p) && includeTrash && actor.Role != store.RoleAdmin && actor.Role != store.RoleFiler {
 			continue
+		}
+		if p.DeletedAt != nil && store.PackageHasBeenSigned(p) {
+			p.DeletedAt = nil
 		}
 		check := p
 		if includeTrash {

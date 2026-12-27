@@ -111,6 +111,7 @@ func (m *Memory) CompareAndSwapPackage(_ context.Context, prev, next Package) (b
 	for _, c := range next.AllShortCodes() {
 		m.codeIndex[c] = pkgKey(next.BusinessID, next.ID)
 	}
+	m.indexSignerPackageLocked(next)
 	return true, nil
 }
 
@@ -171,6 +172,9 @@ func (d *Dynamo) CompareAndSwapPackage(ctx context.Context, prev, next Package) 
 		if err := d.put(ctx, item{PK: "CODE#" + c, SK: "META", GSI3PK: "CODE#" + c, GSI3SK: "META", Data: data, Type: "package-code"}); err != nil {
 			return false, err
 		}
+	}
+	if err := d.indexSignerPackage(ctx, next); err != nil {
+		return false, err
 	}
 	return true, nil
 }

@@ -1,9 +1,9 @@
 package httpapi
 
 import (
-	"fmt"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -107,7 +107,7 @@ func needsCompanySignature(snap store.PackageSnapshot) bool {
 // canSeePackage is the view rule plus the routed company signer, who must be
 // able to open a package sent to their Title even when their Specimen is off.
 func (s *Server) canSeePackage(r *http.Request, m store.Member, p store.Package) (bool, error) {
-	if p.DeletedAt != nil && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
+	if store.PackageInTrash(p) && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
 		return false, nil
 	}
 	var tmpls []store.Template
@@ -362,7 +362,7 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 
 	blockers := []reviewBlocker{}
 	add := func(code, msg string) { blockers = append(blockers, reviewBlocker{Code: code, Message: msg}) }
-	if p.DeletedAt != nil {
+	if store.PackageInTrash(p) {
 		add("deleted", "This package is in the Trash, so it cannot be signed.")
 	}
 	switch p.Status {
@@ -496,8 +496,13 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 
 	// Same people who may send: the creator, an Admin or a Manager.
 	mayDecline := p.CreatedBy == m.UserID || m.Role == store.RoleAdmin || m.Role == store.RoleManager
-	canDecline := mayDecline && p.DeletedAt == nil && (p.Status == store.PkgSent || p.Status == store.PkgHalfSigned || p.Status == store.PkgPendingReview)
+	canDecline := mayDecline && !store.PackageInTrash(p) && (p.Status == store.PkgSent || p.Status == store.PkgHalfSigned || p.Status == store.PkgPendingReview)
 	resp["canDecline"] = canDecline
+	mayTrash := m.Role == store.RoleAdmin || m.Role == store.RoleFiler
+	resp["canMoveToTrash"] = mayTrash && !store.PackageHasBeenSigned(p) && !store.PackageInTrash(p)
+	if store.PackageHasBeenSigned(p) {
+		resp["trashBlockedReason"] = "This package has been signed, so it is kept forever and cannot be moved to Trash."
+	}
 
 	writeJSON(w, 200, resp)
 }

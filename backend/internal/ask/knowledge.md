@@ -221,6 +221,7 @@ Status: LIVE. Page: the signing link you were sent, https://signing.co.za/s/...
 5. Choose how you will sign: draw on screen, upload a picture, or use a typed cursive style.
 6. Fill in any fields asked of you, and apply your initials and signature where asked. You can use "Sign all remaining" and "Apply initials to all remaining".
 7. Choose Submit. You see a confirmation that it is signed.
+8. After signing, the page offers a quiet link to create an account or sign in if you want to keep the documents you have signed. Signing itself still needs no account.
 - If the link has expired, ask the sender to send it again. If the sender says the package was declined or is already signed, sending again will not reopen it. They can send the same link again with a new period.
 - If you did not expect the document, do not sign it. Contact the sender.
 
@@ -285,7 +286,9 @@ Status: LIVE. Page: the Clients tab of your business
 ## Audit trail and deleting documents
 Status: LIVE. Page: https://signing.co.za/app
 - Every view, signature and download is recorded in an audit trail that cannot be edited.
-- Deleted packages go to Trash and are kept for a retention period set by the Admin, 12 months by default. An Admin can restore them during that time.
+- Unsigned packages can go to Trash and are kept for a retention period set by the Admin, 12 months by default. An Admin can restore them during that time.
+- A package that has been signed, including a partly signed package, cannot be moved to Trash. Signed packages are kept forever for the business and for the people who signed them.
+- A signed-in person can open Signed documents at https://signing.co.za/app/signed to see every document they signed with the verified email or WhatsApp number on their account, including documents signed before the account existed. They can download the finished signed PDF. These copies cannot be deleted.
 
 ## API keys and developers
 Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs

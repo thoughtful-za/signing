@@ -36,6 +36,12 @@ type Memory struct {
 	tplPreviewTok map[string]TemplatePreviewLink
 	packages      map[string]Package
 	codeIndex     map[string]string
+<<<<<<< HEAD
+=======
+
+	signerIndex    map[string]map[string]SignerIndexEntry
+	signerBackfill SignerBackfillState
+>>>>>>> 572e600 (Keep signed documents forever and add signer history)
 
 	idempotency map[string]IdempotencyRecord
 
@@ -55,7 +61,10 @@ type Memory struct {
 	clientTidy    map[string]ClientTidyReport
 	blobs         map[string]Blob
 	featureReqs   map[string]FeatureRequest
+<<<<<<< HEAD
 	importUploads map[string]ImportUpload
+=======
+>>>>>>> 572e600 (Keep signed documents forever and add signer history)
 }
 
 func NewMemory() *Memory {
@@ -78,6 +87,7 @@ func NewMemory() *Memory {
 		templates:        map[string]Template{},
 		packages:         map[string]Package{},
 		codeIndex:        map[string]string{},
+		signerIndex:      map[string]map[string]SignerIndexEntry{},
 		audit:            map[string][]AuditEvent{},
 		apiKeys:          map[string]APIKey{},
 		apiHash:          map[string]string{},
@@ -562,6 +572,7 @@ func (m *Memory) PutPackage(_ context.Context, p Package) error {
 	for _, c := range p.AllShortCodes() {
 		m.codeIndex[c] = pkgKey(p.BusinessID, p.ID)
 	}
+	m.indexSignerPackageLocked(p)
 	return nil
 }
 
