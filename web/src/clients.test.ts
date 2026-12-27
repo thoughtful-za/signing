@@ -25,4 +25,12 @@ describe("Clients UI copy & rules", () => {
   it("links Google Gemini API Terms in the privacy note", () => {
     expect(panelSrc).toContain("https://ai.google.dev/gemini-api/terms");
   });
+  it("renders weekly AI tidy report and role-aware delete/undelete controls without em dashes", () => {
+    expect(panelSrc).toContain("clients-tidy-report");
+    expect(panelSrc).toContain("/clients/tidy-report");
+    expect(panelSrc).toContain("/hide");
+    expect(panelSrc).toContain("/undelete");
+    expect(panelSrc).toContain("Filer can view and search only");
+    expect(panelSrc).not.toContain("—");
+  });
 });

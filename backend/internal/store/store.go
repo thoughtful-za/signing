@@ -113,6 +113,7 @@ type Store interface {
 	FindClientsByEmail(ctx context.Context, businessID, emailNorm string) ([]Client, error)
 	FindClientsByPhone(ctx context.Context, businessID, phoneNorm string) ([]Client, error)
 	ListRemovedClients(ctx context.Context, businessID string) ([]Client, error)
+	ListHiddenClients(ctx context.Context, businessID string) ([]Client, error)
 	AppendClientHistory(ctx context.Context, e ClientHistoryEvent) error
 	ListClientHistory(ctx context.Context, businessID, clientID string, limit int) ([]ClientHistoryEvent, error)
 	PutClientMerge(ctx context.Context, snap ClientMergeSnapshot) error
@@ -121,6 +122,8 @@ type Store interface {
 	RedactClientHistory(ctx context.Context, businessID, clientID string) error
 	GetClientSyncState(ctx context.Context, businessID string) (ClientSyncState, bool, error)
 	PutClientSyncState(ctx context.Context, st ClientSyncState) error
+	GetClientTidyReport(ctx context.Context, businessID string) (ClientTidyReport, bool, error)
+	CompareAndSwapClientTidyReport(ctx context.Context, next ClientTidyReport, expectRev int64, exists bool) (bool, error)
 
 	PutBlob(ctx context.Context, b Blob) error
 	GetBlob(ctx context.Context, key string) (Blob, error)

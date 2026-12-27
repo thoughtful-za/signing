@@ -266,10 +266,14 @@ Status: LIVE. Page: the Clients tab of your business
 - Details are flexible: each client can have different fields (company number, passport, birthday, tags, notes). Earlier values are kept in history instead of being overwritten.
 - Signatures, initials, PINs, codes and IP addresses are never stored in Clients. Answers are gathered only after a client submits, not from half-typed drafts.
 - ID numbers, passport numbers, tax numbers and bank account numbers are masked until someone clicks Show (which logs the view in the client's history), and are never sent to AI.
-- Admin, Manager and Filer see all clients in the business. A Clerk sees only clients from packages they can see or clients they added themselves.
-- Only an Admin or Manager can merge clients (which can be undone), export a client record under POPIA, or remove a client record. Removing a client record never changes signed agreements or PDFs, and the removed client does not quietly return from older packages.
-- When creating a package, you can pick a saved client from the Client details search box instead of retyping their name, email and phone.
-- Optional AI search and suggestions use Google's paid Gemini API (model gemini-3.5-flash-lite) to help find clients from plain words, spot possible duplicates, and suggest tags. Nothing is merged or changed until a person clicks Approve. Under Google's Paid Services terms, prompts are not used to train Google's models.
+- Role permissions in Clients (also enforced for API keys acting with their role):
+  - Admin: view, search, create, edit, combine, delete (hide), undelete, POPIA export/remove, and undo weekly AI tidy changes for every client.
+  - Manager: view, search, create, edit, combine, delete (hide) and POPIA export/remove for every client. Only Admin can undelete hidden clients.
+  - Filer: view and search only. Cannot create, edit, combine or delete clients.
+  - Clerk: can search, view and pick any active client for a new package, and can create, edit, combine and delete (hide) only clients they created. Existing clients with no recorded creator are not owned by any Clerk. Only Admin can undelete.
+- Deleting a client hides it (soft delete) and logs the change in history; an Admin can view hidden clients in the status filter and undelete them. Permanent POPIA removal stays separate (Admin or Manager only), never changes signed agreements or PDFs, and keeps the removed client from returning from older packages.
+- When creating a package, any role (including Clerk) can pick a saved client from the Client details search box instead of retyping their name, email and phone.
+- Weekly AI tidy: once a week, Signing.co.za uses its Gemini integration (within the Clients AI daily budget share) to tidy formatting (phone, email, name) and automatically combine clear duplicates such as matching phone numbers. Previous values and merged records are kept reversible so an Admin can undo them. Records that appear to be different people (different names or different ID numbers) are flagged in the report instead of combined. A compact report shows at the top of the Clients tab covering only the clients the current user can see.
 
 ## Audit trail and deleting documents
 Status: LIVE. Page: https://signing.co.za/app

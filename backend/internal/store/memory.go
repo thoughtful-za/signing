@@ -52,6 +52,7 @@ type Memory struct {
 	clientHistory map[string][]ClientHistoryEvent
 	clientMerges  map[string]ClientMergeSnapshot
 	clientSync    map[string]ClientSyncState
+	clientTidy    map[string]ClientTidyReport
 	blobs       map[string]Blob
 }
 

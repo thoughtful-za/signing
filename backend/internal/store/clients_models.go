@@ -7,12 +7,14 @@ const (
 	ClientKindCompany = "company"
 
 	ClientStatusActive  = "active"
+	ClientStatusHidden  = "hidden"
 	ClientStatusMerged  = "merged"
 	ClientStatusRemoved = "removed"
 
 	ClientSourcePackage    = "package"
 	ClientSourceManual     = "manual"
-	ClientSourceAIApproved = "ai_approved"
+	ClientSourceAIApproved   = "ai_approved"
+	ClientSourceAIWeeklyTidy = "ai_weekly_tidy"
 )
 
 type ClientContact struct {
@@ -86,6 +88,10 @@ type Client struct {
 	SuppressedHashes     []string   `json:"suppressedHashes,omitempty"`
 	RemovedAt            *time.Time `json:"removedAt,omitempty"`
 	RemovedBy            string     `json:"removedBy,omitempty"`
+	HiddenAt             *time.Time `json:"hiddenAt,omitempty"`
+	HiddenBy             string     `json:"hiddenBy,omitempty"`
+	HiddenByName         string     `json:"hiddenByName,omitempty"`
+	HiddenByRole         string     `json:"hiddenByRole,omitempty"`
 
 	CreatedBy      string    `json:"createdBy,omitempty"`
 	CreatedByName  string    `json:"createdByName,omitempty"`
@@ -134,4 +140,41 @@ type ClientSyncState struct {
 	TotalPackages  int       `json:"totalPackages"`
 	ProcessedCount int       `json:"processedCount"`
 	Done           bool      `json:"done"`
+}
+
+type ClientTidySnapshot struct {
+	DisplayName string `json:"displayName,omitempty"`
+	Email       string `json:"email,omitempty"`
+	Phone       string `json:"phone,omitempty"`
+	CompanyName string `json:"companyName,omitempty"`
+}
+
+type ClientTidyItem struct {
+	ID              string              `json:"id"`
+	Kind            string              `json:"kind"` // "format", "merged", "flagged"
+	ClientID        string              `json:"clientId"`
+	ClientName      string              `json:"clientName"`
+	ClientCreatedBy string              `json:"clientCreatedBy,omitempty"`
+	SourceClientID  string              `json:"sourceClientId,omitempty"`
+	SourceName      string              `json:"sourceName,omitempty"`
+	SourceCreatedBy string              `json:"sourceCreatedBy,omitempty"`
+	MergeID         string              `json:"mergeId,omitempty"`
+	Summary         string              `json:"summary"`
+	Reason          string              `json:"reason,omitempty"`
+	Before          *ClientTidySnapshot `json:"before,omitempty"`
+	After           *ClientTidySnapshot `json:"after,omitempty"`
+	Undone          bool                `json:"undone,omitempty"`
+	UndoneAt        *time.Time          `json:"undoneAt,omitempty"`
+	UndoneBy        string              `json:"undoneBy,omitempty"`
+}
+
+type ClientTidyReport struct {
+	BusinessID   string           `json:"businessId"`
+	LastRunAt    time.Time        `json:"lastRunAt"`
+	NextRunAt    time.Time        `json:"nextRunAt"`
+	RunningUntil *time.Time       `json:"runningUntil,omitempty"`
+	Status       string           `json:"status"` // "ok", "budget_exhausted", "not_configured", "error"
+	Message      string           `json:"message,omitempty"`
+	Items        []ClientTidyItem `json:"items,omitempty"`
+	Rev          int64            `json:"rev,omitempty"`
 }

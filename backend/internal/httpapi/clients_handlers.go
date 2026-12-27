@@ -38,12 +38,16 @@ func (s *Server) clientRoutes() {
 	m.HandleFunc("POST /v1/businesses/{id}/clients", s.handleCreateClient)
 	m.HandleFunc("POST /v1/businesses/{id}/clients/sync", s.handleSyncClients)
 	m.HandleFunc("GET /v1/businesses/{id}/clients/suggestions", s.handleClientSuggestions)
+	m.HandleFunc("GET /v1/businesses/{id}/clients/tidy-report", s.handleClientTidyReport)
+	m.HandleFunc("POST /v1/businesses/{id}/clients/tidy/undo", s.handleUndoClientTidy)
 	m.HandleFunc("GET /v1/businesses/{id}/clients/{clientId}", s.handleGetClient)
 	m.HandleFunc("PATCH /v1/businesses/{id}/clients/{clientId}", s.handleUpdateClient)
 	m.HandleFunc("POST /v1/businesses/{id}/clients/{clientId}/reveal", s.handleRevealClientField)
 	m.HandleFunc("POST /v1/businesses/{id}/clients/{clientId}/merge", s.handleMergeClients)
 	m.HandleFunc("POST /v1/businesses/{id}/clients/{clientId}/undo-merge", s.handleUndoMergeClients)
 	m.HandleFunc("GET /v1/businesses/{id}/clients/{clientId}/export", s.handleExportClient)
+	m.HandleFunc("POST /v1/businesses/{id}/clients/{clientId}/hide", s.handleHideClient)
+	m.HandleFunc("POST /v1/businesses/{id}/clients/{clientId}/undelete", s.handleUndeleteClient)
 	m.HandleFunc("DELETE /v1/businesses/{id}/clients/{clientId}", s.handleRemoveClient)
 }
 
@@ -260,4 +264,63 @@ func (s *Server) handleRemoveClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleHideClient(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	c, err := s.clientsService().Hide(r.Context(), m, r.PathValue("clientId"))
+	if err != nil {
+		writeClientErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"client": c})
+}
+
+func (s *Server) handleUndeleteClient(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	c, err := s.clientsService().Undelete(r.Context(), m, r.PathValue("clientId"))
+	if err != nil {
+		writeClientErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"client": c})
+}
+
+func (s *Server) handleClientTidyReport(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	rep, err := s.clientsService().GetWeeklyTidyReport(r.Context(), m)
+	if err != nil {
+		writeClientErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"report": rep})
+}
+
+func (s *Server) handleUndoClientTidy(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in struct {
+		ChangeID string `json:"changeId"`
+	}
+	if err := readJSON(r, &in); err != nil || strings.TrimSpace(in.ChangeID) == "" {
+		writeErr(w, 400, "changeId is required")
+		return
+	}
+	c, err := s.clientsService().UndoTidyChange(r.Context(), m, in.ChangeID)
+	if err != nil {
+		writeClientErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"client": c})
 }

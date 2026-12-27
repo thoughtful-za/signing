@@ -122,7 +122,7 @@ export function WorkspacePage() {
         {tab === "docs" && (
           <PackagesPanel businessId={id} onGoTemplates={() => selectTab("templates")} />
         )}
-        {tab === "clients" && <ClientsPanel businessId={id} actorRole={member.role} />}
+        {tab === "clients" && <ClientsPanel businessId={id} actorRole={member.role} actorUserId={member.userId} />}
         {tab === "templates" && <TemplatesPanel businessId={id} actorRole={member.role} />}
         {tab === "team" && (
           <TeamPanel

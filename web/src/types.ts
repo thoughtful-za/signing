@@ -200,6 +200,9 @@ export type ClientRecord = {
   merges?: ClientMergeRef[];
   createdBy?: string;
   createdByName?: string;
+  hiddenAt?: string;
+  hiddenByName?: string;
+  hiddenByRole?: string;
   createdAt: string;
   updatedAt: string;
   lastActivityAt: string;
@@ -227,4 +230,29 @@ export type ClientSuggestion = {
   otherName?: string;
   proposedValue?: string;
   proposedTags?: string[];
+};
+
+export type ClientTidyItem = {
+  id: string;
+  kind: "format" | "merged" | "flagged";
+  clientId: string;
+  clientName: string;
+  sourceClientId?: string;
+  sourceName?: string;
+  mergeId?: string;
+  summary: string;
+  reason?: string;
+  undone?: boolean;
+};
+
+export type ClientTidyReport = {
+  lastRunAt?: string;
+  nextRunAt?: string;
+  status: string;
+  message?: string;
+  justRan?: boolean;
+  formattedCount: number;
+  mergedCount: number;
+  flaggedCount: number;
+  items: ClientTidyItem[];
 };

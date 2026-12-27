@@ -527,8 +527,58 @@ func canManageLifecycle(role string) bool {
 	return role == store.RoleAdmin || role == store.RoleManager
 }
 
+func canCreateClient(role string) bool {
+	return role == store.RoleAdmin || role == store.RoleManager || role == store.RoleClerk
+}
+
+func canUndeleteClient(role string) bool {
+	return role == store.RoleAdmin
+}
+
+func isOwnClient(actor store.Member, c store.Client) bool {
+	return actor.UserID != "" && c.CreatedBy != "" && c.CreatedBy == actor.UserID
+}
+
+func canEditClient(actor store.Member, c store.Client) bool {
+	switch actor.Role {
+	case store.RoleAdmin, store.RoleManager:
+		return true
+	case store.RoleClerk:
+		return isOwnClient(actor, c)
+	default:
+		return false
+	}
+}
+
+func canDeleteClient(actor store.Member, c store.Client) bool {
+	return canEditClient(actor, c)
+}
+
+func canMergeClients(actor store.Member, target, source store.Client) bool {
+	switch actor.Role {
+	case store.RoleAdmin, store.RoleManager:
+		return true
+	case store.RoleClerk:
+		return isOwnClient(actor, target) && isOwnClient(actor, source)
+	default:
+		return false
+	}
+}
+
+func canUndoMerge(actor store.Member, snap store.ClientMergeSnapshot) bool {
+	switch actor.Role {
+	case store.RoleAdmin, store.RoleManager:
+		return true
+	case store.RoleClerk:
+		return isOwnClient(actor, snap.TargetBefore) && isOwnClient(actor, snap.SourceBefore)
+	default:
+		return false
+	}
+}
+
 type visibilityScope struct {
 	all         bool
+	isAdmin     bool
 	visiblePkgs map[string]store.Package
 	allPkgs     map[string]store.Package
 	actorID     string
@@ -544,7 +594,13 @@ func (s *Service) buildVisibility(ctx context.Context, actor store.Member) (visi
 		allPkgs[p.ID] = p
 	}
 	if actor.Role != store.RoleClerk {
-		return visibilityScope{all: true, visiblePkgs: allPkgs, allPkgs: allPkgs, actorID: actor.UserID}, nil
+		return visibilityScope{
+			all:         true,
+			isAdmin:     actor.Role == store.RoleAdmin,
+			visiblePkgs: allPkgs,
+			allPkgs:     allPkgs,
+			actorID:     actor.UserID,
+		}, nil
 	}
 	tmpls, err := s.Store.ListTemplates(ctx, actor.BusinessID)
 	if err != nil {
@@ -556,22 +612,28 @@ func (s *Service) buildVisibility(ctx context.Context, actor store.Member) (visi
 			vis[p.ID] = p
 		}
 	}
-	return visibilityScope{all: false, visiblePkgs: vis, allPkgs: allPkgs, actorID: actor.UserID}, nil
+	return visibilityScope{
+		all:         false,
+		isAdmin:     false,
+		visiblePkgs: vis,
+		allPkgs:     allPkgs,
+		actorID:     actor.UserID,
+	}, nil
 }
 
+// canSeeClient reports whether the actor may view or search this client record.
+// All business roles (including Clerks) can view and search active clients so
+// they can pick any client for a new package; package links and package-sourced
+// fields remain scoped to packages the Clerk can view. Hidden (soft-deleted)
+// clients are visible to Admins only so they can undelete them.
 func (v visibilityScope) canSeeClient(c store.Client) bool {
-	if c.Status != store.ClientStatusActive {
-		return false
-	}
-	if v.all {
+	if c.Status == store.ClientStatusActive {
 		return true
 	}
-	for _, link := range c.PackageLinks {
-		if _, ok := v.visiblePkgs[link.PackageID]; ok {
-			return true
-		}
+	if c.Status == store.ClientStatusHidden {
+		return v.isAdmin
 	}
-	return c.CreatedBy == v.actorID
+	return false
 }
 
 func (v visibilityScope) sanitizeClientForView(c store.Client, now time.Time) store.Client {
@@ -627,6 +689,7 @@ type ListResult struct {
 	AIStatus    string         `json:"aiStatus,omitempty"`
 	AIMessage   string         `json:"aiMessage,omitempty"`
 	SyncPending bool           `json:"syncPending"`
+	HiddenCount int            `json:"hiddenCount,omitempty"`
 }
 
 func (s *Service) List(ctx context.Context, actor store.Member, q ListQuery) (ListResult, error) {
@@ -652,8 +715,35 @@ func (s *Service) List(ctx context.Context, actor store.Member, q ListQuery) (Li
 	kindFilter := strings.ToLower(strings.TrimSpace(q.Kind))
 	tagFilter := strings.ToLower(strings.TrimSpace(q.Tag))
 
+	hiddenCount := 0
+	if actor.Role == store.RoleAdmin {
+		if hiddenList, herr := s.Store.ListHiddenClients(ctx, actor.BusinessID); herr == nil {
+			hiddenCount = len(hiddenList)
+			if statusFilter == "hidden" {
+				var matched []store.Client
+				for _, c := range hiddenList {
+					san := vis.sanitizeClientForView(c, now)
+					if matchesFilters(san, trimmedQ, "", kindFilter, tagFilter) {
+						matched = append(matched, san)
+					}
+				}
+				if len(matched) > q.Limit {
+					matched = matched[:q.Limit]
+				}
+				if matched == nil {
+					matched = []store.Client{}
+				}
+				return ListResult{Clients: matched, SyncPending: syncPending, HiddenCount: hiddenCount}, nil
+			}
+		}
+	} else if statusFilter == "hidden" {
+		return ListResult{}, ErrForbidden
+	}
+
 	if trimmedQ == "" && statusFilter == "" && kindFilter == "" && tagFilter == "" && !q.UseAI {
-		return s.listUnfilteredPage(ctx, actor.BusinessID, vis, q.Limit, q.Cursor, syncPending, now)
+		res, err := s.listUnfilteredPage(ctx, actor.BusinessID, vis, q.Limit, q.Cursor, syncPending, now)
+		res.HiddenCount = hiddenCount
+		return res, err
 	}
 
 	if trimmedQ != "" && statusFilter == "" && kindFilter == "" && tagFilter == "" && !q.UseAI {
@@ -667,7 +757,7 @@ func (s *Service) List(ctx context.Context, actor store.Member, q ListQuery) (Li
 					}
 				}
 				if len(out) > 0 {
-					return ListResult{Clients: out, SyncPending: syncPending}, nil
+					return ListResult{Clients: out, SyncPending: syncPending, HiddenCount: hiddenCount}, nil
 				}
 			}
 		}
@@ -681,7 +771,7 @@ func (s *Service) List(ctx context.Context, actor store.Member, q ListQuery) (Li
 					}
 				}
 				if len(out) > 0 {
-					return ListResult{Clients: out, SyncPending: syncPending}, nil
+					return ListResult{Clients: out, SyncPending: syncPending, HiddenCount: hiddenCount}, nil
 				}
 			}
 		}
@@ -704,7 +794,7 @@ func (s *Service) List(ctx context.Context, actor store.Member, q ListQuery) (Li
 		}
 	}
 
-	res := ListResult{SyncPending: syncPending}
+	res := ListResult{SyncPending: syncPending, HiddenCount: hiddenCount}
 
 	if len(matched) > 0 || !q.UseAI || trimmedQ == "" {
 		if len(matched) > q.Limit {
@@ -986,6 +1076,9 @@ type CreateInput struct {
 }
 
 func (s *Service) Create(ctx context.Context, actor store.Member, in CreateInput) (store.Client, error) {
+	if !canCreateClient(actor.Role) {
+		return store.Client{}, ErrForbidden
+	}
 	name := strings.TrimSpace(in.DisplayName)
 	if name == "" {
 		return store.Client{}, fmt.Errorf("%w: enter a client name", ErrBadInput)
@@ -1077,6 +1170,9 @@ type UpdateInput struct {
 }
 
 func (s *Service) Update(ctx context.Context, actor store.Member, clientID string, in UpdateInput) (store.Client, error) {
+	if !canCreateClient(actor.Role) {
+		return store.Client{}, ErrForbidden
+	}
 	vis, err := s.buildVisibility(ctx, actor)
 	if err != nil {
 		return store.Client{}, err
@@ -1097,8 +1193,11 @@ func (s *Service) Update(ctx context.Context, actor store.Member, clientID strin
 			}
 			return store.Client{}, err
 		}
-		if !vis.canSeeClient(cur) {
+		if cur.Status != store.ClientStatusActive {
 			return store.Client{}, ErrNotFound
+		}
+		if !canEditClient(actor, cur) {
+			return store.Client{}, ErrForbidden
 		}
 		next := cur
 		var changes []string
@@ -1272,10 +1371,10 @@ func (s *Service) RevealField(ctx context.Context, actor store.Member, clientID,
 	return "", "", ErrNotFound
 }
 
-// --- Merge & Undo Merge (Admin / Manager only) ---
+// --- Merge & Undo Merge (Admin, Manager, or Clerk for own clients) ---
 
 func (s *Service) Merge(ctx context.Context, actor store.Member, targetID, sourceID string) (store.Client, store.ClientMergeSnapshot, error) {
-	if !canManageLifecycle(actor.Role) {
+	if !canCreateClient(actor.Role) {
 		return store.Client{}, store.ClientMergeSnapshot{}, ErrForbidden
 	}
 	if targetID == "" || sourceID == "" || targetID == sourceID {
@@ -1288,6 +1387,9 @@ func (s *Service) Merge(ctx context.Context, actor store.Member, targetID, sourc
 	source, err := s.Store.GetClient(ctx, actor.BusinessID, sourceID)
 	if err != nil || source.Status != store.ClientStatusActive {
 		return store.Client{}, store.ClientMergeSnapshot{}, ErrNotFound
+	}
+	if !canMergeClients(actor, target, source) {
+		return store.Client{}, store.ClientMergeSnapshot{}, ErrForbidden
 	}
 	now := s.now()
 	mergeID := newID("mrg")
@@ -1391,7 +1493,7 @@ func (s *Service) Merge(ctx context.Context, actor store.Member, targetID, sourc
 }
 
 func (s *Service) UndoMerge(ctx context.Context, actor store.Member, targetID, mergeID string) (store.Client, store.Client, error) {
-	if !canManageLifecycle(actor.Role) {
+	if !canCreateClient(actor.Role) {
 		return store.Client{}, store.Client{}, ErrForbidden
 	}
 	snap, err := s.Store.GetClientMerge(ctx, actor.BusinessID, mergeID)
@@ -1403,6 +1505,9 @@ func (s *Service) UndoMerge(ctx context.Context, actor store.Member, targetID, m
 	}
 	if snap.TargetClientID != targetID {
 		return store.Client{}, store.Client{}, ErrNotFound
+	}
+	if !canUndoMerge(actor, snap) {
+		return store.Client{}, store.Client{}, ErrForbidden
 	}
 	if snap.Removed {
 		return store.Client{}, store.Client{}, fmt.Errorf("%w: cannot undo this merge because one of the client records was removed under POPIA", ErrBadInput)
@@ -1472,6 +1577,110 @@ func (s *Service) UndoMerge(ctx context.Context, actor store.Member, targetID, m
 		CreatedAt:  now,
 	})
 	return MaskClientForResponse(restoredTarget), MaskClientForResponse(restoredSource), nil
+}
+
+// --- Soft Delete (Hide) & Admin Undelete ---
+
+// Hide soft-deletes an active client record so it is removed from active views
+// without destroying its data. Admins can restore it with Undelete.
+// Admin and Manager may hide any active client; Clerk may hide only clients
+// they created; Filer is forbidden.
+func (s *Service) Hide(ctx context.Context, actor store.Member, clientID string) (store.Client, error) {
+	if !canCreateClient(actor.Role) {
+		return store.Client{}, ErrForbidden
+	}
+	now := s.now()
+	for attempt := 0; attempt < 6; attempt++ {
+		cur, err := s.Store.GetClient(ctx, actor.BusinessID, clientID)
+		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return store.Client{}, ErrNotFound
+			}
+			return store.Client{}, err
+		}
+		if cur.Status != store.ClientStatusActive {
+			return store.Client{}, ErrNotFound
+		}
+		if !canDeleteClient(actor, cur) {
+			return store.Client{}, ErrForbidden
+		}
+		next := cur
+		next.Status = store.ClientStatusHidden
+		t := now
+		next.HiddenAt = &t
+		next.HiddenBy = actor.UserID
+		next.HiddenByName = actor.Name
+		next.HiddenByRole = actor.Role
+		next.UpdatedAt = now
+		next.Rev = cur.Rev + 1
+		ok, err := s.Store.CompareAndSwapClient(ctx, next, cur.Rev, true)
+		if err != nil {
+			return store.Client{}, err
+		}
+		if ok {
+			_ = s.Store.AppendClientHistory(ctx, store.ClientHistoryEvent{
+				ID:         newID("ch"),
+				BusinessID: actor.BusinessID,
+				ClientID:   next.ID,
+				Action:     "deleted",
+				ActorID:    actor.UserID,
+				ActorName:  actor.Name,
+				ActorRole:  actor.Role,
+				Summary:    "Deleted (hidden) client record",
+				CreatedAt:  now,
+			})
+			return MaskClientForResponse(next), nil
+		}
+	}
+	return store.Client{}, fmt.Errorf("client changed concurrently; please try again")
+}
+
+// Undelete restores a soft-deleted (hidden) client record back to active.
+// Admin only.
+func (s *Service) Undelete(ctx context.Context, actor store.Member, clientID string) (store.Client, error) {
+	if !canUndeleteClient(actor.Role) {
+		return store.Client{}, ErrForbidden
+	}
+	now := s.now()
+	for attempt := 0; attempt < 6; attempt++ {
+		cur, err := s.Store.GetClient(ctx, actor.BusinessID, clientID)
+		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return store.Client{}, ErrNotFound
+			}
+			return store.Client{}, err
+		}
+		if cur.Status != store.ClientStatusHidden {
+			return store.Client{}, ErrNotFound
+		}
+		next := cur
+		next.Status = store.ClientStatusActive
+		next.HiddenAt = nil
+		next.HiddenBy = ""
+		next.HiddenByName = ""
+		next.HiddenByRole = ""
+		next.UpdatedAt = now
+		next.Rev = cur.Rev + 1
+		ok, err := s.Store.CompareAndSwapClient(ctx, next, cur.Rev, true)
+		if err != nil {
+			return store.Client{}, err
+		}
+		if ok {
+			_ = s.Store.AppendClientHistory(ctx, store.ClientHistoryEvent{
+				ID:         newID("ch"),
+				BusinessID: actor.BusinessID,
+				ClientID:   next.ID,
+				Action:     "undeleted",
+				ActorID:    actor.UserID,
+				ActorName:  actor.Name,
+				ActorRole:  actor.Role,
+				Summary:    "Restored hidden client record",
+				CreatedAt:  now,
+			})
+			return MaskClientForResponse(next), nil
+		}
+	}
+	return store.Client{}, fmt.Errorf("client changed concurrently; please try again")
 }
 
 // --- POPIA Export & Thorough Removal (Admin / Manager only) ---
@@ -1661,10 +1870,19 @@ func (s *Service) Suggestions(ctx context.Context, actor store.Member, useAI boo
 	if err != nil {
 		return SuggestionsResult{}, err
 	}
+	if !canCreateClient(actor.Role) {
+		return SuggestionsResult{Suggestions: []Suggestion{}}, nil
+	}
 	now := s.now()
-	list, _, err := s.collectVisibleForFilter(ctx, actor.BusinessID, vis, "", 500, now)
+	rawList, _, err := s.collectVisibleForFilter(ctx, actor.BusinessID, vis, "", 500, now)
 	if err != nil {
 		return SuggestionsResult{}, err
+	}
+	var list []store.Client
+	for _, c := range rawList {
+		if canEditClient(actor, c) {
+			list = append(list, c)
+		}
 	}
 
 	var out []Suggestion
@@ -1729,7 +1947,7 @@ func (s *Service) Suggestions(ctx context.Context, actor store.Member, useAI boo
 
 	seenPair := map[string]bool{}
 	addDup := func(a, b store.Client, reason string) {
-		if !canManageLifecycle(actor.Role) {
+		if !canMergeClients(actor, a, b) {
 			return
 		}
 		k1, k2 := a.ID, b.ID
@@ -1792,7 +2010,7 @@ func (s *Service) Suggestions(ctx context.Context, actor store.Member, useAI boo
 		return res, nil
 	}
 
-	aiSugs, status, msg, err := s.AI.SuggestImprovements(ctx, list, canManageLifecycle(actor.Role))
+	aiSugs, status, msg, err := s.AI.SuggestImprovements(ctx, list, canCreateClient(actor.Role))
 	if err != nil {
 		res.AIStatus = "error"
 		res.AIMessage = "AI suggestions could not run right now. Built-in checks still work."

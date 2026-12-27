@@ -2,6 +2,7 @@ package clients_test
 
 import (
 	"context"
+	"errors"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -90,12 +91,23 @@ func TestRolesVisibilityAndBusinessIsolation(t *testing.T) {
 		}
 	}
 
+	// Clerks can search and view all active clients (to use for new packages),
+	// while package links from other clerks' packages stay hidden, and they
+	// cannot edit/delete/merge clients they did not create.
 	resC1, err := svc.List(ctx, clerkA1, clients.ListQuery{})
-	if err != nil || len(resC1.Clients) != 1 || resC1.Clients[0].DisplayName != "Thabo Mokoena" {
-		t.Fatalf("clerk1 expected only Thabo, got %+v err=%v", resC1.Clients, err)
+	if err != nil || len(resC1.Clients) != 2 {
+		t.Fatalf("clerk1 expected 2 searchable clients, got %+v err=%v", resC1.Clients, err)
 	}
-	if _, err := svc.Get(ctx, clerkA1, ids2[0]); err == nil {
-		t.Fatalf("clerk1 should not be able to Get Lerato")
+	detLerato, err := svc.Get(ctx, clerkA1, ids2[0])
+	if err != nil {
+		t.Fatalf("clerk1 should be able to view Lerato for package picking: %v", err)
+	}
+	if len(detLerato.Client.PackageLinks) != 0 {
+		t.Fatalf("clerk1 must not see clerk2's package links on Lerato: %+v", detLerato.Client.PackageLinks)
+	}
+	newName := "Hacked"
+	if _, err := svc.Update(ctx, clerkA1, ids2[0], clients.UpdateInput{DisplayName: &newName}); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("clerk1 must be forbidden from editing Lerato, got %v", err)
 	}
 
 	resB, err := svc.List(ctx, adminB, clients.ListQuery{})
@@ -598,5 +610,310 @@ func TestRealGeminiWithMadeUpDataOptional(t *testing.T) {
 	t.Logf("Real Gemini suggestions response: %s", string(raw))
 	if sugs.AIStatus != "ok" {
 		t.Fatalf("expected AIStatus=ok, got %q (%s)", sugs.AIStatus, sugs.AIMessage)
+	}
+}
+
+
+func TestRolePermissionsMatrixAndAuditLog(t *testing.T) {
+	ctx := context.Background()
+	st := store.NewMemory()
+	svc := newTestService(st, nil)
+
+	admin := makeMember("biz1", "uAdmin", "Alice Admin", store.RoleAdmin)
+	mgr := makeMember("biz1", "uMgr", "Mpho Manager", store.RoleManager)
+	filer := makeMember("biz1", "uFiler", "Fikile Filer", store.RoleFiler)
+	clerk1 := makeMember("biz1", "uClerk1", "Cleo Clerk", store.RoleClerk)
+	clerk2 := makeMember("biz1", "uClerk2", "Carl Clerk", store.RoleClerk)
+
+	// Filer cannot create
+	if _, err := svc.Create(ctx, filer, clients.CreateInput{DisplayName: "Blocked"}); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("filer create should be forbidden, got %v", err)
+	}
+
+	// Admin, Manager, Clerk1 create clients
+	cAdmin, err := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "Admin Client", Email: "a@example.test"})
+	if err != nil {
+		t.Fatalf("admin create: %v", err)
+	}
+	cMgr, err := svc.Create(ctx, mgr, clients.CreateInput{DisplayName: "Manager Client", Email: "m@example.test"})
+	if err != nil {
+		t.Fatalf("mgr create: %v", err)
+	}
+	cClerk1A, err := svc.Create(ctx, clerk1, clients.CreateInput{DisplayName: "Clerk1 Client A", Phone: "082 111 2222"})
+	if err != nil {
+		t.Fatalf("clerk1 create A: %v", err)
+	}
+	cClerk1B, err := svc.Create(ctx, clerk1, clients.CreateInput{DisplayName: "Clerk1 Client B", Phone: "082 111 3333"})
+	if err != nil {
+		t.Fatalf("clerk1 create B: %v", err)
+	}
+	// Legacy client with empty CreatedBy -> not owned by any Clerk
+	now := time.Now().UTC()
+	cLegacy := store.Client{
+		ID: "cli_legacy", BusinessID: "biz1", Kind: store.ClientKindPerson,
+		Status: store.ClientStatusActive, DisplayName: "Legacy Client",
+		CreatedBy: "", CreatedAt: now, UpdatedAt: now, LastActivityAt: now, Rev: 1,
+	}
+	_ = st.PutClient(ctx, cLegacy)
+
+	// Filer can view & search, but cannot edit, merge, hide, undelete, remove
+	if res, err := svc.List(ctx, filer, clients.ListQuery{Q: "Legacy"}); err != nil || len(res.Clients) != 1 {
+		t.Fatalf("filer search failed: %+v %v", res, err)
+	}
+	editStr := "Edited"
+	if _, err := svc.Update(ctx, filer, cAdmin.ID, clients.UpdateInput{DisplayName: &editStr}); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("filer edit should be 403, got %v", err)
+	}
+	if _, err := svc.Hide(ctx, filer, cAdmin.ID); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("filer hide should be 403, got %v", err)
+	}
+	if _, _, err := svc.Merge(ctx, filer, cAdmin.ID, cMgr.ID); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("filer merge should be 403, got %v", err)
+	}
+
+	// Clerk1 can edit own client, cannot edit legacy/admin/clerk2 client
+	ownEdited := "Clerk1 Client A Updated"
+	if _, err := svc.Update(ctx, clerk1, cClerk1A.ID, clients.UpdateInput{DisplayName: &ownEdited}); err != nil {
+		t.Fatalf("clerk1 should edit own client: %v", err)
+	}
+	if _, err := svc.Update(ctx, clerk1, cLegacy.ID, clients.UpdateInput{DisplayName: &editStr}); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("clerk1 must not edit legacy unowned client, got %v", err)
+	}
+	if _, err := svc.Update(ctx, clerk2, cClerk1A.ID, clients.UpdateInput{DisplayName: &editStr}); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("clerk2 must not edit clerk1 client, got %v", err)
+	}
+
+	// Clerk1 can merge two of their own clients, but NOT if either is unowned/other's
+	if _, _, err := svc.Merge(ctx, clerk1, cClerk1A.ID, cAdmin.ID); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("clerk1 merge touching admin client must be 403, got %v", err)
+	}
+	if _, _, err := svc.Merge(ctx, clerk1, cClerk1A.ID, cLegacy.ID); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("clerk1 merge touching legacy client must be 403, got %v", err)
+	}
+	_, snap, err := svc.Merge(ctx, clerk1, cClerk1A.ID, cClerk1B.ID)
+	if err != nil {
+		t.Fatalf("clerk1 should merge two own clients: %v", err)
+	}
+	if _, _, err := svc.UndoMerge(ctx, clerk2, cClerk1A.ID, snap.ID); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("clerk2 must not undo clerk1 merge, got %v", err)
+	}
+	if _, _, err := svc.UndoMerge(ctx, clerk1, cClerk1A.ID, snap.ID); err != nil {
+		t.Fatalf("clerk1 should undo own merge: %v", err)
+	}
+
+	// Clerk1 can hide own client, cannot hide other's, cannot undelete
+	if _, err := svc.Hide(ctx, clerk1, cAdmin.ID); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("clerk1 hide admin client should be 403, got %v", err)
+	}
+	if _, err := svc.Hide(ctx, clerk1, cClerk1B.ID); err != nil {
+		t.Fatalf("clerk1 should hide own client: %v", err)
+	}
+	if _, err := svc.Undelete(ctx, clerk1, cClerk1B.ID); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("clerk1 undelete must be 403, got %v", err)
+	}
+
+	// Manager can hide any client, cannot see hidden list or undelete
+	if _, err := svc.Hide(ctx, mgr, cAdmin.ID); err != nil {
+		t.Fatalf("manager should hide admin client: %v", err)
+	}
+	if _, err := svc.List(ctx, mgr, clients.ListQuery{Status: "hidden"}); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("manager listing hidden clients must be 403, got %v", err)
+	}
+	if _, err := svc.Undelete(ctx, mgr, cAdmin.ID); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("manager undelete must be 403, got %v", err)
+	}
+
+	// Admin can list hidden clients and undelete them
+	hiddenRes, err := svc.List(ctx, admin, clients.ListQuery{Status: "hidden"})
+	if err != nil || len(hiddenRes.Clients) != 2 || hiddenRes.HiddenCount != 2 {
+		t.Fatalf("admin expected 2 hidden clients, got %+v err=%v", hiddenRes, err)
+	}
+	if _, err := svc.Undelete(ctx, admin, cAdmin.ID); err != nil {
+		t.Fatalf("admin should undelete: %v", err)
+	}
+
+	// Verify audit trail recorded created, deleted, undeleted
+	hist, err := st.ListClientHistory(ctx, "biz1", cAdmin.ID, 20)
+	if err != nil {
+		t.Fatalf("list history: %v", err)
+	}
+	actions := map[string]bool{}
+	for _, h := range hist {
+		actions[h.Action] = true
+	}
+	for _, want := range []string{"created", "deleted", "undeleted"} {
+		if !actions[want] {
+			t.Fatalf("missing audit action %q in %+v", want, hist)
+		}
+	}
+}
+
+func TestWeeklyAITidySafetyBudgetFilterAndUndo(t *testing.T) {
+	ctx := context.Background()
+	st := store.NewMemory()
+
+	// Mock Gemini server that returns a valid format + duplicate response,
+	// plus an attempted hallucination (which must be ignored!).
+	aiCalls := 0
+	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		aiCalls++
+		w.Header().Set("Content-Type", "application/json")
+		resp := `{"candidates":[{"content":{"parts":[{"text":"{\"formats\":[{\"ref\":\"C1\",\"name\":\"Zanele Khumalo\",\"company\":\"Invented Corp\",\"reason\":\"Title case\"}],\"duplicates\":[]}"}]}}]}`
+		_, _ = w.Write([]byte(resp))
+	}))
+	defer mockServer.Close()
+
+	aiSvc := clients.NewAIService(clients.AIConfig{
+		APIKey:         "test-key",
+		Model:          "gemini-2.5-flash",
+		BaseURL:        mockServer.URL,
+		DailyBudgetUSD: 1.0,
+		InputUSDPerM:   0.30,
+		OutputUSDPerM:  2.50,
+	}, st)
+	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+	svc := &clients.Service{
+		Store:             st,
+		AI:                aiSvc,
+		SuppressionSecret: "test-secret",
+		Now:               func() time.Time { return now },
+	}
+
+	admin := makeMember("bizT", "uAdmin", "Alice Admin", store.RoleAdmin)
+	clerk1 := makeMember("bizT", "uClerk1", "Cleo Clerk", store.RoleClerk)
+	clerk2 := makeMember("bizT", "uClerk2", "Carl Clerk", store.RoleClerk)
+
+	// 1. Client needing phone/email/name formatting (owned by clerk1)
+	cFmt, _ := svc.Create(ctx, clerk1, clients.CreateInput{
+		DisplayName: "zanele khumalo",
+		Email:       "Zanele@Example.CO.ZA",
+		Phone:       "0824445555",
+	})
+	// 2. Duplicate pair with same phone and same name (owned by clerk1) -> auto-merge!
+	cDup1, _ := svc.Create(ctx, clerk1, clients.CreateInput{
+		DisplayName: "Sipho Nkosi",
+		Phone:       "083 777 8888",
+		Email:       "sipho1@example.test",
+	})
+	cDup2, _ := svc.Create(ctx, clerk1, clients.CreateInput{
+		DisplayName: "sipho nkosi",
+		Phone:       "+27837778888",
+	})
+	// 3. Same phone, clearly different names (owned by clerk2) -> MUST NOT merge, MUST flag!
+	cDiffA, _ := svc.Create(ctx, clerk2, clients.CreateInput{
+		DisplayName: "Thandi Moyo",
+		Phone:       "084 999 0000",
+	})
+	cDiffB, _ := svc.Create(ctx, clerk2, clients.CreateInput{
+		DisplayName: "Bheki Zulu",
+		Phone:       "084 999 0000",
+	})
+	// 4. Same phone, same name, DIFFERENT ID numbers (owned by admin) -> MUST NOT merge, MUST flag!
+	cIdA, _ := svc.Create(ctx, admin, clients.CreateInput{
+		DisplayName: "Pieter Botha",
+		Phone:       "081 222 3333",
+		Fields:      []clients.FieldInput{{Label: "ID Number", Value: "8001015009081"}},
+	})
+	cIdB, _ := svc.Create(ctx, admin, clients.CreateInput{
+		DisplayName: "Pieter Botha",
+		Phone:       "081 222 3333",
+		Fields:      []clients.FieldInput{{Label: "ID Number", Value: "9202025009082"}},
+	})
+
+	// Trigger weekly tidy via Admin
+	repAdmin, err := svc.GetWeeklyTidyReport(ctx, admin)
+	if err != nil {
+		t.Fatalf("weekly tidy: %v", err)
+	}
+	if !repAdmin.JustRan || repAdmin.Status != "ok" {
+		t.Fatalf("expected JustRan=true status=ok, got %+v", repAdmin)
+	}
+	if aiCalls != 1 {
+		t.Fatalf("expected 1 AI call, got %d", aiCalls)
+	}
+	if repAdmin.FormattedCount < 1 || repAdmin.MergedCount != 1 || repAdmin.FlaggedCount != 2 {
+		t.Fatalf("unexpected counts: fmt=%d merged=%d flagged=%d items=%+v", repAdmin.FormattedCount, repAdmin.MergedCount, repAdmin.FlaggedCount, repAdmin.Items)
+	}
+
+	// Verify hallucinated company name was NOT applied, while safe formatting WAS applied
+	gotFmt, _ := st.GetClient(ctx, "bizT", cFmt.ID)
+	if gotFmt.DisplayName != "Zanele Khumalo" || gotFmt.Email != "zanele@example.co.za" || gotFmt.Phone != "+27 82 444 5555" {
+		t.Fatalf("formatting not applied properly: %+v", gotFmt)
+	}
+	if gotFmt.CompanyName != "" {
+		t.Fatalf("hallucinated company name must not be written: %q", gotFmt.CompanyName)
+	}
+
+	// Verify conflicting pairs remain active and unmerged
+	for _, id := range []string{cDiffA.ID, cDiffB.ID, cIdA.ID, cIdB.ID} {
+		c, _ := st.GetClient(ctx, "bizT", id)
+		if c.Status != store.ClientStatusActive {
+			t.Fatalf("conflicting client %s must stay active, got %s", id, c.Status)
+		}
+	}
+
+	// Second call within 7 days must NOT re-run AI
+	repClerk1, err := svc.GetWeeklyTidyReport(ctx, clerk1)
+	if err != nil {
+		t.Fatalf("clerk1 report: %v", err)
+	}
+	if repClerk1.JustRan || aiCalls != 1 {
+		t.Fatalf("should not re-run within 7 days; justRan=%v aiCalls=%d", repClerk1.JustRan, aiCalls)
+	}
+	// Clerk1 must only see items for clerk1's own clients (not clerk2's or admin's flagged pairs!)
+	if repClerk1.FlaggedCount != 0 || repClerk1.MergedCount != 1 {
+		t.Fatalf("clerk1 report should filter out other users' clients: %+v", repClerk1)
+	}
+
+	// Non-admin cannot undo weekly tidy change
+	var fmtChangeID, mergeChangeID string
+	for _, it := range repAdmin.Items {
+		if it.Kind == "format" && it.ClientID == cFmt.ID {
+			fmtChangeID = it.ID
+		}
+		if it.Kind == "merged" {
+			mergeChangeID = it.ID
+		}
+	}
+	if _, err := svc.UndoTidyChange(ctx, clerk1, fmtChangeID); !errors.Is(err, clients.ErrForbidden) {
+		t.Fatalf("clerk1 undo tidy must be 403, got %v", err)
+	}
+
+	// Admin undoes formatting change -> original values restored
+	restoredFmt, err := svc.UndoTidyChange(ctx, admin, fmtChangeID)
+	if err != nil {
+		t.Fatalf("admin undo format: %v", err)
+	}
+	if restoredFmt.DisplayName != "zanele khumalo" || restoredFmt.Phone != "0824445555" {
+		t.Fatalf("format undo did not restore original values: %+v", restoredFmt)
+	}
+
+	// Admin undoes merge change -> both Sipho records active again
+	if _, err := svc.UndoTidyChange(ctx, admin, mergeChangeID); err != nil {
+		t.Fatalf("admin undo merge: %v", err)
+	}
+	d1, _ := st.GetClient(ctx, "bizT", cDup1.ID)
+	d2, _ := st.GetClient(ctx, "bizT", cDup2.ID)
+	if d1.Status != store.ClientStatusActive || d2.Status != store.ClientStatusActive {
+		t.Fatalf("merge undo did not restore both clients: %s %s", d1.Status, d2.Status)
+	}
+
+	// Advance clock by 7 days with exhausted budget -> skipped and reported!
+	now = now.Add(clients.WeeklyTidyInterval)
+	zeroBudgetAI := clients.NewAIService(clients.AIConfig{
+		APIKey:         "test-key",
+		Model:          "gemini-2.5-flash",
+		BaseURL:        mockServer.URL,
+		DailyBudgetUSD: 0.00001, // effectively exhausted
+		InputUSDPerM:   0.30,
+		OutputUSDPerM:  2.50,
+	}, st)
+	svc.AI = zeroBudgetAI
+	repBudget, err := svc.GetWeeklyTidyReport(ctx, admin)
+	if err != nil {
+		t.Fatalf("budget exhausted tidy: %v", err)
+	}
+	if repBudget.Status != "budget_exhausted" {
+		t.Fatalf("expected budget_exhausted, got %+v", repBudget)
 	}
 }

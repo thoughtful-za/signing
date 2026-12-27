@@ -9,6 +9,7 @@ import {
   ClientHistoryEvent,
   ClientRecord,
   ClientSuggestion,
+  ClientTidyReport,
 } from "../types";
 import "./ClientsPanel.css";
 
@@ -65,17 +66,29 @@ function formatDate(iso?: string): string {
 export function ClientsPanel({
   businessId,
   actorRole,
+  actorUserId = "",
 }: {
   businessId: string;
   actorRole: string;
+  actorUserId?: string;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get("client") || "";
 
+  const isAdmin = actorRole === "Admin";
+  const isFiler = actorRole === "Filer";
+  const isClerk = actorRole === "Clerk";
   const canManage = actorRole === "Admin" || actorRole === "Manager";
+  const canCreate = !isFiler;
+  const ownsClient = (c: ClientRecord | null | undefined) =>
+    Boolean(c && actorUserId && c.createdBy && c.createdBy === actorUserId);
+  const canEditRecord = (c: ClientRecord | null | undefined) =>
+    Boolean(c && c.status === "active" && (canManage || (isClerk && ownsClient(c))));
 
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [nextCursor, setNextCursor] = useState("");
+  const [hiddenCount, setHiddenCount] = useState(0);
+  const [tidyReport, setTidyReport] = useState<ClientTidyReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
@@ -161,10 +174,12 @@ export function ClientsPanel({
           aiStatus?: string;
           aiMessage?: string;
           syncPending?: boolean;
+          hiddenCount?: number;
         }>(`/api/v1/businesses/${businessId}/clients?${qs.toString()}`);
         const rows = r.clients || [];
         setClients((prev) => (opts?.append ? [...prev, ...rows] : rows));
         setNextCursor(r.nextCursor || "");
+        if (typeof r.hiddenCount === "number") setHiddenCount(r.hiddenCount);
         if (r.aiMessage) setAiNote(r.aiMessage);
         if (r.syncPending && !opts?.append && !opts?.cursor && !qVal && !stVal && !kVal) {
           void runBackfill();
@@ -225,6 +240,20 @@ export function ClientsPanel({
     [businessId],
   );
 
+  const loadTidyReport = useCallback(async () => {
+    try {
+      const r = await api<{ report: ClientTidyReport }>(
+        `/api/v1/businesses/${businessId}/clients/tidy-report`,
+      );
+      setTidyReport(r.report || null);
+      if (r.report?.justRan && (r.report.formattedCount > 0 || r.report.mergedCount > 0)) {
+        void loadList();
+      }
+    } catch {
+      // Quiet if unavailable
+    }
+  }, [businessId, loadList]);
+
   const loadDetail = useCallback(
     async (clientId: string) => {
       if (!clientId) {
@@ -262,7 +291,8 @@ export function ClientsPanel({
 
   useEffect(() => {
     void loadList({ q: "", status: "", kind: "" });
-    void loadSuggestions(false);
+    if (!isFiler) void loadSuggestions(false);
+    void loadTidyReport();
   }, [businessId]);
 
   useEffect(() => {
@@ -537,6 +567,62 @@ export function ClientsPanel({
     }
   }
 
+  async function handleHide() {
+    if (!detail || busyAction) return;
+    setBusyAction(true);
+    setError("");
+    try {
+      await api(`/api/v1/businesses/${businessId}/clients/${detail.id}/hide`, {
+        method: "POST",
+      });
+      setNotice("Client deleted (hidden). An Admin can undelete this record at any time.");
+      openClient("");
+      await loadList();
+    } catch (err) {
+      setError((err as Error).message || "Could not delete client.");
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleUndelete() {
+    if (!detail || busyAction) return;
+    setBusyAction(true);
+    setError("");
+    try {
+      await api(`/api/v1/businesses/${businessId}/clients/${detail.id}/undelete`, {
+        method: "POST",
+      });
+      setNotice("Client restored to active.");
+      await loadList();
+      await loadDetail(detail.id);
+    } catch (err) {
+      setError((err as Error).message || "Could not restore client.");
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleUndoTidy(changeId: string) {
+    if (!isAdmin || busyAction) return;
+    setBusyAction(true);
+    setError("");
+    try {
+      await api(`/api/v1/businesses/${businessId}/clients/tidy/undo`, {
+        method: "POST",
+        body: JSON.stringify({ changeId }),
+      });
+      setNotice("Undid weekly AI tidy change.");
+      await loadTidyReport();
+      await loadList();
+      if (detail) await loadDetail(detail.id);
+    } catch (err) {
+      setError((err as Error).message || "Could not undo weekly tidy change.");
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
   async function handleRemove() {
     if (!detail || busyAction) return;
     setBusyAction(true);
@@ -560,7 +646,11 @@ export function ClientsPanel({
   // --- Detail Pane (M3 List-Detail) ---
   const currentFields = (detail?.fields || []).filter((f) => f.current);
   const earlierFields = (detail?.fields || []).filter((f) => !f.current);
-  const mergeCandidates = clients.filter((c) => c.id !== detail?.id);
+  const canEditDetail = canEditRecord(detail);
+  const canMergeDetail = Boolean(detail && detail.status === "active" && (canManage || (isClerk && ownsClient(detail))));
+  const mergeCandidates = clients.filter(
+    (c) => c.id !== detail?.id && c.status === "active" && (canManage || (isClerk && ownsClient(c))),
+  );
   const detailPane = selectedId ? (
       <section className="sa-card sg-m3-pane-detail" data-guide="client-detail">
         <div className="sa-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
@@ -574,31 +664,60 @@ export function ClientsPanel({
           </button>
           {detail && (
             <div className="sa-row" style={{ gap: 8 }}>
-              <button
-                type="button"
-                className="sa-btn sa-btn-secondary sa-btn-sm"
-                onClick={() => setEditMode((v) => !v)}
-                data-guide="client-edit-toggle"
-              >
-                {editMode ? "Cancel edit" : "Edit details"}
-              </button>
-              {canManage ? (
-                <a
-                  className="sa-btn sa-btn-secondary sa-btn-sm"
-                  href={`/api/v1/businesses/${businessId}/clients/${detail.id}/export`}
-                  download
-                >
-                  Export JSON
-                </a>
+              {detail.status === "hidden" ? (
+                isAdmin && (
+                  <button
+                    type="button"
+                    className="sa-btn sa-btn-primary sa-btn-sm"
+                    onClick={handleUndelete}
+                    disabled={busyAction}
+                    data-guide="client-undelete-btn"
+                  >
+                    {busyAction ? "Restoring…" : "Undelete client"}
+                  </button>
+                )
               ) : (
-                <button
-                  type="button"
-                  className="sa-btn sa-btn-secondary sa-btn-sm"
-                  disabled
-                  title="Admin or Manager only"
-                >
-                  Export JSON (Admin/Manager)
-                </button>
+                <>
+                  {canEditDetail ? (
+                    <>
+                      <button
+                        type="button"
+                        className="sa-btn sa-btn-secondary sa-btn-sm"
+                        onClick={() => setEditMode((v) => !v)}
+                        data-guide="client-edit-toggle"
+                      >
+                        {editMode ? "Cancel edit" : "Edit details"}
+                      </button>
+                      <button
+                        type="button"
+                        className="sa-btn sa-btn-secondary sa-btn-sm"
+                        onClick={handleHide}
+                        disabled={busyAction}
+                        data-guide="client-hide-btn"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="sa-btn sa-btn-secondary sa-btn-sm"
+                      disabled
+                      title={isFiler ? "Filer can view and search only" : "Only clients you created can be edited"}
+                    >
+                      Edit ({isFiler ? "view only" : "creator only"})
+                    </button>
+                  )}
+                  {canManage && (
+                    <a
+                      className="sa-btn sa-btn-secondary sa-btn-sm"
+                      href={`/api/v1/businesses/${businessId}/clients/${detail.id}/export`}
+                      download
+                    >
+                      Export JSON
+                    </a>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -624,9 +743,15 @@ export function ClientsPanel({
             <div style={{ marginBottom: 16 }}>
               <div className="cli-row-title" style={{ fontSize: 20 }}>
                 <span>{detail.displayName || "Needs a name"}</span>
+                {detail.status === "hidden" && <StatusBadge tone="expired">Deleted (hidden)</StatusBadge>}
                 {detail.needsName && <StatusBadge tone="pending">Needs a name</StatusBadge>}
                 <StatusBadge tone="info">{detail.kind === "company" ? "Company" : "Person"}</StatusBadge>
               </div>
+              {isClerk && !ownsClient(detail) && detail.status === "active" && (
+                <p className="sa-card-sub" style={{ marginBottom: 6 }}>
+                  You can view this client and pick them for a new package. Only clients you created can be edited, combined or deleted.
+                </p>
+              )}
               <p className="sa-card-sub" style={{ marginBottom: 6 }}>
                 {[detail.email, detail.phone, detail.companyName].filter(Boolean).join(" · ") || "No contact details saved yet."}
               </p>
@@ -815,7 +940,7 @@ export function ClientsPanel({
               </div>
             )}
 
-            {detail.merges && detail.merges.some((m) => !m.undone) && canManage && (
+            {detail.merges && detail.merges.some((m) => !m.undone) && canMergeDetail && (
               <div className="cli-field-card" style={{ marginBottom: 16 }}>
                 <div className="cli-field-label">Recent merges</div>
                 {detail.merges
@@ -838,38 +963,42 @@ export function ClientsPanel({
               </div>
             )}
 
-            <div className="cli-field-card" style={{ marginBottom: 16 }}>
-              <div className="cli-field-label" style={{ marginBottom: 8 }}>Merge a duplicate into this client</div>
-              {canManage ? (
-                <div className="sa-row" style={{ gap: 8, alignItems: "center" }}>
-                  <select
-                    className="cli-select"
-                    value={mergeTargetSourceId}
-                    onChange={(e) => setMergeTargetSourceId(e.target.value)}
-                    aria-label="Choose duplicate client to merge"
-                  >
-                    <option value="">Choose another client…</option>
-                    {mergeCandidates.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.displayName || "Needs a name"} {c.email ? `(${c.email})` : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className="sa-btn sa-btn-secondary sa-btn-sm"
-                    disabled={!mergeTargetSourceId || busyAction}
-                    onClick={handleMerge}
-                  >
-                    Merge into this client
-                  </button>
-                </div>
-              ) : (
-                <p className="sa-card-sub" style={{ marginBottom: 0 }}>
-                  Only an Admin or Manager can merge client records.
-                </p>
-              )}
-            </div>
+            {detail.status === "active" && (
+              <div className="cli-field-card" style={{ marginBottom: 16 }}>
+                <div className="cli-field-label" style={{ marginBottom: 8 }}>Combine a duplicate into this client</div>
+                {canMergeDetail ? (
+                  <div className="sa-row" style={{ gap: 8, alignItems: "center" }}>
+                    <select
+                      className="cli-select"
+                      value={mergeTargetSourceId}
+                      onChange={(e) => setMergeTargetSourceId(e.target.value)}
+                      aria-label="Choose duplicate client to combine"
+                    >
+                      <option value="">Choose another client…</option>
+                      {mergeCandidates.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.displayName || "Needs a name"} {c.email ? `(${c.email})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="sa-btn sa-btn-secondary sa-btn-sm"
+                      disabled={!mergeTargetSourceId || busyAction}
+                      onClick={handleMerge}
+                    >
+                      Combine
+                    </button>
+                  </div>
+                ) : (
+                  <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+                    {isFiler
+                      ? "Filer can view and search only."
+                      : "Clerks can only combine clients they created."}
+                  </p>
+                )}
+              </div>
+            )}
 
             <details style={{ marginBottom: 16 }}>
               <summary style={{ cursor: "pointer", fontSize: 13.5, color: "var(--signing-text-secondary)" }}>
@@ -948,18 +1077,77 @@ export function ClientsPanel({
             Everyone your business has sent a signing package to, plus any clients you add by hand.
           </p>
         </div>
-        <button
-          type="button"
-          className="sa-btn sa-btn-primary sa-btn-sm"
-          data-guide="clients-add-btn"
-          onClick={() => {
-            setShowAdd((v) => !v);
-            focusSoon(() => addNameRef.current);
-          }}
-        >
-          {showAdd ? "Close form" : "Add client"}
-        </button>
+        {canCreate ? (
+          <button
+            type="button"
+            className="sa-btn sa-btn-primary sa-btn-sm"
+            data-guide="clients-add-btn"
+            onClick={() => {
+              setShowAdd((v) => !v);
+              focusSoon(() => addNameRef.current);
+            }}
+          >
+            {showAdd ? "Close form" : "Add client"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="sa-btn sa-btn-secondary sa-btn-sm"
+            disabled
+            title="Filer can view and search only"
+          >
+            Add client (view only)
+          </button>
+        )}
       </div>
+
+      {tidyReport && tidyReport.status !== "pending" && (
+        <details className="cli-tidy-report" data-guide="clients-tidy-report">
+          <summary>
+            <span>
+              <strong>Weekly AI tidy</strong>
+              {tidyReport.lastRunAt ? ` (${formatDate(tidyReport.lastRunAt)})` : ""}:{" "}
+              {tidyReport.status === "budget_exhausted" || tidyReport.status === "not_configured" || tidyReport.status === "error"
+                ? tidyReport.message || "Skipped this run."
+                : tidyReport.items.length === 0
+                  ? tidyReport.message || "All visible client records look tidy."
+                  : [
+                      tidyReport.formattedCount > 0 && `${tidyReport.formattedCount} formatted`,
+                      tidyReport.mergedCount > 0 && `${tidyReport.mergedCount} combined`,
+                      tidyReport.flaggedCount > 0 && `${tidyReport.flaggedCount} flagged to review`,
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "All changes undone."}
+            </span>
+            {tidyReport.items.length > 0 && (
+              <span className="cli-tidy-meta">Details ({tidyReport.items.length})</span>
+            )}
+          </summary>
+          {tidyReport.items.length > 0 && (
+            <ul className="cli-tidy-list">
+              {tidyReport.items.map((it) => (
+                <li className="cli-tidy-item" key={it.id}>
+                  <span>
+                    {it.summary}
+                    {it.reason && it.kind === "flagged" ? ` - ${it.reason}` : ""}
+                    {it.undone ? " (undone)" : ""}
+                  </span>
+                  {isAdmin && !it.undone && (it.kind === "format" || it.kind === "merged") && (
+                    <button
+                      type="button"
+                      className="cli-tidy-undo"
+                      disabled={busyAction}
+                      onClick={() => handleUndoTidy(it.id)}
+                    >
+                      Undo
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      )}
 
       <div className="cli-privacy-note">
         Details here are gathered automatically from your signing packages once a client submits their part, or added by your team.
@@ -1111,6 +1299,9 @@ export function ClientsPanel({
             <option value="expired">Expired</option>
             <option value="trash">In Trash</option>
             <option value="needs_name">Needs a name</option>
+            {isAdmin && (hiddenCount > 0 || statusFilter === "hidden") && (
+              <option value="hidden">Deleted / hidden ({hiddenCount})</option>
+            )}
           </select>
           <select
             className="cli-select"

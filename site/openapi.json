@@ -11699,6 +11699,172 @@
           }
         }
       }
+    },
+    "/v1/businesses/{id}/clients/tidy-report": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Get the weekly AI tidy report filtered to the clients the caller can see (runs at most once every 7 days)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden for this role"
+          }
+        }
+      }
+    },
+    "/v1/businesses/{id}/clients/tidy/undo": {
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Undo a weekly AI tidy formatting or merge change (Admin only)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "changeId"
+                ],
+                "properties": {
+                  "changeId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden for this role"
+          }
+        }
+      }
+    },
+    "/v1/businesses/{id}/clients/{clientId}/hide": {
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Soft-delete (hide) a client record (Admin and Manager for any client; Clerk for own clients; Filer forbidden)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden for this role"
+          }
+        }
+      }
+    },
+    "/v1/businesses/{id}/clients/{clientId}/undelete": {
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Restore a soft-deleted (hidden) client record to active (Admin only)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden for this role"
+          }
+        }
+      }
     }
   },
   "components": {

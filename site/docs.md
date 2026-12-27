@@ -4348,15 +4348,19 @@ Same `X-Signing-Pin`, trash, expiry and rate-limit checks as `GET /v1/sign/{code
 
 Per-business client directory gathered automatically from packages (answers collected only after client submission) or added by hand. Signatures, initials, PINs, OTPs and IP addresses are never stored on client records. Sensitive fields (ID, passport, tax, bank numbers) stay masked until revealed and are never sent to AI.
 
-- `GET /v1/businesses/{id}/clients` - List or search clients (`q`, `status`, `kind`, `tag`, `ai=1`, `cursor`, `limit`).
-- `POST /v1/businesses/{id}/clients` - Add a client by hand (`displayName` required).
+- `GET /v1/businesses/{id}/clients` - List or search clients (`q`, `status`, `kind`, `tag`, `ai=1`, `cursor`, `limit`). All roles (Admin, Manager, Filer, Clerk) can search active clients; `status=hidden` is Admin only.
+- `POST /v1/businesses/{id}/clients` - Add a client by hand (`displayName` required; Admin, Manager and Clerk; Filer is 403). Records the creator.
 - `POST /v1/businesses/{id}/clients/sync` - Backfill clients from existing packages (idempotent, read-only on packages).
-- `GET /v1/businesses/{id}/clients/suggestions` - Get tidy, duplicate and tag suggestions (`ai=1` for optional Gemini ideas). Never auto-applied.
+- `GET /v1/businesses/{id}/clients/suggestions` - Get tidy, duplicate and tag suggestions (`ai=1` for optional Gemini ideas).
+- `GET /v1/businesses/{id}/clients/tidy-report` - Get the weekly AI tidy report filtered to the clients the caller can see (runs at most once every 7 days within the Clients AI budget share).
+- `POST /v1/businesses/{id}/clients/tidy/undo` - Undo a weekly AI tidy formatting or merge change (`changeId`; Admin only).
 - `GET /v1/businesses/{id}/clients/{clientId}` - View client details, masked sensitive fields, linked agreements, merge snapshots and history.
-- `PATCH /v1/businesses/{id}/clients/{clientId}` - Update client details (earlier field values and previous names are preserved).
+- `PATCH /v1/businesses/{id}/clients/{clientId}` - Update client details (Admin and Manager for any client; Clerk for clients they created; Filer is 403). Earlier values are preserved.
 - `POST /v1/businesses/{id}/clients/{clientId}/reveal` - Reveal one masked sensitive field (logged).
-- `POST /v1/businesses/{id}/clients/{clientId}/merge` - Merge a duplicate client into this client (Admin/Manager, undoable).
-- `POST /v1/businesses/{id}/clients/{clientId}/undo-merge` - Undo a merge (Admin/Manager; blocked if source was POPIA-removed).
+- `POST /v1/businesses/{id}/clients/{clientId}/merge` - Combine a duplicate client into this client (Admin and Manager for any clients; Clerk only when they created both clients; Filer is 403; undoable).
+- `POST /v1/businesses/{id}/clients/{clientId}/undo-merge` - Undo a merge (Admin and Manager; Clerk for own-client merges; blocked if source was POPIA-removed).
+- `POST /v1/businesses/{id}/clients/{clientId}/hide` - Soft-delete (hide) a client record (Admin and Manager for any client; Clerk for clients they created; Filer is 403; logged).
+- `POST /v1/businesses/{id}/clients/{clientId}/undelete` - Restore a hidden client record to active (Admin only; logged).
 - `GET /v1/businesses/{id}/clients/{clientId}/export` - Export a client's data as JSON (Admin/Manager).
-- `DELETE /v1/businesses/{id}/clients/{clientId}` - Remove a client record under POPIA (Admin/Manager). Scrubs personal details from the record, history, merge snapshots and merged targets without altering any signed agreements or PDFs.
+- `DELETE /v1/businesses/{id}/clients/{clientId}` - Permanently remove a client record under POPIA (Admin/Manager). Scrubs personal details from the record, history, merge snapshots and merged targets without altering any signed agreements or PDFs.
 - `POST /v1/businesses/{id}/packages` also accepts optional `clientId` / `clientIds` to link a saved client and auto-fill blank client name, email and phone.

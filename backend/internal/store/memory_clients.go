@@ -283,3 +283,79 @@ func (m *Memory) RedactClientHistory(_ context.Context, businessID, clientID str
 	m.clientHistory[k] = list
 	return nil
 }
+
+func (m *Memory) ListHiddenClients(_ context.Context, businessID string) ([]Client, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var out []Client
+	for _, c := range m.clients {
+		if c.BusinessID == businessID && c.Status == ClientStatusHidden {
+			out = append(out, cloneClient(c))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].UpdatedAt.Equal(out[j].UpdatedAt) {
+			return out[i].ID > out[j].ID
+		}
+		return out[i].UpdatedAt.After(out[j].UpdatedAt)
+	})
+	return out, nil
+}
+
+func cloneTidyReport(r ClientTidyReport) ClientTidyReport {
+	out := r
+	if r.RunningUntil != nil {
+		t := *r.RunningUntil
+		out.RunningUntil = &t
+	}
+	if r.Items != nil {
+		out.Items = make([]ClientTidyItem, len(r.Items))
+		for i, it := range r.Items {
+			cp := it
+			if it.Before != nil {
+				b := *it.Before
+				cp.Before = &b
+			}
+			if it.After != nil {
+				a := *it.After
+				cp.After = &a
+			}
+			if it.UndoneAt != nil {
+				t := *it.UndoneAt
+				cp.UndoneAt = &t
+			}
+			out.Items[i] = cp
+		}
+	}
+	return out
+}
+
+func (m *Memory) GetClientTidyReport(_ context.Context, businessID string) (ClientTidyReport, bool, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	rep, ok := m.clientTidy[businessID]
+	if !ok {
+		return ClientTidyReport{}, false, nil
+	}
+	return cloneTidyReport(rep), true, nil
+}
+
+func (m *Memory) CompareAndSwapClientTidyReport(_ context.Context, next ClientTidyReport, expectRev int64, exists bool) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.clientTidy == nil {
+		m.clientTidy = map[string]ClientTidyReport{}
+	}
+	cur, ok := m.clientTidy[next.BusinessID]
+	if !exists {
+		if ok {
+			return false, nil
+		}
+	} else {
+		if !ok || cur.Rev != expectRev {
+			return false, nil
+		}
+	}
+	m.clientTidy[next.BusinessID] = cloneTidyReport(next)
+	return true, nil
+}

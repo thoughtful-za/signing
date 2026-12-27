@@ -37,6 +37,9 @@ func clientDynamoItem(c Client) (item, error) {
 		}
 		it.GSI3PK = "CLIENTS#" + c.BusinessID + "#ACTIVE"
 		it.GSI3SK = clientActivitySK(c)
+	} else if c.Status == ClientStatusHidden {
+		it.GSI3PK = "CLIENTS#" + c.BusinessID + "#HIDDEN"
+		it.GSI3SK = clientActivitySK(c)
 	} else if c.Status == ClientStatusRemoved {
 		it.GSI3PK = "CLIENTS#" + c.BusinessID + "#REMOVED"
 		it.GSI3SK = clientActivitySK(c)
@@ -402,4 +405,95 @@ func (d *Dynamo) RedactClientHistory(ctx context.Context, businessID, clientID s
 		}
 	}
 	return nil
+}
+
+func (d *Dynamo) ListHiddenClients(ctx context.Context, businessID string) ([]Client, error) {
+	var out []Client
+	var start map[string]types.AttributeValue
+	for {
+		outQ, err := d.client.Query(ctx, &dynamodb.QueryInput{
+			TableName:              aws.String(d.table),
+			IndexName:              aws.String("GSI3"),
+			KeyConditionExpression: aws.String("GSI3PK = :pk"),
+			ExpressionAttributeValues: map[string]types.AttributeValue{
+				":pk": &types.AttributeValueMemberS{Value: "CLIENTS#" + businessID + "#HIDDEN"},
+			},
+			ScanIndexForward:  aws.Bool(false),
+			ExclusiveStartKey: start,
+		})
+		if err != nil {
+			return nil, err
+		}
+		var raw []item
+		if err := attributevalue.UnmarshalListOfMaps(outQ.Items, &raw); err != nil {
+			return nil, err
+		}
+		for _, it := range raw {
+			if it.Type != "client" {
+				continue
+			}
+			var c Client
+			if err := json.Unmarshal([]byte(it.Data), &c); err != nil {
+				return nil, err
+			}
+			out = append(out, c)
+		}
+		if len(outQ.LastEvaluatedKey) == 0 {
+			return out, nil
+		}
+		start = outQ.LastEvaluatedKey
+	}
+}
+
+func (d *Dynamo) GetClientTidyReport(ctx context.Context, businessID string) (ClientTidyReport, bool, error) {
+	var rep ClientTidyReport
+	err := d.get(ctx, "CLIENTS#"+businessID, "TIDY#REPORT", &rep)
+	if errors.Is(err, ErrNotFound) {
+		return ClientTidyReport{}, false, nil
+	}
+	if err != nil {
+		return ClientTidyReport{}, false, err
+	}
+	return rep, true, nil
+}
+
+func (d *Dynamo) CompareAndSwapClientTidyReport(ctx context.Context, next ClientTidyReport, expectRev int64, exists bool) (bool, error) {
+	data, err := encode(next)
+	if err != nil {
+		return false, err
+	}
+	it := item{
+		PK:   "CLIENTS#" + next.BusinessID,
+		SK:   "TIDY#REPORT",
+		Data: data,
+		Type: "client-tidy-report",
+	}
+	av, err := attributevalue.MarshalMap(it)
+	if err != nil {
+		return false, err
+	}
+	av["Rev"] = &types.AttributeValueMemberN{Value: strconv.FormatInt(next.Rev, 10)}
+	in := &dynamodb.PutItemInput{TableName: aws.String(d.table), Item: av}
+	if !exists {
+		in.ConditionExpression = aws.String("attribute_not_exists(PK)")
+	} else if expectRev == 0 {
+		in.ConditionExpression = aws.String("attribute_exists(PK) AND attribute_not_exists(Rev)")
+	} else {
+		in.ConditionExpression = aws.String("Rev = :rev")
+		in.ExpressionAttributeValues = map[string]types.AttributeValue{
+			":rev": &types.AttributeValueMemberN{Value: strconv.FormatInt(expectRev, 10)},
+		}
+	}
+	_, err = d.client.PutItem(ctx, in)
+	if err != nil {
+		cacheDrop(ctx, it.PK, it.SK)
+		var ccf *types.ConditionalCheckFailedException
+		if errors.As(err, &ccf) {
+			return false, nil
+		}
+		return false, err
+	}
+	cp := it
+	cacheStore(ctx, it.PK, it.SK, &cp)
+	return true, nil
 }
