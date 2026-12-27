@@ -49,6 +49,7 @@ func TestWeeklyTidyAIOnlyDuplicatesAreFlaggedNotMerged(t *testing.T) {
 	svc := newTestService(st, tidyMockAI(t, st, `{"formats":[],"duplicates":[{"ref":"C1","otherRef":"C2","reason":"Same name"}]}`, nil))
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	svc.Now = func() time.Time { return now }
+	enableClientsAI(t, st, "bizAI")
 	admin := makeMember("bizAI", "uAdmin", "Alice Admin", store.RoleAdmin)
 
 	// Two different people who happen to share a name, with different contact details.
@@ -81,6 +82,7 @@ func TestWeeklyTidyDoesNotRedoUndoneChanges(t *testing.T) {
 	svc := newTestService(st, tidyMockAI(t, st, `{"formats":[],"duplicates":[]}`, nil))
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	svc.Now = func() time.Time { return now }
+	enableClientsAI(t, st, "bizU")
 	admin := makeMember("bizU", "uAdmin", "Alice Admin", store.RoleAdmin)
 
 	cf, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "Nomsa Zulu", Phone: "0824445555"})
@@ -143,6 +145,7 @@ func TestWeeklyTidyUndoFormatKeepsLaterManualEdits(t *testing.T) {
 	svc := newTestService(st, tidyMockAI(t, st, `{"formats":[],"duplicates":[]}`, nil))
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	svc.Now = func() time.Time { return now }
+	enableClientsAI(t, st, "bizE")
 	admin := makeMember("bizE", "uAdmin", "Alice Admin", store.RoleAdmin)
 
 	cf, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "zanele khumalo", Phone: "0824445555", Email: "Zanele@Example.CO.ZA"})
@@ -177,6 +180,7 @@ func TestWeeklyTidyEmptyFirstRunRetriesSoon(t *testing.T) {
 	svc := newTestService(st, tidyMockAI(t, st, `{"formats":[],"duplicates":[]}`, nil))
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	svc.Now = func() time.Time { return now }
+	enableClientsAI(t, st, "bizN")
 	admin := makeMember("bizN", "uAdmin", "Alice Admin", store.RoleAdmin)
 
 	rep, err := svc.GetWeeklyTidyReport(ctx, admin)
@@ -207,6 +211,7 @@ func TestWeeklyTidyPOPIARemovalScrubsReport(t *testing.T) {
 	svc := newTestService(st, tidyMockAI(t, st, `{"formats":[],"duplicates":[]}`, nil))
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	svc.Now = func() time.Time { return now }
+	enableClientsAI(t, st, "bizP")
 	admin := makeMember("bizP", "uAdmin", "Alice Admin", store.RoleAdmin)
 
 	cf, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "private person", Phone: "0824445555", Email: "Private.Person@Example.Test"})
@@ -235,6 +240,7 @@ func TestWeeklyTidyRecoversInterruptedRun(t *testing.T) {
 	svc := newTestService(st, tidyMockAI(t, st, `{"formats":[],"duplicates":[]}`, &calls))
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	svc.Now = func() time.Time { return now }
+	enableClientsAI(t, st, "bizI")
 	admin := makeMember("bizI", "uAdmin", "Alice Admin", store.RoleAdmin)
 
 	cf, _ := svc.Create(ctx, admin, clients.CreateInput{DisplayName: "Thabo Mokoena", Phone: "0824445555"})
@@ -290,6 +296,7 @@ func TestWeeklyTidyReportStaysUnderItemLimit(t *testing.T) {
 	svc := newTestService(st, tidyMockAI(t, st, `{"formats":[],"duplicates":[]}`, nil))
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	svc.Now = func() time.Time { return now }
+	enableClientsAI(t, st, "bizS")
 	admin := makeMember("bizS", "uAdmin", "Alice Admin", store.RoleAdmin)
 
 	long := strings.Repeat("Very Long Client Name ", 12)
@@ -334,6 +341,7 @@ func TestWeeklyTidyReportSizeIsCapped(t *testing.T) {
 	svc := newTestService(st, tidyMockAI(t, st, `{"formats":[],"duplicates":[]}`, nil))
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	svc.Now = func() time.Time { return now }
+	enableClientsAI(t, st, "bizS2")
 	admin := makeMember("bizS2", "uAdmin", "Alice Admin", store.RoleAdmin)
 	for i := 0; i < 30; i++ {
 		phone := fmt.Sprintf("084 666 %04d", i)

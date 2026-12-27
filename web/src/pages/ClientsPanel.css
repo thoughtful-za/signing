@@ -54,6 +54,58 @@
   text-decoration: underline;
 }
 
+.cli-ai-disabled {
+  opacity: 0.62;
+}
+
+.cli-ai-setting-compact {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--signing-border, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.cli-ai-setting-compact .sa-card-sub {
+  margin-bottom: 12px;
+}
+
+.cli-ai-setting-link {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+}
+
+.cli-organize-card {
+  background: rgba(1, 125, 71, 0.08);
+  border: 1px solid rgba(1, 125, 71, 0.35);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.cli-organize-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 10px 0 0;
+}
+
+.cli-organize-stat {
+  background: rgba(17, 32, 52, 0.55);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.cli-organize-stat strong {
+  display: block;
+  font-size: 18px;
+}
+
+.cli-organize-stat span {
+  font-size: 12.5px;
+  color: var(--signing-text-secondary, #b8c7d9);
+}
+
 .cli-list {
   display: flex;
   flex-direction: column;

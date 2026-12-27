@@ -497,3 +497,23 @@ func (d *Dynamo) CompareAndSwapClientTidyReport(ctx context.Context, next Client
 	cacheStore(ctx, it.PK, it.SK, &cp)
 	return true, nil
 }
+
+func (d *Dynamo) GetClientsAIConsent(ctx context.Context, businessID string) (ClientsAIConsent, bool, error) {
+	var c ClientsAIConsent
+	err := d.get(ctx, "CLIENTS#"+businessID, "AI#CONSENT", &c)
+	if errors.Is(err, ErrNotFound) {
+		return ClientsAIConsent{BusinessID: businessID}, false, nil
+	}
+	if err != nil {
+		return ClientsAIConsent{}, false, err
+	}
+	return c, true, nil
+}
+
+func (d *Dynamo) PutClientsAIConsent(ctx context.Context, c ClientsAIConsent) error {
+	data, err := encode(c)
+	if err != nil {
+		return err
+	}
+	return d.put(ctx, item{PK: "CLIENTS#" + c.BusinessID, SK: "AI#CONSENT", Data: data, Type: "clients-ai-consent"})
+}

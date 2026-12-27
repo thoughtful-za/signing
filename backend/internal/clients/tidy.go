@@ -56,9 +56,26 @@ type TidyReportView struct {
 // claims and executes the weekly tidy using the existing Gemini Clients AI setup.
 func (s *Service) GetWeeklyTidyReport(ctx context.Context, actor store.Member) (TidyReportView, error) {
 	now := s.now()
+	enabled, err := s.clientsAIEnabled(ctx, actor.BusinessID)
+	if err != nil {
+		return TidyReportView{}, err
+	}
 	rep, exists, err := s.Store.GetClientTidyReport(ctx, actor.BusinessID)
 	if err != nil {
 		return TidyReportView{}, err
+	}
+	if !enabled {
+		if exists {
+			rep = s.markUndoneMerges(ctx, actor.BusinessID, rep)
+		}
+		view := filterTidyReportForActor(rep, exists, actor, false)
+		view.Status = "off"
+		view.JustRan = false
+		view.Message = "Weekly AI tidy is paused because AI organizing of client data is turned off. Earlier changes can still be undone."
+		if actor.Role != store.RoleAdmin {
+			view.Message = clientsAIOffStaffMsg
+		}
+		return view, nil
 	}
 
 	justRan := false
@@ -426,6 +443,16 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 		}
 	}
 
+	if enabled, err := s.clientsAIEnabled(ctx, bizID); err != nil {
+		return rep, err
+	} else if !enabled {
+		rep.Status = "off"
+		rep.Message = "Weekly AI tidy stopped because AI organizing of client data was turned off. Earlier changes can still be undone."
+		rep.RunInProgress = false
+		rep.Incomplete = false
+		return rep, nil
+	}
+
 	active, err := s.listAllActiveClients(ctx, bizID, tidyMaxActiveClients)
 	if err != nil {
 		return rep, err
@@ -492,6 +519,15 @@ func (s *Service) runWeeklyTidy(ctx context.Context, bizID string, now time.Time
 
 	// 1. Safe reversible formatting fixes (phone, email, name, company).
 	for _, orig := range active {
+		if enabled, err := s.clientsAIEnabled(ctx, bizID); err != nil {
+			return run.rep, err
+		} else if !enabled {
+			run.rep.Status = "off"
+			run.rep.Message = "Weekly AI tidy stopped because AI organizing of client data was turned off. Earlier changes can still be undone."
+			run.rep.RunInProgress = false
+			run.rep.Incomplete = false
+			return run.rep, nil
+		}
 		if run.outOfTime() {
 			break
 		}

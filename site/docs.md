@@ -4597,13 +4597,16 @@ Same `X-Signing-Pin`, trash, expiry and rate-limit checks as `GET /v1/sign/{code
 
 ## Clients
 
-Per-business client directory gathered automatically from packages (answers collected only after client submission) or added by hand. Signatures, initials, PINs, OTPs and IP addresses are never stored on client records. Sensitive fields (ID, passport, tax, bank numbers) stay masked until revealed and are never sent to AI.
+Per-business client directory gathered automatically from packages (answers collected only after client submission) or added by hand. Signatures, initials, PINs, OTPs and IP addresses are never stored on client records. Sensitive fields (ID, passport, tax, bank numbers) stay masked until revealed and are never sent to AI. AI organizing of client data is off until a signed-in Admin of that business opts in. The permission applies only to that business. An API key cannot grant this consent.
 
-- `GET /v1/businesses/{id}/clients` - List or search clients (`q`, `status`, `kind`, `tag`, `ai=1`, `cursor`, `limit`). All roles (Admin, Manager, Filer, Clerk) can search active clients; `status=hidden` is Admin only.
+- `GET /v1/businesses/{id}/clients` - List or search clients (`q`, `status`, `kind`, `tag`, `ai=1`, `cursor`, `limit`). All roles (Admin, Manager, Filer, Clerk) can search active clients; `status=hidden` is Admin only. `ai=1` runs only after the Admin opt-in; otherwise `aiStatus` is `opt_in_required`.
 - `POST /v1/businesses/{id}/clients` - Add a client by hand (`displayName` required; Admin, Manager and Clerk; Filer is 403). Records the creator.
 - `POST /v1/businesses/{id}/clients/sync` - Backfill clients from existing packages (idempotent, read-only on packages).
-- `GET /v1/businesses/{id}/clients/suggestions` - Get tidy, duplicate and tag suggestions (`ai=1` for optional Gemini ideas).
-- `GET /v1/businesses/{id}/clients/tidy-report` - Get the weekly AI tidy report filtered to the clients the caller can see (runs at most once every 7 days within the Clients AI budget share).
+- `GET /v1/businesses/{id}/clients/suggestions` - Get tidy, duplicate and tag suggestions (`ai=1` for optional Gemini ideas). AI ideas run only after the Admin opt-in.
+- `GET /v1/businesses/{id}/clients/ai-organize` - Read whether AI organizing of this business's client data is on. Off and undecided by default.
+- `PATCH /v1/businesses/{id}/clients/ai-organize` - Turn AI organizing on or off. Signed-in Admin session only. An API key is refused. Body: `enabled`, and `confirmedPermission` must be true to turn it on. Records who changed it and when.
+- `GET /v1/businesses/{id}/clients/organize` - Simple summary, same-business record comparisons, and auto-complete suggestions that reuse details this business already holds. Empty while the opt-in is off.
+- `GET /v1/businesses/{id}/clients/tidy-report` - Get the weekly AI tidy report filtered to the clients the caller can see (runs at most once every 7 days within the Clients AI budget share, and only after the Admin opt-in).
 - `POST /v1/businesses/{id}/clients/tidy/undo` - Undo a weekly AI tidy formatting or merge change (`changeId`; Admin only).
 - `GET /v1/businesses/{id}/clients/{clientId}` - View client details, masked sensitive fields, linked agreements, merge snapshots and history.
 - `PATCH /v1/businesses/{id}/clients/{clientId}` - Update client details (Admin and Manager for any client; Clerk for clients they created; Filer is 403). Earlier values are preserved.

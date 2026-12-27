@@ -2,6 +2,12 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { EmptyState, StatusBadge } from "../components/AppUI";
+import {
+  ClientsAIConsentDialog,
+  ClientsAIOrganizeSetting,
+  saveClientsAIConsent,
+  useClientsAIConsent,
+} from "../components/ClientsAIOrganize";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { focusSoon } from "../formFocus";
 import {
@@ -11,6 +17,7 @@ import {
   ClientRecord,
   ClientSuggestion,
   ClientTidyReport,
+  ClientsOrganizeResult,
 } from "../types";
 import "./ClientsPanel.css";
 
@@ -98,6 +105,14 @@ export function ClientsPanel({
   const [nextCursor, setNextCursor] = useState("");
   const [hiddenCount, setHiddenCount] = useState(0);
   const [tidyReport, setTidyReport] = useState<ClientTidyReport | null>(null);
+  const { consent, setConsent } = useClientsAIConsent(businessId);
+  const [organize, setOrganize] = useState<ClientsOrganizeResult | null>(null);
+  const [promptBusy, setPromptBusy] = useState(false);
+  const [promptError, setPromptError] = useState("");
+  const aiOn = Boolean(consent?.enabled);
+  const aiOffReason = isAdmin
+    ? "AI organizing is off. Turn it on in the setting below, or in Settings."
+    : "An Admin needs to turn on AI organizing of client data.";
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
@@ -275,6 +290,17 @@ export function ClientsPanel({
     [businessId],
   );
 
+  const loadOrganize = useCallback(async () => {
+    try {
+      const r = await api<ClientsOrganizeResult>(
+        `/api/v1/businesses/${businessId}/clients/organize`,
+      );
+      setOrganize(r);
+    } catch {
+      setOrganize(null);
+    }
+  }, [businessId]);
+
   const loadTidyReport = useCallback(async () => {
     try {
       const r = await api<{ report: ClientTidyReport }>(
@@ -334,6 +360,7 @@ export function ClientsPanel({
     void loadList({ q: "", status: "", kind: "" });
     if (!isFiler) void loadSuggestions(false);
     void loadTidyReport();
+    void loadOrganize();
   }, [businessId]);
 
   useEffect(() => {
@@ -1373,7 +1400,8 @@ export function ClientsPanel({
               :{" "}
               {tidyReport.status === "budget_exhausted" ||
               tidyReport.status === "not_configured" ||
-              tidyReport.status === "error"
+              tidyReport.status === "error" ||
+              tidyReport.status === "off"
                 ? tidyReport.message || "Skipped this run."
                 : tidyReport.items.length === 0
                   ? tidyReport.message ||
@@ -1424,6 +1452,41 @@ export function ClientsPanel({
           )}
         </details>
       )}
+      <ClientsAIConsentDialog
+        open={Boolean(isAdmin && consent && !consent.decided)}
+        busy={promptBusy}
+        error={promptError}
+        onConfirm={() => {
+          void (async () => {
+            setPromptBusy(true);
+            setPromptError("");
+            try {
+              const view = await saveClientsAIConsent(businessId, true, true);
+              setConsent(view);
+              void loadTidyReport();
+              void loadOrganize();
+            } catch (err) {
+              setPromptError((err as Error).message || "Could not save this choice.");
+            } finally {
+              setPromptBusy(false);
+            }
+          })();
+        }}
+        onDecline={() => {
+          void (async () => {
+            setPromptBusy(true);
+            setPromptError("");
+            try {
+              const view = await saveClientsAIConsent(businessId, false, false);
+              setConsent(view);
+            } catch (err) {
+              setPromptError((err as Error).message || "Could not save this choice.");
+            } finally {
+              setPromptBusy(false);
+            }
+          })();
+        }}
+      />
       <div
         className="sg-m3-list-detail"
         data-detail-open={selectedId ? "true" : "false"}
@@ -1648,8 +1711,15 @@ export function ClientsPanel({
                 <button
                   type="button"
                   className="sa-btn sa-btn-secondary sa-btn-sm"
-                  disabled={loadingSugs}
-                  onClick={() => loadSuggestions(true)}
+                  disabled={loadingSugs || !aiOn}
+                  title={!aiOn ? aiOffReason : undefined}
+                  onClick={() => {
+                    if (!aiOn) {
+                      setError(aiOffReason);
+                      return;
+                    }
+                    void loadSuggestions(true);
+                  }}
                 >
                   {loadingSugs ? "Checking…" : "Get AI ideas"}
                 </button>
@@ -1784,18 +1854,28 @@ export function ClientsPanel({
                 <button
                   type="button"
                   className="sa-btn sa-btn-secondary sa-btn-sm"
-                  disabled={searchingAI}
-                  onClick={() =>
-                    loadList({
+                  disabled={searchingAI || !aiOn}
+                  title={!aiOn ? aiOffReason : undefined}
+                  onClick={() => {
+                    if (!aiOn) {
+                      setError(aiOffReason);
+                      return;
+                    }
+                    void loadList({
                       q: query,
                       status: statusFilter,
                       kind: kindFilter,
                       ai: true,
-                    })
-                  }
+                    });
+                  }}
                 >
                   {searchingAI ? "Checking with AI…" : "Try AI search"}
                 </button>
+                {!aiOn && (
+                  <span className="sa-card-sub" style={{ marginBottom: 0 }}>
+                    {aiOffReason}
+                  </span>
+                )}
               </div>
             ) : (
               <EmptyState
@@ -1881,6 +1961,102 @@ export function ClientsPanel({
               )}
             </>
           )}
+          {isAdmin && consent?.decided && (
+            <ClientsAIOrganizeSetting
+              businessId={businessId}
+              actorRole={actorRole}
+              compact
+              onChanged={(view) => {
+                setConsent(view);
+                void loadTidyReport();
+                void loadOrganize();
+              }}
+            />
+          )}
+
+          {aiOn && organize?.enabled && (
+            <div className="cli-organize-card" data-guide="clients-organize">
+              <strong style={{ fontSize: 14 }}>This business's clients</strong>
+              <div className="cli-organize-stats">
+                <div className="cli-organize-stat">
+                  <strong>{organize.summary.people}</strong>
+                  <span>People</span>
+                </div>
+                <div className="cli-organize-stat">
+                  <strong>{organize.summary.companies}</strong>
+                  <span>Companies</span>
+                </div>
+                <div className="cli-organize-stat">
+                  <strong>{organize.summary.missingEmail}</strong>
+                  <span>Missing email</span>
+                </div>
+                <div className="cli-organize-stat">
+                  <strong>{organize.summary.waitingToSign}</strong>
+                  <span>Waiting to sign</span>
+                </div>
+              </div>
+              {organize.comparisons.length > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  <div className="cli-field-label">Compare records</div>
+                  {organize.comparisons.slice(0, 4).map((pair) => (
+                    <div className="cli-suggestion-item" key={`${pair.clientId}:${pair.otherClientId}`}>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                          {pair.clientName} and {pair.otherName}
+                        </div>
+                        <div className="cli-row-meta">
+                          {[...(pair.shared || []), ...(pair.differences || [])].join(" · ") ||
+                            "These records share a contact detail."}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {organize.autofill.length > 0 && canCreate && (
+                <div style={{ marginTop: 12 }}>
+                  <div className="cli-field-label">Fill missing details from this business</div>
+                  {organize.autofill.slice(0, 4).map((fill) => (
+                    <div className="cli-suggestion-item" key={fill.id}>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                          Add {fill.field === "companyName" ? "company" : fill.field} for {fill.clientName}
+                        </div>
+                        <div className="cli-row-meta">{fill.reason}</div>
+                      </div>
+                      <button
+                        type="button"
+                        className="sa-btn sa-btn-primary sa-btn-sm"
+                        onClick={() => {
+                          void (async () => {
+                            setError("");
+                            try {
+                              const body: Record<string, string> = { sourceKind: "ai_approved" };
+                              if (fill.field === "email") body.email = fill.proposedValue;
+                              if (fill.field === "phone") body.phone = fill.proposedValue;
+                              if (fill.field === "companyName") body.companyName = fill.proposedValue;
+                              await api(`/api/v1/businesses/${businessId}/clients/${fill.clientId}`, {
+                                method: "PATCH",
+                                body: JSON.stringify(body),
+                              });
+                              setNotice(`Updated ${fill.clientName} with a detail this business already holds.`);
+                              await loadList();
+                              void loadOrganize();
+                            } catch (err) {
+                              setError((err as Error).message || "Could not fill this detail.");
+                            }
+                          })();
+                        }}
+                      >
+                        Use this detail
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
         </section>
         {detailPane}
       </div>

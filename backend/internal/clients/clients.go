@@ -814,6 +814,17 @@ func (s *Service) List(ctx context.Context, actor store.Member, q ListQuery) (Li
 		return res, nil
 	}
 
+	enabled, cerr := s.clientsAIEnabled(ctx, actor.BusinessID)
+	if cerr != nil {
+		return ListResult{}, cerr
+	}
+	if !enabled {
+		res.Clients = []store.Client{}
+		res.AIStatus = "opt_in_required"
+		res.AIMessage = clientsAIOffMessage(actor.Role)
+		return res, nil
+	}
+
 	if s.AI == nil || !s.AI.Configured() {
 		res.Clients = []store.Client{}
 		res.AIStatus = "not_configured"
@@ -2010,6 +2021,19 @@ func (s *Service) Suggestions(ctx context.Context, actor store.Member, useAI boo
 
 	res := SuggestionsResult{Suggestions: out}
 	if !useAI || len(list) == 0 {
+		if res.Suggestions == nil {
+			res.Suggestions = []Suggestion{}
+		}
+		return res, nil
+	}
+
+	enabled, cerr := s.clientsAIEnabled(ctx, actor.BusinessID)
+	if cerr != nil {
+		return SuggestionsResult{}, cerr
+	}
+	if !enabled {
+		res.AIStatus = "opt_in_required"
+		res.AIMessage = clientsAIOffMessage(actor.Role)
 		if res.Suggestions == nil {
 			res.Suggestions = []Suggestion{}
 		}

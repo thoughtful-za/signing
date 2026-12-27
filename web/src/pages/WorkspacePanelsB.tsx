@@ -8,6 +8,7 @@ import { asList, normalizeMatcherView } from "../lists";
 import { Business, Member, Pack, Template } from "../types";
 import { RoleHelp } from "../components/RoleHelp";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
+import { ClientsAIOrganizeSetting } from "../components/ClientsAIOrganize";
 import { collapseSpace, validateTitle } from "../validate";
 import { normalizeTemplates } from "../lists";
 import { alertCase, alertHolders, joinNames, templateTitles, TitleAlertInfo } from "../titleAlerts";
@@ -582,9 +583,11 @@ export function MatcherPanel({
 
 export function SettingsPanel({
   business,
+  actorRole = "",
   onSaved,
 }: {
   business: Business;
+  actorRole?: string;
   onSaved?: (saved: Business) => void;
 }) {
   const [require2fa, setRequire2fa] = useState(business.require2faAll);
@@ -800,6 +803,12 @@ export function SettingsPanel({
           </button>
         </form>
       </section>
+
+      <ClientsAIOrganizeSetting
+        businessId={business.id}
+        actorRole={actorRole}
+        showClientsLink
+      />
 
       <StructureGuideCard />
     </div>

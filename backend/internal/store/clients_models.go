@@ -189,7 +189,7 @@ type ClientTidyReport struct {
 	LastRunAt    time.Time        `json:"lastRunAt"`
 	NextRunAt    time.Time        `json:"nextRunAt"`
 	RunningUntil *time.Time       `json:"runningUntil,omitempty"`
-	Status       string           `json:"status"` // "ok", "budget_exhausted", "not_configured", "error"
+	Status       string           `json:"status"` // "ok", "budget_exhausted", "not_configured", "error", "off"
 	Message      string           `json:"message,omitempty"`
 	Items        []ClientTidyItem `json:"items,omitempty"`
 	Rev          int64            `json:"rev,omitempty"`
@@ -203,3 +203,19 @@ type ClientTidyReport struct {
 	// Undone keeps undone merges and formatting across weekly runs.
 	Undone []ClientTidySkip `json:"undone,omitempty"`
 }
+
+// ClientsAIConsent is the Admin opt-in for AI organizing of this business's
+// client records. Missing records mean off and not yet decided.
+type ClientsAIConsent struct {
+	BusinessID    string    `json:"businessId"`
+	Enabled       bool      `json:"enabled"`
+	Decided       bool      `json:"decided"`
+	ChangedBy     string    `json:"changedBy,omitempty"`
+	ChangedByName string    `json:"changedByName,omitempty"`
+	ChangedByRole string    `json:"changedByRole,omitempty"`
+	ChangedAt     time.Time `json:"changedAt,omitempty"`
+	Rev           int64     `json:"rev,omitempty"`
+}
+
+// ClientsAIHistoryID is the reserved client-history key for consent changes.
+const ClientsAIHistoryID = "_clients_ai"

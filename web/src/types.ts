@@ -257,3 +257,50 @@ export type ClientTidyReport = {
   flaggedCount: number;
   items: ClientTidyItem[];
 };
+
+export type ClientsAIConsent = {
+  enabled: boolean;
+  decided: boolean;
+  canChange: boolean;
+  changedByName?: string;
+  changedAt?: string;
+  message?: string;
+};
+
+export type ClientsOrganizeSummary = {
+  people: number;
+  companies: number;
+  missingEmail: number;
+  missingPhone: number;
+  waitingToSign: number;
+  signedAgreements: number;
+  possibleDuplicates: number;
+};
+
+export type ClientsComparePair = {
+  clientId: string;
+  clientName: string;
+  otherClientId: string;
+  otherName: string;
+  shared: string[];
+  differences: string[];
+};
+
+export type ClientsAutofillSuggestion = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  field: string;
+  proposedValue: string;
+  sourceClientId: string;
+  sourceName: string;
+  reason: string;
+};
+
+export type ClientsOrganizeResult = {
+  enabled: boolean;
+  message?: string;
+  summary: ClientsOrganizeSummary;
+  comparisons: ClientsComparePair[];
+  autofill: ClientsAutofillSuggestion[];
+};

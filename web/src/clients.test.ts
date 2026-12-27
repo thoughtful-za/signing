@@ -33,4 +33,16 @@ describe("Clients UI copy & rules", () => {
     expect(panelSrc).toContain("Filer can view and search only");
     expect(panelSrc).not.toContain("—");
   });
+
+  it("asks an Admin once and keeps AI organizing off until they opt in", () => {
+    const consentSrc = readFileSync(resolve(__dirname, "components/ClientsAIOrganize.tsx"), "utf8");
+    expect(panelSrc).toContain("ClientsAIConsentDialog");
+    expect(panelSrc).toContain("/clients/organize");
+    expect(panelSrc).toContain("An Admin needs to turn on AI organizing of client data.");
+    expect(consentSrc).toContain("Yes, I have permission");
+    expect(consentSrc).toContain("Not now");
+    expect(consentSrc).toContain("confirmedPermission");
+    expect(consentSrc).not.toContain("—");
+    expect(panelSrc).not.toContain("Ask a question");
+  });
 });

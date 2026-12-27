@@ -135,7 +135,7 @@ export function WorkspacePage() {
         )}
         {tab === "specimen" && <SpecimenPanel businessId={id} />}
         {tab === "matcher" && <MatcherPanel businessId={id} onGoTemplates={() => selectTab("templates")} />}
-        {tab === "settings" && <SettingsPanel business={business} onSaved={setBusiness} />}
+        {tab === "settings" && <SettingsPanel business={business} actorRole={member.role} onSaved={setBusiness} />}
         {tab === "keys" && <KeysPanel businessId={id} />}
         {tab === "trash" && <TrashPanel businessId={id} />}
         </PageErrorBoundary>

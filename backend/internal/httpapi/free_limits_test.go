@@ -318,7 +318,13 @@ func TestBusinessAIRequestLimitSharedAndTidyExcluded(t *testing.T) {
 
 	h := newHarness(t)
 	biz, _ := h.readyAdmin()
-	st, _, raw := h.do("POST", "/api/v1/businesses/"+biz+"/clients", map[string]any{
+	st, _, raw := h.do("PATCH", "/api/v1/businesses/"+biz+"/clients/ai-organize", map[string]any{
+		"enabled": true, "confirmedPermission": true,
+	})
+	if st != 200 {
+		t.Fatalf("opt in clients AI: %d %s", st, raw)
+	}
+	st, _, raw = h.do("POST", "/api/v1/businesses/"+biz+"/clients", map[string]any{
 		"displayName": "Lerato Mokoena", "email": "lerato@example.co.za",
 	})
 	if st != 200 {

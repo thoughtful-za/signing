@@ -11835,12 +11835,121 @@
         }
       }
     },
+    "/v1/businesses/{id}/clients/ai-organize": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Read the Admin opt-in for AI organizing of this business's client data",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK. Off and undecided by default.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Turn AI organizing of client data on or off (signed-in Admin session only)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "confirmedPermission": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a signed-in Admin of this business, or an API key was used"
+          }
+        }
+      }
+    },
+    "/v1/businesses/{id}/clients/organize": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Summary, same-business comparisons and auto-complete suggestions (only after Admin opt-in)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/businesses/{id}/clients/suggestions": {
       "get": {
         "tags": [
           "Clients"
         ],
-        "summary": "Get tidy, duplicate and tag suggestions (never auto-applied)",
+        "summary": "Get tidy, duplicate and tag suggestions (never auto-applied). AI ideas run only after a signed-in Admin opts in.",
         "parameters": [
           {
             "name": "id",
@@ -12139,7 +12248,7 @@
         "tags": [
           "Clients"
         ],
-        "summary": "Get the weekly AI tidy report filtered to the clients the caller can see (runs at most once every 7 days)",
+        "summary": "Get the weekly AI tidy report filtered to the clients the caller can see (runs at most once every 7 days, and only after Admin opt-in)",
         "parameters": [
           {
             "name": "id",

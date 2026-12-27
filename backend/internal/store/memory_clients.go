@@ -362,3 +362,23 @@ func (m *Memory) CompareAndSwapClientTidyReport(_ context.Context, next ClientTi
 	m.clientTidy[next.BusinessID] = cloneTidyReport(next)
 	return true, nil
 }
+
+func (m *Memory) GetClientsAIConsent(_ context.Context, businessID string) (ClientsAIConsent, bool, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	c, ok := m.clientsAI[businessID]
+	if !ok {
+		return ClientsAIConsent{BusinessID: businessID}, false, nil
+	}
+	return c, true, nil
+}
+
+func (m *Memory) PutClientsAIConsent(_ context.Context, c ClientsAIConsent) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.clientsAI == nil {
+		m.clientsAI = map[string]ClientsAIConsent{}
+	}
+	m.clientsAI[c.BusinessID] = c
+	return nil
+}

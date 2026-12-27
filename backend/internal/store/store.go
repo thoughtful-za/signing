@@ -131,6 +131,8 @@ type Store interface {
 	PutClientSyncState(ctx context.Context, st ClientSyncState) error
 	GetClientTidyReport(ctx context.Context, businessID string) (ClientTidyReport, bool, error)
 	CompareAndSwapClientTidyReport(ctx context.Context, next ClientTidyReport, expectRev int64, exists bool) (bool, error)
+	GetClientsAIConsent(ctx context.Context, businessID string) (ClientsAIConsent, bool, error)
+	PutClientsAIConsent(ctx context.Context, c ClientsAIConsent) error
 
 	PutBlob(ctx context.Context, b Blob) error
 	GetBlob(ctx context.Context, key string) (Blob, error)

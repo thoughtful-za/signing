@@ -40,6 +40,9 @@ func (s *Server) clientRoutes() {
 	m.HandleFunc("GET /v1/businesses/{id}/clients/suggestions", s.handleClientSuggestions)
 	m.HandleFunc("GET /v1/businesses/{id}/clients/tidy-report", s.handleClientTidyReport)
 	m.HandleFunc("POST /v1/businesses/{id}/clients/tidy/undo", s.handleUndoClientTidy)
+	m.HandleFunc("GET /v1/businesses/{id}/clients/ai-organize", s.handleGetClientsAIOrganize)
+	m.HandleFunc("PATCH /v1/businesses/{id}/clients/ai-organize", s.handlePatchClientsAIOrganize)
+	m.HandleFunc("GET /v1/businesses/{id}/clients/organize", s.handleClientsOrganize)
 	m.HandleFunc("GET /v1/businesses/{id}/clients/{clientId}", s.handleGetClient)
 	m.HandleFunc("PATCH /v1/businesses/{id}/clients/{clientId}", s.handleUpdateClient)
 	m.HandleFunc("POST /v1/businesses/{id}/clients/{clientId}/reveal", s.handleRevealClientField)
@@ -303,6 +306,59 @@ func (s *Server) handleClientTidyReport(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeJSON(w, 200, map[string]any{"report": rep})
+}
+
+func (s *Server) handleGetClientsAIOrganize(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	view, err := s.clientsService().GetClientsAIConsent(r.Context(), m)
+	if err != nil {
+		writeClientErr(w, err)
+		return
+	}
+	writeJSON(w, 200, view)
+}
+
+func (s *Server) handlePatchClientsAIOrganize(w http.ResponseWriter, r *http.Request) {
+	u, _, _, ok := s.requireUser(w, r, true)
+	if !ok {
+		return
+	}
+	bizID := r.PathValue("id")
+	m, _, err := s.Business.Accessible(r.Context(), u, bizID)
+	if err != nil {
+		writeBizErr(w, 403, err)
+		return
+	}
+	var in struct {
+		Enabled             bool `json:"enabled"`
+		ConfirmedPermission bool `json:"confirmedPermission"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	view, err := s.clientsService().SetClientsAIConsent(r.Context(), m, in.Enabled, in.ConfirmedPermission)
+	if err != nil {
+		writeClientErr(w, err)
+		return
+	}
+	writeJSON(w, 200, view)
+}
+
+func (s *Server) handleClientsOrganize(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	res, err := s.clientsService().Organize(r.Context(), m)
+	if err != nil {
+		writeClientErr(w, err)
+		return
+	}
+	writeJSON(w, 200, res)
 }
 
 func (s *Server) handleUndoClientTidy(w http.ResponseWriter, r *http.Request) {
