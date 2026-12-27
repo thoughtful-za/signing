@@ -153,9 +153,11 @@ On a computer or tablet, the Fill the window button is highlighted the first tim
 
 Fill the window opens the editor like a word processor: the toolbar runs across the top, and a Pages list on the left shows a small preview of each page of the document. Choose a page to jump to it. The page you are on is highlighted.
 
-On a phone, the editor shows a note suggesting you do not use a phone for editing and use a computer or tablet instead. It is only a suggestion, and you can still edit on the phone. In Fill the window on a phone, the Pages list is a narrow strip that you can close.
+On a computer or tablet, Fill the window also shows Get the answers now on the right, with the line or ask AI do it for you. That is the Helper. You can keep talking to it about the open template. It can scroll to a clause and point at it. If it suggests a change, reply yes to apply it, or no to leave the page as it is. The change is shown slowly on the page so you can see where it happened. Undo still works. The change is not saved until you press Save template. The Helper is not shown on a phone, because the screen is too small.
 
-![A template opened in Fill the window. The toolbar is across the top, the Pages list on the left shows a small preview of each page, and the A4 document is on the right.](https://signing.co.za/help/shots/template-editor.png)
+On a phone, the editor shows a note suggesting you do not use a phone for editing and use a computer or tablet instead. It is only a suggestion, and you can still edit on the phone. In Fill the window on a phone, the Pages list is a narrow strip that you can close. There is no Helper chat on a phone.
+
+![A template opened in Fill the window. The toolbar is across the top, the Pages list on the left shows a small preview of each page, the A4 document is in the middle, and Get the answers now is on the right.](https://signing.co.za/help/shots/template-editor.png)
 
 If a yellow warning says the template uses a code such as {{client_name}} but has no block with that name, add the block or remove the code. A package cannot be sent while a code has no matching block.
 

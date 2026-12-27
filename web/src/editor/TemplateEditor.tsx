@@ -2,6 +2,19 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { EditorModel, FieldInfo, chipifyNewTokens, loadSource, rootIsUnchanged, serializeRoot } from "./sourceHtml";
 import { cleanPastedHtml, plainTextToHtml } from "./pasteClean";
 import { missingBlockCodeWarnings } from "./blockCodes";
+import TemplateAiPanel from "./TemplateAiPanel";
+import {
+  HelperFocus,
+  HelperProposal,
+  applyFindReplace,
+  blockCounts,
+  docStamp,
+  isPhoneEditor,
+  prefersReducedMotion,
+  preservesBlocks,
+  stripTags,
+  waitMs,
+} from "./templateAi";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -18,6 +31,7 @@ type Props = {
   fields: FieldInfo[];
   /** Changes when a different template is opened, so the editor reloads. */
   docKey: string;
+  businessId?: string;
   onChange: (next: EditorValue) => void;
   onSave: () => void;
   saving: boolean;
@@ -37,7 +51,7 @@ function fullscreenSupported(): boolean {
 
 const FILL_TIP_KEY = "signing_fill_window_tip_dismissed";
 
-export default function TemplateEditor({ value, fields, docKey, onChange, onSave, saving, savedMsg, error }: Props) {
+export default function TemplateEditor({ value, fields, docKey, businessId, onChange, onSave, saving, savedMsg, error }: Props) {
   const [view, setView] = useState<"doc" | "html">("doc");
   const [mode, setMode] = useState<Mode>("normal");
   const [canFull, setCanFull] = useState(false);
@@ -50,6 +64,8 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
   const [pageCount, setPageCount] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageTops, setPageTops] = useState<number[]>([0]);
+  const [phoneUi, setPhoneUi] = useState(() => isPhoneEditor());
+  const [aiPoint, setAiPoint] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const partRefs = useRef<Record<Part, HTMLDivElement | null>>({ headerHtml: null, bodyHtml: null, footerHtml: null });
@@ -70,6 +86,18 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
   const thumbRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   useEffect(() => setCanFull(fullscreenSupported()), []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 599px)");
+    const sync = () => setPhoneUi(mq.matches);
+    sync();
+    if (mq.addEventListener) mq.addEventListener("change", sync);
+    else mq.addListener(sync);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener("change", sync);
+      else mq.removeListener(sync);
+    };
+  }, []);
 
   // On a phone the answers bar sits over the bottom of the screen and can
   // cover the toolbar when the editor opens. Scroll the toolbar into view.
@@ -548,6 +576,125 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
 
   const expanded = mode !== "normal";
   const codeWarnings = missingBlockCodeWarnings(value, fields.map((f) => f.id));
+  const showAi = Boolean(businessId) && !phoneUi;
+
+  const currentDoc = (): EditorValue => ({
+    headerHtml: readPart("headerHtml"),
+    bodyHtml: readPart("bodyHtml"),
+    footerHtml: readPart("footerHtml"),
+  });
+
+  const clearAiHighlight = () => {
+    const highlights = (CSS as unknown as { highlights?: { delete: (name: string) => void } }).highlights;
+    highlights?.delete("sg-ai-edit");
+    setAiPoint(false);
+  };
+
+  const highlightRange = (range: Range | null) => {
+    const highlights = (CSS as unknown as { highlights?: { set: (name: string, h: unknown) => void } }).highlights;
+    const HighlightCtor = (window as unknown as { Highlight?: new (r: Range) => unknown }).Highlight;
+    if (range && highlights && HighlightCtor) {
+      highlights.set("sg-ai-edit", new HighlightCtor(range));
+    } else if (range) {
+      const sel = document.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+    setAiPoint(true);
+  };
+
+  const findQuoteRange = (part: Part, quote: string): Range | null => {
+    const root = partRefs.current[part];
+    const needle = quote.replace(/\s+/g, " ").trim();
+    if (!root || !needle) return null;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    let joined = "";
+    const map: { node: Text; start: number }[] = [];
+    while (walker.nextNode()) {
+      const n = walker.currentNode as Text;
+      map.push({ node: n, start: joined.length });
+      joined += n.textContent || "";
+      nodes.push(n);
+    }
+    const hay = joined.replace(/\s+/g, " ");
+    let idx = hay.toLowerCase().indexOf(needle.toLowerCase());
+    if (idx < 0) {
+      const short = needle.slice(0, Math.min(48, needle.length));
+      idx = hay.toLowerCase().indexOf(short.toLowerCase());
+    }
+    if (idx < 0) return null;
+    const end = idx + Math.min(needle.length, hay.length - idx);
+    const locate = (offset: number): { node: Text; offset: number } | null => {
+      for (let i = map.length - 1; i >= 0; i--) {
+        if (offset >= map[i].start) return { node: map[i].node, offset: Math.min(offset - map[i].start, (map[i].node.textContent || "").length) };
+      }
+      return map[0] ? { node: map[0].node, offset: 0 } : null;
+    };
+    const a = locate(idx);
+    const b = locate(end);
+    if (!a || !b) return null;
+    const range = document.createRange();
+    range.setStart(a.node, a.offset);
+    range.setEnd(b.node, b.offset);
+    return range;
+  };
+
+  const pointAt = (part: Part, quote: string) => {
+    if (view !== "doc") switchView("doc");
+    const run = () => {
+      const range = findQuoteRange(part, quote);
+      const root = partRefs.current[part];
+      const target = (range?.startContainer.parentElement || root) as HTMLElement | null;
+      target?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      highlightRange(range);
+    };
+    requestAnimationFrame(run);
+  };
+
+  const onHelperFocus = (focus: HelperFocus) => {
+    pointAt(focus.part, focus.quote);
+  };
+
+  const onHelperApply = async (proposal: HelperProposal, stamp: string): Promise<{ ok: boolean; reason?: string }> => {
+    const before = currentDoc();
+    if (docStamp(before.headerHtml, before.bodyHtml, before.footerHtml) !== stamp) {
+      return { ok: false, reason: "The document changed after I suggested that edit, so I did not apply it. Ask me again if you still want the change." };
+    }
+    const part = proposal.part;
+    const nextPart = applyFindReplace(before[part], proposal.find, cleanPastedHtml(proposal.replace, document));
+    if (nextPart == null) {
+      return { ok: false, reason: "I could not find that exact place any more, so I did not apply the edit. Ask me again if you still want the change." };
+    }
+    const after: EditorValue = { ...before, [part]: nextPart };
+    if (!preservesBlocks(blockCounts(before.headerHtml, before.bodyHtml, before.footerHtml), blockCounts(after.headerHtml, after.bodyHtml, after.footerHtml))) {
+      return { ok: false, reason: "That change would remove an input, signature or initials block, so I left the template as it is." };
+    }
+    if (view !== "doc") switchView("doc");
+    pointAt(part, stripTags(proposal.find) || proposal.find);
+    if (!prefersReducedMotion()) await waitMs(800);
+    const el = partRefs.current[part];
+    if (!el) return { ok: false, reason: "The editor is not ready to apply that change." };
+    el.focus({ preventScroll: true });
+    const sel = document.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+    const inserted = document.execCommand("insertHTML", false, nextPart);
+    if (!inserted) {
+      renderPart(part, nextPart);
+    } else {
+      const model = models.current[part];
+      if (model) chipifyNewTokens(document, el, model, fieldsRef.current);
+    }
+    edited.current[part] = true;
+    emitFromDoc();
+    pointAt(part, stripTags(proposal.replace) || proposal.replace);
+    if (!prefersReducedMotion()) await waitMs(900);
+    clearAiHighlight();
+    return { ok: true };
+  };
 
   return (
     <div
@@ -703,6 +850,7 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
         </div>
       )}
 
+      <div className={"sg-stage" + (showAi ? " has-ai" : "") + (expanded ? " is-expanded" : "")}>
       <div className={"sg-work" + (expanded ? " is-expanded" : "")} hidden={view !== "doc"}>
       {expanded && (
         <nav className={"sg-pages" + (pagesOpen ? "" : " is-closed")} aria-label="Pages">
@@ -750,7 +898,7 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
         </nav>
       )}
       <div className="sg-scroll" ref={scrollRef}>
-        <article className="sg-page" aria-label="A4 document template editor" ref={pageRef}>
+        <article className={"sg-page" + (aiPoint ? " is-ai-point" : "")} aria-label="A4 document template editor" ref={pageRef}>
           {PARTS.map((p) => (
             <section key={p.key} className={"sg-part " + p.cls}>
               <div className="sg-part-tag" contentEditable={false} aria-hidden="true">
@@ -818,6 +966,16 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
             />
           </div>
         ))}
+      </div>
+      {showAi && businessId && (
+        <TemplateAiPanel
+          businessId={businessId}
+          fields={fields}
+          getDocument={currentDoc}
+          onFocus={onHelperFocus}
+          onApply={onHelperApply}
+        />
+      )}
       </div>
 
       {expanded && (savedMsg || error) && (

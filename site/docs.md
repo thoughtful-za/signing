@@ -87,6 +87,7 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 | GET | `/v1/businesses/{id}/alerts` | API key or session | List Title alerts |
 | GET | `/v1/businesses/{id}/templates` | API key or session | List templates |
 | POST | `/v1/businesses/{id}/templates` | API key or session | Create a template |
+| POST | `/v1/businesses/{id}/templates/helper` | API key or session | Ask the template Helper about an open template |
 | GET | `/v1/businesses/{id}/templates/{tid}` | API key or session | Get a template |
 | PUT | `/v1/businesses/{id}/templates/{tid}` | API key or session | Replace a template |
 | POST | `/v1/businesses/{id}/templates/{tid}/archive` | API key or session | Archive a template |
@@ -2270,6 +2271,61 @@ Example response:
 |---|---|
 | `200` | Saved |
 | `400` | Not allowed, missing name, unknown field type, or expiry rule broken |
+
+### POST /v1/businesses/{id}/templates/helper
+
+**Ask the template Helper** · Auth: API key or session
+
+Manager or Admin only. Sends the open template HTML and a chat message to the Helper. The Helper can reply, point to a clause, and propose an edit. This call does not save the template. The editor applies a proposed edit only after the person agrees. Uses the existing daily AI budget. Document HTML is treated as untrusted input and is not written to logs.
+
+Path parameters:
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | string | Business ID. |
+
+Request body (JSON):
+
+| Field | Type | Description |
+|---|---|---|
+| `message` | string | Required. Up to 1000 characters. |
+| `history` | array | Optional earlier turns, each with `role` (`user` or `assistant`) and `content`. |
+| `headerHtml` | string | Current header HTML. |
+| `bodyHtml` | string | Current document HTML. |
+| `footerHtml` | string | Current footer HTML. |
+| `fields` | array | Optional block list, each with `id`, `label`, `type` and `party`. |
+
+Example request:
+
+```bash
+curl -X POST 'https://s.thought.bz/v1/businesses/BUSINESS_ID/templates/helper' \
+  -H 'Authorization: Bearer sk_YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Where is the payment clause?","bodyHtml":"<h1>Lease</h1><p>Pay within 7 days.</p>"}'
+```
+
+Example response:
+
+```json
+{
+  "status": "ok",
+  "reply": "The payment clause is near the top. I can change 7 days to 14 days if you want.",
+  "focus": { "part": "bodyHtml", "quote": "Pay within 7 days" },
+  "proposal": {
+    "part": "bodyHtml",
+    "find": "<p>Pay within 7 days.</p>",
+    "replace": "<p>Pay within 14 days.</p>",
+    "summary": "Change the payment period to 14 days."
+  },
+  "docStamp": "0:42:0:123456"
+}
+```
+
+| Status | Meaning |
+|---|---|
+| `200` | Reply, and maybe a focus hint or proposal. `status` can also be `daily_limit` or `not_configured`. |
+| `400` | Empty or too long message, or the template is too large. |
+| `403` | Not a Manager or Admin. |
 
 ### GET /v1/businesses/{id}/templates/{tid}
 

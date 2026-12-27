@@ -158,6 +158,7 @@ Status: LIVE. Page: the Specimen tab of your business
 Status: LIVE. Page: https://signing.co.za/app
 - Model: Business, then Document Templates, then Package.
 - A template is written in an A4 editor and can have fields: text, full name, address, date, ID or passport number, phone, email, number, dropdown, radio, checkbox, initials and signature.
+- On a computer or tablet, Fill the window shows Get the answers now on the right of the template editor, with the line or ask AI do it for you. That Helper can talk about the open template, scroll to a clause, and suggest an edit. It applies a change only after the person replies yes. The change is shown slowly on the page, Undo still works, and nothing is saved until Save template. The Helper chat is not shown on a phone, because the screen is too small. Only an Admin or Manager can use it.
 - ID number, passport, phone and email fields check the format only. They do not verify identity with an outside service.
 - Initials and signatures are separate fields. Initials can be asked for on every page.
 - A package bundles one or more templates into one signing link.
@@ -306,7 +307,7 @@ Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
 - Company Auto-Sign waits until the last client finishes signing, and only runs if every agreement needing the company is set to Company Auto-Sign, all content boxes for every client are locked or marked Safe for Auto-Sign, and one company signer qualifies for all of them.
 
 ## The answers box
-- "Get the answers now" is an AI assistant called Guide. It explains how to use Signing.co.za and can guide you step by step on the page (either showing you each step, or filling safe steps for you while always stopping so you press serious buttons like Send, Sign, Invite, Create API key, or Delete yourself). It cannot see your documents, your account or anyone else's account, and it cannot change anything.
+- "Get the answers now" is an AI assistant called Guide. It explains how to use Signing.co.za and can guide you step by step on the page (either showing you each step, or filling safe steps for you while always stopping so you press serious buttons like Send, Sign, Invite, Create API key, or Delete yourself). The corner box cannot see your documents, your account or anyone else's account, and it cannot change anything. In the template editor, on a computer or tablet, the same Helper heading is used for a chat that can read the open template and suggest edits.
 - Your question goes to an outside AI provider, Google's Gemini AI service, to write the answer. Email addresses, phone numbers, ID numbers, card numbers, codes, keys and signing links are removed from the question first.
 - Signing.co.za keeps a private copy of each question and answer, after those details are removed, to improve Signing.co.za and fix problems. The copy also records the page the question was asked on and whether the answer helped. It never includes your name, email, IP address or account. Under each answer you can choose Yes or No for "Did this help?".
 - Please leave out passwords, codes and private details.

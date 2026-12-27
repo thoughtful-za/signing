@@ -522,7 +522,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
           <p>
             Open <strong>Get the answers now</strong> in the corner of this page and type something like "create a
             template" or "edit a template". It can show you each step on this page, or do the steps for you. It always
-            stops before saving, so you check the template and press Save yourself.
+            stops before saving, so you check the template and press Save yourself. On a computer or tablet, Fill the
+            window also shows Get the answers now on the right of the editor, so you can keep talking to the Helper
+            about the open template.
           </p>
           <p>
             Your own AI tools can also work with templates through the Signing.co.za API, using an API key. They can
@@ -582,6 +584,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                     partyLabel: partyBadgeText(f.party, currentClientRoles, currentClientCount),
                   }))}
             docKey={editorKey}
+            businessId={businessId}
             onChange={(v) =>
               setCurrent((c) => ({ ...c, headerHtml: v.headerHtml, bodyHtml: v.bodyHtml, footerHtml: v.footerHtml }))
             }

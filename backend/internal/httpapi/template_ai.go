@@ -1,0 +1,68 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/thoughtful-za/signing/internal/store"
+	"github.com/thoughtful-za/signing/internal/templates"
+)
+
+func (s *Server) templateAI() *templates.AIService {
+	if s.TemplateAI == nil {
+		askCfg := askConfigFromEnv()
+		s.TemplateAI = templates.NewAIService(templates.AIConfig{
+			APIKey:         askCfg.APIKey,
+			Model:          askCfg.Model,
+			BaseURL:        askCfg.BaseURL,
+			Timeout:        askCfg.Timeout,
+			DailyBudgetUSD: askCfg.DailyBudgetUSD,
+			InputUSDPerM:   askCfg.InputUSDPerM,
+			OutputUSDPerM:  askCfg.OutputUSDPerM,
+		}, s.Store)
+	}
+	return s.TemplateAI
+}
+
+// POST /v1/businesses/{id}/templates/helper
+// Chat with the Helper about the open template. Does not save the template.
+func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	if m.Role != store.RoleAdmin && m.Role != store.RoleManager {
+		writeErr(w, 403, "only a Manager or Admin can edit templates")
+		return
+	}
+	var in templates.ChatRequest
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 22*time.Second)
+	defer cancel()
+	res, err := s.templateAI().Chat(ctx, in)
+	switch {
+	case errors.Is(err, templates.ErrBadChat), errors.Is(err, templates.ErrDocTooLarge):
+		writeErr(w, 400, err.Error())
+		return
+	case store.IsUnavailable(err):
+		writeStorageErr(w, err)
+		return
+	}
+	if err != nil {
+		log.Printf("template helper: request failed")
+		if res.Status == "" {
+			res.Status = "error"
+			res.Message = "The Helper is temporarily unavailable. Please try again."
+		}
+		writeJSON(w, 502, res)
+		return
+	}
+	writeJSON(w, 200, res)
+}

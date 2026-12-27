@@ -44,6 +44,7 @@ type Server struct {
 	Signer    signing.HashSigner
 	Ask       *ask.Service
 	Clients   *clients.Service
+	TemplateAI *templates.AIService
 	AskLog    *ask.Log
 	Mux       *http.ServeMux
 }
@@ -148,6 +149,7 @@ func (s *Server) routes() {
 
 	m.HandleFunc("GET /v1/businesses/{id}/templates", s.handleListTemplates)
 	m.HandleFunc("POST /v1/businesses/{id}/templates", s.handleSaveTemplate)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/helper", s.handleTemplateHelper)
 	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}", s.handleGetTemplate)
 	m.HandleFunc("PUT /v1/businesses/{id}/templates/{tid}", s.handleSaveTemplate)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/archive", s.handleArchiveTemplate)
