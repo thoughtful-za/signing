@@ -812,11 +812,38 @@ Example response:
       "revoked": false,
       "accessExpires": "2026-12-20T10:25:00Z",
       "lastActive": "2026-12-20T10:10:00Z",
-      "createdAt": "2026-12-20T09:00:00Z"
+      "createdAt": "2026-12-20T09:00:00Z",
+      "deviceName": "Chrome on macOS",
+      "deviceKind": "computer",
+      "deviceKindLabel": "Computer browser",
+      "current": true
+    }
+  ],
+  "currentSessionId": "s1…",
+  "groups": [
+    {
+      "key": "s1…",
+      "deviceName": "Chrome on macOS",
+      "deviceKind": "computer",
+      "deviceKindLabel": "Computer browser",
+      "current": true,
+      "lastActive": "2026-12-20T10:10:00Z",
+      "signInCount": 1,
+      "matchedBy": "single",
+      "signIns": [
+        {
+          "id": "s1…",
+          "createdAt": "2026-12-20T09:00:00Z",
+          "lastActive": "2026-12-20T10:10:00Z",
+          "current": true
+        }
+      ]
     }
   ]
 }
 ```
+
+Each session also has deviceName (for example Chrome on Windows, or Browser on Windows when an older stored user agent was cut off before the browser name), deviceKind (computer, mobile, tablet, app or unknown), deviceKindLabel and current. groups lists the devices shown on Active sessions, most recently active first. Sign-ins from the same browser are grouped by the browser's device id; older sign-ins without one are grouped when the system, device kind and IP match and the browser names do not conflict. matchedBy is device, browser or single. The browser sends its device id in the signing_device cookie, and a completed sign-in ends that browser's earlier sessions.
 
 | Status | Meaning |
 |---|---|

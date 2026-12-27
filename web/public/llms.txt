@@ -11,6 +11,7 @@
 - [API Reference (HTML)](https://signing.co.za/docs): browsable docs with code samples in curl, JavaScript, Python and PHP.
 - [Whitepaper](https://signing.co.za/whitepaper): product and compliance background.
 - [UI toolkit](https://signing.co.za/toolkit/ui): design system, brand tokens, logos and components.
+- [Features](https://signing.co.za/features): what Signing.co.za does, for signing, sealing and getting paid.
 - [Pricing](https://signing.co.za/pricing): Signing.co.za is R0 for signing (R0 per month, per document and per signer), because the running cost is very low. Payment collection right after signing is planned, not live yet; when it is released, the fee for our online card payment method will be 2.9% (VAT included) of what we collect.
 
 ## Base URLs
@@ -76,3 +77,8 @@
 - The duplicate never copies client-filled values, signatures, consent, PDFs, the signing record, the old PIN or the old client's details. It cannot be sent until checked: POST /v1/businesses/{id}/packages/{pid}/duplicate-check with {"confirm": true} (plus fields, name, message, pin, clientName to correct). Every client must have a name before confirming or sending; otherwise 400 client_name_missing, and the message says which name is missing. Then POST .../send. Packages with 2 to 10 clients: send clients with one entry per client; each client who had a PIN needs a new pin (clients[].pin, or in the check step); the check reply marks each client with pinNeeded. With wording latest the duplicate has as many clients as the latest template (see latestClients in the preview), which can differ from the original. When sent, each new client gets their own signing link, listed in links.
 
 - Clients directory: GET/POST /v1/businesses/{id}/clients, POST .../clients/sync, GET .../clients/suggestions, GET/PATCH/DELETE .../clients/{clientId}, POST .../reveal, .../merge, .../undo-merge, GET .../export. Pass clientId on POST /v1/businesses/{id}/packages to pick a saved client.
+
+## Site files
+
+- [Sitemap](https://signing.co.za/sitemap.xml): the public pages of Signing.co.za.
+- [robots.txt](https://signing.co.za/robots.txt): points to the sitemap.

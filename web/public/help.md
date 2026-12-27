@@ -130,6 +130,8 @@ A template is a reusable agreement. It holds the standard wording plus the boxes
 1. Open your business and choose the Templates tab (?tab=templates).
 2. Templates are listed under Document templates. If there are more than five, use Find a template to search by name.
 3. Select a template, or Open, to see its details and editor. Press Back to templates to return to the list.
+
+In the list, a green tick with Auto-sign means the company signs that template automatically once the client signs. A green tick with Preview means the template's preview link is on. If a tick is not shown, that setting is off.
 4. The Helper guide beside the list explains what a template is, how to create one, and how AI can help.
 
 ![The Templates tab shows the list first, with the Helper guide beside it.](https://signing.co.za/help/shots/templates-list.png)
@@ -144,6 +146,12 @@ A template is a reusable agreement. It holds the standard wording plus the boxes
 6. Set Viewable by job title(s) and Signing job title(s). Tick Company Auto-Sign if the company signature should be added automatically once the client signs.
 7. If more than one client signs, set How many clients sign? (1 to 10) and optionally name each role under Client role names (optional).
 8. Press Save template.
+
+On a computer or tablet, the Fill the window button is highlighted the first time, with a Helper tip suggesting you use Fill the window to edit. Tap elsewhere, press the button, or press Esc to close the tip. It is not shown again in that browser.
+
+Fill the window opens the editor like a word processor: the toolbar runs across the top, and a Pages list on the left shows each page of the document. Choose a page to jump to it. The page you are on is highlighted.
+
+On a phone, the editor shows a note suggesting you do not use a phone for editing and use a computer or tablet instead. It is only a suggestion, and you can still edit on the phone. In Fill the window on a phone, the Pages list is a narrow strip that you can close.
 
 ![A template opened from the list. The document is on the left, Template settings on the right.](https://signing.co.za/help/shots/template-editor.png)
 
@@ -221,6 +229,8 @@ Get the answers now is the help button in the corner of the page. Type a questio
 ### Your account
 
 Choose your name in the top right to open Profile, Security & 2FA or Active sessions.
+
+Active sessions (https://signing.co.za/app/sessions) lists the devices signed in to your account. Each device shows its browser and system, for example Chrome on Windows, and whether it is a computer browser, mobile browser, tablet browser or app. Sign-ins from the same browser are shown as one device, with the latest activity and the number of sign-ins. Open the sign-in count to see each sign-in. This device marks the browser you are using now. Log out ends every sign-in on that device. Devices are sorted with the most recently active first. Signing in again in the same browser replaces that browser's earlier sign-in, so it does not add another one.
 
 ## Common questions
 

@@ -400,8 +400,20 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </span>
             </span>
             <span className="tpl-row-badges">
-              {t.autoSign && <span className="sa-pill tpl-pill-seal">Company Auto-Sign</span>}
-              {!arch && previewOn[t.id] && <span className="sa-pill">Preview link on</span>}
+              {t.autoSign && (
+                <span className="tpl-flag" title="Auto-sign: the company signs automatically once the client signs">
+                  <span className="tpl-flag-tick" aria-hidden="true">✓</span>
+                  Auto-sign
+                  <span className="sr-only">: the company signs automatically once the client signs</span>
+                </span>
+              )}
+              {!arch && previewOn[t.id] && (
+                <span className="tpl-flag" title="Preview: the preview link is on">
+                  <span className="tpl-flag-tick" aria-hidden="true">✓</span>
+                  Preview
+                  <span className="sr-only">: the preview link is on</span>
+                </span>
+              )}
               <span className="tpl-row-open" aria-hidden="true">Open ›</span>
             </span>
           </Link>

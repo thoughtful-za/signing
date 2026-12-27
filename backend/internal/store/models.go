@@ -53,6 +53,13 @@ type Session struct {
 	DeviceLabel     string `json:"deviceLabel"`
 	IP              string `json:"ip"`
 	UserAgent       string `json:"userAgent"`
+	// DeviceID is a random id the browser keeps in a first-party cookie, so
+	// sign-ins from the same browser can be grouped and a new sign-in can
+	// replace that browser's earlier session. Empty on older sessions.
+	DeviceID        string `json:"deviceId,omitempty"`
+	// ReplacesID is the earlier session this browser held when a sign-in
+	// started that still needs a 2FA code. It is ended once 2FA is passed.
+	ReplacesID      string `json:"replacesId,omitempty"`
 	Pending2FA      bool   `json:"pending2fa"`
 	// SignInMethod records how the session started: "password", "email_link",
 	// "signup" or "reenable". Empty on sessions created before this was recorded.

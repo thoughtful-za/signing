@@ -117,6 +117,7 @@
     "html body .sga.sga a:not(.sh-btn):hover{color:#6EE7B7}",
     ".sga-who{display:block;font-size:12px;font-weight:700;color:#94A3B8;margin-bottom:4px}",
     ".sga-state{margin:8px 0 0;color:#CBD5E1}",
+    ".sga-state.sga-waiting{margin:28px 0;padding:18px 16px;font-size:19px;font-weight:600;line-height:1.4;text-align:center;color:#F8FAFC;background:#192B44;border:1px solid #33507A;border-radius:12px}",
     ".sga-help{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 0;font-size:13px;color:#CBD5E1}",
     ".sga-help button{min-height:36px;min-width:52px;padding:4px 14px;border-radius:999px;border:1px solid #3F8F6A;background:#0B2E22;color:#F8FAFC;font:600 13px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}",
     ".sga-help button:hover{border-color:#10B981}",
@@ -1051,6 +1052,8 @@
     this.button.setAttribute("aria-disabled", "true");
     this.setDog("working");
     this.state.textContent = "Working on your answer.";
+    this.state.classList.add("sga-waiting");
+    if (this.starters) this.starters.hidden = true;
     var payload = {
       question: q,
       page: location.pathname,
@@ -1073,6 +1076,7 @@
     }).then(function (res) {
       self.busy = false;
       self.button.removeAttribute("aria-disabled");
+      self.doneWaiting();
       if (res.body && res.body.status === "daily_limit") {
         self.showFallback("Answers from the assistant are paused for today. Here are the most common answers.");
         return;
@@ -1117,8 +1121,16 @@
     }).catch(function () {
       self.busy = false;
       self.button.removeAttribute("aria-disabled");
+      self.doneWaiting();
       self.showFallback("The assistant cannot answer right now. Here are the most common answers.");
     });
+  };
+
+  // Waiting is over: shrink the status line again and bring the suggested
+  // questions back only while no answer has been shown yet.
+  Box.prototype.doneWaiting = function () {
+    this.state.classList.remove("sga-waiting");
+    if (this.starters) this.starters.hidden = this.out.children.length > 0 || this.form.hidden;
   };
 
   Box.prototype.addTurn = function (q, a, id) {
@@ -1175,6 +1187,7 @@
     this.title.textContent = "Common answers";
     this.state.textContent = message;
     this.form.hidden = true;
+    if (this.starters) this.starters.hidden = true;
     this.out.textContent = "";
     var list = el("ul", { "class": "sga-common" });
     COMMON.forEach(function (c) {

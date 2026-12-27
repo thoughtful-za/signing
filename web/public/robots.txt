@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /api
+Disallow: /s/
+Disallow: /p/
+
+Sitemap: https://signing.co.za/sitemap.xml

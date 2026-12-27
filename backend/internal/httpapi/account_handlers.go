@@ -198,12 +198,14 @@ func (s *Server) handleReenable(w http.ResponseWriter, r *http.Request) {
 	// The owner proved control of the email, and passed 2FA if it is on, so sign them in.
 	// Opening the emailed re-enable link proves control of the inbox, the same
 	// proof as an emailed sign-in link.
-	tok, err := s.Auth.CreateSessionWithMethod(r.Context(), u, clientIP(r), r.UserAgent(), false, auth.SignInReenable)
+	prevID := s.previousSessionID(r, u.ID)
+	tok, err := s.Auth.CreateSessionWithMethod(deviceContext(r), u, clientIP(r), r.UserAgent(), false, auth.SignInReenable)
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"ok": true, "enabled": true, "signedIn": false})
 		return
 	}
 	auth.SetAuthCookies(w, tok, s.Cfg.CookieSecure)
+	s.replaceEarlierBrowserSessions(r, tok.Session, prevID)
 	writeJSON(w, 200, map[string]any{
 		"ok": true, "enabled": true, "signedIn": true,
 		"user": publicUser(u), "pending2fa": false, "needsVerification": !u.FullyVerified(), "csrf": tok.CSRF,

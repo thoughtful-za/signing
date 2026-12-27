@@ -221,3 +221,35 @@
     padding: 12px 14px;
   }
 }
+
+/* Compact template status: a green tick and a short word. */
+.tpl-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--signing-text-secondary, #b8c7d9);
+  white-space: nowrap;
+}
+
+.tpl-flag + .tpl-flag {
+  margin-inline-start: 10px;
+}
+
+.tpl-flag-tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #017d47;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.tpl-row-badges .tpl-row-open {
+  margin-inline-start: 14px;
+}

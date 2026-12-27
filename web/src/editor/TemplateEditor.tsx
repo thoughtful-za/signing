@@ -35,6 +35,8 @@ function fullscreenSupported(): boolean {
   return Boolean(enabled && (el.requestFullscreen || el.webkitRequestFullscreen));
 }
 
+const FILL_TIP_KEY = "signing_fill_window_tip_dismissed";
+
 export default function TemplateEditor({ value, fields, docKey, onChange, onSave, saving, savedMsg, error }: Props) {
   const [view, setView] = useState<"doc" | "html">("doc");
   const [mode, setMode] = useState<Mode>("normal");
@@ -43,6 +45,11 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
   const [insertOpen, setInsertOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   const [note, setNote] = useState("");
+  const [fillTip, setFillTip] = useState(false);
+  const [pagesOpen, setPagesOpen] = useState(true);
+  const [pageCount, setPageCount] = useState(1);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageTops, setPageTops] = useState<number[]>([0]);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const partRefs = useRef<Record<Part, HTMLDivElement | null>>({ headerHtml: null, bodyHtml: null, footerHtml: null });
@@ -58,8 +65,114 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
   const windowBtnRef = useRef<HTMLButtonElement>(null);
   const screenBtnRef = useRef<HTMLButtonElement>(null);
   const scrollKeep = useRef<{ win: number; inner: number }>({ win: 0, inner: 0 });
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLElement>(null);
 
   useEffect(() => setCanFull(fullscreenSupported()), []);
+
+  // On a phone the answers bar sits over the bottom of the screen and can
+  // cover the toolbar when the editor opens. Scroll the toolbar into view.
+  useEffect(() => {
+    if (!window.matchMedia("(max-width: 599px)").matches) return;
+    const t = window.setTimeout(() => {
+      const bar = rootRef.current?.querySelector<HTMLElement>(".sg-bar");
+      if (!bar) return;
+      const r = bar.getBoundingClientRect();
+      const limit = window.innerHeight - 64;
+      if (r.bottom > limit) {
+        window.scrollBy({ top: r.top - 72, behavior: "auto" });
+      }
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [docKey]);
+
+  // On computers and tablets, point out "Fill the window" once, until dismissed.
+  useEffect(() => {
+    if (mode !== "normal") return;
+    const wide = window.matchMedia("(min-width: 768px)");
+    if (!wide.matches) return;
+    try {
+      if (localStorage.getItem(FILL_TIP_KEY) === "1") return;
+    } catch {
+      // Storage blocked: still show the tip for this visit.
+    }
+    const t = window.setTimeout(() => setFillTip(true), 600);
+    return () => window.clearTimeout(t);
+  }, [mode]);
+
+  useEffect(() => {
+    if (!fillTip) return;
+    const dismiss = () => {
+      setFillTip(false);
+      try {
+        localStorage.setItem(FILL_TIP_KEY, "1");
+      } catch {
+        // Ignore blocked storage.
+      }
+    };
+    const onDown = (e: Event) => {
+      const t = e.target as Node | null;
+      if (t && windowBtnRef.current && windowBtnRef.current.contains(t)) return;
+      dismiss();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") dismiss();
+    };
+    const onResize = () => {
+      if (!window.matchMedia("(min-width: 768px)").matches) setFillTip(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [fillTip]);
+
+  // Work out the A4 pages of the document for the page list in the expanded editor.
+  useLayoutEffect(() => {
+    if (mode === "normal" || view !== "doc") return;
+    const page = pageRef.current;
+    const scroller = scrollRef.current;
+    if (!page || !scroller) return;
+    const measure = () => {
+      const width = page.getBoundingClientRect().width;
+      if (!width) return;
+      const a4 = width * (297 / 210);
+      const total = page.getBoundingClientRect().height;
+      const count = Math.max(1, Math.ceil((total - 2) / a4));
+      const tops: number[] = [];
+      for (let i = 0; i < count; i++) tops.push(i * a4);
+      setPageCount(count);
+      setPageTops(tops);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(page);
+    const onScroll = () => {
+      const width = page.getBoundingClientRect().width;
+      const a4 = width * (297 / 210) || 1;
+      const pageTop = page.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      const count = Math.max(1, Math.ceil((page.getBoundingClientRect().height - 2) / a4));
+      let idx: number;
+      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) {
+        idx = count - 1;
+      } else {
+        // The page under the upper part of the visible area is current.
+        const seen = -pageTop + Math.min(scroller.clientHeight * 0.3, 160);
+        idx = Math.floor(Math.max(0, seen) / a4);
+      }
+      setCurrentPage(Math.min(Math.max(0, idx), count - 1) + 1);
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => {
+      ro.disconnect();
+      scroller.removeEventListener("scroll", onScroll);
+    };
+  }, [mode, view, docKey]);
 
   const renderPart = useCallback((part: Part, src: string) => {
     const el = partRefs.current[part];
@@ -455,9 +568,33 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
         </span>
         <span className="sg-grow" />
         {!expanded && (
-          <button ref={windowBtnRef} type="button" className="sg-tool sg-tool-text" onClick={() => setExpanded("window")}>
+          <span className="sg-fill-wrap">
+          <button
+            ref={windowBtnRef}
+            type="button"
+            className={"sg-tool sg-tool-text" + (fillTip ? " sg-fill-highlight" : "")}
+            aria-describedby={fillTip ? "sg-fill-tip" : undefined}
+            onClick={() => {
+              if (fillTip) {
+                setFillTip(false);
+                try {
+                  localStorage.setItem(FILL_TIP_KEY, "1");
+                } catch {
+                  // Ignore blocked storage.
+                }
+              }
+              setExpanded("window");
+            }}
+          >
             Fill the window
           </button>
+          {fillTip && (
+            <span className="sg-fill-tip" id="sg-fill-tip" role="status">
+              <img src="/ask/helper-avatar.png" alt="" width={40} height={40} />
+              <span>For easier editing, press Fill the window. The toolbar stays at the top and the pages are listed on the left.</span>
+            </span>
+          )}
+          </span>
         )}
         {!expanded && canFull && (
           <button ref={screenBtnRef} type="button" className="sg-tool sg-tool-text" onClick={enterScreen}>
@@ -476,6 +613,9 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
         )}
       </div>
       {note && <p className="sg-note" role="status">{note}</p>}
+      <p className="sg-phone-note">
+        Editing a template is easier on a computer or tablet. We suggest not using a phone for this. You can still edit here if you need to.
+      </p>
       <p className="sg-hint">
         {view === "doc"
           ? "Click into the white page and type. Yellow blocks are inputs, signatures and initials. Choose HTML code to see the code."
@@ -490,8 +630,48 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
         </div>
       )}
 
-      <div className="sg-scroll" hidden={view !== "doc"}>
-        <article className="sg-page" aria-label="A4 document template editor">
+      <div className={"sg-work" + (expanded ? " is-expanded" : "")} hidden={view !== "doc"}>
+      {expanded && (
+        <nav className={"sg-pages" + (pagesOpen ? "" : " is-closed")} aria-label="Pages">
+          <button
+            type="button"
+            className="sg-pages-toggle"
+            aria-expanded={pagesOpen}
+            onClick={() => setPagesOpen((v) => !v)}
+          >
+            {pagesOpen ? "Pages" : "Pages " + currentPage + "/" + pageCount}
+          </button>
+          {pagesOpen && (
+            <ol className="sg-pages-list">
+              {pageTops.map((_, i) => (
+                <li key={i}>
+                  <button
+                    type="button"
+                    className={"sg-page-thumb" + (currentPage === i + 1 ? " is-current" : "")}
+                    aria-current={currentPage === i + 1 ? "page" : undefined}
+                    aria-label={"Go to page " + (i + 1)}
+                    onClick={() => {
+                      const scroller = scrollRef.current;
+                      const page = pageRef.current;
+                      if (!scroller || !page) return;
+                      const width = page.getBoundingClientRect().width;
+                      const a4 = width * (297 / 210);
+                      const pageTop = page.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+                      scroller.scrollTo({ top: Math.max(0, pageTop + i * a4 - 8), behavior: "smooth" });
+                      setCurrentPage(i + 1);
+                    }}
+                  >
+                    <span className="sg-page-thumb-sheet" aria-hidden="true" />
+                    <span className="sg-page-thumb-num">{i + 1}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </nav>
+      )}
+      <div className="sg-scroll" ref={scrollRef}>
+        <article className="sg-page" aria-label="A4 document template editor" ref={pageRef}>
           {PARTS.map((p) => (
             <section key={p.key} className={"sg-part " + p.cls}>
               <div className="sg-part-tag" contentEditable={false} aria-hidden="true">
@@ -532,6 +712,7 @@ export default function TemplateEditor({ value, fields, docKey, onChange, onSave
             </section>
           ))}
         </article>
+      </div>
       </div>
 
       <div className="sg-scroll sg-html" hidden={view !== "html"}>

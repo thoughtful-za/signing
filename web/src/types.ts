@@ -101,6 +101,9 @@ export type SessionInfo = {
   id: string;
   deviceLabel: string;
   lastActive: string;
+  deviceName?: string;
+  deviceKind?: "computer" | "mobile" | "tablet" | "app" | "unknown";
+  current?: boolean;
 };
 
 export type SpecimenVersion = {

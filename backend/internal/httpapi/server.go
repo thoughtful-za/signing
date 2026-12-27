@@ -600,14 +600,51 @@ func (s *Server) issueSessionWith(w http.ResponseWriter, r *http.Request, u stor
 	s.issueSessionMethod(w, r, u, extra, "")
 }
 
+// deviceContext reads the browser's random device id cookie, if the website set one.
+func deviceContext(r *http.Request) context.Context {
+	if c, err := r.Cookie(auth.DeviceCookie); err == nil && auth.ValidDeviceID(c.Value) {
+		return auth.WithDeviceID(r.Context(), c.Value)
+	}
+	return r.Context()
+}
+
+// previousSessionID returns the session this browser still holds, if any.
+func (s *Server) previousSessionID(r *http.Request, userID string) string {
+	if access := auth.CookieValue(r, auth.CookieAccess, s.Cfg.CookieSecure); access != "" {
+		if _, sess, err := s.Auth.UserFromAccess(r.Context(), access); sess.ID != "" && sess.UserID == userID && !sess.Revoked {
+			_ = err
+			return sess.ID
+		}
+	}
+	if refresh := auth.CookieValue(r, auth.CookieRefresh, s.Cfg.CookieSecure); refresh != "" {
+		if sess, err := s.Store.GetSessionByRefreshHash(r.Context(), crypto.SHA256Hex(refresh)); err == nil && sess.UserID == userID && !sess.Revoked {
+			return sess.ID
+		}
+	}
+	return ""
+}
+
+// replaceEarlierBrowserSessions ends this browser's earlier sessions once the new sign-in is complete.
+func (s *Server) replaceEarlierBrowserSessions(r *http.Request, sess store.Session, prevID string) {
+	if _, err := s.Auth.ReplaceEarlierSessions(r.Context(), sess, prevID); err != nil {
+		log.Printf("could not end earlier sessions of this browser: %v", err)
+	}
+}
+
 func (s *Server) issueSessionMethod(w http.ResponseWriter, r *http.Request, u store.User, extra map[string]any, method string) {
 	pending := u.TOTPEnabled
-	tok, err := s.Auth.CreateSessionWithMethod(r.Context(), u, clientIP(r), r.UserAgent(), pending, method)
+	prevID := s.previousSessionID(r, u.ID)
+	ctx := deviceContext(r)
+	if pending {
+		ctx = auth.WithReplaces(ctx, prevID)
+	}
+	tok, err := s.Auth.CreateSessionWithMethod(ctx, u, clientIP(r), r.UserAgent(), pending, method)
 	if err != nil {
 		writeErr(w, 500, "could not start a session")
 		return
 	}
 	auth.SetAuthCookies(w, tok, s.Cfg.CookieSecure)
+	s.replaceEarlierBrowserSessions(r, tok.Session, prevID)
 	out := map[string]any{
 		"user": publicUser(u), "pending2fa": pending, "needsVerification": !u.FullyVerified(), "csrf": tok.CSRF,
 	}
@@ -903,6 +940,8 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	sess.Pending2FA = false
+	s.replaceEarlierBrowserSessions(r, sess, sess.ReplacesID)
 	// The sign-in is now complete, so the browser keeps it until logout.
 	if refresh := auth.CookieValue(r, auth.CookieRefresh, s.Cfg.CookieSecure); refresh != "" {
 		sess.Pending2FA = false
@@ -997,7 +1036,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
-	u, _, _, ok := s.requireUser(w, r, true)
+	u, current, _, ok := s.requireUser(w, r, true)
 	if !ok {
 		return
 	}
@@ -1009,7 +1048,8 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 	if list == nil {
 		list = []store.Session{}
 	}
-	writeJSON(w, 200, map[string]any{"sessions": list})
+	views, groups := groupSessions(list, current.ID)
+	writeJSON(w, 200, map[string]any{"sessions": views, "groups": groups, "currentSessionId": current.ID})
 }
 
 func (s *Server) handleRevokeSession(w http.ResponseWriter, r *http.Request) {

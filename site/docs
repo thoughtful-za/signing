@@ -1138,10 +1138,35 @@ $result = json_decode($response, true);</code></pre></div><div class="resp"><h4>
       &quot;revoked&quot;: false,
       &quot;accessExpires&quot;: &quot;2026-12-20T10:25:00Z&quot;,
       &quot;lastActive&quot;: &quot;2026-12-20T10:10:00Z&quot;,
-      &quot;createdAt&quot;: &quot;2026-12-20T09:00:00Z&quot;
+      "createdAt": "2026-12-20T09:00:00Z",
+      "deviceName": "Chrome on macOS",
+      "deviceKind": "computer",
+      "deviceKindLabel": "Computer browser",
+      "current": true
+    }
+  ],
+  "currentSessionId": "s1…",
+  "groups": [
+    {
+      "key": "s1…",
+      "deviceName": "Chrome on macOS",
+      "deviceKind": "computer",
+      "deviceKindLabel": "Computer browser",
+      "current": true,
+      "lastActive": "2026-12-20T10:10:00Z",
+      "signInCount": 1,
+      "matchedBy": "single",
+      "signIns": [
+        {
+          "id": "s1…",
+          "createdAt": "2026-12-20T09:00:00Z",
+          "lastActive": "2026-12-20T10:10:00Z",
+          "current": true
+        }
+      ]
     }
   ]
-}</code></pre></div></div></div></div></article><article class="ep" id="delete--v1-auth-sessions-id" data-search="delete /v1/auth/sessions/{id} revoke one session  auth &amp; sessions"><div class="ep-head"><span class="m m-DELETE">DELETE</span><span class="ep-path">/v1/auth/sessions/{id}</span><span class="auth">Session (browser)</span><span class="ep-sum">Revoke one session</span></div><div class="ep-body"><div class="ep-info"><h4>Path parameters</h4><div class="tbl"><table><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>Session ID.</td></tr></tbody></table></div><h4>Responses</h4><div class="tbl"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><code>200</code></td><td>Revoked</td></tr><tr><td><code>404</code></td><td>Session not found or belongs to another user</td></tr><tr>
+}</code></pre></div></div><p class="ep-desc">Each session also has deviceName (for example Chrome on Windows, or Browser on Windows when an older stored user agent was cut off before the browser name), deviceKind (computer, mobile, tablet, app or unknown), deviceKindLabel and current. groups lists the devices shown on Active sessions, most recently active first. Sign-ins from the same browser are grouped by the browser&#x27;s device id; older sign-ins without one are grouped when the system, device kind and IP match and the browser names do not conflict. matchedBy is device, browser or single. The browser sends its device id in the signing_device cookie, and a completed sign-in ends that browser&#x27;s earlier sessions.</p></div></div></article><article class="ep" id="delete--v1-auth-sessions-id" data-search="delete /v1/auth/sessions/{id} revoke one session  auth &amp; sessions"><div class="ep-head"><span class="m m-DELETE">DELETE</span><span class="ep-path">/v1/auth/sessions/{id}</span><span class="auth">Session (browser)</span><span class="ep-sum">Revoke one session</span></div><div class="ep-body"><div class="ep-info"><h4>Path parameters</h4><div class="tbl"><table><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>Session ID.</td></tr></tbody></table></div><h4>Responses</h4><div class="tbl"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><code>200</code></td><td>Revoked</td></tr><tr><td><code>404</code></td><td>Session not found or belongs to another user</td></tr><tr>
 <td>
 <code>403</code>
 </td>

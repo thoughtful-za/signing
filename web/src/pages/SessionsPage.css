@@ -1,0 +1,99 @@
+.sess-groups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sess-group {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--signing-border, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sess-group.is-current {
+  border-color: rgba(1, 125, 71, 0.7);
+  background: rgba(1, 125, 71, 0.08);
+}
+
+.sess-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cfe3f5;
+}
+
+.sess-main {
+  min-width: 0;
+}
+
+.sess-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--signing-text-primary, #ffffff);
+  overflow-wrap: anywhere;
+}
+
+.sess-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #017d47;
+  color: #ffffff;
+}
+
+.sess-meta {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--signing-text-secondary, #b8c7d9);
+}
+
+.sess-details {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--signing-text-secondary, #b8c7d9);
+}
+
+.sess-details summary {
+  cursor: pointer;
+  color: #6fd3a3;
+  width: fit-content;
+}
+
+.sess-details ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.sess-logout {
+  justify-self: end;
+}
+
+.sess-foot {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+@media (max-width: 520px) {
+  .sess-group {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .sess-logout {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
