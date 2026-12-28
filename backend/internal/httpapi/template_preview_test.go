@@ -128,6 +128,15 @@ func TestTemplatePreviewLinkLifecycle(t *testing.T) {
 	if fields[2].(map[string]any)["party"] != "company" {
 		t.Errorf("company party lost: %v", fields[2])
 	}
+	for _, raw := range fields {
+		f := raw.(map[string]any)
+		if f["type"] == "signername" || f["type"] == "signertitle" {
+			label, _ := f["label"].(string)
+			if strings.Contains(label, "Thandi") || strings.Contains(label, "Mokoena") {
+				t.Errorf("public preview showed the chosen signer: %v", f)
+			}
+		}
+	}
 
 	// Latest saved version shows.
 	st, body, _ = h.do("PUT", "/api/v1/businesses/"+biz+"/templates/"+tid, map[string]any{"name": "Service Agreement v2", "kind": "html", "bodyHtml": "<p>Updated text</p>"})

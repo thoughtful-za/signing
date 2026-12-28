@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { prepareDocumentHtml, renderStaticDocumentHtml, renderScreenFooterHtml } from "../signing/sanitizeHtml";
+import { prepareDocumentHtml, renderStaticDocumentHtml } from "../signing/sanitizeHtml";
 import { SignAppliedMark, SignField, SignFieldValue } from "../signing/types";
 import { fillSharedBodyCodes, sharedBlocksFor } from "../signing/sharedBlocks";
 import "./PackageDetail.css";
@@ -142,6 +142,7 @@ export function ReviewPaper({
 }) {
   const fields = doc.fields || [];
   const known = useMemo(() => new Set(fields.map((f) => f.id)), [fields]);
+  const markFieldIds = useMemo(() => new Set(fields.filter((f) => f.type === "signature" || f.type === "initials").map((f) => f.id)), [fields]);
   const shared = useMemo(
     () => (packageBlockLookup && packageDocs ? sharedBlocksFor(fields, packageDocs) : null),
     [packageBlockLookup, packageDocs, fields],
@@ -163,18 +164,19 @@ export function ReviewPaper({
     () => renderStaticDocumentHtml(doc.headerHtml, headerFooterIds, values, marks),
     [doc.headerHtml, headerFooterIds, values, marks],
   );
+  const preparedFooter = useMemo(() => prepareDocumentHtml(doc.footerHtml, headerFooterIds, markFieldIds), [doc.footerHtml, headerFooterIds, markFieldIds]);
   const footer = useMemo(
-    () => renderScreenFooterHtml(doc.footerHtml, headerFooterIds, values, marks),
-    [doc.footerHtml, headerFooterIds, values, marks],
+    () => fillSlots(preparedFooter.html, byId, values, marksByField, company),
+    [preparedFooter, byId, values, marksByField, company],
   );
-  const prepared = useMemo(() => prepareDocumentHtml(bodyHtml, known),
-    [bodyHtml, known],
+  const prepared = useMemo(() => prepareDocumentHtml(bodyHtml, known, markFieldIds),
+    [bodyHtml, known, markFieldIds],
   );
   const body = useMemo(
     () => fillSlots(prepared.html, byId, values, marksByField, company),
     [prepared, byId, values, marksByField, company],
   );
-  const unplaced = fields.filter((f) => !prepared.placedFieldIds.has(f.id));
+  const unplaced = fields.filter((f) => !prepared.placedFieldIds.has(f.id) && !preparedFooter.placedFieldIds.has(f.id));
   const pageInitials = marksByField.get("page-initials");
 
   return (

@@ -11,6 +11,7 @@ import { editorPartyTypeTag } from "../templateFields";
 import { parseSafeStyle, safeStyleCss } from "./formatAllow";
 import { prepareChipForSelect } from "./chipSelect";
 import { isPageGap } from "./pageLayout";
+import { isMarkType, markSizePx, parsePlaceAttrs, placedTokenHtml, type MarkPlace } from "../markPlace";
 
 export type FieldInfo = {
   id: string;
@@ -23,6 +24,11 @@ export type FieldInfo = {
   phoneFormat?: "" | "international" | "local";
   options?: string[];
   autoFillSigningDate?: boolean;
+  placed?: boolean;
+  placeDx?: number;
+  placeDy?: number;
+  previewName?: string;
+  previewImage?: string;
 };
 
 type Loc = {
@@ -46,7 +52,7 @@ export const ID_ATTR = "data-sg-n";
 const VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "source", "track", "wbr", "area", "base", "col", "embed", "param"]);
 
 // Editor-only attributes that must never reach saved HTML.
-const EDITOR_ATTRS = new Set([ID_ATTR, "contenteditable", "data-sg-chip", "tabindex", "role", "aria-label", "aria-pressed", "data-sg-page-gap", "data-sg-page-push"]);
+const EDITOR_ATTRS = new Set([ID_ATTR, "contenteditable", "data-sg-chip", "data-sg-dragged", "data-sg-party", "data-sg-type", "tabindex", "role", "aria-label", "aria-pressed", "data-sg-page-gap", "data-sg-page-push"]);
 
 export const ALLOWED_TAGS = new Set([
   "p", "div", "span", "br", "hr",
@@ -275,7 +281,7 @@ function decodedIndexMap(source: string): { decoded: string; map: number[] } {
   return { decoded, map };
 }
 
-function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: boolean): HTMLElement {
+function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: boolean, place?: MarkPlace): HTMLElement {
   const chip = doc.createElement("span");
   chip.className = CHIP_CLASS + (block ? " sg-chip-block" : "");
   chip.setAttribute("contenteditable", "false");
@@ -283,15 +289,47 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
   const f = fields.find((x) => x.id === fieldId);
   const label = doc.createElement("span");
   label.className = "sg-chip-label";
-  label.textContent = f ? (f.label || f.type || fieldId) : fieldId;
+  label.textContent = f ? (f.previewName || f.label || f.type || fieldId) : fieldId;
   chip.appendChild(label);
   if (f) {
     chip.setAttribute("data-sg-type", f.type || "");
     chip.setAttribute("data-sg-party", partyTone(f.party));
+    chip.setAttribute("data-sg-type", f.type || "");
     const party = doc.createElement("span");
     party.className = "sg-chip-party";
     party.textContent = editorPartyTypeTag(f.partyLabel || partyBadgeText(f.party), f.type, f.autoFillSigningDate);
     chip.appendChild(party);
+    if (isMarkType(f.type)) {
+      chip.classList.add("sg-chip-mark");
+      chip.classList.add(f.type === "initials" ? "sg-chip-initials" : "sg-chip-signature");
+      const size = markSizePx(f.type);
+      chip.style.minWidth = size.w + "px";
+      chip.style.minHeight = size.h + "px";
+      if (f.previewImage) {
+        const img = doc.createElement("img");
+        img.className = "sg-chip-specimen";
+        img.alt = "";
+        img.src = f.previewImage;
+        chip.appendChild(img);
+      }
+      const line = doc.createElement("span");
+      line.className = "sg-chip-sign-line";
+      line.setAttribute("aria-hidden", "true");
+      chip.appendChild(line);
+      const placed = place?.placed || f.placed;
+      if (placed) {
+        const dx = place?.placed ? place.dx : f.placeDx || 0;
+        const dy = place?.placed ? place.dy : f.placeDy || 0;
+        chip.classList.add("sg-chip-placed");
+        chip.setAttribute("data-placed", "1");
+        chip.setAttribute("data-dx", dx.toFixed(2));
+        chip.setAttribute("data-dy", dy.toFixed(2));
+        chip.style.position = "relative";
+        chip.style.left = dx + "mm";
+        chip.style.top = dy + "mm";
+        chip.style.zIndex = "4";
+      }
+    }
   }
   prepareChipForSelect(chip);
   return chip;
@@ -314,7 +352,7 @@ function decorateChips(doc: Document, root: Node, model: EditorModel, fields: Fi
         const fid = fieldIdOfElement(el);
         if (fid) {
           const block = el.localName === "div" || aloneInBlock(parent, [child]);
-          const chip = makeChip(doc, fid, fields, block);
+          const chip = makeChip(doc, fid, fields, block, parsePlaceAttrs(el));
           const rec0 = nodeRec.get(el);
           const rec: Rec = {
             id: model.nextId++,
@@ -393,7 +431,18 @@ function decorateChips(doc: Document, root: Node, model: EditorModel, fields: Fi
 
 function signature(n: Node): string {
   if (isChip(n)) {
-    return "chip:" + (n.getAttribute("data-sg-chip") || "") + ":" + (n.classList.contains("sg-chip-block") ? "b" : "i");
+    return (
+      "chip:" +
+      (n.getAttribute("data-sg-chip") || "") +
+      ":" +
+      (n.classList.contains("sg-chip-block") ? "b" : "i") +
+      ":" +
+      (n.getAttribute("data-placed") || "") +
+      ":" +
+      (n.getAttribute("data-dx") || "") +
+      ":" +
+      (n.getAttribute("data-dy") || "")
+    );
   }
   if (n.nodeType === 3) return "t" + JSON.stringify(n.textContent || "");
   if (n.nodeType === 8) return "c" + JSON.stringify(n.textContent || "");
@@ -500,8 +549,17 @@ function serializeNode(n: Node, model: EditorModel): string {
   const same = unchanged(n, model);
   if (isChip(n)) {
     const rec = recOf(n, model);
-    if (rec && rec.chipSource !== undefined && same) return rec.chipSource;
     const id = n.getAttribute("data-sg-chip") || "";
+    const placed = n.getAttribute("data-placed") === "1";
+    if (rec && rec.chipSource !== undefined && same && !placed) return rec.chipSource;
+    if (placed) {
+      return placedTokenHtml(id, {
+        placed: true,
+        dx: Number.parseFloat(n.getAttribute("data-dx") || "0"),
+        dy: Number.parseFloat(n.getAttribute("data-dy") || "0"),
+      });
+    }
+    if (rec && rec.chipSource !== undefined && same) return rec.chipSource;
     return "{{" + id + "}}";
   }
   if (n.nodeType === 3) {
@@ -576,13 +634,28 @@ export function rootIsUnchanged(root: Node, model: EditorModel): boolean {
 export function chipifyNewTokens(doc: Document, root: Node, model: EditorModel, fields: FieldInfo[]): void {
   const known = new Set(fields.map((f) => f.id));
   const texts: Text[] = [];
+  const placed: Element[] = [];
   const collect = (n: Node) => {
     for (const c of Array.from(n.childNodes)) {
       if (c.nodeType === 3) texts.push(c as Text);
-      else if (c.nodeType === 1 && !isChip(c) && !isPageGap(c)) collect(c);
+      else if (c.nodeType === 1 && !isChip(c) && !isPageGap(c)) {
+        const el = c as Element;
+        if (fieldIdOfElement(el) && known.has(fieldIdOfElement(el))) placed.push(el);
+        else collect(c);
+      }
     }
   };
   collect(root);
+  for (const el of placed) {
+    const fid = fieldIdOfElement(el);
+    if (!fid || !el.parentNode) continue;
+    const chip = makeChip(doc, fid, fields, false, parsePlaceAttrs(el));
+    const rec: Rec = { id: model.nextId++, kind: "chip", info: null, outerSource: null, sig: "", chipSource: undefined };
+    model.recs.set(rec.id, rec);
+    nodeRec.set(chip, rec);
+    chip.setAttribute(ID_ATTR, String(rec.id));
+    el.parentNode.replaceChild(chip, el);
+  }
   for (const t of texts) {
     const text = t.textContent || "";
     TOKEN_RE.lastIndex = 0;

@@ -60,6 +60,9 @@ export type PreparedSlot = {
   fieldId: string;
   occurrence: number;
   display: SlotDisplay;
+  placed?: boolean;
+  placeDx?: number;
+  placeDy?: number;
 };
 
 export type PreparedDocumentHtml = {
@@ -187,6 +190,18 @@ function sanitizeElementTree(node: Node, doc: Document): Node | null {
     const df = (el.getAttribute("data-field-id") || el.getAttribute("data-field") || "").trim();
     if (df && SAFE_FIELD_ID_RE.test(df)) {
       out.setAttribute("data-field-id", df);
+      const placed = el.getAttribute("data-placed");
+      if (placed === "1" || placed === "true") {
+        out.setAttribute("data-placed", "1");
+        const dx = Number.parseFloat(el.getAttribute("data-dx") || "0");
+        const dy = Number.parseFloat(el.getAttribute("data-dy") || "0");
+        const clamp = (n: number) => {
+          if (!Number.isFinite(n)) return 0;
+          return Math.max(-200, Math.min(200, Math.round(n * 100) / 100));
+        };
+        out.setAttribute("data-dx", clamp(dx).toFixed(2));
+        out.setAttribute("data-dy", clamp(dy).toFixed(2));
+      }
     }
   }
 
@@ -295,6 +310,7 @@ function determineSlotDisplayInDom(slotEl: Element, root: Element): SlotDisplay 
 function prepareDocumentHtmlDom(
   rawHtml: string,
   knownFieldIds: Set<string>,
+  markFieldIds?: Set<string>,
 ): PreparedDocumentHtml {
   const parser = new DOMParser();
   const parsed = parser.parseFromString(rawHtml, "text/html");
@@ -330,6 +346,17 @@ function prepareDocumentHtmlDom(
         const df = el.getAttribute("data-field-id") || el.getAttribute("data-field");
         if (df && knownFieldIds.has(df)) {
           const ph = makePlaceholder(df);
+          if (el.getAttribute("data-placed") === "1" && (!markFieldIds || markFieldIds.has(df))) {
+            ph.setAttribute("data-placed", "1");
+            ph.setAttribute("data-dx", el.getAttribute("data-dx") || "0");
+            ph.setAttribute("data-dy", el.getAttribute("data-dy") || "0");
+            const slot = slots[slots.length - 1];
+            if (slot) {
+              slot.placed = true;
+              slot.placeDx = Number.parseFloat(el.getAttribute("data-dx") || "0");
+              slot.placeDy = Number.parseFloat(el.getAttribute("data-dy") || "0");
+            }
+          }
           el.replaceWith(ph);
           return;
         }
@@ -522,12 +549,13 @@ function prepareDocumentHtmlNode(
 export function prepareDocumentHtml(
   rawHtml: string,
   knownFieldIds: Set<string>,
+  markFieldIds?: Set<string>,
 ): PreparedDocumentHtml {
   if (!rawHtml) {
     return { html: "", slots: [], placedFieldIds: new Set() };
   }
   if (typeof DOMParser !== "undefined" && typeof document !== "undefined") {
-    return prepareDocumentHtmlDom(rawHtml, knownFieldIds);
+    return prepareDocumentHtmlDom(rawHtml, knownFieldIds, markFieldIds);
   }
   return prepareDocumentHtmlNode(rawHtml, knownFieldIds);
 }

@@ -75,6 +75,7 @@ function PreviewBlock({ field, display }: { field: PreviewField; display: "inlin
         "tp-block" +
         (display === "inline" ? " tp-block-inline" : " tp-block-block") +
         (mark ? " tp-block-mark" : "") +
+        (field.type === "signature" ? " tp-block-signature" : "") +
         (company ? " tp-block-company" : "")
       }
       role="note"
@@ -105,7 +106,14 @@ function PreviewSection({
   className: string;
   as: "header" | "div" | "footer";
 }) {
-  const prepared = useMemo(() => prepareDocumentHtml(html, knownFieldIds), [html, knownFieldIds]);
+  const markFieldIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const f of fieldsById.values()) {
+      if (f.type === "signature" || f.type === "initials") ids.add(f.id);
+    }
+    return ids;
+  }, [fieldsById]);
+  const prepared = useMemo(() => prepareDocumentHtml(html, knownFieldIds, markFieldIds), [html, knownFieldIds, markFieldIds]);
   const ref = useRef<HTMLDivElement | null>(null);
   const [slots, setSlots] = useState<MountedSlot[]>([]);
 

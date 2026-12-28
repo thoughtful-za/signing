@@ -357,3 +357,7 @@
   border-radius: 0;
   margin-bottom: 6px;
 }
+
+#template-settings-panel:has(#tpl-selected-block-slot:not(:empty)) > :not(#tpl-selected-block-slot) {
+  display: none;
+}

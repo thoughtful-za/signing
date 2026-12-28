@@ -110,6 +110,7 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 | DELETE | `/v1/businesses/{id}/templates/{tid}/preview-link` | API key or session | Turn off a template's preview link |
 | GET | `/v1/businesses/{id}/packages` | API key or session | List packages |
 | POST | `/v1/businesses/{id}/packages` | API key or session | Create a draft package |
+| PATCH | `/v1/businesses/{id}/packages/{pid}/fields` | API key or session | Fill and lock blocks on a draft package |
 | GET | `/v1/businesses/{id}/packages/{pid}` | API key or session | Get a package |
 | POST | `/v1/businesses/{id}/packages/{pid}/send` | API key or session | Send a package (creates the short link) |
 | GET | `/v1/businesses/{id}/packages/{pid}/duplicate` | API key or session | See what duplicating a package would involve |
@@ -150,7 +151,7 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 
 1. **Create an API key.** An Admin creates a key in the Signing.co.za web app, or calls POST /v1/businesses/{id}/apikeys from a signed-in Admin session. Store the returned secret (sk_…) securely; it is shown only once.
 2. **Find or create a template.** GET /v1/businesses/{id}/templates lists templates; POST /v1/businesses/{id}/templates creates one (Manager or Admin).
-3. **Create a signing package.** POST /v1/businesses/{id}/packages with the template IDs and any pre-filled, locked fields. The response includes the draft package and the Business Auto-Sign result.
+3. **Create a signing package.** POST /v1/businesses/{id}/packages with the template IDs and any pre-filled, locked fields. The response includes the draft package and the Business Auto-Sign result. While the package is still a draft, PATCH /v1/businesses/{id}/packages/{pid}/fields can fill and lock blocks. Send `fields` as a map of block id to `{ "value": "...", "locked": true }`. Only people who can manage the package may do this. It is refused after the package is sent. A client cannot set or clear a lock. Locking an empty required block is refused. If a client block is not marked Safe for Auto-Sign, automatic signing still happens when staff fill it in and lock it before sending. If it is left open for the client and is not locked, the agreement waits for the business to review it instead of being signed automatically. The call recomputes Auto-Sign and returns the package and autoSign result. API packages created with locked fields keep the existing behaviour.
 4. **Send it and get the short link.** POST /v1/businesses/{id}/packages/{pid}/send returns the link, e.g. https://signing.co.za/s/Qm7xK2pL9vTa. Share it with the signer, or open it inside your site with embed.js.
 5. **Track completion.** Webhook delivery is not active yet (see Webhooks), so poll GET /v1/businesses/{id}/packages/{pid} until status is signed (or pending_review when a business countersignature is needed).
 6. **Download the signed PDF and audit log.** GET /v1/businesses/{id}/packages/{pid}/pdf returns the sealed PDF, and GET /v1/businesses/{id}/packages/{pid}/audit returns the hash-chained audit trail.
@@ -2230,7 +2231,7 @@ Example response:
 
 **Create a template** · Auth: API key or session
 
-Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature. A business can keep at most 100 active templates. Archived templates do not count. If that limit is reached, the error names the limit (code `template_limit`).
+Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature, signername, signertitle. A Business Full Name block, and the signername and signertitle types, are filled automatically from the member who signs for the Business. They stay in the text flow. Only signature and initials can float. A business can keep at most 100 active templates. Archived templates do not count. If that limit is reached, the error names the limit (code `template_limit`).
 
 Path parameters:
 
@@ -2245,10 +2246,11 @@ Request body (JSON):
 | `name` | string | Required. |
 | `kind` | string | Defaults to "html". |
 | `headerHtml / bodyHtml / footerHtml` | string | Template HTML. A template can be at most 50 A4 pages and can contain at most 20 pictures. Pictures are stored separately and referred to with `data-pic`. Remote picture addresses are not kept. An older saved template over the page limit can still be opened and edited, but it cannot be used in a new package until it is shortened. |
-| `fields` | Field[] | Field definitions with id, type, label, party (client or company), maxLength, options, safeForAutoSign, page, x, y, w, h, required. |
+| `fields` | Field[] | Field definitions with id, type, label, party (client or company), maxLength, options, safeForAutoSign, page, x, y, w, h, required. A signature or initials block may also include `placed` (true when it floats in front of the text), `placeDx` and `placeDy` (millimetre offsets from the inline anchor). A newly inserted signature or initials block is placed at the cursor. Blocks saved earlier without placement stay inline until they are moved. An existing signature or initials block cannot be changed into another type, and a text block cannot be changed into a signature or initials block. Compatible text types may still be switched. Only signature and initials blocks may use placed, placeDx and placeDy. |
 | `viewableByTitles` | string[] | Titles that may view/use the template. |
 | `signingTitles` | string[] | Titles that countersign for the business. |
 | `autoSign` | boolean | Business Auto-Sign with the signing Title's Specimen. |
+| `companySignerId` | string | Optional. The one member who signs for the business. When Auto-Sign is on and this is set, only that person can auto-sign. If they can no longer sign, the package waits for review. If this is empty, Auto-Sign still uses signingTitles, as before. |
 | `requireInitialsEveryPage` | boolean |  |
 | `initialsCorner` | string | Defaults to "bottom-right". |
 | `expiryDays` | integer | 0 means this template follows the business setting. Otherwise 1 to 90 days, set for this template only. It can be shorter or longer than the business setting. |

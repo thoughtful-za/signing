@@ -168,6 +168,12 @@ type PackageRenderInput struct {
 	// packages sent with renderer version PackageHeaderFooterRendererVersion
 	// or later.
 	PackageHeaderFooterFields []store.Field
+
+	// MarkLayout uses the larger signature and initials boxes and honours free
+	// placement. Templates and packages sent with renderer version
+	// MarkLayoutRendererVersion or later set this. Older packages keep the
+	// earlier boxes.
+	MarkLayout bool
 }
 
 // CellBlocksRendererVersion is the renderer version, saved in a package's
@@ -197,7 +203,7 @@ const PackageHeaderFooterRendererVersion = 3
 
 // CurrentRendererVersion is the renderer version saved in the snapshot of a
 // package sent now.
-const CurrentRendererVersion = IndentRendererVersion
+const CurrentRendererVersion = MarkLayoutRendererVersion
 
 // PackageHeaderFooterFor reports whether a package snapshot asks for the
 // package-wide header and footer lookup when an agreement is rendered alone.
@@ -268,6 +274,7 @@ func RenderA4(in RenderInput) ([]byte, error) {
 		CellListMarkers:      true,
 		KeepIndent:           true,
 		DrawPictures:         true,
+		MarkLayout:           true,
 	})
 	return b, err
 }
@@ -419,7 +426,11 @@ func renderPackagePass(
 		if err != nil {
 			return nil, nil, 0, fmt.Errorf("invalid header HTML in %q: %w", d.Title, err)
 		}
-		fLines, err := extractHeaderFooterLines(d.FooterHTML, pkgKnownFields, pkgFieldVals)
+		footerHTML := d.FooterHTML
+		if in.MarkLayout {
+			footerHTML = stripFooterMarkTokens(footerHTML, d.Fields)
+		}
+		fLines, err := extractHeaderFooterLines(footerHTML, pkgKnownFields, pkgFieldVals)
 		if err != nil {
 			return nil, nil, 0, fmt.Errorf("invalid footer HTML in %q: %w", d.Title, err)
 		}
@@ -803,6 +814,9 @@ func renderPackagePass(
 		if stamp && (corner == "bottom-left" || corner == "bottom-right") {
 			drawCornerInitialsFor(corner, compInitForDoc(dIdx))
 		}
+		if in.MarkLayout && dIdx >= 0 && dIdx < len(in.Documents) {
+			drawFooterMarks(doc, in, in.Documents[dIdx], markImgs, clientInitImgs, pageInitImg, compSigImg, compInitForDoc(dIdx), plan)
+		}
 
 		rawFooter := ""
 		if dIdx >= 0 && dIdx < len(docMeta) {
@@ -989,22 +1003,22 @@ func renderPackagePass(
 		drawMarkForField := func(f store.Field) {
 			if strings.EqualFold(f.Party, "company") {
 				if in.CompanySign != nil && compSigImg != nil {
-					drawCompanyMarkBox(doc, f, in.BusinessName, *in.CompanySign, *compSigImg, compInitImg, bodyBreak)
+					drawCompanyMarkBox(doc, f, in.BusinessName, *in.CompanySign, *compSigImg, compInitImg, bodyBreak, in.MarkLayout)
 					if f.Type == store.FieldSignature {
 						companySigRendered = true
 					}
 				} else {
-					drawEmptyMarkBox(doc, f, "Company "+f.Type, bodyBreak)
+					drawEmptyMarkBox(doc, f, "Company "+f.Type, bodyBreak, in.MarkLayout)
 				}
 				return
 			}
 			if m, ok := in.Marks[f.ID]; ok {
 				if di, okImg := markImgs[f.ID]; okImg {
-					drawClientMarkBox(doc, f, m, di, clientNameForField(f, m), bodyBreak)
+					drawClientMarkBox(doc, f, m, di, clientNameForField(f, m), bodyBreak, in.MarkLayout)
 					return
 				}
 			}
-			drawEmptyMarkBox(doc, f, clientLabelForField(f)+" "+f.Type, bodyBreak)
+			drawEmptyMarkBox(doc, f, clientLabelForField(f)+" "+f.Type, bodyBreak, in.MarkLayout)
 		}
 
 		hr := &htmlRenderer{
@@ -1021,15 +1035,31 @@ func renderPackagePass(
 			fieldLabels:          fieldLabels,
 			fieldValues:          fieldVals,
 			renderedInline:       map[string]bool{},
+			markLayout: in.MarkLayout,
 			drawInlineMark: func(fid string) {
 				if f, ok := fieldsByID[fid]; ok {
 					drawMarkForField(f)
 				}
 			},
+			drawPlacedMark: func(fid string, x, y float64) {
+				f, ok := fieldsByID[fid]
+				if !ok {
+					return
+				}
+				w, h := MarkSizeMm(f.Type, false)
+				x, y = clampBox(x, y, w, h, pageMarginLeft, pageMarginTop, pageWidthA4-pageMarginRight, bodyBreak)
+				savedX, savedY := doc.GetX(), doc.GetY()
+				drawPlacedMarkBox(doc, f, in, markImgs, compSigImg, compInitImg, clientNameForField, x, y, w, h)
+				doc.SetXY(savedX, savedY)
+			},
 			estimateMarkBoxHeight: func(fid string) float64 {
 				f, ok := fieldsByID[fid]
 				if !ok {
 					return 25.5
+				}
+				if in.MarkLayout {
+					_, h := MarkSizeMm(f.Type, false)
+					return h + 2.5
 				}
 				if strings.EqualFold(f.Party, "company") {
 					if in.CompanySign != nil && compSigImg != nil {
@@ -1129,6 +1159,12 @@ func renderPackagePass(
 
 			for _, f := range remainingMarks {
 				drawMarkForField(f)
+			}
+		}
+
+		if in.MarkLayout {
+			for _, fid := range FooterMarkIDs(d.FooterHTML, d.Fields) {
+				hr.renderedInline[fid] = true
 			}
 		}
 
@@ -1323,10 +1359,14 @@ func drawFieldsTable(hr *htmlRenderer, fields []store.Field, values map[string]s
 	doc.Ln(2)
 }
 
-func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedImage, fallbackName string, breakY float64) {
+func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedImage, fallbackName string, breakY float64, layout bool) {
 	boxH := 23.0
+	boxW := contentWidthA4
 	if f.Type == store.FieldInitials {
 		boxH = 17.5
+	}
+	if layout {
+		boxW, boxH = MarkSizeMm(f.Type, false)
 	}
 	if doc.GetY()+boxH+2.5 > breakY {
 		doc.AddPage()
@@ -1335,7 +1375,7 @@ func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedIm
 	doc.SetDrawColor(203, 213, 225)
 	doc.SetFillColor(248, 250, 252)
 	doc.SetLineWidth(0.25)
-	doc.Rect(pageMarginLeft, y, contentWidthA4, boxH, "DF")
+	doc.Rect(pageMarginLeft, y, boxW, boxH, "DF")
 
 	label := f.Label
 	if label == "" {
@@ -1344,16 +1384,23 @@ func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedIm
 	doc.SetFont(fontFamilySans, "B", 9)
 	doc.SetTextColor(17, 32, 52)
 	doc.SetXY(pageMarginLeft+3, y+1.8)
-	doc.CellFormat(contentWidthA4-6, 4.2, label, "", 0, "L", false, 0, "")
+	doc.CellFormat(boxW-6, 4.2, label, "", 0, "L", false, 0, "")
 
 	imgW := 68.0
 	if f.Type == store.FieldInitials {
 		imgW = 32.0
 	}
+	if layout {
+		imgW = boxW - 6
+	}
 	placeImageFit(doc, img, pageMarginLeft+3, y+6.2, imgW, boxH-8.0)
 
 	metaX := pageMarginLeft + 80
 	metaW := contentWidthA4 - 83
+	if layout {
+		metaX = pageMarginLeft + 3
+		metaW = boxW - 6
+	}
 	signer := m.SignerName
 	if signer == "" {
 		signer = fallbackName
@@ -1384,7 +1431,7 @@ func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedIm
 	doc.SetXY(pageMarginLeft, y+boxH+2.5)
 }
 
-func drawCompanyMarkBox(doc *fpdf.Fpdf, f store.Field, bizName string, comp CompanySignAsset, sigImg decodedImage, iniImg *decodedImage, breakY float64) {
+func drawCompanyMarkBox(doc *fpdf.Fpdf, f store.Field, bizName string, comp CompanySignAsset, sigImg decodedImage, iniImg *decodedImage, breakY float64, layout bool) {
 	img := sigImg
 	if f.Type == store.FieldInitials && iniImg != nil {
 		img = *iniImg
@@ -1392,6 +1439,30 @@ func drawCompanyMarkBox(doc *fpdf.Fpdf, f store.Field, bizName string, comp Comp
 	label := f.Label
 	if label == "" {
 		label = "Company " + f.Type
+	}
+	if layout {
+		w, h := MarkSizeMm(f.Type, false)
+		if doc.GetY()+h+2.5 > breakY {
+			doc.AddPage()
+		}
+		y := doc.GetY()
+		doc.SetDrawColor(1, 125, 71)
+		doc.SetFillColor(248, 250, 252)
+		doc.SetLineWidth(0.3)
+		doc.Rect(pageMarginLeft, y, w, h, "DF")
+		doc.SetFont(fontFamilySans, "B", 8.0)
+		doc.SetTextColor(17, 32, 52)
+		doc.SetXY(pageMarginLeft+2, y+1.4)
+		doc.CellFormat(w-4, 3.6, label, "", 0, "L", false, 0, "")
+		placeImageFit(doc, img, pageMarginLeft+2, y+5.2, w-4, h-10)
+		if comp.SignerName != "" {
+			doc.SetFont(fontFamilySans, "", 7)
+			doc.SetTextColor(71, 85, 105)
+			doc.SetXY(pageMarginLeft+2, y+h-4.2)
+			doc.CellFormat(w-4, 3.2, "Signed by: "+comp.SignerName, "", 0, "L", false, 0, "")
+		}
+		doc.SetXY(pageMarginLeft, y+h+2.5)
+		return
 	}
 	drawCompanyBoxInternal(doc, label, bizName, comp, img, breakY)
 }
@@ -1455,10 +1526,14 @@ func drawCompanyBoxInternal(doc *fpdf.Fpdf, heading, bizName string, comp Compan
 	doc.SetXY(pageMarginLeft, y+boxH+2.5)
 }
 
-func drawEmptyMarkBox(doc *fpdf.Fpdf, f store.Field, fallbackLabel string, breakY float64) {
+func drawEmptyMarkBox(doc *fpdf.Fpdf, f store.Field, fallbackLabel string, breakY float64, layout bool) {
 	boxH := 16.0
+	boxW := contentWidthA4
 	if f.Type == store.FieldInitials {
 		boxH = 13.0
+	}
+	if layout {
+		boxW, boxH = MarkSizeMm(f.Type, false)
 	}
 	if doc.GetY()+boxH+2.5 > breakY {
 		doc.AddPage()
@@ -1466,7 +1541,7 @@ func drawEmptyMarkBox(doc *fpdf.Fpdf, f store.Field, fallbackLabel string, break
 	y := doc.GetY()
 	doc.SetDrawColor(203, 213, 225)
 	doc.SetLineWidth(0.2)
-	doc.Rect(pageMarginLeft, y, contentWidthA4, boxH, "D")
+	doc.Rect(pageMarginLeft, y, boxW, boxH, "D")
 
 	label := f.Label
 	if label == "" {
@@ -1475,12 +1550,16 @@ func drawEmptyMarkBox(doc *fpdf.Fpdf, f store.Field, fallbackLabel string, break
 	doc.SetFont(fontFamilySans, "B", 8.8)
 	doc.SetTextColor(17, 32, 52)
 	doc.SetXY(pageMarginLeft+3, y+1.8)
-	doc.CellFormat(contentWidthA4-6, 4.0, label, "", 0, "L", false, 0, "")
+	doc.CellFormat(boxW-6, 4.0, label, "", 0, "L", false, 0, "")
 
 	doc.SetFont(fontFamilySans, "I", 8.2)
 	doc.SetTextColor(148, 163, 184)
 	doc.SetXY(pageMarginLeft+3, y+boxH-6.5)
-	doc.CellFormat(contentWidthA4-6, 4.5, "Awaiting "+f.Type+":  ________________________________________", "", 0, "L", false, 0, "")
+	await := "Awaiting " + f.Type
+	if !layout {
+		await += ":  ________________________________________"
+	}
+	doc.CellFormat(boxW-6, 4.5, await, "", 0, "L", false, 0, "")
 
 	doc.SetXY(pageMarginLeft, y+boxH+2.5)
 }
@@ -1948,4 +2027,106 @@ func decodeCompanyImages(c *CompanySignAsset, idx int) (*CompanySignAsset, *deco
 		}
 	}
 	return c, sig, ini
+}
+
+func drawPlacedMarkBox(
+	doc *fpdf.Fpdf,
+	f store.Field,
+	in PackageRenderInput,
+	markImgs map[string]decodedImage,
+	compSigImg *decodedImage,
+	compInitImg *decodedImage,
+	clientNameForField func(store.Field, MarkAsset) string,
+	x, y, w, h float64,
+) {
+	doc.SetDrawColor(203, 213, 225)
+	doc.SetFillColor(248, 250, 252)
+	doc.SetLineWidth(0.25)
+	doc.Rect(x, y, w, h, "DF")
+	label := f.Label
+	if label == "" {
+		label = f.Type
+	}
+	doc.SetFont(fontFamilySans, "B", 8)
+	doc.SetTextColor(17, 32, 52)
+	doc.SetXY(x+2, y+1.2)
+	doc.CellFormat(w-4, 3.4, label, "", 0, "L", false, 0, "")
+
+	var img *decodedImage
+	if strings.EqualFold(f.Party, "company") {
+		if f.Type == store.FieldInitials && compInitImg != nil {
+			img = compInitImg
+		} else if compSigImg != nil {
+			img = compSigImg
+		}
+	} else if di, ok := markImgs[f.ID]; ok {
+		img = &di
+	}
+	if img != nil {
+		placeImageFit(doc, *img, x+2, y+5, w-4, h-7)
+		return
+	}
+	doc.SetFont(fontFamilySans, "I", 7.5)
+	doc.SetTextColor(148, 163, 184)
+	doc.SetXY(x+2, y+h-5)
+	doc.CellFormat(w-4, 3.4, "Awaiting "+f.Type, "", 0, "L", false, 0, "")
+	_ = in
+	_ = clientNameForField
+}
+
+func drawFooterMarks(
+	doc *fpdf.Fpdf,
+	in PackageRenderInput,
+	d DocumentInput,
+	markImgs map[string]decodedImage,
+	clientInitImgs []decodedClientInit,
+	pageInitImg *decodedImage,
+	compSigImg *decodedImage,
+	compInitImg *decodedImage,
+	plan docFooterLayout,
+) {
+	ids := FooterMarkIDs(d.FooterHTML, d.Fields)
+	if len(ids) == 0 {
+		return
+	}
+	fields := map[string]store.Field{}
+	for _, f := range d.Fields {
+		fields[f.ID] = f
+	}
+	x := pageMarginLeft
+	y := plan.ruleY + 1.4
+	for _, id := range ids {
+		f, ok := fields[id]
+		if !ok {
+			continue
+		}
+		w, h := MarkSizeMm(f.Type, false)
+		if y+h > pageHeightA4-1.5 {
+			h = pageHeightA4 - 1.5 - y
+		}
+		if h < 8 {
+			h = 8
+		}
+		px, py := x, y
+		if pl := PlacementFromHTML(d.FooterHTML, f.ID); pl.Placed {
+			px, py = x+pl.Dx, y+pl.Dy
+		} else if f.Placed {
+			px, py = x+f.PlaceDx, y+f.PlaceDy
+		}
+		px, py = clampBox(px, py, w, h, pageMarginLeft, plan.ruleY+0.6, pageWidthA4-pageMarginRight, pageHeightA4-1.2)
+		drawPlacedMarkBox(doc, f, in, markImgs, compSigImg, compInitImg, func(store.Field, MarkAsset) string { return "" }, px, py, w, h)
+		x, y = px, py
+		if f.Type == store.FieldInitials {
+			if di, ok := markImgs[f.ID]; ok {
+				placeImageFit(doc, di, x+1, y+1, w-2, h-2)
+			} else if pageInitImg != nil && !strings.EqualFold(f.Party, "company") {
+				placeImageFit(doc, *pageInitImg, x+1, y+1, w-2, h-2)
+			} else if len(clientInitImgs) == 1 && !strings.EqualFold(f.Party, "company") {
+				placeImageFit(doc, clientInitImgs[0].img, x+1, y+1, w-2, h-2)
+			} else if strings.EqualFold(f.Party, "company") && compInitImg != nil {
+				placeImageFit(doc, *compInitImg, x+1, y+1, w-2, h-2)
+			}
+		}
+		x += w + 3
+	}
 }

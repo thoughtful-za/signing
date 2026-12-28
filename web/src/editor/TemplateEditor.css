@@ -501,7 +501,7 @@
   top: 24mm;
   left: 18mm;
   width: 174mm;
-  z-index: 2;
+  z-index: 5;
 }
 
 .sg-page-gap {
@@ -555,6 +555,7 @@ li.sg-page-gap {
 }
 
 .sg-editable {
+  position: relative;
   min-height: 1.6em;
   outline: none;
   font-family: "Liberation Sans", Arial, sans-serif;
@@ -705,6 +706,95 @@ li.sg-page-gap {
   padding: 6px 10px;
 }
 
+.sg-chip-mark {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  white-space: normal;
+  line-height: 1.3;
+  vertical-align: middle;
+  box-sizing: border-box;
+  cursor: grab;
+  border-width: 2px;
+  border-radius: 4px;
+}
+.sg-chip-sign-line {
+  display: block;
+  width: 100%;
+  margin-top: auto;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.45;
+}
+.sg-pop-group {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  padding: 6px 4px 2px;
+}
+.sg-chip-sample.sg-chip-mark {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 4px 8px;
+}
+
+.sg-chip-mark.sg-chip-placed {
+  position: relative;
+  z-index: 4;
+  margin: 0;
+  box-shadow: 0 2px 8px rgba(17, 32, 52, 0.18);
+}
+
+.sg-chip-specimen {
+  display: block;
+  max-width: 100%;
+  max-height: 72px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.sg-chip-initials .sg-chip-specimen {
+  max-height: 48px;
+}
+
+.sg-part-footer .sg-chip-initials,
+.sg-band-footer .sg-chip-initials {
+  min-width: 121px !important;
+  min-height: 45px !important;
+  padding: 4px 8px;
+}
+
+.sg-footer-ask {
+  position: fixed;
+  z-index: 1300;
+  left: 50%;
+  top: 88px;
+  transform: translateX(-50%);
+  background: #112034;
+  color: #e2e8f0;
+  border: 1px solid #33507a;
+  border-radius: 12px;
+  padding: 14px 16px;
+  width: min(420px, calc(100% - 24px));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.sg-footer-ask p {
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+
+.sg-footer-ask .sg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .sg-chip-label {
   font-weight: 700;
   color: #112034;
@@ -787,10 +877,11 @@ li.sg-page-gap {
   min-height: 0;
 }
 
-.sg-fill-window .sg-ai,
-.sg-full-screen .sg-ai,
-.sg-editor:fullscreen .sg-ai {
-  height: 100%;
+.sg-fill-window .sg-side > .sg-ai,
+.sg-full-screen .sg-side > .sg-ai,
+.sg-editor:fullscreen .sg-side > .sg-ai {
+  height: auto;
+  flex: 1 1 auto;
 }
 
 .sg-status {
@@ -956,8 +1047,8 @@ body.sg-editor-expanded .sa-shell {
 }
 
 .sg-stage.has-ai {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: row;
   align-items: stretch;
 }
 
@@ -985,33 +1076,7 @@ body.sg-editor-expanded .sa-shell {
   color: #112034;
 }
 
-/* Normal (not Fill the window) layout: the template settings sit on the right,
-   so the Helper chat goes under the page, full width, instead of squeezing it. */
-.sg-stage.has-ai:not(.is-expanded) .sg-ai {
-  width: 100%;
-  height: 460px;
-  max-height: 70vh;
-}
-
-.sg-stage.has-ai:not(.is-expanded) .sg-ai-form {
-  flex-direction: row;
-  align-items: flex-end;
-}
-
-.sg-stage.has-ai:not(.is-expanded) .sg-ai-send {
-  flex: none;
-}
-
-@media (max-width: 839px) {
-  .sg-stage.has-ai:not(.is-expanded) .sg-ai {
-    height: 400px;
-  }
-}
-
 @media (max-width: 899px) {
-  .sg-stage.is-expanded.has-ai .sg-ai {
-    width: 220px;
-  }
   .sg-stage.is-expanded.has-ai .sg-pages {
     width: 72px;
   }
@@ -1306,39 +1371,18 @@ body.sg-editor-expanded .sa-shell {
   }
 }
 
-/* Normal layout: selected block settings sit to the right of the document.
-   The Helper stays under the page. Fill the window keeps its own side column. */
+/* Settings and Helper stay stacked in the right-hand column in every editor mode. */
 @media (min-width: 600px) {
-  .sg-stage.has-ai:not(.is-expanded) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
-  .sg-stage:not(.is-expanded) > .sg-side {
-    display: contents;
-  }
-  .sg-stage:not(.is-expanded) > .sg-side[hidden] {
-    display: none;
-  }
-  .sg-stage:not(.is-expanded) > .sg-side > .sg-block-settings {
-    grid-column: 2;
-    grid-row: 1;
-    width: 250px;
-    max-width: 250px;
-    align-self: start;
+  .sg-stage > .sg-side {
     position: sticky;
     top: 88px;
+    align-self: start;
     max-height: calc(100vh - 110px);
   }
-  .sg-stage:not(.is-expanded) > .sg-side > .sg-ai {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    width: 100%;
-  }
-  .sg-stage:not(.is-expanded) > .sg-work,
-  .sg-stage:not(.is-expanded) > .sg-html {
-    grid-column: 1;
-    grid-row: 1;
+  .sg-stage.is-expanded > .sg-side {
+    position: static;
+    align-self: stretch;
+    max-height: none;
   }
 }
 
@@ -1700,3 +1744,8 @@ button.sg-block-settings-close:focus-visible {
 .tpl-readonly-row { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 4px 0; border-bottom: 1px solid #24344c; }
 .tpl-readonly-row dt { color: #94a3b8; font-size: 12.5px; }
 .tpl-readonly-row dd { margin: 0; color: #f8fafc; font-size: 13px; }
+
+body[data-sg-template-readonly="1"] .sga-launch,
+body[data-sg-template-readonly="1"] .sga-panel {
+  display: none !important;
+}

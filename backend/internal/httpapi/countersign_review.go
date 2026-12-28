@@ -198,6 +198,30 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	docs := []reviewDocument{}
+	if !haveSnap && p.Status == store.PkgDraft {
+		for _, tid := range p.TemplateIDs {
+			t, err := s.Store.GetTemplate(r.Context(), p.BusinessID, tid)
+			if err != nil {
+				continue
+			}
+			fields := t.Fields
+			if fields == nil {
+				fields = []store.Field{}
+			}
+			titles := t.SigningTitles
+			if titles == nil {
+				titles = []string{}
+			}
+			docs = append(docs, reviewDocument{
+				TemplateID: t.ID, Name: t.Name, Kind: t.Kind,
+				HeaderHTML: pdf.RewritePictureSrc(pdf.SanitizeHTML(t.HeaderHTML), "/api/v1/businesses/"+p.BusinessID+"/pictures/"),
+				BodyHTML:   pdf.RewritePictureSrc(pdf.SanitizeHTML(t.BodyHTML), "/api/v1/businesses/"+p.BusinessID+"/pictures/"),
+				FooterHTML: pdf.RewritePictureSrc(pdf.SanitizeHTML(t.FooterHTML), "/api/v1/businesses/"+p.BusinessID+"/pictures/"),
+				Fields: fields, RequireInitialsEveryPage: t.RequireInitialsEveryPage, InitialsCorner: t.InitialsCorner,
+				SigningTitles: titles, CompanySignerID: t.CompanySignerID,
+			})
+		}
+	}
 	if haveSnap {
 		for _, d := range snap.Documents {
 			fields := d.Fields

@@ -8,19 +8,16 @@ import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState, RoleIllustration } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
-import { FIELD_TYPES, Field, Template } from "../types";
-import { makeTemplateField } from "../templateFields";
+import { Field, Member, Template } from "../types";
+import { applyPlacementToFields, isMarkType } from "../markPlace";
 import {
   MAX_CLIENT_COUNT,
-  clientPartyValue,
-  clientRoleLabel,
   effectiveClientCount,
   orphanedFieldsForCount,
   partyBadgeText,
   partyClientIndex,
 } from "../clientParty";
 import { TemplateSharePreview } from "./TemplateSharePreview";
-import { FieldBlockSettings } from "./FieldBlockSettings";
 import "./TemplatesPanel.css";
 
 // The document editor (with its HTML parser) loads only when a template is opened.
@@ -180,8 +177,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [error, setError] = useState("");
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
-  const [newFieldParty, setNewFieldParty] = useState("client");
   const [orphanBlockMsg, setOrphanBlockMsg] = useState<{ targetCount: number; blocks: Array<{ id: string; label: string; party: string }> } | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [ownSpecimen, setOwnSpecimen] = useState<{ signaturePng: string; initialsPng: string; userId: string } | null>(null);
   // Bumped when a different template is opened or a new one started.
   const [editorKey, setEditorKey] = useState("new-0");
   const editorSeq = useRef(0);
@@ -230,6 +228,12 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     api<{ business: { defaultExpiryDays: number } }>(`/api/v1/businesses/${businessId}`)
       .then((r) => setBusinessExpiry(r.business.defaultExpiryDays || 30))
       .catch(() => setBusinessExpiry(0));
+    api<{ members: Member[] }>(`/api/v1/businesses/${businessId}/members`)
+      .then((r) => setMembers(r.members || []))
+      .catch(() => setMembers([]));
+    api<{ signaturePng: string; initialsPng: string; userId: string }>(`/api/v1/businesses/${businessId}/specimen`)
+      .then((r) => setOwnSpecimen({ signaturePng: r.signaturePng || "", initialsPng: r.initialsPng || "", userId: r.userId || "" }))
+      .catch(() => setOwnSpecimen(null));
   }, [businessId]);
 
   // Preview link status for the list (read only, one GET per saved template).
@@ -333,9 +337,10 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       const path = current.id
         ? `/api/v1/businesses/${businessId}/templates/${current.id}`
         : `/api/v1/businesses/${businessId}/templates`;
+      const placedFields = applyPlacementToFields(current.fields, [current.headerHtml, current.bodyHtml, current.footerHtml]);
       const res = await api<{ template: Template }>(path, {
         method: current.id ? "PUT" : "POST",
-        body: JSON.stringify(current),
+        body: JSON.stringify({ ...current, fields: placedFields }),
       });
       const saved = normalizeTemplate(res.template);
       setCurrent(saved);
@@ -412,9 +417,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     }
     setOrphanBlockMsg(null);
     const nextRoles = currentClientRoles.slice(0, nextCount);
-    if (partyClientIndex(newFieldParty) > nextCount) {
-      setNewFieldParty("client");
-    }
     setCurrent({ ...current, clientCount: nextCount, clientRoles: nextRoles });
   }
 
@@ -425,26 +427,11 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       partyClientIndex(f.party) > targetCount ? { ...f, party: "client" } : f,
     );
     setOrphanBlockMsg(null);
-    if (partyClientIndex(newFieldParty) > targetCount) setNewFieldParty("client");
     setCurrent({
       ...current,
       clientCount: targetCount,
       clientRoles: currentClientRoles.slice(0, targetCount),
       fields: nextFields,
-    });
-  }
-
-  function addField(type: string) {
-    const field = makeTemplateField({
-      type,
-      party: newFieldParty,
-      existingCount: current.fields.length,
-      clientCount: currentClientCount,
-      clientRoles: currentClientRoles,
-    });
-    setCurrent({
-      ...current,
-      fields: [...current.fields, field],
     });
   }
 
@@ -649,7 +636,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             Open <strong>Get the answers now</strong> in the corner of this page and type something like "create a
             template" or "edit a template". It can show you each step on this page, or do the steps for you. It always
             stops before saving, so you check the template and press Save yourself. On a computer or tablet, the editor also shows Get the answers now (on the right in Fill the
-            window, under the page in the normal editor), so you can keep talking to the Helper
+            window, below the selected block settings in the right-hand column), so you can keep talking to the Helper
             about the open template.
           </p>
           <p>
@@ -743,6 +730,39 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                 </span>
               </span>
             </label>
+            {current.autoSign && (
+              <div className="sa-field">
+                <label className="sa-label" htmlFor="tpl-auto-signer">
+                  Who signs for the business
+                </label>
+                <span className="sa-hint">
+                  Choose one person. Auto-Sign uses only that person's Specimen. If they can no longer sign, the package waits for review.
+                </span>
+                <select
+                  id="tpl-auto-signer"
+                  className="sa-input"
+                  value={current.companySignerId || ""}
+                  onChange={(e) => setCurrent({ ...current, companySignerId: e.target.value })}
+                >
+                  <option value="">Choose a person</option>
+                  {members.filter((m) => m.status === "active" || !m.status).map((m) => {
+                    const ready = Boolean(m.specimenEnabled && m.specimenSignatureSaved && m.twoFactorEnabled !== false);
+                    let reason = "";
+                    if (!m.specimenSignatureSaved) reason = "no Specimen saved";
+                    else if (!m.specimenEnabled) reason = "Specimen not enabled";
+                    else if (m.twoFactorEnabled === false) reason = "2FA is off";
+                    return (
+                      <option key={m.userId} value={m.userId} disabled={!ready}>
+                        {m.name} ({m.title || "no title"}){reason ? ": " + reason : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+                {!current.companySignerId && (
+                  <p className="sa-hint">If this is left empty, Auto-Sign still uses signing titles, as older templates do. If more than one person qualifies, pick one here.</p>
+                )}
+              </div>
+            )}
 
             <h3 className="tpl-settings-group">Initials</h3>
             <label className="sa-checkbox-row">
@@ -909,63 +929,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </div>
             )}
 
-            <h3 className="sa-card-title" style={{ fontSize: 15, marginTop: 18 }}>
-              Add fillable input blocks
-            </h3>
-            <div className="sa-field" style={{ marginBottom: 10 }}>
-              <label className="sa-label" htmlFor="tpl-new-party" style={{ fontSize: 12.5 }}>
-                Assign new blocks to
-              </label>
-              <select
-                id="tpl-new-party"
-                className="sa-input"
-                value={newFieldParty}
-                onChange={(e) => setNewFieldParty(e.target.value)}
-              >
-                {Array.from({ length: currentClientCount }, (_, idx) => idx + 1).map((n) => (
-                  <option key={n} value={clientPartyValue(n)}>
-                    {clientRoleLabel(n, currentClientRoles, currentClientCount)}
-                  </option>
-                ))}
-                <option value="company">Business</option>
-              </select>
-            </div>
-            <div className="sa-row" style={{ marginBottom: 14 }}>
-              {FIELD_TYPES.map(([id, label]) => (
-                <button
-                  key={id}
-                  className="sa-btn sa-btn-ghost sa-btn-sm"
-                  type="button"
-                  onClick={() => addField(id)}
-                >
-                  + {label}
-                </button>
-              ))}
-            </div>
-
-            {current.fields.map((f, i) => (
-              <FieldBlockSettings
-                key={f.id}
-                field={f}
-                clientCount={currentClientCount}
-                clientRoles={currentClientRoles}
-                idPrefix={"tpl-field-" + f.id}
-                selected={selectedFieldId === f.id}
-                onChange={(next) => {
-                  const fields = [...current.fields];
-                  fields[i] = next;
-                  setCurrent({ ...current, fields });
-                  setOrphanBlockMsg(null);
-                }}
-                onRemove={() => {
-                  const next = current.fields.filter((_, idx) => idx !== i);
-                  setCurrent({ ...current, fields: next });
-                  setOrphanBlockMsg(null);
-                  if (selectedFieldId === f.id) setSelectedFieldId(null);
-                }}
-              />
-            ))}
-
             {savedMsg && (
               <div className="sa-notice sa-notice-ok" role="status">
                 <span>{savedMsg}</span>
@@ -1054,6 +1017,22 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             onSelectField={setSelectedFieldId}
             clientCount={currentClientCount}
             clientRoles={currentClientRoles}
+            requireInitialsEveryPage={current.requireInitialsEveryPage}
+            onRequireInitialsEveryPage={(on) => setCurrent((c) => ({ ...c, requireInitialsEveryPage: on }))}
+            autoSignPreview={(() => {
+              if (!current.autoSign) return undefined;
+              const ready = members.filter((m) => (m.status === "active" || !m.status) && m.specimenEnabled && m.specimenSignatureSaved);
+              const chosen = current.companySignerId || (ready.length === 1 ? ready[0].userId : "");
+              if (!chosen) return undefined;
+              const person = members.find((m) => m.userId === chosen);
+              const own = ownSpecimen && chosen === ownSpecimen.userId;
+              return {
+                signerName: person?.name,
+                signerTitle: person?.title,
+                signaturePng: own ? ownSpecimen.signaturePng : undefined,
+                initialsPng: own ? ownSpecimen.initialsPng : undefined,
+              };
+            })()}
             onPatchField={(id, next) => {
               setCurrent((c) => {
                 fieldUndo.current.push(c.fields.map((f) => ({ ...f })));
@@ -1061,7 +1040,12 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                 fieldRedo.current = [];
                 return {
                   ...c,
-                  fields: c.fields.map((f) => (f.id === id ? { ...f, ...next, id: f.id } : f)),
+                  fields: c.fields.map((f) => {
+                    if (f.id !== id) return f;
+                    const locked = isMarkType(f.type) || isMarkType(next.type) || f.type === "signername" || f.type === "signertitle" || next.type === "signername" || next.type === "signertitle" || (f.type === "fullname" && (f.party || "").toLowerCase() === "company");
+                    const type = locked ? f.type : next.type;
+                    return { ...f, ...next, id: f.id, type };
+                  }),
                 };
               });
               setOrphanBlockMsg(null);

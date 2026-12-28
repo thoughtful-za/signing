@@ -120,8 +120,16 @@
 }
 
 .tp-block-mark.tp-block-block {
-  min-height: 64px;
-  align-items: center;
+  min-height: 68px;
+  min-width: 152px;
+  align-items: flex-start;
+  flex-direction: column;
+  border-width: 2px;
+  border-radius: 4px;
+}
+.tp-block-mark.tp-block-signature {
+  min-height: 106px;
+  min-width: 272px;
 }
 
 .tp-block-company {

@@ -64,6 +64,9 @@ describe("makeTemplateField", () => {
       now: 1,
     });
     expect(field.label).toBe(partyBadgeText("company") + " Signature");
+    expect(field.maxLength).toBe(0);
+    expect(field.safeForAutoSign).toBe(false);
+    expect(field.placed).toBe(true);
   });
 
   it("clamps a party that this template no longer has", () => {

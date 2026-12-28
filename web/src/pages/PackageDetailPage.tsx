@@ -8,6 +8,7 @@ import { SignFieldValue } from "../signing/types";
 import { PackageClient } from "../types";
 import { clientRoleLabel } from "../clientParty";
 import { ReviewDocumentData, ReviewMark, ReviewPaper } from "./ReviewPaper";
+import { DraftFieldsPanel } from "./DraftFieldsPanel";
 import { agreementPosition, checklistForFields, countProgress } from "../signing/agreementProgress";
 import {
   Blocker,
@@ -43,6 +44,7 @@ type ReviewPackage = {
   duplicateNeedsCheck?: boolean;
   fields?: Record<string, SignFieldValue>;
   autoSign?: boolean;
+  autoSignWarning?: string;
   documentPdfs?: { index: number; templateId?: string; name: string; pdfHash?: string; signedHash?: string }[];
 };
 
@@ -474,12 +476,13 @@ export function PackageDetailPage() {
     ["pending_review", "half-signed", "half_signed"].includes((p.status || "").toLowerCase());
   const values = p.fields || {};
   const companySigned = signed && Boolean(p.companySignedBy);
+  const previewAuto = Boolean(p.autoSign) && !companySigned && data.viewer.userId && data.company.autoSign;
   const companyView = {
-    signed: companySigned,
+    signed: companySigned || Boolean(previewAuto && data.viewer.signaturePng),
     // The images recorded when the business signed, so this matches the finished PDF.
-    signaturePng: companySigned ? data.company.signedSignaturePng || (p.companySignedBy === data.viewer.userId ? data.viewer.signaturePng : undefined) : undefined,
-    initialsPng: companySigned ? data.company.signedInitialsPng || (p.companySignedBy === data.viewer.userId ? data.viewer.initialsPng : undefined) : undefined,
-    signerName: companySigned ? data.company.signedByName : undefined,
+    signaturePng: companySigned ? data.company.signedSignaturePng || (p.companySignedBy === data.viewer.userId ? data.viewer.signaturePng : undefined) : previewAuto ? data.viewer.signaturePng : undefined,
+    initialsPng: companySigned ? data.company.signedInitialsPng || (p.companySignedBy === data.viewer.userId ? data.viewer.initialsPng : undefined) : previewAuto ? data.viewer.initialsPng : undefined,
+    signerName: companySigned ? data.company.signedByName : previewAuto ? data.viewer.name : undefined,
   };
   const clientName = p.clientName || "the client";
   const splitAgreements =
@@ -844,6 +847,17 @@ export function PackageDetailPage() {
         </div>
 
         <aside className="cs-side">
+          {p.status === "draft" && (
+            <DraftFieldsPanel
+              businessId={id}
+              packageId={pid}
+              documents={data.documents}
+              values={values}
+              autoSign={p.autoSign}
+              warning={p.autoSignWarning}
+              onSaved={() => void load()}
+            />
+          )}
           <section className="sa-card" aria-labelledby="cs-clients-heading">
             <h2 id="cs-clients-heading" className="sa-card-title">
               {p.clients && p.clients.length > 1 ? `Clients (${p.clients.length})` : "Client"}

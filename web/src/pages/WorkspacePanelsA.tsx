@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { asList, normalizeTemplates } from "../lists";
 import { EmptyState } from "../components/AppUI";
@@ -48,6 +48,7 @@ export function PackagesPanel({
   businessId: string;
   onGoTemplates: () => void;
 }) {
+  const navigate = useNavigate();
   const [packages, setPackages] = useState<Pack[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(true);
@@ -166,6 +167,9 @@ export function PackagesPanel({
       setPackageExpiry(0);
       setClientDrafts([{ clientId: "", name: "", email: "", phone: "", pin: "" }]);
       await reload();
+      if (res.package?.id) {
+        navigate("/app/b/" + encodeURIComponent(businessId) + "/packages/" + encodeURIComponent(res.package.id));
+      }
     } catch (err) {
       const apiErr = err as ApiError;
       setError(apiErr.message || "Could not draft this package.");

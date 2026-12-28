@@ -110,6 +110,7 @@ export function DuplicatePage() {
   const [check, setCheck] = useState<Check | null>(null);
   const [dropped, setDropped] = useState<Dropped[]>([]);
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const [lockEdits, setLockEdits] = useState<Record<string, boolean>>({});
   const [editName, setEditName] = useState("");
   const [editMessage, setEditMessage] = useState("");
   const [newPin, setNewPin] = useState("");
@@ -290,9 +291,11 @@ export function DuplicatePage() {
     }
     setSaving(true);
     try {
-      const fields: Record<string, { value: string }> = {};
+      const fields: Record<string, { value: string; locked: boolean }> = {};
       for (const v of check.teamValues) {
-        if (edits[v.fieldId] !== undefined && edits[v.fieldId] !== v.value) fields[v.fieldId] = { value: edits[v.fieldId] };
+        const value = edits[v.fieldId] ?? v.value;
+        const locked = lockEdits[v.fieldId] ?? v.locked;
+        if (value !== v.value || locked !== v.locked) fields[v.fieldId] = { value, locked };
       }
       const body: Record<string, unknown> = { confirm, fields };
       if (editName.trim() && editName.trim() !== check.name) body.name = editName.trim();
@@ -706,6 +709,7 @@ export function DuplicatePage() {
           </div>
 
           <h2 className="dup-h2">Values your team filled in</h2>
+          <p className="sa-hint">If a client block is not marked Safe for Auto-Sign, automatic signing still happens when your own staff fill it in and lock it before sending. If it is left open for the client and is not locked, the agreement waits for the business to review it instead of being signed automatically.</p>
           {check.teamValues.length === 0 ? (
             <p className="sa-hint">Your team did not fill in any values in the original, so there is nothing to check here.</p>
           ) : (
@@ -733,6 +737,15 @@ export function DuplicatePage() {
                     aria-describedby={v.mentionsOldClient ? "dup-flag-" + v.fieldId : undefined}
                     onChange={(e) => setEdits({ ...edits, [v.fieldId]: e.target.value })}
                   />
+                  <label className="sa-checkbox-row" style={{ marginTop: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={lockEdits[v.fieldId] ?? v.locked}
+                      disabled={confirmed}
+                      onChange={(e) => setLockEdits({ ...lockEdits, [v.fieldId]: e.target.checked })}
+                    />
+                    <span className="sa-checkbox-text">Lock so the client cannot change this</span>
+                  </label>
                 </div>
               ))}
             </div>

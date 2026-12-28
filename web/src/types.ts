@@ -44,6 +44,9 @@ export type Field = {
   safeForAutoSign: boolean;
   phoneFormat?: "" | "international" | "local";
   autoFillSigningDate?: boolean;
+  placed?: boolean;
+  placeDx?: number;
+  placeDy?: number;
 };
 
 export type Template = {
@@ -57,6 +60,7 @@ export type Template = {
   clientRoles?: string[];
   viewableByTitles: string[];
   signingTitles: string[];
+  companySignerId?: string;
   autoSign: boolean;
   expiryDays: number;
   requireInitialsEveryPage: boolean;
@@ -116,6 +120,10 @@ export type SpecimenVersion = {
 };
 
 export const FIELD_TYPES: [string, string][] = [
+  ["signature", "Signature"],
+  ["initials", "Initials"],
+  ["signername", "Signer's name"],
+  ["signertitle", "Signer's title"],
   ["multiline", "Multi-line Text"],
   ["short", "Short Text"],
   ["fullname", "Full Name"],
@@ -128,9 +136,10 @@ export const FIELD_TYPES: [string, string][] = [
   ["dropdown", "Dropdown / Select"],
   ["radio", "Single-choice Radio"],
   ["checkbox", "Tick / Checkbox"],
-  ["initials", "Initials"],
-  ["signature", "Signature"],
 ];
+
+export const SIGNING_FIELD_TYPES: [string, string][] = FIELD_TYPES.filter(([id]) => id === "signature" || id === "initials" || id === "signername" || id === "signertitle");
+export const INPUT_FIELD_TYPES: [string, string][] = FIELD_TYPES.filter(([id]) => id !== "signature" && id !== "initials" && id !== "signername" && id !== "signertitle");
 
 // Short line shown under each role picker. Keep in step with /help/roles.
 export const ROLE_DESCRIPTIONS: Record<string, string> = {

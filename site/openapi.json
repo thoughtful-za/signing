@@ -4697,6 +4697,18 @@
                                 "autoFillSigningDate": {
                                   "type": "boolean"
                                 },
+                                "placed": {
+                                  "type": "boolean",
+                                  "description": "True when a signature or initials block was dragged to a free position."
+                                },
+                                "placeDx": {
+                                  "type": "number",
+                                  "description": "Millimetre offset from the inline anchor, left to right."
+                                },
+                                "placeDy": {
+                                  "type": "number",
+                                  "description": "Millimetre offset from the inline anchor, top to bottom."
+                                },
                                 "page": {
                                   "type": "integer"
                                 },
@@ -4864,7 +4876,19 @@
                           "y": 300,
                           "w": 220,
                           "h": 24,
-                          "required": true
+                          "required": true,
+                          "placed": {
+                            "type": "boolean",
+                            "description": "True when a signature or initials block was dragged to a free position."
+                          },
+                          "placeDx": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, left to right."
+                          },
+                          "placeDy": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, top to bottom."
+                          }
                         },
                         {
                           "id": "emp_sig",
@@ -4879,7 +4903,19 @@
                           "y": 640,
                           "w": 200,
                           "h": 60,
-                          "required": true
+                          "required": true,
+                          "placed": {
+                            "type": "boolean",
+                            "description": "True when a signature or initials block was dragged to a free position."
+                          },
+                          "placeDx": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, left to right."
+                          },
+                          "placeDy": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, top to bottom."
+                          }
                         }
                       ],
                       "viewableByTitles": [
@@ -5231,6 +5267,18 @@
                                 "autoFillSigningDate": {
                                   "type": "boolean"
                                 },
+                                "placed": {
+                                  "type": "boolean",
+                                  "description": "True when a signature or initials block was dragged to a free position."
+                                },
+                                "placeDx": {
+                                  "type": "number",
+                                  "description": "Millimetre offset from the inline anchor, left to right."
+                                },
+                                "placeDy": {
+                                  "type": "number",
+                                  "description": "Millimetre offset from the inline anchor, top to bottom."
+                                },
                                 "page": {
                                   "type": "integer"
                                 },
@@ -5333,7 +5381,19 @@
                           "y": 300,
                           "w": 220,
                           "h": 24,
-                          "required": true
+                          "required": true,
+                          "placed": {
+                            "type": "boolean",
+                            "description": "True when a signature or initials block was dragged to a free position."
+                          },
+                          "placeDx": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, left to right."
+                          },
+                          "placeDy": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, top to bottom."
+                          }
                         },
                         {
                           "id": "emp_sig",
@@ -5348,7 +5408,19 @@
                           "y": 640,
                           "w": 200,
                           "h": 60,
-                          "required": true
+                          "required": true,
+                          "placed": {
+                            "type": "boolean",
+                            "description": "True when a signature or initials block was dragged to a free position."
+                          },
+                          "placeDx": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, left to right."
+                          },
+                          "placeDy": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, top to bottom."
+                          }
                         }
                       ],
                       "viewableByTitles": [
@@ -5382,7 +5454,7 @@
         ],
         "summary": "Create a template",
         "operationId": "post__v1_businesses_id_templates",
-        "description": "Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature. A business can keep at most 100 active templates. Archived templates do not count. Code template_limit when that limit is reached.",
+        "description": "Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature, signername, signertitle. A Business Full Name block, and signername and signertitle, are filled automatically from the member who signs for the Business. A business can keep at most 100 active templates. Archived templates do not count. Code template_limit when that limit is reached.",
         "security": [
           {
             "apiKey": []
@@ -5443,7 +5515,7 @@
                     "items": {
                       "type": "object"
                     },
-                    "description": "Field definitions with id, type, label, party (client or company), maxLength, options, safeForAutoSign, page, x, y, w, h, required."
+                    "description": "Field definitions with id, type, label, party (client or company), maxLength, options, safeForAutoSign, page, x, y, w, h, required. An existing signature or initials block cannot be changed into another type, and a text block cannot be changed into a signature or initials block. Compatible text types may still be switched."
                   },
                   "viewableByTitles": {
                     "type": "array",
@@ -5594,6 +5666,18 @@
                               },
                               "required": {
                                 "type": "boolean"
+                              },
+                              "placed": {
+                                "type": "boolean",
+                                "description": "True when a signature or initials block was dragged to a free position."
+                              },
+                              "placeDx": {
+                                "type": "number",
+                                "description": "Millimetre offset from the inline anchor, left to right."
+                              },
+                              "placeDy": {
+                                "type": "number",
+                                "description": "Millimetre offset from the inline anchor, top to bottom."
                               }
                             }
                           }
@@ -5677,7 +5761,19 @@
                         "y": 300,
                         "w": 220,
                         "h": 24,
-                        "required": true
+                        "required": true,
+                        "placed": {
+                          "type": "boolean",
+                          "description": "True when a signature or initials block was dragged to a free position."
+                        },
+                        "placeDx": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, left to right."
+                        },
+                        "placeDy": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, top to bottom."
+                        }
                       },
                       {
                         "id": "emp_sig",
@@ -5692,7 +5788,19 @@
                         "y": 640,
                         "w": 200,
                         "h": 60,
-                        "required": true
+                        "required": true,
+                        "placed": {
+                          "type": "boolean",
+                          "description": "True when a signature or initials block was dragged to a free position."
+                        },
+                        "placeDx": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, left to right."
+                        },
+                        "placeDy": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, top to bottom."
+                        }
                       }
                     ],
                     "viewableByTitles": [
@@ -6052,6 +6160,18 @@
                               },
                               "required": {
                                 "type": "boolean"
+                              },
+                              "placed": {
+                                "type": "boolean",
+                                "description": "True when a signature or initials block was dragged to a free position."
+                              },
+                              "placeDx": {
+                                "type": "number",
+                                "description": "Millimetre offset from the inline anchor, left to right."
+                              },
+                              "placeDy": {
+                                "type": "number",
+                                "description": "Millimetre offset from the inline anchor, top to bottom."
                               }
                             }
                           }
@@ -6135,7 +6255,19 @@
                         "y": 300,
                         "w": 220,
                         "h": 24,
-                        "required": true
+                        "required": true,
+                        "placed": {
+                          "type": "boolean",
+                          "description": "True when a signature or initials block was dragged to a free position."
+                        },
+                        "placeDx": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, left to right."
+                        },
+                        "placeDy": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, top to bottom."
+                        }
                       },
                       {
                         "id": "emp_sig",
@@ -6150,7 +6282,19 @@
                         "y": 640,
                         "w": 200,
                         "h": 60,
-                        "required": true
+                        "required": true,
+                        "placed": {
+                          "type": "boolean",
+                          "description": "True when a signature or initials block was dragged to a free position."
+                        },
+                        "placeDx": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, left to right."
+                        },
+                        "placeDy": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, top to bottom."
+                        }
                       }
                     ],
                     "viewableByTitles": [
@@ -6193,7 +6337,7 @@
         ],
         "summary": "Replace a template",
         "operationId": "put__v1_businesses_id_templates_tid",
-        "description": "Manager or Admin only. Same body as create; the stored createdAt and createdBy are kept. Send the full template, because the body replaces the stored one.",
+        "description": "Manager or Admin only. Same body as create; the stored createdAt and createdBy are kept. Send the full template, because the body replaces the stored one. An existing signature or initials block cannot be changed into another type, and a text block cannot be changed into a signature or initials block. Compatible text types may still be switched.",
         "security": [
           {
             "apiKey": []
@@ -6321,6 +6465,18 @@
                               },
                               "required": {
                                 "type": "boolean"
+                              },
+                              "placed": {
+                                "type": "boolean",
+                                "description": "True when a signature or initials block was dragged to a free position."
+                              },
+                              "placeDx": {
+                                "type": "number",
+                                "description": "Millimetre offset from the inline anchor, left to right."
+                              },
+                              "placeDy": {
+                                "type": "number",
+                                "description": "Millimetre offset from the inline anchor, top to bottom."
                               }
                             }
                           }
@@ -6404,7 +6560,19 @@
                         "y": 300,
                         "w": 220,
                         "h": 24,
-                        "required": true
+                        "required": true,
+                        "placed": {
+                          "type": "boolean",
+                          "description": "True when a signature or initials block was dragged to a free position."
+                        },
+                        "placeDx": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, left to right."
+                        },
+                        "placeDy": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, top to bottom."
+                        }
                       },
                       {
                         "id": "emp_sig",
@@ -6419,7 +6587,19 @@
                         "y": 640,
                         "w": 200,
                         "h": 60,
-                        "required": true
+                        "required": true,
+                        "placed": {
+                          "type": "boolean",
+                          "description": "True when a signature or initials block was dragged to a free position."
+                        },
+                        "placeDx": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, left to right."
+                        },
+                        "placeDy": {
+                          "type": "number",
+                          "description": "Millimetre offset from the inline anchor, top to bottom."
+                        }
                       }
                     ],
                     "viewableByTitles": [
@@ -7844,6 +8024,64 @@
         }
       }
     },
+    "/v1/businesses/{id}/packages/{pid}/fields": {
+      "patch": {
+        "summary": "Fill and lock blocks on a draft package",
+        "description": "Lets staff fill in and lock client or Business blocks while a package is still a draft. Only people who can manage the package may use it. It is refused after the package is sent. Clients cannot set or clear a lock. Locking an empty required block is refused. If a client block is not marked Safe for Auto-Sign, automatic signing still happens when staff fill it in and lock it before sending. The call recomputes Auto-Sign.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string"
+                        },
+                        "locked": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated draft package and the Auto-Sign result."
+          },
+          "400": {
+            "description": "The package is not a draft, a block is unknown, or an empty required block was locked."
+          }
+        }
+      }
+    },
     "/v1/businesses/{id}/packages/{pid}/send": {
       "post": {
         "tags": [
@@ -9005,7 +9243,19 @@
                           "y": 300,
                           "w": 220,
                           "h": 24,
-                          "required": true
+                          "required": true,
+                          "placed": {
+                            "type": "boolean",
+                            "description": "True when a signature or initials block was dragged to a free position."
+                          },
+                          "placeDx": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, left to right."
+                          },
+                          "placeDy": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, top to bottom."
+                          }
                         },
                         {
                           "id": "emp_sig",
@@ -9020,7 +9270,19 @@
                           "y": 640,
                           "w": 200,
                           "h": 60,
-                          "required": true
+                          "required": true,
+                          "placed": {
+                            "type": "boolean",
+                            "description": "True when a signature or initials block was dragged to a free position."
+                          },
+                          "placeDx": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, left to right."
+                          },
+                          "placeDy": {
+                            "type": "number",
+                            "description": "Millimetre offset from the inline anchor, top to bottom."
+                          }
                         }
                       ],
                       "requireInitialsEveryPage": true,
@@ -13108,6 +13370,18 @@
                 },
                 "required": {
                   "type": "boolean"
+                },
+                "placed": {
+                  "type": "boolean",
+                  "description": "True when a signature or initials block was dragged to a free position."
+                },
+                "placeDx": {
+                  "type": "number",
+                  "description": "Millimetre offset from the inline anchor, left to right."
+                },
+                "placeDy": {
+                  "type": "number",
+                  "description": "Millimetre offset from the inline anchor, top to bottom."
                 }
               }
             }
@@ -13187,7 +13461,9 @@
               "radio",
               "checkbox",
               "initials",
-              "signature"
+              "signature",
+              "signername",
+              "signertitle"
             ]
           },
           "label": {
@@ -13230,6 +13506,18 @@
           },
           "required": {
             "type": "boolean"
+          },
+          "placed": {
+            "type": "boolean",
+            "description": "True when a signature or initials block was dragged to a free position."
+          },
+          "placeDx": {
+            "type": "number",
+            "description": "Millimetre offset from the inline anchor, left to right."
+          },
+          "placeDy": {
+            "type": "number",
+            "description": "Millimetre offset from the inline anchor, top to bottom."
           }
         }
       },
