@@ -29,6 +29,16 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 	if actor.Role != store.RoleAdmin && actor.Role != store.RoleManager {
 		return store.Template{}, fmt.Errorf("only a Manager or Admin can edit templates")
 	}
+	if pauses, err := s.Store.ListSecurityPauses(ctx, actor.BusinessID); err == nil {
+		for _, p := range pauses {
+			if p.Kind == store.SecurityPauseMember && p.TargetID == actor.UserID {
+				return store.Template{}, fmt.Errorf("Security has paused editing for you until an Admin or Manager clears the alert")
+			}
+			if t.ID != "" && p.Kind == store.SecurityPauseTemplate && p.TargetID == t.ID {
+				return store.Template{}, fmt.Errorf("Security has paused editing on this template until an Admin or Manager clears the alert")
+			}
+		}
+	}
 	if t.Name == "" {
 		return store.Template{}, fmt.Errorf("template name is required")
 	}

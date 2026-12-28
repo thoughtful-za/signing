@@ -339,6 +339,17 @@ func (s *Service) Pause(ctx context.Context, actor, target store.Member) error {
 	return s.Store.PutMember(ctx, target)
 }
 
+// PauseBySecurity pauses a member after a Security alert. The last-Admin
+// guardrail still applies.
+func (s *Service) PauseBySecurity(ctx context.Context, target store.Member) error {
+	if err := s.guardLastAdmin(ctx, target); err != nil {
+		return err
+	}
+	target.Status = store.MemberPaused
+	target.UpdatedAt = time.Now().UTC()
+	return s.Store.PutMember(ctx, target)
+}
+
 func (s *Service) Remove(ctx context.Context, actor, target store.Member) error {
 	if actor.Role != store.RoleAdmin {
 		return fmt.Errorf("only an Admin can remove members")

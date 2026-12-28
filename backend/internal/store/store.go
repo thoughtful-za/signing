@@ -146,4 +146,21 @@ type Store interface {
 	RecordFeatureRequest(ctx context.Context, surface, summary string, at time.Time) error
 	RecordLimitAnswer(ctx context.Context, businessID, limit, answer string, at time.Time) error
 	ListFeatureRequests(ctx context.Context) ([]FeatureRequest, error)
+
+	PutSecuritySettings(ctx context.Context, s SecuritySettings) error
+	GetSecuritySettings(ctx context.Context, businessID string) (SecuritySettings, error)
+	PutSecurityCheck(ctx context.Context, c SecurityCheck) error
+	GetSecurityCheck(ctx context.Context, businessID, id string) (SecurityCheck, error)
+	ListSecurityChecks(ctx context.Context, businessID string) ([]SecurityCheck, error)
+	DeleteSecurityCheck(ctx context.Context, businessID, id string) error
+	PutSecurityAlert(ctx context.Context, a SecurityAlert) error
+	GetSecurityAlert(ctx context.Context, id string) (SecurityAlert, error)
+	ListSecurityAlerts(ctx context.Context, businessID string) ([]SecurityAlert, error)
+	PutSecurityPause(ctx context.Context, p SecurityPause) error
+	ListSecurityPauses(ctx context.Context, businessID string) ([]SecurityPause, error)
+	DeleteSecurityPause(ctx context.Context, businessID, id string) error
+	PutSecurityPing(ctx context.Context, p SecurityPing) error
+	GetSecurityPing(ctx context.Context, phone string) (SecurityPing, error)
+	PutSecuritySnippetToken(ctx context.Context, t SecuritySnippetToken) error
+	GetSecuritySnippetToken(ctx context.Context, tokenHash string) (SecuritySnippetToken, error)
 }

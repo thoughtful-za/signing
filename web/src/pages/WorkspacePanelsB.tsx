@@ -9,6 +9,7 @@ import { Business, Member, Pack, Template } from "../types";
 import { RoleHelp } from "../components/RoleHelp";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { ClientsAIOrganizeSetting } from "../components/ClientsAIOrganize";
+import { SecuritySettings } from "../components/SecuritySettings";
 import { collapseSpace, validateTitle } from "../validate";
 import { normalizeTemplates } from "../lists";
 import { alertCase, alertHolders, joinNames, templateTitles, TitleAlertInfo } from "../titleAlerts";
@@ -809,6 +810,8 @@ export function SettingsPanel({
         actorRole={actorRole}
         showClientsLink
       />
+
+      <SecuritySettings businessId={business.id} actorRole={actorRole} />
 
       <StructureGuideCard />
     </div>
