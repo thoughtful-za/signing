@@ -2720,6 +2720,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
         </span>
         <span className="sg-grow" />
         {!expanded && (
+          <span className="sg-view-actions">
+          <span className={"sg-publish-status " + (publishedLock ? "is-published-status" : "is-draft-status")}>
+            {publishedLock ? "Published" : "Not published"}
+          </span>
           <span className="sg-fill-wrap">
           <button
             ref={windowBtnRef}
@@ -2747,11 +2751,12 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
             </span>
           )}
           </span>
-        )}
-        {!expanded && canFull && (
+        {canFull && (
           <button ref={screenBtnRef} type="button" className="sg-tool sg-tool-text sg-edit-entry" onClick={enterScreen}>
             Full screen
           </button>
+        )}
+          </span>
         )}
         {expanded && (
           <span className="sg-bar-actions">
