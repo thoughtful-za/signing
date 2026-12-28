@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/thoughtful-za/signing/internal/config"
 	"github.com/thoughtful-za/signing/internal/crypto"
@@ -22,13 +23,13 @@ func newHarnessWithStore(t *testing.T, st store.Store) *harness {
 		t.Fatal(err)
 	}
 	cfg := config.Config{
-		PublicOrigin:   "http://signing.test",
-		SignupCodeSalt: "test-salt",
-		SignupCodeHash: crypto.HashSignupCode("test-salt", testCode),
-		SessionSecret:  "test-session",
-		OTPPepper:      "test-pepper",
-		TOTPKey:        "test-totp-key",
-		LocalMode:      true,
+		PublicOrigin:    "http://signing.test",
+		SignupCodeSalt:  "test-salt",
+		SignupCodeHash:  crypto.HashSignupCode("test-salt", testCode),
+		SessionSecret:   "test-session",
+		OTPPepper:       "test-pepper",
+		TOTPKey:         "test-totp-key",
+		LocalMode:       true,
 		RateSignupLimit: 20,
 		RateSignLimit:   200,
 		RateSealLimit:   30,
@@ -185,8 +186,10 @@ func TestSignerFieldSaveAndCAS(t *testing.T) {
 			if p.Fields["signer_name"].Value != "Lerato Nkosi" {
 				t.Fatalf("signer_name=%q", p.Fields["signer_name"].Value)
 			}
-			if p.Fields["sign_date"].Value != "2026-12-25" {
-				t.Fatalf("sign_date=%q", p.Fields["sign_date"].Value)
+			// Signing-day date blocks take the day that party signs, in South African time.
+			wantDay := time.Now().In(time.FixedZone("SAST", 2*60*60)).Format("2006-01-02")
+			if p.Fields["sign_date"].Value != wantDay {
+				t.Fatalf("sign_date=%q want %s", p.Fields["sign_date"].Value, wantDay)
 			}
 			if p.Fields["auto_date"].Value == "" {
 				t.Fatalf("auto_date was not auto-filled on submit")
