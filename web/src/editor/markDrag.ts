@@ -4,6 +4,19 @@ import { clampBoxToPage, clampPlace, isMarkType } from "../markPlace";
 
 const DRAG_THRESHOLD_PX = 4;
 
+/** Screen pixels to millimetres, undoing the editor page scale. */
+export function screenPxToMm(px: number, scale: number): number {
+  const s = Number.isFinite(scale) && scale > 0.05 ? scale : 1;
+  return (px / s) * (25.4 / 96);
+}
+
+export function visualScaleOf(chip: HTMLElement): number {
+  const desk = chip.closest(".sg-desk-scale") as HTMLElement | null;
+  if (!desk || !desk.offsetWidth) return 1;
+  const scale = desk.getBoundingClientRect().width / desk.offsetWidth;
+  return Number.isFinite(scale) && scale > 0.05 ? scale : 1;
+}
+
 export type DragSession = {
   chip: HTMLElement;
   startX: number;
@@ -74,8 +87,9 @@ export function clampChipToPage(chip: HTMLElement, dx: number, dy: number): { dx
   if (!page) return { dx: clampPlace(dx), dy: clampPlace(dy) };
   const box = chip.getBoundingClientRect();
   const next = clampBoxToPage(box.left, box.top, box.width, box.height, page);
-  const adjX = ((next.x - box.left) * 25.4) / 96;
-  const adjY = ((next.y - box.top) * 25.4) / 96;
+  const scale = visualScaleOf(chip);
+  const adjX = screenPxToMm(next.x - box.left, scale);
+  const adjY = screenPxToMm(next.y - box.top, scale);
   const out = { dx: clampPlace(dx + adjX), dy: clampPlace(dy + adjY) };
   writeChipPlace(chip, out.dx, out.dy);
   return out;
@@ -91,8 +105,9 @@ export function moveMarkDrag(session: DragSession, clientX: number, clientY: num
   if (!session.moved && dist < DRAG_THRESHOLD_PX) return false;
   session.moved = true;
   session.chip.setAttribute("data-sg-dragged", "1");
-  const dxMm = ((clientX - session.startX) * 25.4) / 96;
-  const dyMm = ((clientY - session.startY) * 25.4) / 96;
+  const scale = visualScaleOf(session.chip);
+  const dxMm = screenPxToMm(clientX - session.startX, scale);
+  const dyMm = screenPxToMm(clientY - session.startY, scale);
   clampChipToPage(session.chip, session.origDx + dxMm, session.origDy + dyMm);
   return true;
 }
