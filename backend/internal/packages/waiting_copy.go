@@ -81,6 +81,7 @@ func (s *Service) WaitingCopyPDF(ctx context.Context, p store.Package) ([]byte, 
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 		CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
+		KeepIndent: pdf.IndentFor(snap.RendererVersion),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("could not make the copy of this document: %w", err)

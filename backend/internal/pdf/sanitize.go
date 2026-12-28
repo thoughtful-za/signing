@@ -230,6 +230,9 @@ func filterSanitizedAttrs(tag string, attrs []html.Attribute) []html.Attribute {
 			if st.PageBreak != "" && isPageBreakTag(tag) {
 				merged.PageBreak = st.PageBreak
 			}
+			if st.IndentPx > 0 {
+				merged.IndentPx = st.IndentPx
+			}
 			continue
 		}
 		if key == "color" && (tag == "font" || tag == "span") {

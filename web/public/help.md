@@ -157,12 +157,12 @@ In the list, a green tick with Auto-sign means the business signs that template 
 - In a selected block's settings you can change the type within the same kind of block. Text-like blocks can switch between Short Text, Multi-line Text, Full Name, Location, Email, Phone, Number, ID / Passport and Date. Dropdown and Radio can switch between each other. Checkbox, Initials and Signature keep their type. A text block cannot become a signature or initials.
 - When you insert, the cursor is marked Inserts here. If the cursor is not visible, or there is no cursor, nothing is inserted. Click in the document where you want the new item first.
 - Table opens a grid like Word. Move across the squares to choose the size, shown above the grid as columns x rows, then click to insert. You can also type Rows and Columns and press Insert.
-- Indent and Outdent move the paragraph left or right, including a paragraph that contains a Multi-line Text block. A Multi-line Text block shows a border with start and end. It stays in the text.
+- Indent and Outdent move the paragraph left or right, including a paragraph that contains a Multi-line Text block. A Multi-line Text block shows a taller border across several lines, so you can see where it begins and ends. It stays in the text.
 - Create a new block shows the settings for the chosen type, such as choices for Dropdown and Radio, Signing day for Date, phone format for Phone, and max length.
 - Signing day fills in the date that block's own party signs, in the business time zone or South African time. The signer does not type it.
 - Save template is green when there are unsaved changes, including a new template, and gray when everything is saved.
 6. Click a block in the document to select it and open its settings on the right. In Fill the window, those settings sit beside the document, above the Helper on a smaller screen. On a phone they open at the bottom. You can then change the label, who fills it in, and the other block settings. Close them with Close or Escape. On a keyboard, Tab to the block and press Enter. The ? next to Safe for Auto-Sign explains that setting.
-7. Set Viewable by job title(s) and Signing job title(s). Tick Business Auto-Sign if the business signature should be added automatically once the client signs.
+7. Under Job titles, pick Viewable by job title(s) and Signing job title(s) from the titles on your team. If none is picked, Viewable shows Everyone. The ? next to Job titles explains both. Template settings are grouped as Job titles, Signing, Initials and Other. Tick Business Auto-Sign if the business signature should be added automatically once the client signs.
 8. If more than one client signs, set How many clients sign? (1 to 10) and optionally name each role under Client role names (optional).
 9. Press Save template.
 

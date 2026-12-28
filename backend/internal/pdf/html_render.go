@@ -93,6 +93,8 @@ type htmlRenderer struct {
 	// inside table cells, with the same hanging indent as lists outside
 	// tables. It is only set together with cellBlocksOnNewLines.
 	cellListMarkers bool
+	// keepIndent applies paragraph margin-left. Off for packages sent before indent existed.
+	keepIndent bool
 
 	// pictures holds stored template pictures keyed by id. Nil means pictures
 	// are skipped, which is the layout of packages sent before pictures existed.
@@ -389,7 +391,7 @@ func hasPageBreakBefore(n *html.Node) bool {
 
 func (r *htmlRenderer) renderBlockElement(n *html.Node, base textStyle, listDepth int, x, width float64, inheritedAlign string) error {
 	align := nodeAlignment(n, inheritedAlign)
-	if ind := nodeIndentMM(n); ind > 0 && ind < width-10 {
+	if ind := nodeIndentMM(n); r.keepIndent && ind > 0 && ind < width-10 {
 		x += ind
 		width -= ind
 	}

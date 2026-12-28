@@ -104,7 +104,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [tableOpen, setTableOpen] = useState(false);
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
-  const [tableHover, setTableHover] = useState({ rows: 0, cols: 0 });
+  const [tableHover, setTableHover] = useState({ rows: 3, cols: 3 });
   const tableGridRef = useRef<HTMLDivElement | null>(null);
   const [formatOpen, setFormatOpen] = useState(false);
   const [fileDropPart, setFileDropPart] = useState<Part | null>(null);
@@ -1314,7 +1314,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
 
   useEffect(() => {
     if (!tableOpen) return;
-    setTableHover({ rows: 0, cols: 0 });
+    setTableHover({ rows: 3, cols: 3 });
     const id = window.requestAnimationFrame(() => tableGridRef.current?.focus({ preventScroll: true }));
     return () => window.cancelAnimationFrame(id);
   }, [tableOpen]);
@@ -2476,9 +2476,15 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       <p className="sg-phone-note">
         Editing a template is easier on a computer or tablet. We suggest not using a phone for this. You can still edit here if you need to.
       </p>
+      {readOnlyDoc && (
+        <p className="sg-start-edit" role="note">
+          <img src="/ask/helper-avatar.png" alt="" width={36} height={36} />
+          <span>To edit this template, use Fill the window or Full screen.</span>
+        </p>
+      )}
       <p className="sg-hint">
         {view === "doc"
-          ? (readOnlyDoc ? "This is a read-only view. Press Fill the window or Full screen to edit." : "Click a page and type. Highlight text before using formatting.")
+          ? (readOnlyDoc ? "" : "Click a page and type. Highlight text before using formatting.")
           : "You are editing the HTML code. Choose Document to go back to the page view."}
         {expanded ? " Press Esc or the exit button to go back." : ""}
       </p>

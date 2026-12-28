@@ -827,6 +827,7 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 		CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
+		KeepIndent: pdf.IndentFor(snap.RendererVersion),
 	})
 	if err != nil {
 		return store.Package{}, err
@@ -914,6 +915,7 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 				Values:                    snap.PrefilledFields,
 				CellBlocksOnNewLines:      pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 				CellListMarkers:           pdf.CellListMarkersFor(snap.RendererVersion),
+				KeepIndent:  pdf.IndentFor(snap.RendererVersion),
 				DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 			})
 			if err != nil {
@@ -1622,8 +1624,12 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 					return store.Package{}, fmt.Errorf("apply your initials to %s", fieldDisplayLabel(f))
 				}
 			default:
-				if f.Type == "date" && f.AutoFillSigningDate {
+				if f.Type == "date" && f.AutoFillSigningDate && pdf.IndentFor(snap.RendererVersion) {
 					v := store.FieldValue{Value: signingDayString(s.businessTimezone(ctx, p.BusinessID), now), FilledBy: "system"}
+					p.Fields[f.ID] = v
+					clientOwnFields[f.ID] = v
+				} else if f.Type == "date" && f.AutoFillSigningDate && strings.TrimSpace(p.Fields[f.ID].Value) == "" {
+					v := store.FieldValue{Value: now.Format("2006-01-02"), FilledBy: "system"}
 					p.Fields[f.ID] = v
 					clientOwnFields[f.ID] = v
 				} else if v, ok := p.Fields[f.ID]; ok {
@@ -2281,7 +2287,9 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 	}
 
 	now := time.Now().UTC()
-	fillCompanySigningDays(&p, snap, signingDayString(biz.Timezone, now))
+	if pdf.IndentFor(snap.RendererVersion) {
+		fillCompanySigningDays(&p, snap, signingDayString(biz.Timezone, now))
+	}
 	splitDocs := snap.SeparateDocumentPDFs && len(p.DocumentPDFs) == len(snap.Documents) && len(snap.Documents) >= 2
 	var updatedDocPDFs []store.DocumentPDF
 	type pendingBlob struct {
@@ -2340,6 +2348,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 				SigningDate:               now,
 				CellBlocksOnNewLines:      pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 				CellListMarkers:           pdf.CellListMarkersFor(snap.RendererVersion),
+				KeepIndent:  pdf.IndentFor(snap.RendererVersion),
 				IncludeRecord: &pdf.LastPageInput{
 					BusinessName:   biz.Name,
 					AgreementName:  d.Name,
@@ -2390,6 +2399,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 		CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
+		KeepIndent: pdf.IndentFor(snap.RendererVersion),
 		IncludeRecord: &pdf.LastPageInput{
 			BusinessName: biz.Name,
 			PackageName:  p.Name,
@@ -2447,7 +2457,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		}
 		for _, d := range snap.Documents {
 			for _, f := range d.Fields {
-				if f.Type == "date" && f.AutoFillSigningDate && isCompanyParty(f.Party) {
+				if pdf.IndentFor(snap.RendererVersion) && f.Type == "date" && f.AutoFillSigningDate && isCompanyParty(f.Party) {
 					if v, ok := p.Fields[f.ID]; ok {
 						cur.Fields[f.ID] = v
 					}

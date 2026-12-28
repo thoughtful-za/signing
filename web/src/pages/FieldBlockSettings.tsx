@@ -57,6 +57,34 @@ export function FieldBlockSettings({
   readOnly?: boolean;
 }) {
   const labelId = idPrefix + "-label";
+  if (readOnly) {
+    const partyText = partyBadgeText(field.party, clientRoles, clientCount);
+    const rows: [string, string][] = [
+      ["Type", fieldTypeLabel(field.type)],
+      ["Label", field.label || ""],
+      ["Who fills this in?", partyText],
+    ];
+    if (field.type === "dropdown" || field.type === "radio") rows.push(["Choices", (field.options && field.options.length ? field.options : ["Yes", "No"]).join(", ")]);
+    if (field.type === "date") rows.push(["Signing day", field.autoFillSigningDate ? "Yes" : "No"]);
+    if (field.type !== "signature" && field.type !== "initials") {
+      rows.push(["Max length", field.maxLength ? String(field.maxLength) : "No limit"]);
+      if (field.type === "phone") rows.push(["Phone format", field.phoneFormat === "local" ? "Local" : field.phoneFormat === "international" ? "International" : "As entered"]);
+      rows.push(["Safe for Auto-Sign", field.safeForAutoSign ? "Yes" : "No"]);
+    }
+    return (
+      <div className="tpl-field-card tpl-field-card-plain tpl-field-readonly" id={idPrefix}>
+        <p className="tpl-readonly-note">Read only here. Use Fill the window or Full screen to change this block.</p>
+        <dl className="tpl-readonly-list">
+          {rows.map(([k, v]) => (
+            <div key={k} className="tpl-readonly-row">
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    );
+  }
   return (
     <div
       className={(plain ? "tpl-field-card tpl-field-card-plain" : "sa-card sa-card-elevated tpl-field-card") + (selected ? " is-selected" : "")}

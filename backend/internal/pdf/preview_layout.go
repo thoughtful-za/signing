@@ -105,6 +105,7 @@ func renderPackageRecorded(in RenderInput, rec *breakRecorder, pics *[]drawnPict
 		// Template PDFs always use the current layout.
 		CellBlocksOnNewLines: true,
 		CellListMarkers:      true,
+		KeepIndent:           true,
 		DrawPictures:         true,
 	})
 	return b, err

@@ -41,8 +41,8 @@ function defaultTemplate(): Template {
     footerHtml: "Page X of Y",
     clientCount: 1,
     clientRoles: [],
-    viewableByTitles: ["Administrator"],
-    signingTitles: ["Administrator"],
+    viewableByTitles: [],
+    signingTitles: [],
     autoSign: true,
     expiryDays: 0,
     requireInitialsEveryPage: true,
@@ -85,6 +85,30 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const canManage = !actorRole || actorRole === "Admin" || actorRole === "Manager";
 
   const [businessExpiry, setBusinessExpiry] = useState(0);
+  const [teamTitles, setTeamTitles] = useState<string[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    api<{ members: { title?: string; status?: string }[] }>(`/api/v1/businesses/${businessId}/members`)
+      .then((r) => {
+        if (cancelled) return;
+        const seen = new Set<string>();
+        const out: string[] = [];
+        for (const m of r.members || []) {
+          const t = (m.title || "").trim();
+          if (!t || seen.has(t.toLowerCase())) continue;
+          seen.add(t.toLowerCase());
+          out.push(t);
+        }
+        out.sort((a, b) => a.localeCompare(b));
+        setTeamTitles(out);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [businessId]);
+
+
   const [templates, setTemplates] = useState<Template[]>([]);
   const [listLoaded, setListLoaded] = useState(false);
   const [listError, setListError] = useState("");
@@ -681,52 +705,31 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               />
             </div>
 
-            <div className="sa-field">
-              <label className="sa-label" htmlFor="view-titles">
-                Viewable by job title(s)
-              </label>
-              <span className="sa-hint">
-                Comma-separated titles who can send this template. Example: Administrator, Sales
-              </span>
-              <input
-                id="view-titles" data-sg-control="tpl.view_titles"
-                className="sa-input"
-                value={current.viewableByTitles.join(", ")}
-                onChange={(e) =>
-                  setCurrent({
-                    ...current,
-                    viewableByTitles: e.target.value
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  })
-                }
-              />
+            <div className="tpl-title-group">
+            <div className="tpl-title-label">
+              <h3 className="tpl-settings-group">Job titles</h3>
+              <TitleHelp />
+            </div>
+            <TitlePicker
+              id="view-titles"
+              label="Viewable by job title(s)"
+              value={current.viewableByTitles}
+              titles={teamTitles}
+              everyone
+              onChange={(next) => setCurrent({ ...current, viewableByTitles: next })}
+            />
+
+            <TitlePicker
+              id="sign-titles"
+              label="Signing job title(s)"
+              value={current.signingTitles}
+              titles={teamTitles}
+              emptyLabel="No title set"
+              onChange={(next) => setCurrent({ ...current, signingTitles: next })}
+            />
             </div>
 
-            <div className="sa-field">
-              <label className="sa-label" htmlFor="sign-titles">
-                Signing job title(s)
-              </label>
-              <span className="sa-hint">
-                Titles authorised to sign on behalf of your business.
-              </span>
-              <input
-                id="sign-titles" data-sg-control="tpl.sign_titles"
-                className="sa-input"
-                value={current.signingTitles.join(", ")}
-                onChange={(e) =>
-                  setCurrent({
-                    ...current,
-                    signingTitles: e.target.value
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  })
-                }
-              />
-            </div>
-
+            <h3 className="tpl-settings-group">Signing</h3>
             <label className="sa-checkbox-row">
               <input
                 type="checkbox"
@@ -741,6 +744,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </span>
             </label>
 
+            <h3 className="tpl-settings-group">Initials</h3>
             <label className="sa-checkbox-row">
               <input
                 type="checkbox"
@@ -764,8 +768,8 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               >
                 <option value="bottom-right">Bottom right</option>
                 <option value="bottom-left">Bottom left</option>
-                <option value="top-right">Top right</option>
-                <option value="top-left">Top left</option>
+                {current.initialsCorner === "top-right" && <option value="top-right">Top right (saved)</option>}
+                {current.initialsCorner === "top-left" && <option value="top-left">Top left (saved)</option>}
               </select>
             </div>
 
@@ -780,8 +784,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               <span className="sa-checkbox-text">Exclude initials on the final signature page</span>
             </label>
 
+            <h3 className="tpl-settings-group">Other</h3>
             <div className="sa-field">
-              <label className="sa-label" htmlFor="exp">
+            <label className="sa-label" htmlFor="exp">
                 Signing links expire after
               </label>
               <span className="sa-hint" id="exp-help">
@@ -1153,5 +1158,81 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
         </>
       )}
     </>
+  );
+}
+
+function TitleHelp() {
+  const id = "title-help-shared";
+  return (
+    <span className="tpl-autosign-help">
+      <button type="button" className="tpl-autosign-q" aria-label="About job titles" popoverTarget={id}>
+        ?
+      </button>
+      <div id={id} popover="auto" className="tpl-autosign-pop" role="dialog" aria-label="Job titles">
+        Pick from the job titles on your team. If a title is not in the list, add that team member on the Team tab first. For Viewable by job title(s), leave it as Everyone to let anyone on the team use this template. For Signing job title(s), leaving it blank does not limit signing to a title.
+      </div>
+    </span>
+  );
+}
+
+function TitlePicker({
+  id,
+  label,
+  value,
+  titles,
+  everyone,
+  emptyLabel,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string[];
+  titles: string[];
+  everyone?: boolean;
+  emptyLabel?: string;
+  onChange: (next: string[]) => void;
+}) {
+  const chosen = value || [];
+  const known = new Set(titles.map((t) => t.toLowerCase()));
+  const available = titles.filter((t) => !chosen.some((c) => c.toLowerCase() === t.toLowerCase()));
+  return (
+    <div className="sa-field tpl-title-picker">
+      <label className="sa-label" htmlFor={id}>
+        {label}
+      </label>
+      <div className="tpl-title-chips">
+        {chosen.length === 0 && (everyone || emptyLabel) && <span className="tpl-title-chip is-everyone">{everyone ? "Everyone" : emptyLabel}</span>}
+        {chosen.map((t) => {
+          const stale = !known.has(t.toLowerCase());
+          return (
+            <span key={t} className={"tpl-title-chip" + (stale ? " is-stale" : "")}>
+              {t}
+              {stale ? " (no longer on the team)" : ""}
+              <button type="button" className="tpl-title-remove" aria-label={"Remove " + t} onClick={() => onChange(chosen.filter((c) => c !== t))}>
+                ×
+              </button>
+            </span>
+          );
+        })}
+      </div>
+      <select
+        id={id}
+        data-sg-control={id === "view-titles" ? "tpl.view_titles" : "tpl.sign_titles"}
+        className="sa-input"
+        value=""
+        onChange={(e) => {
+          const v = e.target.value;
+          if (!v) return;
+          if (v === "__everyone__") onChange([]);
+          else onChange([...chosen, v]);
+        }}
+      >
+        <option value="">{chosen.length === 0 ? "Add a job title" : "Add another job title"}</option>
+        {everyone && chosen.length > 0 && <option value="__everyone__">Everyone</option>}
+        {available.map((t) => (
+          <option key={t} value={t}>{t}</option>
+        ))}
+      </select>
+    </div>
   );
 }

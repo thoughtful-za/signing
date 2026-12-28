@@ -35,6 +35,10 @@ type PictureRef struct {
 // pictures because templates could not contain them.
 const PicturesRendererVersion = 4
 
+// IndentRendererVersion keeps paragraph margin-left and stores each party's own signing day.
+// Packages sent before this keep the earlier date and indent behaviour.
+const IndentRendererVersion = 5
+
 // PicturesFor reports whether a package snapshot draws template pictures.
 func PicturesFor(rendererVersion int) bool {
 	return rendererVersion >= PicturesRendererVersion
@@ -426,4 +430,8 @@ func HelperDroppedPictures(before, after string) bool {
 		}
 	}
 	return false
+}
+
+func IndentFor(rendererVersion int) bool {
+	return rendererVersion >= IndentRendererVersion
 }

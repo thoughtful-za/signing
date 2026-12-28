@@ -147,6 +147,10 @@ type PackageRenderInput struct {
 	// CellListsRendererVersion or later.
 	CellListMarkers bool
 
+	// KeepIndent applies paragraph margin-left. Templates and packages sent
+	// with renderer version IndentRendererVersion or later set this.
+	KeepIndent bool
+
 	// DrawPictures draws stored template pictures. Templates and packages sent
 	// with renderer version PicturesRendererVersion or later set this.
 	DrawPictures bool
@@ -193,7 +197,7 @@ const PackageHeaderFooterRendererVersion = 3
 
 // CurrentRendererVersion is the renderer version saved in the snapshot of a
 // package sent now.
-const CurrentRendererVersion = PicturesRendererVersion
+const CurrentRendererVersion = IndentRendererVersion
 
 // PackageHeaderFooterFor reports whether a package snapshot asks for the
 // package-wide header and footer lookup when an agreement is rendered alone.
@@ -262,6 +266,7 @@ func RenderA4(in RenderInput) ([]byte, error) {
 		// Template PDFs always use the current layout.
 		CellBlocksOnNewLines: true,
 		CellListMarkers:      true,
+		KeepIndent:           true,
 		DrawPictures:         true,
 	})
 	return b, err
@@ -1005,6 +1010,7 @@ func renderPackagePass(
 		hr := &htmlRenderer{
 			breaks:               in.breaks,
 			cellBlocksOnNewLines: in.CellBlocksOnNewLines || in.CellListMarkers,
+			keepIndent:           in.KeepIndent,
 			cellListMarkers:      in.CellListMarkers,
 			drawPictures:         in.DrawPictures,
 			pictures:             pictureMap(d.Pictures),
