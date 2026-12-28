@@ -862,7 +862,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
     <div class="wt-wrap">
       <article class="wt-card" aria-labelledby="wt-card-title">
         <div class="wt-card-head">
-          <h2 id="wt-card-title">Template 1: <code>security_alert</code></h2>
+          <h2 id="wt-card-title">Template 1: <code>security_<wbr>unusual_<wbr>document_<wbr>alert</code></h2>
         </div>
         <p class="wt-purpose"><strong>Purpose:</strong> Security sends this to Admins and Managers when a document looks unusual.</p>
         <div class="wt-grid">
@@ -870,7 +870,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
     <li class="wt-field">
       <p class="wt-label"><span class="wt-step" aria-hidden="true">1</span>Template name</p>
       <div class="wt-row">
-        <p class="wt-val" id="v-name">security_alert</p>
+        <p class="wt-val" id="v-name">security_unusual_document_alert</p>
         <button type="button" class="wt-copy" data-copy="v-name" aria-label="Copy Template name">Copy</button>
       </div>
     </li>
