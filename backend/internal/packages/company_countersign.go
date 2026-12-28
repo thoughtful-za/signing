@@ -31,7 +31,17 @@ import (
 // the same test that decides whether a finished client signature waits for
 // the business.
 func docNeedsCompanySigner(d store.DocumentSnapshot) bool {
-	return len(d.SigningTitles) > 0 || strings.TrimSpace(d.CompanySignerID) != ""
+	if len(d.SigningTitles) > 0 || strings.TrimSpace(d.CompanySignerID) != "" {
+		return true
+	}
+	// A Business signature or initials block also needs the business, even when
+	// no signing title or person is chosen, as on the new-template default.
+	for _, f := range d.Fields {
+		if isCompanyParty(f.Party) && (f.Type == store.FieldSignature || f.Type == store.FieldInitials) {
+			return true
+		}
+	}
+	return false
 }
 
 // memberAllowedOnDoc reports whether m is allowed to sign agreement d for the
@@ -42,6 +52,11 @@ func memberAllowedOnDoc(m store.Member, d store.DocumentSnapshot) bool {
 	}
 	if id := strings.TrimSpace(d.CompanySignerID); id != "" {
 		return m.UserID == id
+	}
+	if len(d.SigningTitles) == 0 {
+		// Nobody in particular is named, so any member who may sign for the
+		// business can countersign.
+		return true
 	}
 	for _, title := range d.SigningTitles {
 		if title == m.Title {

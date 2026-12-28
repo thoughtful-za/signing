@@ -2766,7 +2766,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
       </div>
       {note && <p className="sg-note" role="status">{note}</p>}
       {publishProblems.length > 0 && (
-        <div className="sg-code-warning" role="alert">
+        <div className="sg-code-warning" role="alert" id="tpl-publish-problems">
           <p><strong>This template is not ready to publish.</strong></p>
           {publishProblems.map((p) => (
             <p key={p}>{p}</p>

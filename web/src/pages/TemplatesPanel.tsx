@@ -398,13 +398,17 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     } catch (err) {
       const apiErr = err as ApiError;
       if (apiErr.problems && apiErr.problems.length) {
+        // The problem list already says the template is not ready to publish.
+        // Do not repeat that sentence as a separate error.
         setPublishProblems(apiErr.problems);
         requestAnimationFrame(() => {
-          const target = document.getElementById("tpl-publish-problems-settings") || document.getElementById("tpl-publish-problems");
+          const target = document.getElementById("tpl-publish-problems");
           target?.scrollIntoView({ block: "center", behavior: "smooth" });
         });
       }
-      setError(apiErr.message || "Could not publish this template.");
+      if (!(apiErr.problems && apiErr.problems.length)) {
+        setError(apiErr.message || "Could not publish this template.");
+      }
       setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
     } finally {
       setSaving(false);
@@ -1043,16 +1047,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </div>
             )}
             {error && limitHit && <LimitPrompt businessId={businessId} limit={limitHit} message={error} />}
-            {publishProblems.length > 0 && (
-              <div className="sa-notice sa-notice-error" role="alert" id="tpl-publish-problems-settings">
-                <strong>This template is not ready to publish.</strong>
-                <ul className="tpl-publish-problems">
-                  {publishProblems.map((p) => (
-                    <li key={p}>{p}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
             {current.id && current.publishState !== "draft" ? (
               canManage ? (
                 <button
@@ -1129,17 +1123,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
           >
             Show settings
           </button>
-        </div>
-      )}
-
-      {publishProblems.length > 0 && (
-        <div className="sa-notice sa-notice-error tpl-publish-banner" role="alert" id="tpl-publish-problems">
-          <strong>This template is not ready to publish.</strong>
-          <ul className="tpl-publish-problems">
-            {publishProblems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
         </div>
       )}
 

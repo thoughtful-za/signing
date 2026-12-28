@@ -1710,7 +1710,7 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 		if d.RequireInitialsEveryPage && d.IncludesClient(idx) {
 			needsPageInitials = true
 		}
-		if len(d.SigningTitles) > 0 || d.CompanySignerID != "" {
+		if agreementNeedsCompany(d.SigningTitles, d.CompanySignerID, d.Fields) {
 			needsCompany = true
 		}
 		for _, f := range d.Fields {
@@ -1909,6 +1909,13 @@ func memberQualifiesForEveryCompanyAgreement(m store.Member, docs []autoSignDoc)
 			if m.UserID != id {
 				return false
 			}
+			continue
+		}
+		if len(d.SigningTitles) == 0 {
+			// No person and no signing title chosen. The agreement needs the
+			// business only because it has a Business signature block, as the
+			// new-template default does. Any active member with an enabled
+			// Specimen may sign, as templates without a Business block did.
 			continue
 		}
 		ok := false

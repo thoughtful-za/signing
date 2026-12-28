@@ -100,6 +100,11 @@ func needsCompanySignature(snap store.PackageSnapshot) bool {
 		if len(d.SigningTitles) > 0 || d.CompanySignerID != "" {
 			return true
 		}
+		for _, f := range d.Fields {
+			if store.IsCompanyParty(f.Party) && (f.Type == store.FieldSignature || f.Type == store.FieldInitials) {
+				return true
+			}
+		}
 	}
 	return false
 }
