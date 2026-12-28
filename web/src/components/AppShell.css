@@ -2163,3 +2163,15 @@ ul.sa-biz-counts .sa-biz-count::before {
     margin-left: auto;
   }
 }
+
+/* Small Edit button placed right next to the value it changes. */
+.sa-btn.sa-inline-edit {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  border-radius: 7px;
+}

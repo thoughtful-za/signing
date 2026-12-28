@@ -126,6 +126,11 @@ export function TeamPanel({
 
   async function confirmPause() {
     if (!pauseTarget) return;
+    if (pauseTarget.userId === actorUserId) {
+      setPauseTarget(null);
+      setError("You cannot pause yourself. Ask another Admin if your access needs to be paused.");
+      return;
+    }
     setBusyMemberId(pauseTarget.userId);
     setError("");
     try {
@@ -299,7 +304,7 @@ export function TeamPanel({
                             ref={(el) => {
                               editButtonRefs.current[m.userId] = el;
                             }}
-                            className="sa-btn sa-btn-ghost sa-btn-sm"
+                            className="sa-btn sa-btn-ghost sa-btn-sm sa-inline-edit"
                             type="button"
                             aria-label={`Edit job title for ${m.name}`}
                             onClick={() => {
@@ -308,7 +313,7 @@ export function TeamPanel({
                               setEditTarget(m);
                             }}
                           >
-                            Edit job title
+                            Edit
                           </button>
                         )}
                       </div>
@@ -321,7 +326,7 @@ export function TeamPanel({
                             ref={(el) => {
                               roleButtonRefs.current[m.userId] = el;
                             }}
-                            className="sa-btn sa-btn-ghost sa-btn-sm"
+                            className="sa-btn sa-btn-ghost sa-btn-sm sa-inline-edit"
                             type="button"
                             aria-label={`Edit role for ${m.name}`}
                             onClick={() => {
@@ -330,7 +335,7 @@ export function TeamPanel({
                               setRoleTarget(m);
                             }}
                           >
-                            Edit role
+                            Edit
                           </button>
                         )}
                       </div>
@@ -345,6 +350,7 @@ export function TeamPanel({
                     </td>
                     <td data-label="Actions">
                       <div className="sa-row">
+                        {m.userId !== actorUserId && (
                         <button
                           className="sa-btn sa-btn-ghost sa-btn-sm"
                           type="button"
@@ -353,6 +359,7 @@ export function TeamPanel({
                         >
                           Pause
                         </button>
+                        )}
                         <button
                           className="sa-btn sa-btn-secondary sa-btn-sm"
                           type="button"
@@ -1362,7 +1369,7 @@ function MatcherAlerts({
                   <Link className="sa-help-link" to={teamLink}>
                     Team tab
                   </Link>{" "}
-                  and click <strong>Edit job title</strong> to give the right person this title, or change{" "}
+                  and click <strong>Edit</strong> next to the right person's job title to give them this title, or change{" "}
                   <strong>Signing job title(s)</strong> on the template in the{" "}
                   <Link className="sa-help-link" to={templatesLink}>
                     Templates tab

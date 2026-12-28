@@ -314,6 +314,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
               <button
                 type="button"
                 className="sh-btn sh-btn-ghost sh-btn-sm"
+                aria-label="Edit email"
                 onClick={() => {
                   setDraftEmail(email);
                   setEditingEmail(true);
@@ -426,6 +427,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
               <button
                 type="button"
                 className="sh-btn sh-btn-ghost sh-btn-sm"
+                aria-label="Edit phone number"
                 onClick={() => {
                   setEditingPhone(true);
                   setWaErr("");

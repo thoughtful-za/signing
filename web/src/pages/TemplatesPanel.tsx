@@ -1,3 +1,4 @@
+import { useEditorExpandedFlag } from "../editor/EditorSplit";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
@@ -147,6 +148,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [baseline, setBaseline] = useState<string>(() => snapshot(defaultTemplate()));
   const [notFound, setNotFound] = useState(false);
   const [panel, setPanel] = useState(true);
+  const editorExpanded = useEditorExpandedFlag();
+  // Settings can only be hidden in Fill the window and Full screen.
+  const settingsShown = panel || !editorExpanded;
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const hideSettingsRef = useRef<HTMLButtonElement>(null);
   const showSettingsRef = useRef<HTMLButtonElement>(null);
@@ -155,7 +159,15 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const lastParam = useRef(templateParam);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
+  useEffect(() => {
+    if (!editorExpanded && !panel) {
+      settingsTogglePending.current = false;
+      setPanel(true);
+    }
+  }, [editorExpanded, panel]);
+
   function toggleSettings() {
+    if (!editorExpanded) return;
     settingsTogglePending.current = true;
     setPanel((v) => !v);
   }
@@ -761,10 +773,11 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const archivedNow = isArchived(current);
 
   const templateSettingsAside = (
-        <aside className="sa-card sg-m3-pane-sticky" id="template-settings-panel" hidden={!panel}>
+        <aside className="sa-card sg-m3-pane-sticky" id="template-settings-panel" hidden={!settingsShown}>
             <div id="tpl-selected-block-slot" />
             <div className="sa-tpl-settings-head">
               <h2 className="sa-card-title">Template settings</h2>
+              {editorExpanded && (
               <button
                 ref={hideSettingsRef}
                 className="sa-btn sa-btn-ghost sa-btn-sm"
@@ -775,6 +788,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               >
                 Hide settings
               </button>
+              )}
             </div>
 
             <fieldset className={Boolean(current.id) && current.publishState !== "draft" ? "tpl-settings-locked" : undefined} disabled={Boolean(current.id) && current.publishState !== "draft"} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
@@ -1104,7 +1118,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
         </section>
       ) : (
         <>
-      {!panel && (
+      {!settingsShown && (
         <div className="sa-tpl-show-settings">
           <button
             ref={showSettingsRef}
@@ -1119,7 +1133,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
         </div>
       )}
 
-      <div className={panel ? "sg-m3-supporting-pane" : ""}>
+      <div className={settingsShown ? "sg-m3-supporting-pane" : ""}>
         <div data-sg-control="tpl.editor"><Suspense fallback={<div className="sa-paper" aria-busy="true">Loading the document editor…</div>}>
           <TemplateEditor
             value={{ headerHtml: current.headerHtml, bodyHtml: current.bodyHtml, footerHtml: current.footerHtml }}

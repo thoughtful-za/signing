@@ -521,7 +521,7 @@ export function KeysPanel({ businessId }: { businessId: string }) {
                         ref={(el) => {
                           renameButtons.current[k.id] = el;
                         }}
-                        className="sa-btn sa-btn-ghost sa-btn-sm"
+                        className="sa-btn sa-btn-ghost sa-btn-sm sa-inline-edit"
                         type="button"
                         aria-label={`Edit name: ${keyLabel(k)}`}
                         disabled={Boolean(busyId)}

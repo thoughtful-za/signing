@@ -331,6 +331,9 @@ func (s *Service) Pause(ctx context.Context, actor, target store.Member) error {
 	if actor.Role != store.RoleAdmin {
 		return fmt.Errorf("only an Admin can pause members")
 	}
+	if actor.UserID == target.UserID {
+		return fmt.Errorf("you cannot pause yourself. Ask another Admin if your access needs to be paused")
+	}
 	if err := s.guardLastAdmin(ctx, target); err != nil {
 		return err
 	}

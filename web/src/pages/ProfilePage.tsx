@@ -172,18 +172,20 @@ export function ProfilePage({
           <div className="profile-row">
             <div className="profile-row-main">
               <span className="profile-label">Full name</span>
-              <span className="profile-value" data-testid="profile-full-name">
-                {user.fullName}
+              <span className="profile-value">
+                <span data-testid="profile-full-name">{user.fullName}</span>{" "}
+                <button
+                  ref={editNameButtonRef}
+                  className="sa-btn sa-btn-ghost sa-btn-sm sa-inline-edit profile-inline-edit"
+                  type="button"
+                  aria-label="Edit name"
+                  title="Edit name"
+                  data-sg-control="profile.name_edit" onClick={startNameEdit}
+                >
+                  Edit
+                </button>
               </span>
             </div>
-            <button
-              ref={editNameButtonRef}
-              className="sa-btn sa-btn-secondary"
-              type="button"
-              data-sg-control="profile.name_edit" onClick={startNameEdit}
-            >
-              Edit name
-            </button>
           </div>
         ) : (
           <form onSubmit={saveName} noValidate className="profile-edit">
@@ -313,22 +315,27 @@ export function ProfilePage({
                       <dt className="profile-label">Your job title</dt>
                       <dd className="profile-value">
                         {m.title || <span className="profile-muted">No job title yet</span>}
+                        {canEdit && (
+                          <>
+                            {" "}
+                            <button
+                              ref={(el) => {
+                                titleButtonRefs.current[m.businessId] = el;
+                              }}
+                              className="sa-btn sa-btn-ghost sa-btn-sm sa-inline-edit profile-inline-edit"
+                              type="button"
+                              aria-label={"Edit job title in " + row.businessName}
+                              title="Edit job title"
+                              onClick={() => openTitleEdit(row)}
+                            >
+                              Edit
+                            </button>
+                          </>
+                        )}
                       </dd>
                     </div>
                   </dl>
-                  {canEdit ? (
-                    <button
-                      ref={(el) => {
-                        titleButtonRefs.current[m.businessId] = el;
-                      }}
-                      className="sa-btn sa-btn-secondary sa-btn-sm"
-                      type="button"
-                      aria-label={`Edit job title in ${row.businessName}`}
-                      onClick={() => openTitleEdit(row)}
-                    >
-                      Edit job title
-                    </button>
-                  ) : m.status !== "active" ? (
+                  {canEdit ? null : m.status !== "active" ? (
                     <p className="profile-note profile-note-tight">
                       Your membership in this business is paused, so the job title cannot be changed here.
                     </p>

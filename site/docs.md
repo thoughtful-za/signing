@@ -1524,7 +1524,7 @@ Example response:
 
 **Pause a member** · Auth: API key or session
 
-Admin only. The last active Admin cannot be paused.
+Admin only. You cannot pause yourself. The last active Admin cannot be paused.
 
 Path parameters:
 

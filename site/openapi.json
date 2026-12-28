@@ -3464,7 +3464,7 @@
         ],
         "summary": "Pause a member",
         "operationId": "post__v1_businesses_id_members_uid_pause",
-        "description": "Admin only. The last active Admin cannot be paused.",
+        "description": "Admin only. You cannot pause yourself. The last active Admin cannot be paused.",
         "security": [
           {
             "apiKey": []

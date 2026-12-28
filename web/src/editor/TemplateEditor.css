@@ -2073,3 +2073,87 @@ div:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))) {
     padding-right: 7px;
   }
 }
+
+/* Insert block: fit each label, role tag and code on one row. */
+.sg-editor .sg-bar .sg-pop-fields:not(.sg-pop-create) {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: min(360px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.sg-editor .sg-bar .sg-pop-fields > * {
+  flex-shrink: 0;
+}
+.sg-editor .sg-bar .sg-pop-fields .sg-pop-field {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  gap: 12px;
+}
+.sg-editor .sg-bar .sg-pop-fields .sg-pop-field .sg-chip-sample {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.sg-editor .sg-bar .sg-pop-fields .sg-pop-field .sg-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sg-editor .sg-bar .sg-pop-fields .sg-pop-field .sg-chip-party {
+  flex: none;
+}
+.sg-editor .sg-bar .sg-pop-fields .sg-pop-id {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sg-editor.is-phone .sg-bar .sg-pop-fields {
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+}
+
+/* Settings and Helper are separate cards with a clear gap. */
+.sg-editor .sg-side {
+  gap: 14px;
+}
+.sg-editor .sg-side > .sg-template-options {
+  box-sizing: border-box;
+  background: #112034;
+  border: 1px solid #33507a;
+  border-radius: 12px;
+  scrollbar-gutter: auto;
+}
+.sg-editor .sg-side > .sg-template-options > #template-settings-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.sg-editor .sg-side > .sg-block-settings {
+  box-sizing: border-box;
+  background: #112034;
+  border: 1px solid #33507a;
+  border-radius: 12px;
+  padding: 12px;
+}
+.sg-editor .sg-ai {
+  box-sizing: border-box;
+  border: 2px solid #10b981;
+  border-radius: 12px;
+  background: #112034;
+}
+.sg-editor .sg-ai .sg-ai-head {
+  border-bottom-color: rgba(16, 185, 129, 0.45);
+}
+.sg-editor .sg-bar .sg-pop-fields .sg-pop-field .sg-chip-sample.sg-chip-mark {
+  flex-direction: column;
+  align-items: flex-start;
+}

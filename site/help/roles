@@ -993,7 +993,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
           </div>
           <p>An Admin can do everything in the business: look after the team, templates, packages, settings and API keys. The person who creates a business becomes its first Admin.</p>
           <ul class="g-list">
-            <li>Invites people, and pauses or removes members.</li>
+            <li>Invites people, and pauses or removes members. An Admin cannot pause themselves.</li>
             <li>Changes roles and job titles.</li>
             <li>Turns a member's Specimen on or off.</li>
             <li>Creates, edits and archives templates.</li>
@@ -1168,7 +1168,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
           <h3 class="r-sub">After someone has joined</h3>
           <div class="g-prose">
             <ol class="g-numbered r-steps">
-              <li>In the <strong>Current team</strong> table, find the person and select <strong>Edit role</strong> next to their role.</li>
+              <li>In the <strong>Current team</strong> table, find the person and select <strong>Edit</strong> next to their role.</li>
               <li>Choose the new <strong>Role</strong>. The line under the list explains what it can do.</li>
               <li>Select <strong>Save role</strong>. The new role applies straight away.</li>
             </ol>

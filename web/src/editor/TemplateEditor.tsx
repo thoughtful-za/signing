@@ -34,7 +34,7 @@ import {
 import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "./importFile";
 import { attachEditorPictureSrc, countPictures, MAX_TEMPLATE_PICTURES, pictureHtml, uploadTemplatePicture } from "./pictures";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
-import { clientPartyValue, partyBadgeText, partyTone } from "../clientParty";
+import { clientPartyValue, partyBadgeText, partyClientIndex, partyTone } from "../clientParty";
 import { INPUT_FIELD_TYPES, SIGNING_FIELD_TYPES, Field } from "../types";
 import { editorPartyTypeTag, fieldCodeInDocument, fieldTypeLabel, makeTemplateField } from "../templateFields";
 import { A4, deskHeightPx, footerPageLabel, isPageGap, mmToPx, pageBodyHeightPx } from "./pageLayout";
@@ -856,23 +856,59 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     return false;
   };
 
+  const insertMarkVisible = insertMark !== null;
   useEffect(() => {
-    if (!insertMark) return;
+    if (!insertMarkVisible) return;
+    let frame = 0;
     const refresh = () => {
       if (!insertMarkOn.current || !rangeConnected(savedRange.current) || !savedRange.current) return;
       const rect = caretRect(savedRange.current);
-      setInsertMark({ top: rect.top, left: rect.left, height: Math.max(18, rect.height || 18) });
+      const next = { top: rect.top, left: rect.left, height: Math.max(18, rect.height || 18) };
+      setInsertMark((prev) => prev && prev.top === next.top && prev.left === next.left && prev.height === next.height ? prev : next);
+    };
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        refresh();
+      });
     };
     const sc = scrollRef.current;
     window.addEventListener("scroll", refresh, true);
     sc?.addEventListener("scroll", refresh);
     window.addEventListener("resize", refresh);
+    window.addEventListener("sg-editor-side-width", schedule);
+    document.addEventListener("pointermove", schedule, true);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    if (ro) {
+      for (const el of [rootRef.current, sc, pageRef.current]) if (el) ro.observe(el);
+    }
+    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(schedule) : null;
+    if (mo) {
+      if (pageRef.current) mo.observe(pageRef.current, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["style", "class"] });
+      const stage = rootRef.current?.querySelector(".sg-stage");
+      if (stage) mo.observe(stage, { attributes: true, attributeFilter: ["style", "class"] });
+    }
+    refresh();
     return () => {
+      if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener("scroll", refresh, true);
       sc?.removeEventListener("scroll", refresh);
       window.removeEventListener("resize", refresh);
+      window.removeEventListener("sg-editor-side-width", schedule);
+      document.removeEventListener("pointermove", schedule, true);
+      ro?.disconnect();
+      mo?.disconnect();
     };
-  }, [insertMark]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [insertMarkVisible]);
+
+  const insertWasOpen = useRef(false);
+  useEffect(() => {
+    const wasOpen = insertWasOpen.current;
+    insertWasOpen.current = insertOpen;
+    if (wasOpen && !insertOpen && !tableOpen) hideInsertMark();
+  }, [insertOpen, tableOpen]);
 
   const restoreSelection = () => {
     const r = savedRange.current;
@@ -1513,6 +1549,42 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     setCreateOpen(true);
   };
 
+  const missingInitials = (() => {
+    if (!onAddField) return [] as { party: string; label: string }[];
+    const count = clientCount && clientCount > 1 ? clientCount : 1;
+    const parties = ["company", ...Array.from({ length: count }, (_, i) => clientPartyValue(i + 1))];
+    return parties
+      .filter((party) => !fields.some((f) => f.type === "initials" && partyClientIndex(f.party) === partyClientIndex(party)))
+      .map((party) => ({
+        party,
+        label: party === "company" ? "Business initials" : count > 1 ? "Client " + partyClientIndex(party) + " initials" : "Client initials",
+      }));
+  })();
+
+  const createInitials = (party: string, label: string) => {
+    if (!onAddFieldRef.current) return;
+    if (view !== "html" && !guardInsertCursor()) return;
+    const field = makeTemplateField({
+      type: "initials",
+      party,
+      existingCount: fieldsRef.current.length,
+      clientCount: clientCountRef.current,
+      clientRoles: clientRolesRef.current,
+      name: label,
+    });
+    while (fieldsRef.current.some((f) => f.id === field.id)) field.id += "-1";
+    const info: FieldInfo = {
+      ...field,
+      partyLabel: partyBadgeText(field.party, clientRolesRef.current, clientCountRef.current),
+    };
+    onAddFieldRef.current(field);
+    fieldsRef.current = [...fieldsRef.current, info];
+    createdFields.current.push(field);
+    undoneCreated.current = undoneCreated.current.filter((f) => f.id !== field.id);
+    closeInsertMenu();
+    insertField(info, field);
+  };
+
   const confirmCreateBlock = () => {
     if (!onAddFieldRef.current) return;
     const name = newBlockName.trim();
@@ -1683,6 +1755,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     const close = (e: Event) => {
       const t = e.target as Node | null;
       if (t && rootRef.current?.querySelector(".sg-bar")?.contains(t)) return;
+      // Resizing the columns keeps the open menu and moves its insertion marker.
+      if (t instanceof Element && t.closest(".sg-split")) return;
       setFormatOpen(false);
       holdHighlight.current = false;
       setTableOpen(false);
@@ -1863,6 +1937,49 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     setCreateError("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey]);
+
+  useLayoutEffect(() => {
+    if (!insertOpen) return;
+    const pop = rootRef.current?.querySelector<HTMLElement>(".sg-pop-fields");
+    if (!pop) return;
+    const place = () => {
+      pop.style.translate = "";
+      const r = pop.getBoundingClientRect();
+      const margin = 12;
+      const vw = document.documentElement.clientWidth;
+      let dx = 0;
+      if (r.left < margin) dx = margin - r.left;
+      else if (r.right > vw - margin) dx = vw - margin - r.right;
+      if (dx) pop.style.translate = dx + "px 0";
+    };
+    place();
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        place();
+      });
+    };
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", schedule, true);
+    window.addEventListener("sg-editor-side-width", schedule);
+    document.addEventListener("pointermove", schedule, true);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    if (ro) {
+      ro.observe(pop);
+      if (pop.parentElement) ro.observe(pop.parentElement);
+      if (rootRef.current) ro.observe(rootRef.current);
+    }
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("sg-editor-side-width", schedule);
+      document.removeEventListener("pointermove", schedule, true);
+      ro?.disconnect();
+    };
+  }, [insertOpen, createOpen, fields, mode]);
 
   useLayoutEffect(() => {
     if (!insertOpen || !createOpen) return;
@@ -2693,24 +2810,33 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
                     Page break
                   </button>
                   {fields.length === 0 && <span className="sg-pop-empty">This template has no blocks yet. Create one here.</span>}
-                  {fields.some((f) => isMarkType(f.type) || f.type === "signername" || f.type === "signertitle") && <span className="sg-pop-group">Signing</span>}
+                  {(missingInitials.length > 0 || fields.some((f) => isMarkType(f.type) || f.type === "signername" || f.type === "signertitle")) && <span className="sg-pop-group">Signing</span>}
                   {fields.filter((f) => isMarkType(f.type) || f.type === "signername" || f.type === "signertitle").map((f) => (
-                    <button key={f.id} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
+                    <button key={f.id} type="button" className="sg-tool sg-tool-text sg-pop-field" title={(f.label || f.type) + " (" + f.id + ")"} onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
                       <span className={"sg-chip sg-chip-sample sg-chip-mark" + (f.type === "initials" ? " sg-chip-initials" : " sg-chip-signature")} data-sg-party={partyTone(f.party)} data-sg-type={f.type}>
                         <span className="sg-chip-label">{f.label || f.type}</span>
                         <span className="sg-chip-party">{f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount)}</span>
                       </span>
-                      <span className="sg-pop-id">{f.id}</span>
+                      <span className="sg-pop-id" title={f.id}>{f.id}</span>
+                    </button>
+                  ))}
+                  {missingInitials.map((item) => (
+                    <button key={"new-initials-" + item.party} type="button" className="sg-tool sg-tool-text sg-pop-field" onMouseDown={(e) => e.preventDefault()} onClick={() => createInitials(item.party, item.label)}>
+                      <span className="sg-chip sg-chip-sample sg-chip-mark sg-chip-initials" data-sg-party={partyTone(item.party)} data-sg-type="initials">
+                        <span className="sg-chip-label">{item.label}</span>
+                        <span className="sg-chip-party">{editorPartyTypeTag(partyBadgeText(item.party, clientRoles, clientCount), "initials")}</span>
+                      </span>
+                      <span className="sg-pop-id">New</span>
                     </button>
                   ))}
                   {fields.some((f) => !isMarkType(f.type) && f.type !== "signername" && f.type !== "signertitle") && <span className="sg-pop-group">Input blocks</span>}
                   {fields.filter((f) => !isMarkType(f.type) && f.type !== "signername" && f.type !== "signertitle").map((f) => (
-                    <button key={f.id} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
+                    <button key={f.id} type="button" className="sg-tool sg-tool-text sg-pop-field" title={(f.label || f.type) + " (" + f.id + ")"} onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
                       <span className="sg-chip sg-chip-sample" data-sg-party={partyTone(f.party)} data-sg-type={f.type}>
                         <span className="sg-chip-label">{f.label || f.type}</span>
                         <span className="sg-chip-party">{editorPartyTypeTag(f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount), f.type, f.autoFillSigningDate)}</span>
                       </span>
-                      <span className="sg-pop-id">{f.id}</span>
+                      <span className="sg-pop-id" title={f.id}>{f.id}</span>
                     </button>
                   ))}
                 </>

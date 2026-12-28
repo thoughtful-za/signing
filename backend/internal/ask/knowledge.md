@@ -134,6 +134,7 @@ Status: LIVE. Page: the Team tab of your business. Guide: https://signing.co.za/
 4. Choose Save role. The new role applies straight away.
 - If you change your own role from Admin to a lower role, Signing.co.za warns you and asks you to confirm with "Yes, change my role".
 - The last active Admin cannot be moved to another role, paused or removed.
+- An Admin cannot pause themselves, in the web app or through the API. Another Admin can pause them.
 - Admin, Manager and Filer need 2FA. If the person has not turned on 2FA, the change to one of those roles is refused until they do.
 
 ## Job titles and Edit job title
