@@ -265,3 +265,54 @@
   outline: 3px solid #017d47;
   outline-offset: 2px;
 }
+
+.tpl-autosign-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tpl-autosign-q {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid #94a3b8;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.tpl-autosign-q:focus-visible {
+  outline: 3px solid #34d399;
+  outline-offset: 2px;
+}
+.tpl-autosign-pop {
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #33507a;
+  background: #112034;
+  color: #f8fafc;
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+}
+.tpl-autosign-pop:popover-open {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+}
+
+@supports (anchor-name: --a) {
+  .tpl-autosign-q { anchor-name: --autosign-q; }
+  .tpl-autosign-pop:popover-open {
+    position-anchor: --autosign-q;
+    top: anchor(bottom);
+    left: anchor(left);
+    margin-top: 6px;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}

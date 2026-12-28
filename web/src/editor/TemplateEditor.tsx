@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { EditorModel, FieldInfo, chipifyNewTokens, loadSource, rootIsUnchanged, serializeRoot } from "./sourceHtml";
 import { chipFromTarget, fieldIdOfChip, markChipSelected, prepareChipForSelect } from "./chipSelect";
 import { FieldBlockSettings } from "../pages/FieldBlockSettings";
@@ -293,7 +294,11 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     desk.style.width = m.pageW + "px";
     desk.style.height = deskHeightPx(next, m.pageH, m.gap) + "px";
     setPageCount((c) => (c === next ? c : next));
-    setPageTops(Array.from({ length: next }, (_, i) => i * (m.pageH + m.gap)));
+    setPageTops((prev) => {
+      const tops = Array.from({ length: next }, (_, i) => i * (m.pageH + m.gap));
+      if (prev.length === tops.length && prev.every((v, i) => v === tops[i])) return prev;
+      return tops;
+    });
   };
 
   // Paginate the body into A4 pages after the document is shown or edited.
@@ -313,6 +318,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       setDeskScale(avail > 0 && avail < pageW ? Math.max(0.55, avail / pageW) : 1);
     };
     fit();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => fit()) : null;
+    ro?.observe(scroller);
     const onScroll = () => {
       const sheets = sheetRefs.current.filter(Boolean) as HTMLElement[];
       if (!sheets.length) return;
@@ -327,6 +334,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     window.addEventListener("resize", fit);
     onScroll();
     return () => {
+      ro?.disconnect();
       scroller.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", fit);
     };
@@ -558,8 +566,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     onSelectField?.(id || null);
     if (!openSettings || !id) return;
     requestAnimationFrame(() => {
-      const input = document.getElementById(mode !== "normal" ? "sg-selected-block-label" : "tpl-field-" + id + "-label");
-      (input as HTMLInputElement | null)?.focus();
+      const input = document.getElementById("sg-selected-block-label");
+      (input as HTMLInputElement | null)?.focus({ preventScroll: true });
     });
   };
 
@@ -1186,9 +1194,22 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   }, []);
 
   useEffect(() => {
+    if (mode !== "normal") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !pickedChipRef.current) return;
+      if (formatOpen || tableOpen || insertOpen) return;
+      if (document.querySelector(".tpl-autosign-pop:popover-open")) return;
+      clearPickedChip();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mode, formatOpen, tableOpen, insertOpen]);
+
+  useEffect(() => {
     if (mode === "normal") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (document.querySelector(".tpl-autosign-pop:popover-open")) return;
         if (formatOpen || tableOpen || insertOpen) {
           e.stopPropagation();
           setFormatOpen(false);
@@ -1334,7 +1355,36 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     );
   };
 
+  useEffect(() => {
+    if (!pickedChip || !phoneUi) return;
+    const id = window.requestAnimationFrame(() => {
+      const sheet = document.querySelector<HTMLElement>(".sg-side.has-block");
+      if (!sheet || !pickedChip.isConnected) return;
+      const chip = pickedChip.getBoundingClientRect();
+      const top = sheet.getBoundingClientRect().top;
+      if (chip.bottom > top - 8 || chip.top < 72) {
+        const delta = chip.bottom - (top - 12);
+        window.scrollBy({ top: delta, behavior: "auto" });
+      }
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [pickedChip, phoneUi]);
+
   const expanded = mode !== "normal";
+  const [settingsHost, setSettingsHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const update = () => {
+      const host = document.getElementById("tpl-selected-block-slot");
+      const panel = document.getElementById("template-settings-panel");
+      const wide = window.matchMedia("(min-width: 840px)").matches;
+      const visible = !!host && !!panel && !panel.hidden && wide && mode === "normal" && !phoneUi;
+      setSettingsHost(visible ? host : null);
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [mode, phoneUi, pickedChip]);
+
   const codeWarnings = missingBlockCodeWarnings(value, fields.map((f) => f.id));
   const showAi = Boolean(businessId) && canUseHelper && !phoneUi;
 
@@ -2087,7 +2137,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       </p>
       <p className="sg-hint">
         {view === "doc"
-          ? "Click into a white page and type. Each page shows the header and footer. Highlight some text first to use bold, italic, lists, Style and Format. Yellow blocks are inputs, signatures and initials. Choose HTML code to see the code."
+          ? "Click a page and type. Highlight text before using formatting."
           : "You are editing the HTML code. Choose Document to go back to the page view."}
         {expanded ? " Press Esc or the exit button to go back." : ""}
       </p>
@@ -2096,32 +2146,6 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           <LimitPrompt businessId={businessId} limit="pictures" message={picLimitMsg} />
         </div>
       )}
-      {pickedChip && onPatchField && mode !== "normal" && (() => {
-        const id = fieldIdOfChip(pickedChip);
-        const f = fields.find((x) => x.id === id);
-        if (!f) return null;
-        const field: Field = {
-          id: f.id,
-          type: f.type,
-          label: f.label,
-          party: f.party,
-          maxLength: f.maxLength ?? 80,
-          safeForAutoSign: Boolean(f.safeForAutoSign),
-          phoneFormat: f.phoneFormat,
-        };
-        return (
-          <div className="sg-block-settings" role="region" aria-label="Selected block settings">
-            <p className="sg-block-settings-title">Selected block settings</p>
-            <FieldBlockSettings
-              field={field}
-              clientCount={clientCount}
-              clientRoles={clientRoles}
-              idPrefix="sg-selected-block"
-              onChange={(next) => onPatchField(id, next)}
-            />
-          </div>
-        );
-      })()}
       {pickedPic && (
         <div className="sg-pic-tools" role="group" aria-label="Picture size and alignment">
           <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => changePickedPic("smaller")}>Smaller</button>
@@ -2502,6 +2526,74 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           </div>
         ))}
       </div>
+      {settingsHost && pickedChip && onPatchField && (() => {
+        const id = fieldIdOfChip(pickedChip);
+        const f = fields.find((x) => x.id === id);
+        if (!f) return null;
+        const field: Field = {
+          id: f.id,
+          type: f.type,
+          label: f.label,
+          party: f.party,
+          maxLength: f.maxLength ?? 80,
+          safeForAutoSign: Boolean(f.safeForAutoSign),
+          phoneFormat: f.phoneFormat,
+        };
+        return createPortal(
+          <div className="sg-block-settings" role="region" aria-label="Selected block settings">
+            <div className="sg-block-settings-head">
+              <p className="sg-block-settings-title">Selected block settings</p>
+              <button type="button" className="sg-tool sg-tool-text sg-block-settings-close" aria-label="Close block settings" onClick={() => clearPickedChip()}>Close</button>
+            </div>
+            <FieldBlockSettings
+              field={field}
+              clientCount={clientCount}
+              clientRoles={clientRoles}
+              idPrefix="sg-selected-block"
+              onChange={(next) => onPatchField(id, next)}
+              onRemove={onRemoveField ? () => {
+                onRemoveField(id);
+                clearPickedChip();
+              } : undefined}
+            />
+          </div>,
+          settingsHost,
+        );
+      })()}
+      <div className={"sg-side" + (pickedChip && onPatchField && !settingsHost ? " has-block" : "") + (showAi && businessId ? " has-ai" : "")} hidden={!(pickedChip && onPatchField && !settingsHost) && !(showAi && businessId)}>
+      {!settingsHost && pickedChip && onPatchField && (() => {
+        const id = fieldIdOfChip(pickedChip);
+        const f = fields.find((x) => x.id === id);
+        if (!f) return null;
+        const field: Field = {
+          id: f.id,
+          type: f.type,
+          label: f.label,
+          party: f.party,
+          maxLength: f.maxLength ?? 80,
+          safeForAutoSign: Boolean(f.safeForAutoSign),
+          phoneFormat: f.phoneFormat,
+        };
+        return (
+          <div className="sg-block-settings" role="region" aria-label="Selected block settings">
+            <div className="sg-block-settings-head">
+              <p className="sg-block-settings-title">Selected block settings</p>
+              <button type="button" className="sg-tool sg-tool-text sg-block-settings-close" aria-label="Close block settings" onClick={() => clearPickedChip()}>Close</button>
+            </div>
+            <FieldBlockSettings
+              field={field}
+              clientCount={clientCount}
+              clientRoles={clientRoles}
+              idPrefix="sg-selected-block"
+              onChange={(next) => onPatchField(id, next)}
+              onRemove={onRemoveField ? () => {
+                onRemoveField(id);
+                clearPickedChip();
+              } : undefined}
+            />
+          </div>
+        );
+      })()}
       {showAi && businessId && (
         <TemplateAiPanel
           businessId={businessId}
@@ -2515,6 +2607,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           }}
         />
       )}
+      </div>
       </div>
 
       {expanded && (savedMsg || error) && (

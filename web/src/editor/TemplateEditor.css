@@ -30,7 +30,7 @@
   gap: 4px;
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 40;
   background: #0f1b2d;
   padding: 4px 0;
 }
@@ -571,6 +571,12 @@ li.sg-page-gap {
 .sg-editable:focus {
   box-shadow: inset 0 0 0 2px rgba(1, 125, 71, 0.25);
   border-radius: 4px;
+}
+
+.sg-body-layer .sg-editable:focus,
+.sg-body-layer .sg-editable:focus-visible {
+  box-shadow: none;
+  outline: none;
 }
 
 .sg-editable:empty::before {
@@ -1168,4 +1174,183 @@ body.sg-editor-expanded .sa-shell {
 }
 .sg-editor.is-phone .sg-margin-mark {
   display: none;
+}
+
+
+/* Business blocks are light blue. Client blocks stay yellow. */
+.sg-chip[data-sg-party="company"] {
+  background: #dbeafe;
+  border-color: #2563eb;
+  color: #112034;
+}
+.sg-chip[data-sg-party="company"] .sg-chip-party {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #1d4ed8;
+}
+.sg-chip[data-sg-party="company"].is-selected,
+.sg-chip[data-sg-party="company"]:focus-visible {
+  outline: 3px solid #1e3a8a;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+.sg-pop {
+  background: #112034;
+  opacity: 1;
+}
+.sg-bar {
+  z-index: 40;
+}
+
+.sg-stage > .sg-block-settings {
+  flex: none;
+  width: 240px;
+  max-width: 240px;
+  align-self: flex-start;
+  max-height: 100%;
+  overflow: auto;
+}
+.sg-stage.is-expanded {
+  flex-direction: row;
+  align-items: stretch;
+}
+.sg-stage.is-expanded > .sg-work {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .sg-fill-window .sg-bar,
+  .sg-full-screen .sg-bar,
+  .sg-editor:fullscreen .sg-bar {
+    flex-wrap: nowrap;
+  }
+}
+.sg-fill-window .sg-save,
+.sg-full-screen .sg-save,
+.sg-editor:fullscreen .sg-save {
+  flex: none;
+}
+
+.sg-bar .sg-tool,
+.sg-bar .sg-view-btn {
+  white-space: nowrap;
+}
+
+
+.sg-side {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+.sg-side[hidden] { display: none; }
+.sg-side > .sg-block-settings {
+  flex: none;
+  width: 250px;
+  max-width: 250px;
+  overflow: auto;
+  align-self: stretch;
+}
+.sg-side > .sg-ai {
+  flex: none;
+  width: 280px;
+  min-width: 0;
+  overflow: auto;
+}
+.sg-stage {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+}
+.sg-stage > .sg-work,
+.sg-stage > .sg-html {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sg-block-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sg-block-settings-title { margin: 0; }
+.sg-block-settings-close { min-height: 32px; }
+
+/* Smaller screens: one right column, settings above help, each scrolls. */
+@media (max-width: 1279px) {
+  .sg-side {
+    flex-direction: column;
+    width: 250px;
+    flex: none;
+  }
+  .sg-side > .sg-ai {
+    width: 100%;
+    flex: 1 1 40%;
+    min-height: 180px;
+  }
+  .sg-side > .sg-block-settings {
+    width: 100%;
+    max-width: none;
+    flex: 1 1 40%;
+    min-height: 160px;
+  }
+}
+
+/* Phones: compact bottom sheet, selected block stays visible. */
+@media (max-width: 599px) {
+  .sg-side.has-block {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 36vh;
+    z-index: 1200;
+    background: #0f1b2d;
+    border-radius: 14px;
+    box-shadow: 0 -8px 30px rgba(0,0,0,0.45);
+    padding: 6px;
+  }
+  .sg-side.has-block > .sg-block-settings {
+    width: 100%;
+    max-height: 32vh;
+  }
+}
+
+/* Normal layout: selected block settings sit to the right of the document.
+   The Helper stays under the page. Fill the window keeps its own side column. */
+@media (min-width: 600px) {
+  .sg-stage.has-ai:not(.is-expanded) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .sg-stage:not(.is-expanded) > .sg-side {
+    display: contents;
+  }
+  .sg-stage:not(.is-expanded) > .sg-side[hidden] {
+    display: none;
+  }
+  .sg-stage:not(.is-expanded) > .sg-side > .sg-block-settings {
+    grid-column: 2;
+    grid-row: 1;
+    width: 250px;
+    max-width: 250px;
+    align-self: start;
+    position: sticky;
+    top: 88px;
+    max-height: calc(100vh - 110px);
+  }
+  .sg-stage:not(.is-expanded) > .sg-side > .sg-ai {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+  .sg-stage:not(.is-expanded) > .sg-work,
+  .sg-stage:not(.is-expanded) > .sg-html {
+    grid-column: 1;
+    grid-row: 1;
+  }
 }
