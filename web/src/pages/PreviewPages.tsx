@@ -57,6 +57,14 @@ function fontCss(font?: string): React.CSSProperties {
       return { fontFamily: '"Signing Liberation Sans", Arial, sans-serif', fontWeight: 700, fontStyle: "italic" };
     case "mono":
       return { fontFamily: '"Signing Liberation Mono", ui-monospace, monospace' };
+    case "serif":
+      return { fontFamily: '"Liberation Serif", "Times New Roman", serif' };
+    case "serif-bold":
+      return { fontFamily: '"Liberation Serif", "Times New Roman", serif', fontWeight: 700 };
+    case "serif-italic":
+      return { fontFamily: '"Liberation Serif", "Times New Roman", serif', fontStyle: "italic" };
+    case "serif-bold-italic":
+      return { fontFamily: '"Liberation Serif", "Times New Roman", serif', fontWeight: 700, fontStyle: "italic" };
     default:
       return { fontFamily: '"Signing Liberation Sans", Arial, sans-serif' };
   }

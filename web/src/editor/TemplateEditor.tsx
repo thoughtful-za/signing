@@ -19,6 +19,8 @@ import { safeColor, safeFontFamily, safeFontSize, safeLineHeight, TOOLBAR_COLORS
 import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "./importFile";
 import { attachEditorPictureSrc, countPictures, MAX_TEMPLATE_PICTURES, pictureHtml, uploadTemplatePicture } from "./pictures";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
+import { A4, deskHeightPx, footerPageLabel, isPageGap, mmToPx, pageBodyHeightPx } from "./pageLayout";
+import { clearPageGaps, paginateBody } from "./paginateDom";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -102,6 +104,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
   const thumbRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const sheetRefs = useRef<(HTMLElement | null)[]>([]);
+  const [deskScale, setDeskScale] = useState(1);
 
   useEffect(() => setCanFull(fullscreenSupported()), []);
 
@@ -178,48 +182,113 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     };
   }, [fillTip]);
 
-  // Work out the A4 pages of the document for the page list in the expanded editor.
-  useLayoutEffect(() => {
-    if (mode === "normal" || view !== "doc") return;
-    const page = pageRef.current;
-    const scroller = scrollRef.current;
-    if (!page || !scroller) return;
-    const measure = () => {
-      const width = page.getBoundingClientRect().width;
-      if (!width) return;
-      const a4 = width * (297 / 210);
-      const total = page.getBoundingClientRect().height;
-      const count = Math.max(1, Math.ceil((total - 2) / a4));
-      const tops: number[] = [];
-      for (let i = 0; i < count; i++) tops.push(i * a4);
-      setPageCount(count);
-      setPageTops(tops);
+  const pageMetrics = () => {
+    if (phoneUi) {
+      const width = Math.max(280, (scrollRef.current?.clientWidth || 320) - 16);
+      const height = Math.max(420, Math.round(width * 1.35));
+      return {
+        pageW: width,
+        pageH: height,
+        headerH: 72,
+        footerH: 64,
+        bodyH: Math.max(240, height - 72 - 64),
+        gap: 20,
+        marginX: 16,
+      };
+    }
+    return {
+      pageW: mmToPx(A4.widthMm),
+      pageH: mmToPx(A4.heightMm),
+      headerH: mmToPx(A4.bodyTopMm),
+      footerH: mmToPx(A4.bodyBottomMm),
+      bodyH: pageBodyHeightPx(),
+      gap: A4.gapPx,
+      marginX: mmToPx(A4.marginLeftMm),
     };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(page);
-    const onScroll = () => {
-      const width = page.getBoundingClientRect().width;
-      const a4 = width * (297 / 210) || 1;
-      const pageTop = page.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-      const count = Math.max(1, Math.ceil((page.getBoundingClientRect().height - 2) / a4));
-      let idx: number;
-      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) {
-        idx = count - 1;
-      } else {
-        // The page under the upper part of the visible area is current.
-        const seen = -pageTop + Math.min(scroller.clientHeight * 0.3, 160);
-        idx = Math.floor(Math.max(0, seen) / a4);
+  };
+
+  const bandPlain = (part: "headerHtml" | "footerHtml") => {
+    const el = partRefs.current[part];
+    return (el?.innerText || "").replace(/\s+/g, " ").trim();
+  };
+
+  const copyBand = (from: HTMLElement, to: HTMLElement) => {
+    if (from === to) return;
+    to.innerHTML = from.innerHTML;
+    if (businessId) attachEditorPictureSrc(to, businessId);
+  };
+
+  const syncBandsFromMaster = () => {
+    const desk = pageRef.current;
+    if (!desk) return;
+    for (const part of ["headerHtml", "footerHtml"] as const) {
+      const master = partRefs.current[part];
+      if (!master) continue;
+      desk.querySelectorAll<HTMLElement>('[data-sg-part="' + part + '"]').forEach((el) => copyBand(master, el));
+    }
+  };
+
+  const paginateNow = () => {
+    if (viewRef.current !== "doc") return;
+    const body = partRefs.current.bodyHtml;
+    const desk = pageRef.current;
+    if (!body || !desk) return;
+    const m = pageMetrics();
+    const { pageCount: next } = paginateBody(body, {
+      headerPx: m.headerH,
+      footerPx: m.footerH,
+      bodyHeightPx: m.bodyH,
+      phone: phoneUi,
+    });
+    desk.style.width = m.pageW + "px";
+    desk.style.height = deskHeightPx(next, m.pageH, m.gap) + "px";
+    setPageCount((c) => (c === next ? c : next));
+    setPageTops(Array.from({ length: next }, (_, i) => i * (m.pageH + m.gap)));
+  };
+
+  // Paginate the body into A4 pages after the document is shown or edited.
+  useLayoutEffect(() => {
+    if (view !== "doc") return;
+    paginateNow();
+    const scroller = scrollRef.current;
+    const desk = pageRef.current;
+    if (!scroller || !desk) return;
+    const fit = () => {
+      if (phoneUi) {
+        setDeskScale(1);
+        return;
       }
-      setCurrentPage(Math.min(Math.max(0, idx), count - 1) + 1);
+      const avail = scroller.clientWidth - 24;
+      const pageW = mmToPx(A4.widthMm);
+      setDeskScale(avail > 0 && avail < pageW ? Math.max(0.55, avail / pageW) : 1);
+    };
+    fit();
+    const onScroll = () => {
+      const sheets = sheetRefs.current.filter(Boolean) as HTMLElement[];
+      if (!sheets.length) return;
+      const mid = scroller.getBoundingClientRect().top + Math.min(scroller.clientHeight * 0.3, 160);
+      let idx = 0;
+      sheets.forEach((sheet, i) => {
+        if (sheet.getBoundingClientRect().top <= mid) idx = i;
+      });
+      setCurrentPage(idx + 1);
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", fit);
     onScroll();
     return () => {
-      ro.disconnect();
       scroller.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", fit);
     };
-  }, [mode, view, docKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, view, docKey, phoneUi, value.bodyHtml, value.headerHtml, value.footerHtml]);
+
+  useLayoutEffect(() => {
+    if (view !== "doc") return;
+    syncBandsFromMaster();
+    paginateNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageCount, view, docKey]);
 
   // Draw a small preview of each page inside its thumbnail in the Pages list.
   // Each thumbnail holds a scaled, read-only copy of the document, shifted so
@@ -231,11 +300,11 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     if (!page) return;
     let timer = 0;
     const paint = () => {
-      const rect = page.getBoundingClientRect();
-      const width = rect.width;
+      const firstSheet = page.querySelector<HTMLElement>(".sg-sheet");
+      const width = firstSheet?.offsetWidth || page.offsetWidth;
       if (!width) return;
-      const a4 = width * (297 / 210);
-      const cs = getComputedStyle(page);
+      const m = pageMetrics();
+      const stride = m.pageH + m.gap;
       thumbRefs.current.slice(0, pageTops.length).forEach((sheet, i) => {
         if (!sheet) return;
         const w = sheet.clientWidth;
@@ -255,11 +324,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           n.removeAttribute("aria-label");
           n.removeAttribute("role");
         });
-        // Keep the same text layout as the real page, whatever the thumbnail size.
+        copy.querySelectorAll("[data-sg-part]").forEach((n) => n.removeAttribute("data-sg-part"));
         copy.style.width = width + "px";
         copy.style.maxWidth = "none";
         copy.style.minHeight = "0";
-        copy.style.padding = cs.paddingTop + " " + cs.paddingRight + " " + cs.paddingBottom + " " + cs.paddingLeft;
         copy.style.margin = "0";
         copy.style.border = "0";
         copy.style.borderRadius = "0";
@@ -268,7 +336,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         copy.style.top = "0";
         copy.style.left = "0";
         copy.style.transformOrigin = "0 0";
-        copy.style.transform = "scale(" + scale + ") translateY(" + -i * a4 + "px)";
+        copy.style.transform = "scale(" + scale + ") translateY(" + -i * stride + "px)";
         copy.style.pointerEvents = "none";
         sheet.replaceChildren(copy);
       });
@@ -301,6 +369,14 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     if (businessId) attachEditorPictureSrc(el, businessId);
     models.current[part] = model;
     edited.current[part] = false;
+    if (part !== "bodyHtml") {
+      pageRef.current?.querySelectorAll<HTMLElement>('[data-sg-part="' + part + '"]').forEach((clone) => {
+        if (clone !== el) {
+          clone.innerHTML = el.innerHTML;
+          if (businessId) attachEditorPictureSrc(clone, businessId);
+        }
+      });
+    }
   }, [businessId]);
 
   // Load when a different template is opened, or when the value changed outside the editor.
@@ -314,14 +390,22 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     loadedKey.current = docKey;
     lastEmitted.current = value;
     for (const p of PARTS) renderPart(p.key, value[p.key]);
+    paginateNow();
+    syncBandsFromMaster();
   }, [docKey, value, renderPart, view]);
 
   // Update chip labels when the field list changes, without touching the HTML.
   const fieldsSig = JSON.stringify(fields.map((f) => [f.id, f.label, f.party, f.partyLabel, f.type]));
   useEffect(() => {
+    const roots: HTMLElement[] = [];
     for (const p of PARTS) {
       const el = partRefs.current[p.key];
-      if (!el) continue;
+      if (el) roots.push(el);
+    }
+    pageRef.current?.querySelectorAll<HTMLElement>("[data-sg-part]").forEach((el) => {
+      if (!roots.includes(el)) roots.push(el);
+    });
+    for (const el of roots) {
       for (const chip of Array.from(el.querySelectorAll<HTMLElement>(".sg-chip"))) {
         const id = chip.getAttribute("data-sg-chip") || "";
         const f = fields.find((x) => x.id === id);
@@ -356,15 +440,22 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     onChange(next);
   };
 
+  const partFromNode = (node: Node | null): { part: Part; el: HTMLElement } | null => {
+    const el = !node ? null : node.nodeType === 1 ? (node as HTMLElement) : node.parentElement;
+    const host = el?.closest("[data-sg-part]") as HTMLElement | null;
+    const part = host?.getAttribute("data-sg-part") as Part | null;
+    if (!host || !part) return null;
+    return { part, el: host };
+  };
+
   const rememberSelection = () => {
     const sel = document.getSelection();
     if (!sel || sel.rangeCount === 0) return;
     const r = sel.getRangeAt(0);
-    const el = partRefs.current[active];
-    if (el && el.contains(r.commonAncestorContainer)) savedRange.current = r.cloneRange();
-    for (const p of PARTS) {
-      const pe = partRefs.current[p.key];
-      if (pe && pe.contains(r.commonAncestorContainer) && p.key !== active) setActive(p.key);
+    const hit = partFromNode(r.commonAncestorContainer);
+    if (hit) {
+      savedRange.current = r.cloneRange();
+      if (hit.part !== active) setActive(hit.part);
     }
   };
 
@@ -374,16 +465,30 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, view]);
 
-  const markEdited = (part: Part) => {
+  const markEdited = (part: Part, source?: HTMLElement) => {
     edited.current[part] = true;
+    if (part !== "bodyHtml") {
+      const master = partRefs.current[part];
+      if (master && source && source !== master) master.innerHTML = source.innerHTML;
+      if (master) {
+        pageRef.current?.querySelectorAll<HTMLElement>('[data-sg-part="' + part + '"]').forEach((clone) => {
+          if (clone !== master && clone !== source) {
+            clone.innerHTML = master.innerHTML;
+            if (businessId) attachEditorPictureSrc(clone, businessId);
+          }
+        });
+      }
+    }
     emitFromDoc();
+    window.requestAnimationFrame(() => paginateNow());
   };
 
   const restoreSelection = () => {
-    const el = partRefs.current[active];
+    const r = savedRange.current;
+    const hit = r ? partFromNode(r.commonAncestorContainer) : null;
+    const el = hit?.el || partRefs.current[active];
     if (!el) return;
     el.focus({ preventScroll: true });
-    const r = savedRange.current;
     if (r && el.contains(r.commonAncestorContainer)) {
       const sel = document.getSelection();
       sel?.removeAllRanges();
@@ -669,7 +774,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     const text = e.clipboardData.getData("text/plain");
     const clean = html ? cleanPastedHtml(html, document) : plainTextToHtml(text);
     document.execCommand("insertHTML", false, clean);
-    markEdited(part);
+    markEdited(part, e.currentTarget);
   };
 
   const switchView = (next: "doc" | "html") => {
@@ -1102,6 +1207,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     }
     const el = partRefs.current[part];
     if (!el) return { ok: false, reason: "The editor is not ready to apply that change." };
+    if (part === "bodyHtml") clearPageGaps(el);
     el.focus({ preventScroll: true });
     const beforePartSource = before[part];
     let inserted = false;
@@ -1115,7 +1221,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     checkHolder.appendChild(checkFrag);
     const normSig = (root: HTMLElement) =>
       Array.from(root.childNodes)
-        .filter((n) => !(n.nodeType === 3 && !(n.textContent || "").trim()))
+        .filter((n) => !(n.nodeType === 3 && !(n.textContent || "").trim()) && !isPageGap(n))
         .map((n) => (n.nodeType === 1 ? (n as HTMLElement).outerHTML.replace(/ data-sg-n="\d+"/g, "") : (n.textContent || "").replace(/\s+/g, " ")))
         .join("");
     if (!inserted || el.querySelector("h1 p, h2 p, h3 p, p h2, p h1, p p") || normSig(el) !== normSig(checkHolder)) {
@@ -1130,6 +1236,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     }
     edited.current[part] = true;
     emitFromDoc();
+    if (part !== "bodyHtml") syncBandsFromMaster();
+    paginateNow();
     pointAt(part, stripTags(proposal.replace) || proposal.replace);
     if (!prefersReducedMotion()) await waitMs(900);
     clearAiHighlight();
@@ -1139,7 +1247,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   return (
     <div
       ref={rootRef}
-      className={"sg-editor" + (mode === "window" ? " sg-fill-window" : "") + (mode === "screen" ? " sg-full-screen" : "")}
+      className={"sg-editor" + (mode === "window" ? " sg-fill-window" : "") + (mode === "screen" ? " sg-full-screen" : "") + (phoneUi ? " is-phone" : "")}
       data-mode={mode}
     >
       <div className="sg-bar" role="toolbar" aria-label="Document tools">
@@ -1414,7 +1522,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       </p>
       <p className="sg-hint">
         {view === "doc"
-          ? "Click into the white page and type. Yellow blocks are inputs, signatures and initials. Choose HTML code to see the code."
+          ? "Click into a white page and type. Each page shows the header and footer. Yellow blocks are inputs, signatures and initials. Choose HTML code to see the code."
           : "You are editing the HTML code. Choose Document to go back to the page view."}
         {expanded ? " Press Esc or the exit button to go back." : ""}
       </p>
@@ -1463,12 +1571,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                     aria-label={"Go to page " + (i + 1)}
                     onClick={() => {
                       const scroller = scrollRef.current;
-                      const page = pageRef.current;
-                      if (!scroller || !page) return;
-                      const width = page.getBoundingClientRect().width;
-                      const a4 = width * (297 / 210);
-                      const pageTop = page.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
-                      scroller.scrollTo({ top: Math.max(0, pageTop + i * a4 - 8), behavior: "smooth" });
+                      const sheet = sheetRefs.current[i];
+                      if (!scroller || !sheet) return;
+                      const top = sheet.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+                      scroller.scrollTo({ top: Math.max(0, top - 8), behavior: "smooth" });
                       setCurrentPage(i + 1);
                     }}
                   >
@@ -1488,65 +1594,144 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         </nav>
       )}
       <div className="sg-scroll" ref={scrollRef}>
-        <article className={"sg-page" + (aiPoint ? " is-ai-point" : "")} aria-label="A4 document template editor" ref={pageRef}>
-          {PARTS.map((p) => (
-            <section key={p.key} className={"sg-part " + p.cls}>
-              <div className="sg-part-tag" contentEditable={false} aria-hidden="true">
-                {p.label}
+        <div className="sg-desk-scale" style={{ transform: deskScale === 1 ? undefined : "scale(" + deskScale + ")", height: deskScale === 1 ? undefined : deskHeightPx(pageCount, pageMetrics().pageH, pageMetrics().gap) * deskScale }}>
+        <article
+          className={"sg-page sg-desk sg-doc" + (aiPoint ? " is-ai-point" : "")}
+          aria-label="A4 document template editor"
+          ref={pageRef}
+        >
+          {Array.from({ length: pageCount }, (_, i) => (
+            <section
+              key={i}
+              className="sg-sheet"
+              ref={(el) => {
+                sheetRefs.current[i] = el;
+              }}
+              style={{ top: i * (pageMetrics().pageH + pageMetrics().gap) }}
+              aria-label={"Page " + (i + 1) + " of " + pageCount}
+            >
+              <span className="sg-margin-mark sg-margin-tl" aria-hidden="true" />
+              <span className="sg-margin-mark sg-margin-tr" aria-hidden="true" />
+              <span className="sg-margin-mark sg-margin-bl" aria-hidden="true" />
+              <span className="sg-margin-mark sg-margin-br" aria-hidden="true" />
+              <div className="sg-band sg-band-header">
+                <div className="sg-part-tag" contentEditable={false} aria-hidden="true">Header</div>
+                <div
+                  ref={i === 0 ? (el) => { partRefs.current.headerHtml = el; } : undefined}
+                  className="sg-editable sp-prose-like"
+                  contentEditable
+                  suppressContentEditableWarning
+                  role="textbox"
+                  aria-multiline="true"
+                  aria-label={"Header of the document, page " + (i + 1)}
+                  data-placeholder="Optional. Click here to type."
+                  data-sg-part="headerHtml"
+                  spellCheck
+                  onFocus={() => setActive("headerHtml")}
+                  onClick={(e) => {
+                    const t = e.target as HTMLElement;
+                    setPickedPic(t && t.tagName === "IMG" ? (t as HTMLImageElement) : null);
+                  }}
+                  onInput={(e) => markEdited("headerHtml", e.currentTarget)}
+                  onPaste={onPaste("headerHtml")}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+                      e.preventDefault();
+                      emitFromDoc();
+                      onSave();
+                    }
+                  }}
+                />
               </div>
-              <div
-                ref={(el) => {
-                  partRefs.current[p.key] = el;
-                }}
-                className="sg-editable sp-prose-like"
-                contentEditable
-                suppressContentEditableWarning
-                role="textbox"
-                aria-multiline="true"
-                aria-label={p.label + " of the document"}
-                data-placeholder={p.key === "bodyHtml" ? "Click here and start typing your document." : "Optional. Click here to type."}
-                spellCheck
-                onFocus={() => setActive(p.key)}
-                onClick={(e) => {
-                  const t = e.target as HTMLElement;
-                  setPickedPic(t && t.tagName === "IMG" ? (t as HTMLImageElement) : null);
-                }}
-                onInput={() => markEdited(p.key)}
-                onPaste={onPaste(p.key)}
-                onDragOver={(e) => {
-                  if (e.dataTransfer.types.includes("Files")) {
-                    e.preventDefault();
-                    setFileDropPart(p.key);
-                  }
-                }}
-                onDragLeave={() => {
-                  if (fileDropPart === p.key) setFileDropPart(null);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setFileDropPart(null);
-                  const droppedFile = e.dataTransfer.files?.[0];
-                  if (droppedFile && businessId) {
-                    void importFileToEditor(droppedFile);
-                    return;
-                  }
-                  const text = e.dataTransfer.getData("text/plain");
-                  if (text) {
-                    document.execCommand("insertText", false, text);
-                    markEdited(p.key);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-                    e.preventDefault();
-                    emitFromDoc();
-                    onSave();
-                  }
-                }}
-              />
+              <div className="sg-band sg-band-footer">
+                <div className="sg-part-tag" contentEditable={false} aria-hidden="true">Footer</div>
+                <div
+                  ref={i === 0 ? (el) => { partRefs.current.footerHtml = el; } : undefined}
+                  className="sg-editable sp-prose-like"
+                  contentEditable
+                  suppressContentEditableWarning
+                  role="textbox"
+                  aria-multiline="true"
+                  aria-label={"Footer of the document, page " + (i + 1)}
+                  data-placeholder="Optional. Click here to type."
+                  data-sg-part="footerHtml"
+                  spellCheck
+                  onFocus={() => setActive("footerHtml")}
+                  onClick={(e) => {
+                    const t = e.target as HTMLElement;
+                    setPickedPic(t && t.tagName === "IMG" ? (t as HTMLImageElement) : null);
+                  }}
+                  onInput={(e) => markEdited("footerHtml", e.currentTarget)}
+                  onPaste={onPaste("footerHtml")}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+                      e.preventDefault();
+                      emitFromDoc();
+                      onSave();
+                    }
+                  }}
+                />
+                <div className="sg-page-num" contentEditable={false} aria-hidden="true">
+                  {bandPlain("footerHtml") ? "Page " + (i + 1) + " of " + pageCount : footerPageLabel("", i + 1, pageCount)}
+                </div>
+              </div>
             </section>
           ))}
+          <section className="sg-part sg-part-body sg-body-layer">
+            <div
+              ref={(el) => {
+                partRefs.current.bodyHtml = el;
+              }}
+              className="sg-editable sp-prose-like"
+              contentEditable
+              suppressContentEditableWarning
+              role="textbox"
+              aria-multiline="true"
+              aria-label="Document of the document"
+              data-placeholder="Click here and start typing your document."
+              data-sg-part="bodyHtml"
+              spellCheck
+              onFocus={() => setActive("bodyHtml")}
+              onClick={(e) => {
+                const t = e.target as HTMLElement;
+                setPickedPic(t && t.tagName === "IMG" ? (t as HTMLImageElement) : null);
+              }}
+              onInput={() => markEdited("bodyHtml")}
+              onPaste={onPaste("bodyHtml")}
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes("Files")) {
+                  e.preventDefault();
+                  setFileDropPart("bodyHtml");
+                }
+              }}
+              onDragLeave={() => {
+                if (fileDropPart === "bodyHtml") setFileDropPart(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setFileDropPart(null);
+                const droppedFile = e.dataTransfer.files?.[0];
+                if (droppedFile && businessId) {
+                  void importFileToEditor(droppedFile);
+                  return;
+                }
+                const text = e.dataTransfer.getData("text/plain");
+                if (text) {
+                  document.execCommand("insertText", false, text);
+                  markEdited("bodyHtml");
+                }
+              }}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+                  e.preventDefault();
+                  emitFromDoc();
+                  onSave();
+                }
+              }}
+            />
+          </section>
         </article>
+        </div>
       </div>
       </div>
 

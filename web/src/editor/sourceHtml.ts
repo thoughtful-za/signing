@@ -7,6 +7,7 @@
 // and only nodes that changed are written out again.
 import { parseFragment } from "parse5";
 import { parseSafeStyle, safeStyleCss } from "./formatAllow";
+import { isPageGap } from "./pageLayout";
 
 export type FieldInfo = { id: string; label: string; party: string; type: string; partyLabel?: string };
 
@@ -31,7 +32,7 @@ export const ID_ATTR = "data-sg-n";
 const VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "source", "track", "wbr", "area", "base", "col", "embed", "param"]);
 
 // Editor-only attributes that must never reach saved HTML.
-const EDITOR_ATTRS = new Set([ID_ATTR, "contenteditable", "data-sg-chip"]);
+const EDITOR_ATTRS = new Set([ID_ATTR, "contenteditable", "data-sg-chip", "data-sg-page-gap", "data-sg-page-push"]);
 
 export const ALLOWED_TAGS = new Set([
   "p", "div", "span", "br", "hr",
@@ -158,7 +159,7 @@ function p5Kind(n: P5Node): string {
 }
 
 function domChildren(n: Node): Node[] {
-  return Array.from(n.childNodes).filter((c) => c.nodeType === 1 || c.nodeType === 3 || c.nodeType === 8);
+  return Array.from(n.childNodes).filter((c) => (c.nodeType === 1 || c.nodeType === 3 || c.nodeType === 8) && !isPageGap(c));
 }
 
 function p5Children(n: P5Node): P5Node[] {
@@ -563,7 +564,7 @@ export function chipifyNewTokens(doc: Document, root: Node, model: EditorModel, 
   const collect = (n: Node) => {
     for (const c of Array.from(n.childNodes)) {
       if (c.nodeType === 3) texts.push(c as Text);
-      else if (c.nodeType === 1 && !isChip(c)) collect(c);
+      else if (c.nodeType === 1 && !isChip(c) && !isPageGap(c)) collect(c);
     }
   };
   collect(root);

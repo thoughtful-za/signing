@@ -32,7 +32,7 @@ type LayoutItem struct {
 	X2     float64 `json:"x2,omitempty"`
 	Y2     float64 `json:"y2,omitempty"`
 	Text   string  `json:"text,omitempty"`
-	Font   string  `json:"font,omitempty"` // sans, sans-bold, sans-italic, sans-bold-italic, mono
+	Font   string  `json:"font,omitempty"` // sans, sans-bold, sans-italic, sans-bold-italic, serif, serif-bold, serif-italic, serif-bold-italic, mono
 	Size   float64 `json:"size,omitempty"`
 	Color  string  `json:"color,omitempty"`
 	Fill   string  `json:"fill,omitempty"`
@@ -271,12 +271,15 @@ func measureTextWidths(l *PreviewLayout) {
 			switch it.Font {
 			case "mono":
 				fam = fontFamilyMono
-			case "sans-bold":
+			case "sans-bold", "serif-bold":
 				st = "B"
-			case "sans-italic":
+			case "sans-italic", "serif-italic":
 				st = "I"
-			case "sans-bold-italic":
+			case "sans-bold-italic", "serif-bold-italic":
 				st = "BI"
+			}
+			if strings.HasPrefix(it.Font, "serif") {
+				fam = fontFamilySerif
 			}
 			size := it.Size
 			if size <= 0 {
@@ -379,17 +382,23 @@ func dictRefs(dict, key string) []int {
 }
 
 func fontKind(base string) string {
-	switch {
-	case strings.Contains(base, "mono"):
+	low := strings.ToLower(base)
+	family := "sans"
+	if strings.Contains(low, "mono") {
 		return "mono"
-	case strings.HasSuffix(base, "BI"):
-		return "sans-bold-italic"
-	case strings.HasSuffix(base, "B"):
-		return "sans-bold"
-	case strings.HasSuffix(base, "I"):
-		return "sans-italic"
 	}
-	return "sans"
+	if strings.Contains(low, "serif") {
+		family = "serif"
+	}
+	switch {
+	case strings.HasSuffix(base, "BI"):
+		return family + "-bold-italic"
+	case strings.HasSuffix(base, "B"):
+		return family + "-bold"
+	case strings.HasSuffix(base, "I"):
+		return family + "-italic"
+	}
+	return family
 }
 
 // ExtractLayout reads the drawn text, lines and rectangles of every page of

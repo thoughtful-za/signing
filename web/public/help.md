@@ -146,7 +146,7 @@ In the list, a green tick with Auto-sign means the company signs that template a
 
 1. Press + New template. Only an Admin or Manager can make or edit templates.
 2. Type a Template name in Template settings on the right. If the settings are hidden, press Show settings.
-3. Click into the white A4 page and type or paste the agreement. The toolbar has Document and HTML code views, bold, italic, underline, lists, alignment, Table and Insert block.
+3. Click into a white A4 page and type or paste the agreement. The editor shows the document as separate A4 pages, like print layout. Each page shows the header at the top and the footer at the bottom. If you edit the header or footer on one page, every page updates. A page number is shown when the PDF would print one. The toolbar has Document and HTML code views, bold, italic, underline, lists, alignment, Table and Insert block.
 4. Under Add fillable input blocks, choose who the new block is for in Assign new blocks to, then press the block type, for example + Short Text, + Signature or + Initials.
    For a Phone block, Phone format in the agreement chooses how the number is shown: As entered, International (+27 82 111 2222) or Local (082 111 2222). Numbers from other countries always show in international format. Existing templates keep As entered, so a number typed straight into a package stays as typed. A newly added Phone block starts on International. Because saved clients are stored as +27, choose Local if a block should show 082 111 2222. The format is applied when the agreement copy is made, and later changes to a client record do not change agreements already made.
 5. Click where the block should go, then choose Insert block and pick the block.
@@ -156,7 +156,7 @@ In the list, a green tick with Auto-sign means the company signs that template a
 
 On a computer or tablet, the Fill the window button is highlighted the first time, with a Helper tip suggesting you use Fill the window to edit. Tap elsewhere, press the button, or press Esc to close the tip. It is not shown again in that browser.
 
-Fill the window opens the editor like a word processor: the toolbar runs across the top, and a Pages list on the left shows a small preview of each page of the document. Choose a page to jump to it. The page you are on is highlighted.
+Fill the window opens the editor like a word processor: the toolbar runs across the top, and a Pages list on the left shows a small preview of each A4 page of the document. Choose a page to jump to it. The page you are on is highlighted. The pages in the list are the same pages shown in the editor.
 
 On a computer or tablet, the template editor also shows Get the answers now, with the line or ask AI do it for you. That is the Helper. You can keep talking to it about the open template. It can scroll to a clause and point at it. If it suggests a change, reply yes to apply it, or no to leave the page as it is. In Fill the window the Helper is on the right of the page. In the normal editor it is under the page. The change is shown slowly on the page so you can see where it happened. Undo still works. The change is not saved until you press Save template. The Helper is not shown on a phone, because the screen is too small.
 
@@ -164,7 +164,7 @@ The toolbar has a Format menu for font, size, text colour, highlight, strikethro
 
 On a phone, the editor shows a note suggesting you do not use a phone for editing and use a computer or tablet instead. It is only a suggestion, and you can still edit on the phone. In Fill the window on a phone, the Pages list is a narrow strip that you can close. There is no Helper chat on a phone.
 
-![A template opened in Fill the window. The toolbar is across the top, the Pages list on the left shows a small preview of each page, the A4 document is in the middle, and Get the answers now is on the right.](https://signing.co.za/help/shots/template-editor.png)
+![A template opened in Fill the window. The toolbar is across the top, the Pages list on the left shows a small preview of each A4 page, and the document is shown as separate white pages with the header and footer on each page.](https://signing.co.za/help/shots/template-editor.png)
 
 If a yellow warning says the template uses a code such as {{client_name}} but has no block with that name, add the block or remove the code. A package cannot be sent while a code has no matching block.
 
