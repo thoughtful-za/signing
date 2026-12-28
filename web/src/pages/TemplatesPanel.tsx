@@ -120,12 +120,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   useEffect(() => {
     if (!selectedFieldId) return;
     setPanel(true);
-    if (document.querySelector(".sg-fill-window, .sg-full-screen, .sg-editor:fullscreen")) return;
-    const t = window.setTimeout(() => {
-      const card = document.getElementById("tpl-field-" + selectedFieldId);
-      card?.scrollIntoView({ block: "nearest" });
-    }, 0);
-    return () => window.clearTimeout(t);
   }, [selectedFieldId]);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
@@ -689,6 +683,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
         </Suspense></div>
 
         <aside className="sa-card sg-m3-pane-sticky" id="template-settings-panel" hidden={!panel}>
+            <div id="tpl-selected-block-slot" />
             <div className="sa-tpl-settings-head">
               <h2 className="sa-card-title">Template settings</h2>
               <button

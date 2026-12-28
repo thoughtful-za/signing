@@ -559,3 +559,24 @@
 
 hr[style*="page-break-before"] { border: 0; border-top: 1px dashed #94a3b8; margin: 16px 0; page-break-before: always; break-before: page; }
 mark { background: #fef08a; color: inherit; padding: 0 2px; border-radius: 2px; }
+
+
+.tp-block-company {
+  background: #dbeafe;
+  border-color: #2563eb;
+  color: #112034;
+}
+.tp-block-company .tp-block-party {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #1d4ed8;
+}
+.tp-pg-box.is-business,
+.tp-pg-mark-placeholder.is-business,
+.tp-pg-mark-blank.is-business,
+.tp-np-box.is-business {
+  background: #dbeafe;
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 1px #2563eb;
+  color: #112034 !important;
+}

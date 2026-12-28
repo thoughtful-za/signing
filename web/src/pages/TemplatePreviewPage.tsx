@@ -336,12 +336,12 @@ export function TemplatePreviewPage() {
             <span>
               {doc.layout && doc.layout.pages && doc.layout.pages.length > 0 ? (
                 <>
-                  Yellow blocks are filled in later, either by the person who receives the document to sign, or by{" "}
+                  Coloured blocks are filled in later, either by the person who receives the document to sign, or by{" "}
                   {doc.businessName}.
                 </>
               ) : (
                 <>
-                  Yellow blocks are filled in later: blocks marked <strong>Client</strong> by the person who receives the
+                  Coloured blocks are filled in later: blocks marked <strong>Client</strong> by the person who receives the
                   document to sign, and blocks marked <strong>Business</strong> by {doc.businessName}.
                 </>
               )}

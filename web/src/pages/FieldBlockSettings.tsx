@@ -1,3 +1,4 @@
+import { useId, useRef } from "react";
 import { Field } from "../types";
 import { clientPartyValue, clientRoleLabel, partyBadgeText } from "../clientParty";
 
@@ -79,10 +80,13 @@ export function FieldBlockSettings({
               <input
                 className="sa-input"
                 type="number"
-                value={field.maxLength}
-                onChange={(e) => onChange({ ...field, maxLength: Number(e.target.value) })}
+                min={0}
+                placeholder="No limit"
+                value={field.maxLength ? field.maxLength : ""}
+                onChange={(e) => onChange({ ...field, maxLength: e.target.value === "" ? 0 : Number(e.target.value) })}
               />
             </label>
+            <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>Leave empty or 0 for no limit.</p>
           </div>
           {field.type === "phone" && (
             <div className="sa-field" style={{ marginBottom: 8 }}>
@@ -103,16 +107,77 @@ export function FieldBlockSettings({
               </p>
             </div>
           )}
-          <label className="sa-checkbox-row" style={{ marginBottom: 0 }}>
-            <input
-              type="checkbox"
-              checked={field.safeForAutoSign}
-              onChange={(e) => onChange({ ...field, safeForAutoSign: e.target.checked })}
-            />
-            <span className="sa-checkbox-text">Safe for Auto-Sign</span>
-          </label>
+          <div className="sa-checkbox-row tpl-autosign-row" style={{ marginBottom: 0 }}>
+            <label className="sa-checkbox-row" style={{ marginBottom: 0 }}>
+              <input
+                type="checkbox"
+                checked={field.safeForAutoSign}
+                onChange={(e) => onChange({ ...field, safeForAutoSign: e.target.checked })}
+              />
+              <span className="sa-checkbox-text">Safe for Auto-Sign</span>
+            </label>
+            <AutoSignHelp />
+          </div>
         </>
       )}
     </div>
+  );
+}
+
+function AutoSignHelp() {
+  const id = useId().replace(/:/g, "");
+  const popId = "autosign-help-" + id;
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const scrollBefore = useRef({ x: 0, y: 0 });
+  const place = () => {
+    const btn = btnRef.current;
+    const pop = document.getElementById(popId);
+    if (!btn || !pop) return;
+    const r = btn.getBoundingClientRect();
+    const w = Math.min(280, window.innerWidth - 24);
+    pop.style.width = w + "px";
+    const h = pop.offsetHeight || 120;
+    let left = r.left;
+    if (left + w > window.innerWidth - 12) left = window.innerWidth - 12 - w;
+    if (left < 12) left = 12;
+    let top = r.bottom + 6;
+    if (top + h > window.innerHeight - 12) top = Math.max(12, r.top - h - 6);
+    pop.style.left = left + "px";
+    pop.style.top = top + "px";
+  };
+  return (
+    <span className="tpl-autosign-help">
+      <button
+        ref={btnRef}
+        type="button"
+        className="tpl-autosign-q"
+        aria-label="What Safe for Auto-Sign means"
+        popoverTarget={popId}
+        onMouseDown={(e) => {
+          e.preventDefault();
+        }}
+        onPointerDown={() => {
+          scrollBefore.current = { x: window.scrollX, y: window.scrollY };
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          const { x, y } = scrollBefore.current;
+          requestAnimationFrame(() => window.scrollTo(x, y));
+          window.setTimeout(() => window.scrollTo(x, y), 0);
+        }}
+      >
+        ?
+      </button>
+      <div id={popId} popover="auto" className="tpl-autosign-pop" onToggle={() => {
+        const { x, y } = scrollBefore.current;
+        requestAnimationFrame(() => {
+          place();
+          window.scrollTo(x, y);
+        });
+        window.setTimeout(() => window.scrollTo(x, y), 0);
+      }} role="dialog" aria-label="Safe for Auto-Sign">
+        Tick this if the business is happy to sign automatically, whatever the client types here. Leave it unticked if the client could type something that changes the meaning of the document. If this block is not ticked, automatic signing still happens when your own staff fill it in and lock it before sending. If it is left open for the client and is not locked, the agreement waits for the business to review it instead of being signed automatically.
+      </div>
+    </span>
   );
 }

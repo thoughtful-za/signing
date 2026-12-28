@@ -77,7 +77,7 @@ function fieldFor(label: string, fields: PreviewFieldInfo[]): PreviewFieldInfo |
   return fields.find((f) => (f.label || "").trim().toLowerCase() === l) || fields.find((f) => f.id.toLowerCase() === l);
 }
 
-import { partyBadgeText } from "../clientParty";
+import { isCompanyParty, partyBadgeText } from "../clientParty";
 
 function partyWord(p: string | undefined, roles?: string[], count = 1) {
   return partyBadgeText(p, roles, count);
@@ -237,7 +237,7 @@ function A4Page({
             <div
               key={i}
               aria-hidden="true"
-              className={"tp-pg-rect" + (box ? " tp-pg-box" : "")}
+              className={"tp-pg-rect" + (box ? " tp-pg-box" : "") + (box && isCompanyParty(marks.get(i)?.field?.party) ? " is-business" : "")}
               style={{
                 left: pct(it.x, width),
                 top: pct(it.y, height),
@@ -290,7 +290,7 @@ function A4Page({
         return (
           <span
             key={i}
-            className={"tp-pg-text" + (mark ? " tp-pg-mark tp-pg-mark-" + mark.kind : "")}
+            className={"tp-pg-text" + (mark ? " tp-pg-mark tp-pg-mark-" + mark.kind : "") + (mark && isCompanyParty(mark.field?.party) ? " is-business" : "")}
             data-pdf-w={it.w && it.w > 0 ? String(it.w) : undefined}
             role={mark ? "note" : undefined}
             aria-label={mark ? markLabel(mark) + ": " + (it.text || "").trim() : undefined}
@@ -482,7 +482,7 @@ function NarrowPage({
     return (
       <span
         key={key}
-        className={"tp-np-text" + (mark ? " tp-pg-mark tp-pg-mark-" + mark.kind : "") + (underlined.has(i) ? " tp-np-u" : "")}
+        className={"tp-np-text" + (mark ? " tp-pg-mark tp-pg-mark-" + mark.kind : "") + (mark && isCompanyParty(mark.field?.party) ? " is-business" : "") + (underlined.has(i) ? " tp-np-u" : "")}
         role={mark ? "note" : undefined}
         aria-label={mark ? markLabel(mark) : undefined}
         style={{ fontSize: Math.max(13, size * PT_TO_PX * 0.98) + "px", color: mark ? undefined : t.color, ...fontCss(t.font) }}
@@ -512,7 +512,7 @@ function NarrowPage({
       });
       const m = marks.get(inBox.i);
       nodes.push(
-        <div key={"b" + li} className="tp-np-box" role="note" aria-label={m ? markLabel(m) : undefined}>
+        <div key={"b" + li} className={"tp-np-box" + (m && isCompanyParty(m.field?.party) ? " is-business" : "")} role="note" aria-label={m ? markLabel(m) : undefined}>
           {inside.map((x, k) => (
             <div key={k}>{span(x.t, x.i, "s" + k)}</div>
           ))}
