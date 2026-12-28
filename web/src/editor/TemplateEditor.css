@@ -482,10 +482,36 @@
   padding: 1px 6px;
   margin: 0 1px;
   line-height: 1.9;
-  cursor: default;
+  cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   white-space: nowrap;
+}
+
+.sg-chip.is-selected,
+.sg-chip:focus-visible {
+  outline: 3px solid #017d47;
+  outline-offset: 2px;
+  border-style: solid;
+}
+
+.sg-block-settings {
+  background: #112034;
+  border: 1px solid #33507a;
+  border-radius: 12px;
+  padding: 10px 12px 2px;
+}
+
+.sg-block-settings-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.sg-block-settings .tpl-field-card {
+  background: #16243a;
+  color: #e2e8f0;
 }
 
 .sg-chip-block {

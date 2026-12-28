@@ -7,8 +7,18 @@
 // and only nodes that changed are written out again.
 import { parseFragment } from "parse5";
 import { parseSafeStyle, safeStyleCss } from "./formatAllow";
+import { prepareChipForSelect } from "./chipSelect";
 
-export type FieldInfo = { id: string; label: string; party: string; type: string; partyLabel?: string };
+export type FieldInfo = {
+  id: string;
+  label: string;
+  party: string;
+  type: string;
+  partyLabel?: string;
+  maxLength?: number;
+  safeForAutoSign?: boolean;
+  phoneFormat?: "" | "international" | "local";
+};
 
 type Loc = {
   startOffset: number;
@@ -31,7 +41,7 @@ export const ID_ATTR = "data-sg-n";
 const VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "source", "track", "wbr", "area", "base", "col", "embed", "param"]);
 
 // Editor-only attributes that must never reach saved HTML.
-const EDITOR_ATTRS = new Set([ID_ATTR, "contenteditable", "data-sg-chip"]);
+const EDITOR_ATTRS = new Set([ID_ATTR, "contenteditable", "data-sg-chip", "tabindex", "role", "aria-label", "aria-pressed"]);
 
 export const ALLOWED_TAGS = new Set([
   "p", "div", "span", "br", "hr",
@@ -278,6 +288,7 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
     party.textContent = f.partyLabel || (pLow === "company" ? "Company" : "Client");
     chip.appendChild(party);
   }
+  prepareChipForSelect(chip);
   return chip;
 }
 
