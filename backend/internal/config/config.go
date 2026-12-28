@@ -32,33 +32,41 @@ type Config struct {
 	RateSignupLimit   int
 	RateSignLimit     int
 	RateSealLimit     int
+	SecurityWhatsApp  bool
+	SecurityImageURL  string
+	RespondWebhookKey string
+	SecurityQueueURL  string
 }
 
 func Load() (Config, error) {
 	c := Config{
-		ListenAddr:       getenv("LISTEN_ADDR", ":8080"),
-		PublicOrigin:     getenv("PUBLIC_ORIGIN", "http://localhost:5173"),
-		Store:            getenv("STORE", "memory"),
-		AWSRegion:        getenv("AWS_REGION", "af-south-1"),
-		TableName:        getenv("TABLE_NAME", "signing-main"),
-		DocsBucket:       getenv("DOCS_BUCKET", ""),
-		SignupCodeSalt:   os.Getenv("SIGNUP_CODE_SALT"),
-		SignupCodeHash:   os.Getenv("SIGNUP_CODE_HASH"),
-		SessionSecret:    os.Getenv("SESSION_SECRET"),
-		OTPPepper:        os.Getenv("OTP_PEPPER"),
-		TOTPKey:          os.Getenv("TOTP_KEY"),
-		CookieSecure:     getenv("COOKIE_SECURE", "true") != "false",
-		LocalMode:        getenv("LOCAL_MODE", "false") == "true",
-		SESFrom:          getenv("SES_FROM", "noreply@signing.co.za"),
-		RespondChannelID: getenv("RESPOND_CHANNEL_ID", "590854"),
-		RespondTemplate:  getenv("RESPOND_TEMPLATE", "sys_auth_copy"),
-		RespondToken:     os.Getenv("RESPOND_API_TOKEN"),
-		HashRequestsURL:  os.Getenv("HASH_REQUESTS_QUEUE_URL"),
-		HashResponsesURL: os.Getenv("HASH_RESPONSES_QUEUE_URL"),
-		SignerMode:       getenv("SIGNER_MODE", "local"),
-		RateSignupLimit:  getenvInt("RATE_SIGNUP_LIMIT", 8),
-		RateSignLimit:    getenvInt("RATE_SIGN_LIMIT", 60),
-		RateSealLimit:    getenvInt("RATE_SEAL_LIMIT", 30),
+		ListenAddr:        getenv("LISTEN_ADDR", ":8080"),
+		PublicOrigin:      getenv("PUBLIC_ORIGIN", "http://localhost:5173"),
+		Store:             getenv("STORE", "memory"),
+		AWSRegion:         getenv("AWS_REGION", "af-south-1"),
+		TableName:         getenv("TABLE_NAME", "signing-main"),
+		DocsBucket:        getenv("DOCS_BUCKET", ""),
+		SignupCodeSalt:    os.Getenv("SIGNUP_CODE_SALT"),
+		SignupCodeHash:    os.Getenv("SIGNUP_CODE_HASH"),
+		SessionSecret:     os.Getenv("SESSION_SECRET"),
+		OTPPepper:         os.Getenv("OTP_PEPPER"),
+		TOTPKey:           os.Getenv("TOTP_KEY"),
+		CookieSecure:      getenv("COOKIE_SECURE", "true") != "false",
+		LocalMode:         getenv("LOCAL_MODE", "false") == "true",
+		SESFrom:           getenv("SES_FROM", "noreply@signing.co.za"),
+		RespondChannelID:  getenv("RESPOND_CHANNEL_ID", "590854"),
+		RespondTemplate:   getenv("RESPOND_TEMPLATE", "sys_auth_copy"),
+		RespondToken:      os.Getenv("RESPOND_API_TOKEN"),
+		HashRequestsURL:   os.Getenv("HASH_REQUESTS_QUEUE_URL"),
+		HashResponsesURL:  os.Getenv("HASH_RESPONSES_QUEUE_URL"),
+		SignerMode:        getenv("SIGNER_MODE", "local"),
+		RateSignupLimit:   getenvInt("RATE_SIGNUP_LIMIT", 8),
+		RateSignLimit:     getenvInt("RATE_SIGN_LIMIT", 60),
+		RateSealLimit:     getenvInt("RATE_SEAL_LIMIT", 30),
+		SecurityWhatsApp:  getenv("SECURITY_WHATSAPP", "false") == "true",
+		SecurityImageURL:  getenv("SECURITY_ALERT_IMAGE_URL", "https://signing.co.za/whatsapp/security-alert.jpg"),
+		RespondWebhookKey: os.Getenv("RESPOND_WEBHOOK_SECRET"),
+		SecurityQueueURL:  os.Getenv("SECURITY_CHECK_QUEUE_URL"),
 	}
 	if c.LocalMode {
 		if c.SignupCodeSalt == "" {

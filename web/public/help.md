@@ -29,7 +29,8 @@ Screenshots use made-up sample data, such as Acme Trading (Pty) Ltd and Thabo Mo
 | Team | https://signing.co.za/app/b/{businessId}?tab=team | Invite people, roles, job titles, Specimen |
 | Specimen | https://signing.co.za/app/b/{businessId}?tab=specimen | Saved business signature and initials |
 | Title Matcher | https://signing.co.za/app/b/{businessId}?tab=titles | Job title warnings |
-| Settings | https://signing.co.za/app/b/{businessId}?tab=settings | Business settings |
+| Settings | https://signing.co.za/app/b/{businessId}?tab=settings | Business settings and Security |
+| Security alert | https://signing.co.za/app/alerts/{alertId} | Open a Security alert |
 | API Keys | https://signing.co.za/app/b/{businessId}?tab=keys | REST API keys |
 | Trash | https://signing.co.za/app/b/{businessId}?tab=trash | Deleted packages |
 | Client signing | https://signing.co.za/s/{code} | The link a client opens to sign |
@@ -245,6 +246,10 @@ There is no limit on clients or on packages sent. Signed files are kept. If a bu
 If you create an account, or you already have one, open Signed documents at https://signing.co.za/app/signed. The list shows every document you signed as a client with the verified email or WhatsApp number on your account, including documents you signed before you created the account. Documents you signed for a business as a business signer, including Auto-Sign, stay in that business workspace and are not listed here. You can open a document and download the finished signed PDF. These copies stay there and cannot be deleted. A package with several clients shows only the agreements you were part of.
 
 ## 9. Settings, Trash and help
+
+### Security
+
+Security is off until an Admin or Manager turns it on. On Settings, press Turn Security on. Add a named check, write the watch rules in plain English, choose the response, and optionally pick templates. When a package is sent, Security reads it. A normal result is silent. An out-of-line result shows in the workspace. Open https://signing.co.za/app/alerts/{alertId} to see the highlighted snippet and press Clear alert. The default response is alert only. A check can instead hold the package, pause editing, or temporarily pause the member's business access. The last Admin is never paused. If Security cannot run, sending still works. Each business may run 40 Security checks a day.
 
 ### Settings
 

@@ -42,6 +42,12 @@ const (
 	fontFamilyMono  = "LiberationMono"
 )
 
+// SansRegular returns the bundled Liberation Sans Regular TrueType bytes.
+func SansRegular() []byte { return fontSansRegular }
+
+// SansBold returns the bundled Liberation Sans Bold TrueType bytes.
+func SansBold() []byte { return fontSansBold }
+
 func registerFonts(doc *fpdf.Fpdf) {
 	doc.AddUTF8FontFromBytes(fontFamilySans, "", fontSansRegular)
 	doc.AddUTF8FontFromBytes(fontFamilySans, "B", fontSansBold)

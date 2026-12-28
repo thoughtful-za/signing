@@ -47,6 +47,39 @@ func TestRespondOTPUsesContactIdentifierPath(t *testing.T) {
 	}
 }
 
+func TestSecurityAlertTemplateNameAndImageHeader(t *testing.T) {
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(b, &gotBody)
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte(`{"contactId":1,"messageId":2}`))
+	}))
+	defer srv.Close()
+	p := &Production{RespondToken: "tok", RespondChannelID: "590854", RespondTemplate: "sys_auth_copy",
+		HTTP: &http.Client{Transport: rewriteTransport{srv.URL}}}
+	if err := p.SendWhatsAppSecurityAlert(context.Background(), "+27831234567", "Mokoena Advisory", "A package needs a look.", "abc123", ""); err != nil {
+		t.Fatal(err)
+	}
+	tmpl := gotBody["message"].(map[string]any)["template"].(map[string]any)
+	if tmpl["name"] != "security_unusual_document_alert" {
+		t.Fatalf("template name %v", tmpl["name"])
+	}
+	if tmpl["languageCode"] != "en_GB" {
+		t.Fatalf("language %v", tmpl["languageCode"])
+	}
+	comps := tmpl["components"].([]any)
+	header := comps[0].(map[string]any)
+	if header["type"] != "header" || header["format"] != "image" {
+		t.Fatalf("header %v", header)
+	}
+	params := header["parameters"].([]any)
+	img := params[0].(map[string]any)["image"].(map[string]any)
+	if img["link"] != "https://signing.co.za/whatsapp/security-alert.jpg" {
+		t.Fatalf("fallback image %v", img["link"])
+	}
+}
+
 func TestRespondFailureIsReported(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)

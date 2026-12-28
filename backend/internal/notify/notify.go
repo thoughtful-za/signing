@@ -33,6 +33,8 @@ type Notifier interface {
 	SendWhatsAppOTP(ctx context.Context, phone, code string) error
 	SendEmail(ctx context.Context, to, subject, body string) error
 	SendWhatsAppAlert(ctx context.Context, phone, summary string) error
+	SendWhatsAppSecurityAlert(ctx context.Context, phone, businessName, summary, alertID, imageURL string) error
+	SendWhatsAppSession(ctx context.Context, phone, text string) error
 }
 
 // Memory captures outbound messages for local development and tests.
@@ -74,6 +76,22 @@ func (m *Memory) SendWhatsAppAlert(_ context.Context, phone, summary string) err
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.Messages = append(m.Messages, Message{Channel: "whatsapp-alert", To: phone, Body: summary})
+	return nil
+}
+
+func (m *Memory) SendWhatsAppSecurityAlert(_ context.Context, phone, businessName, summary, alertID, imageURL string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Messages = append(m.Messages, Message{
+		Channel: "whatsapp-security", To: phone, Subject: businessName, Body: summary, Code: alertID + "|" + imageURL,
+	})
+	return nil
+}
+
+func (m *Memory) SendWhatsAppSession(_ context.Context, phone, text string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Messages = append(m.Messages, Message{Channel: "whatsapp-session", To: phone, Body: text})
 	return nil
 }
 
@@ -261,6 +279,65 @@ func (p *Production) SendWhatsAppAlert(ctx context.Context, phone, summary strin
 	return p.postRespond(ctx, phone, payload)
 }
 
+// SendWhatsAppSecurityAlert sends the security_unusual_document_alert template (en_GB)
+// with an image header. Tests never call this against the live API.
+func (p *Production) SendWhatsAppSecurityAlert(ctx context.Context, phone, businessName, summary, alertID, imageURL string) error {
+	if p.RespondToken == "" {
+		if p.Fallback != nil {
+			return p.Fallback.SendWhatsAppSecurityAlert(ctx, phone, businessName, summary, alertID, imageURL)
+		}
+		return nil
+	}
+	if strings.TrimSpace(imageURL) == "" {
+		imageURL = "https://signing.co.za/whatsapp/security-alert.jpg"
+	}
+	summary = strings.ReplaceAll(strings.ReplaceAll(summary, "\n", " "), "\r", " ")
+	payload := map[string]any{
+		"channelId": respondChannelID(p.RespondChannelID),
+		"message": map[string]any{
+			"type": "whatsapp_template",
+			"template": map[string]any{
+				"name":         "security_unusual_document_alert",
+				"languageCode": "en_GB",
+				"components": []map[string]any{
+					{
+						"type":   "header",
+						"format": "image",
+						"parameters": []map[string]any{{
+							"type":  "image",
+							"image": map[string]string{"link": imageURL},
+						}},
+					},
+					{
+						"type": "body",
+						"parameters": []map[string]string{
+							{"type": "text", "text": businessName},
+							{"type": "text", "text": summary},
+						},
+					},
+					{
+						"type": "buttons",
+						"buttons": []map[string]any{
+							{"type": "quick_reply", "text": "Show details"},
+							{
+								"type":       "url",
+								"text":       "Open alert",
+								"url":        "https://signing.co.za/app/{{1}}",
+								"parameters": []map[string]string{{"type": "text", "text": "alerts/" + alertID}},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+	return p.postRespond(ctx, phone, payload)
+}
+
+func (p *Production) SendWhatsAppSession(ctx context.Context, phone, text string) error {
+	return p.SendWhatsAppAlert(ctx, phone, text)
+}
+
 func maskPhone(phone string) string {
 	if len(phone) <= 6 {
 		return "***"
@@ -321,7 +398,7 @@ func (p *Production) ensureRespondContact(ctx context.Context, phone string) (bo
 	}
 	ident := strings.TrimPrefix(getURL, "https://api.respond.io/v2/contact/")
 	// Respond.io rejects a new contact without a first name: 403 {"code":403,"message":"First Name: Cannot be empty"}.
-		createBody, _ := json.Marshal(map[string]any{"firstName": "Signing.co.za user", "phone": normalizeRespondPhone(phone)})
+	createBody, _ := json.Marshal(map[string]any{"firstName": "Signing.co.za user", "phone": normalizeRespondPhone(phone)})
 	status, body, err = p.respondRequest(ctx, http.MethodPost, "https://api.respond.io/v2/contact/create_or_update/"+ident, createBody)
 	if err != nil {
 		log.Printf("whatsapp contact create for %s failed before a response: %v", maskPhone(phone), err)

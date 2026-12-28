@@ -26,6 +26,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/notify"
 	"github.com/thoughtful-za/signing/internal/packages"
 	"github.com/thoughtful-za/signing/internal/pdf"
+	"github.com/thoughtful-za/signing/internal/security"
 	"github.com/thoughtful-za/signing/internal/signing"
 	"github.com/thoughtful-za/signing/internal/store"
 	"github.com/thoughtful-za/signing/internal/templates"
@@ -47,7 +48,10 @@ type Server struct {
 	Clients    *clients.Service
 	TemplateAI *templates.AIService
 	AskLog     *ask.Log
-	Mux        *http.ServeMux
+	Security   *security.Service
+	// SecurityQueue sends a check to SQS when the queue URL is configured.
+	SecurityQueue func(ctx context.Context, businessID, packageID, actorID string) error
+	Mux           *http.ServeMux
 }
 
 func New(cfg config.Config, st store.Store, n notify.Notifier, signer signing.HashSigner) *Server {
@@ -212,6 +216,7 @@ func (s *Server) routes() {
 
 	m.HandleFunc("POST /v1/seal/hash", s.handleSealHash)
 	s.pictureRoutes()
+	s.securityRoutes()
 
 	m.HandleFunc("GET /v1/ask", s.handleAskStatus)
 	m.HandleFunc("POST /v1/ask", s.handleAsk)
@@ -226,7 +231,7 @@ func (s *Server) withSecurity(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
-			if !strings.HasPrefix(r.URL.Path, "/v1/sign/") && r.Header.Get("Authorization") == "" {
+			if !strings.HasPrefix(r.URL.Path, "/v1/sign/") && r.URL.Path != "/v1/hooks/respond" && r.Header.Get("Authorization") == "" {
 				if err := s.checkCSRF(r); err != nil {
 					writeErr(w, 403, err.Error())
 					return
@@ -2171,10 +2176,17 @@ func (s *Server) handleSendPackage(w http.ResponseWriter, r *http.Request) {
 		ClientIndex int `json:"clientIndex"`
 	}
 	_ = readJSON(r, &in)
+	wasDraft := false
+	if cur, gerr := s.Store.GetPackage(r.Context(), m.BusinessID, r.PathValue("pid")); gerr == nil && cur.Status == store.PkgDraft {
+		wasDraft = true
+	}
 	p, err := s.Packages.SendClient(r.Context(), m, b, r.PathValue("pid"), in.ClientIndex)
 	if err != nil {
 		writeOpErr(w, 400, err)
 		return
+	}
+	if wasDraft {
+		p = s.securityService().AfterSend(r.Context(), m, b, p)
 	}
 	s.syncPackageToClients(r.Context(), p)
 	type sendLinkView struct {

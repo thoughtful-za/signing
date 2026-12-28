@@ -58,6 +58,7 @@
 
 ## Package Sending Rules
 
+- Security: off until an Admin or Manager turns it on in the website Settings. When it is on, sending a package (including through the API) runs a Security check. A normal result is silent. An out-of-line result creates an alert for Admins and Managers. Setup of Security is web-only. If AI is unavailable, sending still works.
 - Send: only a draft is sent for the first time. Sending again while the client can still sign returns the same link and keeps the same document. If that link expired, the same link gets a new expiry period. Sending is refused once the package is signed, waiting for the business signature, declined, cancelled, in the Trash, or from an older version.
 - Decline: only the creator, an Admin or a Manager may decline, and only a package that was sent and is not finished (sent, half-signed or pending_review). A signed package can never be declined.
 - Create: send an optional `Idempotency-Key` header to make retries safe. The same key with the same request returns the package created the first time.

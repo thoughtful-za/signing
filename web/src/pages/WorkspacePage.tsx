@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { GuideBanner, StatusBadge } from "../components/AppUI";
+import { SecurityAlertsBanner } from "../components/SecurityAlertsBanner";
 import { PageErrorBoundary } from "../components/PageErrorBoundary";
 import { Business, Member } from "../types";
 import { ClientsPanel } from "./ClientsPanel";
@@ -101,6 +102,8 @@ export function WorkspacePage() {
           </div>
         }
       />
+
+      <SecurityAlertsBanner businessId={id} actorRole={member.role} />
 
       <div className="sa-tabs" role="tablist" aria-label="Workspace sections" data-sg-role={member.role}>
         {TABS.map((t) => (
