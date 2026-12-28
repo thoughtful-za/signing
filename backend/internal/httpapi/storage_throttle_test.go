@@ -89,7 +89,7 @@ func TestThrottledStorageIs503OnMainPaths(t *testing.T) {
 				"fields": []map[string]any{
 					{"id": "signer_name", "type": "fullname", "party": "client", "label": "Full name", "required": true},
 					{"id": "client_sig", "type": "signature", "party": "client", "label": "Client signature"},
-					{"id": "company_sig", "type": "signature", "party": "company", "label": "Company signature"},
+					{"id": "company_sig", "type": "signature", "party": "company", "label": "Business signature"},
 				},
 			})
 			if s != 200 {

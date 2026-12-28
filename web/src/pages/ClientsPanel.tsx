@@ -50,7 +50,7 @@ function statusLabel(status: string): string {
     case "half-signed":
       return "Partly signed";
     case "pending_review":
-      return "Waiting for company";
+      return "Waiting for business";
     case "declined":
       return "Declined";
     case "cancelled":
@@ -1901,7 +1901,7 @@ export function ClientsPanel({
                 <option value="">All statuses</option>
                 <option value="unsigned">Waiting to sign</option>
                 <option value="signed">Signed</option>
-                <option value="pending_review">Waiting for company</option>
+                <option value="pending_review">Waiting for business</option>
                 <option value="declined">Declined</option>
                 <option value="expired">Expired</option>
                 <option value="trash">In Trash</option>

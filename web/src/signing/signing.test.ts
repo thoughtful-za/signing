@@ -237,7 +237,7 @@ describe("checklist, error classification and initials", () => {
         requireInitialsEveryPage: true,
         initialsCorner: "bottom-right",
         fields: [
-          { id: "coName", type: "short", label: "Company", party: "company" },
+          { id: "coName", type: "short", label: "Business", party: "company" },
           { id: "empEmail", type: "email", label: "Email", party: "client", required: true },
           { id: "ini1", type: "initials", label: "Page 1 Initials", party: "client" },
           { id: "sig1", type: "signature", label: "Employee Signature", party: "client" },

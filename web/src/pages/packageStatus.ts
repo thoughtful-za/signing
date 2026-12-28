@@ -19,7 +19,7 @@ export type StatusTone = "signed" | "pending" | "expired" | "draft" | "info" | "
 export type StatusInfo = {
   label: string;
   tone: StatusTone;
-  /** True when the client has finished and the company still has to sign. */
+  /** True when the client has finished and the business still has to sign. */
   waitingForCompany: boolean;
 };
 
@@ -33,18 +33,18 @@ export function packageStatus(p: PackLike, now: Date = new Date()): StatusInfo {
   const s = (p.status || "").toLowerCase();
   const done = Boolean(p.clientCompletedAt);
   if (s === "signed") return { label: "Signed by everyone", tone: "signed", waitingForCompany: false };
-  if (s === "declined") return { label: "Declined by the company", tone: "expired", waitingForCompany: false };
+  if (s === "declined") return { label: "Declined by the business", tone: "expired", waitingForCompany: false };
   if (s === "cancelled") return { label: "Cancelled", tone: "expired", waitingForCompany: false };
   if (s === "draft") return { label: "Draft, not sent yet", tone: "draft", waitingForCompany: false };
   if (isExpired(p, now)) return { label: "Expired before it was finished", tone: "expired", waitingForCompany: false };
   if (s === "pending_review" || ((s === "half-signed" || s === "half_signed") && done)) {
-    return { label: "Client finished, waiting for company signature", tone: "required", waitingForCompany: true };
+    return { label: "Client finished, waiting for business signature", tone: "required", waitingForCompany: true };
   }
   if (s === "half-signed" || s === "half_signed") {
     return { label: "Client started, not finished yet", tone: "pending", waitingForCompany: false };
   }
   if (s === "sent") {
-    if (done) return { label: "Client finished, waiting for company signature", tone: "required", waitingForCompany: true };
+    if (done) return { label: "Client finished, waiting for business signature", tone: "required", waitingForCompany: true };
     return { label: "Sent, waiting for the client", tone: "pending", waitingForCompany: false };
   }
   return { label: p.status || "Unknown", tone: "draft", waitingForCompany: false };
@@ -54,7 +54,7 @@ export function packageDetailPath(businessId: string, packageId: string): string
   return "/app/b/" + encodeURIComponent(businessId) + "/packages/" + encodeURIComponent(packageId);
 }
 
-/** Packages waiting for the company first, then newest first. */
+/** Packages waiting for the business first, then newest first. */
 export function sortForList<T extends PackLike & { updatedAt?: string; createdAt?: string }>(list: T[], now: Date = new Date()): T[] {
   return [...list].sort((a, b) => {
     const wa = packageStatus(a, now).waitingForCompany ? 0 : 1;
@@ -95,11 +95,11 @@ const AUDIT_LABELS: Record<string, string> = {
   signed_box_bulk: "Client signed a signature box (applied to all)",
   initialled_box_bulk: "Client initialled a box (applied to all)",
   client_completed: "Client finished and submitted",
-  pending_review: "Waiting for the company signature",
-  auto_signed: "Signed for the company automatically",
-  countersigned: "Signed for the company",
+  pending_review: "Waiting for the business signature",
+  auto_signed: "Signed for the business automatically",
+  countersigned: "Signed for the business",
   sealed: "Finished PDF created",
-  declined: "Declined by the company",
+  declined: "Declined by the business",
   deleted: "Moved to Trash",
   restored: "Restored from Trash",
 };
@@ -155,11 +155,11 @@ export function blockerHelp(b: Blocker, businessId: string, viewer: { role: stri
       };
     case "wrong_title":
       return {
-        text: "Only a member whose Title matches, or the chosen company signer, can sign this one. Ask that person to open this page.",
+        text: "Only a member whose Title matches, or the chosen business signer, can sign this one. Ask that person to open this page.",
       };
     case "client_not_finished":
       return {
-        text: "Nothing is needed from you yet. When the client presses finish on their signing page, this package will show as waiting for the company signature.",
+        text: "Nothing is needed from you yet. When the client presses finish on their signing page, this package will show as waiting for the business signature.",
       };
     case "draft":
       return {

@@ -222,7 +222,7 @@ func (s *Service) saveClientEdit(ctx context.Context, p store.Package, edit func
 	})
 }
 
-// saveProgress saves a status or company-signer change made while finishing a
+// saveProgress saves a status or business-signer change made while finishing a
 // package. It never overwrites a package that was declined or signed meanwhile.
 func (s *Service) saveProgress(ctx context.Context, p store.Package, edit func(cur *store.Package)) (store.Package, error) {
 	return s.updatePackage(ctx, p.BusinessID, p.ID, func(cur *store.Package) (bool, error) {

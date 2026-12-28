@@ -27,7 +27,7 @@ LIVE today:
 - Businesses, team members, roles, job titles, Title Matcher and Specimens.
 - Document templates with an A4 editor, template preview links, and signing packages with short links.
 - Client signing in the browser, with no account needed for the client.
-- Company Auto-Sign and signing for the company after review.
+- Business Auto-Sign and signing for the business after review.
 - Finished PDF download and the audit trail.
 - REST API at https://s.thought.bz and API keys, including renaming a key. Webhook addresses can be saved, but webhooks are not delivered yet.
 - The embeddable signing widget embed.js.
@@ -97,7 +97,7 @@ Status: LIVE. Pages: https://signing.co.za/help/enable-2fa and https://signing.c
 ## Profile
 Status: LIVE. Page: https://signing.co.za/app/profile (choose Profile in the app menu)
 - Your profile shows your full name, email address and phone number, and your role and job title in each business you belong to.
-- You can change your name here. The name is shown in the top corner, on Team lists, and on company signatures made from then on.
+- You can change your name here. The name is shown in the top corner, on Team lists, and on business signatures made from then on.
 - Your email address and phone number cannot be changed on this page.
 
 ## Disabling your account
@@ -118,11 +118,11 @@ Status: LIVE. Pages: https://signing.co.za/app and https://signing.co.za/help/ro
 - An Admin invites people by email and chooses their role. The invited person verifies their WhatsApp number and sets a job title.
 - Roles:
   - Admin: everything in the business. Invites, pauses and removes members, changes roles and job titles, turns Specimens on or off, manages templates, sees every package, moves packages to Trash and restores them, changes business settings, uses Title Matcher, and manages API keys and webhooks. Needs 2FA. A business must always keep at least one active Admin.
-  - Manager: sees every template, including archived ones, and can create, edit and archive templates. Creates packages from any template and sends or declines any package. Sees packages they made, packages from templates they created, packages they signed for the company, and packages their job title may see. Needs 2FA. Cannot manage the team, job titles, settings, API keys or Trash.
+  - Manager: sees every template, including archived ones, and can create, edit and archive templates. Creates packages from any template and sends or declines any package. Sees packages they made, packages from templates they created, packages they signed for the business, and packages their job title may see. Needs 2FA. Cannot manage the team, job titles, settings, API keys or Trash.
   - Filer: sees every template that is not archived and creates packages from any of them. Sends or declines only packages they made. Sees every package, including Trash, and moves packages to Trash, but cannot restore them. Needs 2FA. Cannot edit templates or manage the team.
   - Clerk: sees the templates that list their job title and creates packages from them. Sends or declines only packages they made. Needs 2FA only if the business requires it for everyone or their Specimen is enabled. Cannot edit templates, see Trash or manage the team.
 - Every member sees all the tabs in a business. If your role cannot use a tab, Signing.co.za will not save the change and will tell you why.
-- Role, job title and Specimen are different things. The role decides what a person can manage. The job title decides which templates they can see and which documents they sign for the company. The Specimen is their saved signature and initials.
+- Role, job title and Specimen are different things. The role decides what a person can manage. The job title decides which templates they can see and which documents they sign for the business. The Specimen is their saved signature and initials.
 
 ## Edit role
 Status: LIVE. Page: the Team tab of your business. Guide: https://signing.co.za/help/roles
@@ -137,21 +137,21 @@ Status: LIVE. Page: the Team tab of your business. Guide: https://signing.co.za/
 
 ## Job titles and Edit job title
 Status: LIVE. Page: the Team tab of your business
-- Each member has one job title per business, for example Director or HR Manager. Job titles decide who can sign on the company side and who can see which templates.
-- Only an Admin can change a job title: on the Team tab, choose Edit job title next to the person, type the new job title and choose Save job title. Changing it can add or remove access to templates and company signing.
+- Each member has one job title per business, for example Director or HR Manager. Job titles decide who can sign on the business side and who can see which templates.
+- Only an Admin can change a job title: on the Team tab, choose Edit job title next to the person, type the new job title and choose Save job title. Changing it can add or remove access to templates and business signing.
 
 ## Title Matcher
 Status: LIVE. Page: the Title Matcher tab of your business (Admin only)
-- Title Matcher compares the job titles of your team with the job titles listed on each template. If a template needs a job title that nobody on your team holds, or the person who holds it has their Specimen off, it tells you there, so no document gets stuck waiting for a company signature.
-- Clients can still sign while there is a warning. Only the company signature waits until it is fixed.
+- Title Matcher compares the job titles of your team with the job titles listed on each template. If a template needs a job title that nobody on your team holds, or the person who holds it has their Specimen off, it tells you there, so no document gets stuck waiting for a business signature.
+- Clients can still sign while there is a warning. Only the business signature waits until it is fixed.
 
 ## Initials
-- Initials are the first letters of a person's names, used as a short sign-off, often on every page. A client adds their initials on the signing link where the document asks for them. A company member's saved initials are part of their Specimen.
+- Initials are the first letters of a person's names, used as a short sign-off, often on every page. A client adds their initials on the signing link where the document asks for them. A business member's saved initials are part of their Specimen.
 
 ## Specimen (saved signature and initials)
 Status: LIVE. Page: the Specimen tab of your business
 - A Specimen is the signature and initials a person saves for one business. Signature and initials are saved separately: you can draw each one or upload a PNG or JPG image. They cannot be typed.
-- Anyone can save their own Specimen. An Admin turns it on (enables it). It needs 2FA. Once it is enabled, it can be placed on documents that the person's job title signs for the company.
+- Anyone can save their own Specimen. An Admin turns it on (enables it). It needs 2FA. Once it is enabled, it can be placed on documents that the person's job title signs for the business.
 - You can save your signature and initials before your Specimen is enabled. They are not used on any document until an Admin enables it.
 - Every save adds a new version. Older versions are kept, and you can use an earlier version again.
 - Copy between businesses: if you belong to more than one business, the Specimen tab lets you copy your saved signature or initials from another of your businesses, so you do not have to draw it again. Copying never enables the Specimen.
@@ -227,44 +227,44 @@ Status: LIVE. Page: the signing link you were sent, https://signing.co.za/s/...
 
 ## After the client signs
 Status: LIVE. Page: https://signing.co.za/app
-- If the company side must sign too, the document waits for a person to review and sign for the company, unless Company Auto-Sign signs it automatically.
+- If the business side must sign too, the document waits for a person to review and sign for the business, unless Business Auto-Sign signs it automatically.
 - When everyone has signed, Signing.co.za builds the finished PDF with a signing record on the last page.
-- Statuses include draft, sent, half-signed (the client has started), pending review (the client has finished and the company signature is waiting), signed and declined.
+- Statuses include draft, sent, half-signed (the client has started), pending review (the client has finished and the business signature is waiting), signed and declined.
 
-## Signing for the company (Review and sign)
+## Signing for the business (Review and sign)
 Status: LIVE. Page: the Packages tab, then the package
 1. When the client has finished, the package shows Review and sign.
 2. Open it and read what the client completed.
-3. Choose Sign for the company.
-- You can sign for the company only if your Specimen is enabled, you have 2FA on, you have saved your Specimen signature, and your job title is one of the template's company signing titles (or you were chosen as the company signer). Your role does not matter.
-- The client must have finished before the company can sign.
-- Each agreement is signed for the company only by someone allowed on that agreement: the chosen company signer, or a person whose job title is one of that agreement's company signing titles.
-- If you are allowed to sign every agreement that still needs the company, one click on Sign for the company signs all of them.
-- If agreements need different company signers, for example one needs the HR Manager and another needs the Director, each person signs only their own agreements. The package stays in pending review until every agreement that needs the company is signed, and then the finished PDF is made. Each agreement shows the company signer who signed it.
-- The package page lists each agreement that needs the company, whether it is signed and by whom, and who is still needed. If nobody on the team can sign an agreement yet, it says so and names the agreement and the job title or person needed.
+3. Choose Sign for the business.
+- You can sign for the business only if your Specimen is enabled, you have 2FA on, you have saved your Specimen signature, and your job title is one of the template's business signing titles (or you were chosen as the business signer). Your role does not matter.
+- The client must have finished before the business can sign.
+- Each agreement is signed for the business only by someone allowed on that agreement: the chosen business signer, or a person whose job title is one of that agreement's business signing titles.
+- If you are allowed to sign every agreement that still needs the business, one click on Sign for the business signs all of them.
+- If agreements need different business signers, for example one needs the HR Manager and another needs the Director, each person signs only their own agreements. The package stays in pending review until every agreement that needs the business is signed, and then the finished PDF is made. Each agreement shows the business signer who signed it.
+- The package page lists each agreement that needs the business, whether it is signed and by whom, and who is still needed. If nobody on the team can sign an agreement yet, it says so and names the agreement and the job title or person needed.
 
-## Company Auto-Sign
-Status: LIVE. Page: the template editor, tick box "Company Auto-Sign"
-- With Company Auto-Sign on, the company signature and initials are applied automatically as soon as the client finishes, with nobody confirming.
-- It uses the saved Specimen of an active member whose Specimen is enabled and whose job title matches the template's company signing title (or the chosen company signer).
-- If a client field that is not marked "Safe for Auto-Sign" is left open for the client to fill in, Auto-Sign is switched off for that package, and a person signs for the company after review instead.
+## Business Auto-Sign
+Status: LIVE. Page: the template editor, tick box "Business Auto-Sign"
+- With Business Auto-Sign on, the business signature and initials are applied automatically as soon as the client finishes, with nobody confirming.
+- It uses the saved Specimen of an active member whose Specimen is enabled and whose job title matches the template's business signing title (or the chosen business signer).
+- If a client field that is not marked "Safe for Auto-Sign" is left open for the client to fill in, Auto-Sign is switched off for that package, and a person signs for the business after review instead.
 - If no matching enabled Specimen is found, the package waits for review.
-- In a package with several agreements, every agreement that needs the company (a company signature or initials) must have Company Auto-Sign on. If one of them does not, the package is not signed automatically, and a person reviews and signs for the company after the client signs. An agreement that needs nothing from the company does not stop Auto-Sign.
-- One person must be allowed to sign for the company on every agreement that needs the company: an active member with an enabled, saved Specimen who is the chosen company signer, or whose job title is one of that agreement's company signing titles. If no single person can sign all of them, or the agreements choose different company signers, the package waits for review.
-- If a required company box is empty, Auto-Sign is off for that package. Optional company boxes may stay empty, and a company date that fills in the signing date counts as filled.
+- In a package with several agreements, every agreement that needs the business (a business signature or initials) must have Business Auto-Sign on. If one of them does not, the package is not signed automatically, and a person reviews and signs for the business after the client signs. An agreement that needs nothing from the business does not stop Auto-Sign.
+- One person must be allowed to sign for the business on every agreement that needs the business: an active member with an enabled, saved Specimen who is the chosen business signer, or whose job title is one of that agreement's business signing titles. If no single person can sign all of them, or the agreements choose different business signers, the package waits for review.
+- If a required business box is empty, Auto-Sign is off for that package. Optional business boxes may stay empty, and a business date that fills in the signing date counts as filled.
 - A package that was already sent is checked again against the agreements as they were when it was sent, so a mixed package sent earlier also waits for review.
 
 ## Declining a package
 Status: LIVE. Page: the package in your business
 - The person who created the package, an Admin or a Manager can decline a package, with a reason.
-- Only a package that was sent and is not finished can be declined: sent, half-signed, or waiting for company review.
+- Only a package that was sent and is not finished can be declined: sent, half-signed, or waiting for business review.
 - A signed package cannot be declined. A draft has not been sent, so move it to the Trash instead. A package in the Trash cannot be declined.
 - After a decline, the signing link shows that the agreement was declined, and the package cannot be sent again. Create a new package instead.
 
 ## Finished PDFs and the signing record
 - A sealed PDF usually means a PDF that is locked so any later change can be detected. On Signing.co.za the finished PDF has a signing record on its last page, but it is not locked with a certificate seal yet.
 Status: LIVE. Page: https://signing.co.za/features
-- When everyone has signed, Signing.co.za makes the finished PDF on its server. It contains the signed agreement, the client's details, initials and signatures, any company signature, and a signing record on the last page with the SHA-256 fingerprint of the document as sent and the audit trail in South African time.
+- When everyone has signed, Signing.co.za makes the finished PDF on its server. It contains the signed agreement, the client's details, initials and signatures, any business signature, and a signing record on the last page with the SHA-256 fingerprint of the document as sent and the audit trail in South African time.
 - Today no certificate seal is applied, and the PDF is not locked, so a PDF reader cannot show whether the file was changed later. A certificate seal is planned and not built yet.
 
 ## Clients
@@ -289,14 +289,14 @@ Status: LIVE. Page: https://signing.co.za/app
 - Every view, signature and download is recorded in an audit trail that cannot be edited.
 - Unsigned packages can go to Trash and are kept for a retention period set by the Admin, 12 months by default. An Admin can restore them during that time.
 - Once at least one person has finished signing, the package is kept forever and cannot be moved to Trash. Signed packages are kept forever for the business and for the people who signed them.
-- A signed-in person can open Signed documents at https://signing.co.za/app/signed to see every document they signed as a client with the verified email or WhatsApp number on their account, including documents signed before the account existed. Company signatures, including Auto-Sign, stay in the business workspace and are not listed there. They can download the finished signed PDF. These copies cannot be deleted.
+- A signed-in person can open Signed documents at https://signing.co.za/app/signed to see every document they signed as a client with the verified email or WhatsApp number on their account, including documents signed before the account existed. Business signatures, including Auto-Sign, stay in the business workspace and are not listed there. They can download the finished signed PDF. These copies cannot be deleted.
 
 ## API keys and developers
 Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
 - REST API: https://s.thought.bz with an API key sent as Authorization: Bearer sk_... An Admin creates API keys on the API Keys tab of the business. A business can have at most 10 active API keys. API key traffic is limited to 200 calls a minute for the business. The signed-in website is not limited that way.
 - An Admin chooses a role and job title for each key. The key can do what that role can do in that one business. API keys cannot manage other API keys.
 - Rename a key: on the API Keys tab, choose Rename next to the key, type the new name and save. Only an Admin can rename keys.
-- An API key can sign for the company through the API, using the saved signature of the person who owns the key, without that person confirming. This works only if that person's Specimen is enabled, they have 2FA on, and the owner's current job title is allowed on the agreement. The job title stored on the key is not used for this. The key signs only the agreements its owner is allowed to sign, and the package finishes when every agreement that needs the company is signed.
+- An API key can sign for the business through the API, using the saved signature of the person who owns the key, without that person confirming. This works only if that person's Specimen is enabled, they have 2FA on, and the owner's current job title is allowed on the agreement. The job title stored on the key is not used for this. The key signs only the agreements its owner is allowed to sign, and the package finishes when every agreement that needs the business is signed.
 - embed.js opens a signing link inside another website: https://signing.co.za/embed.js
 - Handing the API to your AI: the Signing.co.za API works well with AI assistants such as ChatGPT, Claude or Gemini. A person only needs to do three things, and their AI can do the rest:
   1. Sign up at https://signing.co.za/signup (sign-up needs an invitation code) and create a business, or sign in if they already have one.
@@ -315,7 +315,7 @@ Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
 - Clients can open their link and sign in any order. Each client sees only the agreements that include them, and sees other clients' filled-in values as read-only (with other clients' ID numbers, phone numbers and emails masked until the final signed PDF is sealed).
 - Any client can decline to sign from their link, which stops the package for everyone and records who declined.
 - If a client's link expires before they sign, you can resend just that client's link from the Clients card on the package page without affecting clients who already signed.
-- Company Auto-Sign waits until the last client finishes signing, and only runs if every agreement needing the company is set to Company Auto-Sign, all content boxes for every client are locked or marked Safe for Auto-Sign, and one company signer qualifies for all of them.
+- Business Auto-Sign waits until the last client finishes signing, and only runs if every agreement needing the business is set to Business Auto-Sign, all content boxes for every client are locked or marked Safe for Auto-Sign, and one business signer qualifies for all of them.
 
 ## The answers box
 - "Get the answers now" is an AI assistant called Guide. It explains how to use Signing.co.za and can guide you step by step on the page (either showing you each step, or filling safe steps for you while always stopping so you press serious buttons like Send, Sign, Invite, Create API key, or Delete yourself). The corner box cannot see your documents, your account or anyone else's account, and it cannot change anything. In the template editor, on a computer or tablet, the same Helper heading is used for a chat that can read the open template and suggest edits.

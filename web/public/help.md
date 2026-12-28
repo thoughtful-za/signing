@@ -27,7 +27,7 @@ Screenshots use made-up sample data, such as Acme Trading (Pty) Ltd and Thabo Mo
 | New template | https://signing.co.za/app/b/{businessId}?tab=templates&template=new | Template editor for a new template |
 | One template | https://signing.co.za/app/b/{businessId}?tab=templates&template={templateId} | Template editor |
 | Team | https://signing.co.za/app/b/{businessId}?tab=team | Invite people, roles, job titles, Specimen |
-| Specimen | https://signing.co.za/app/b/{businessId}?tab=specimen | Saved company signature and initials |
+| Specimen | https://signing.co.za/app/b/{businessId}?tab=specimen | Saved business signature and initials |
 | Title Matcher | https://signing.co.za/app/b/{businessId}?tab=titles | Job title warnings |
 | Settings | https://signing.co.za/app/b/{businessId}?tab=settings | Business settings |
 | API Keys | https://signing.co.za/app/b/{businessId}?tab=keys | REST API keys |
@@ -68,7 +68,7 @@ You can ask for at most 5 verification codes or sign-in links an hour, for one e
 Prerequisite: turn on 2FA first. You need it before you can create a business. See section 2.
 
 1. On the Dashboard (https://signing.co.za/app), choose Create business.
-2. Type the Company or organisation name and Your job title in this business, then create it. You become the first Admin. One person can belong to at most 10 businesses.
+2. Type the Business or organisation name and Your job title in this business, then create it. You become the first Admin. One person can belong to at most 10 businesses.
 3. Choose Open workspace on the business card.
 
 ![A business workspace, opened on the Packages tab](https://signing.co.za/help/shots/workspace-overview.png)
@@ -89,7 +89,7 @@ Picture guide: https://signing.co.za/help/enable-2fa
 
 ### Save your Specimen
 
-A Specimen is your saved signature and initials for one business. When you sign for the company, Signing.co.za places them on the document.
+A Specimen is your saved signature and initials for one business. When you sign for the business, Signing.co.za places them on the document.
 
 1. Open your business and choose the Specimen tab (?tab=specimen).
 2. Under Signature, draw on the white pad, or press Upload signature image to use a PNG or JPG. Press Save signature.
@@ -103,7 +103,7 @@ A saved signature shows a lock because it cannot be edited in place. To change i
 
 ## 3. Team and roles
 
-Each person has a role: Admin, Manager, Filer or Clerk. The role decides what they can manage. Their job title decides which templates they can use and which agreements they can sign for the company.
+Each person has a role: Admin, Manager, Filer or Clerk. The role decides what they can manage. Their job title decides which templates they can use and which agreements they can sign for the business.
 
 1. Open your business and choose the Team tab (?tab=team).
 2. Under Invite a team member, fill in Full name, Work email, Job title and Role, then press Invite member. A business can have at most 100 members, counting people who have not yet accepted an invitation.
@@ -137,7 +137,7 @@ A template is a reusable agreement. It holds the standard wording plus the boxes
 2. Templates are listed under Document templates. If there are more than five, use Find a template to search by name.
 3. Select a template, or Open, to see its details and editor. Press Back to templates to return to the list.
 
-In the list, a green tick with Auto-sign means the company signs that template automatically once the client signs. A green tick with Preview means the template's preview link is on. If a tick is not shown, that setting is off.
+In the list, a green tick with Auto-sign means the business signs that template automatically once the client signs. A green tick with Preview means the template's preview link is on. If a tick is not shown, that setting is off.
 4. The Helper guide beside the list explains what a template is, how to create one, and how AI can help.
 
 ![The Templates tab shows the list first, with the Helper guide beside it.](https://signing.co.za/help/shots/templates-list.png)
@@ -150,7 +150,7 @@ In the list, a green tick with Auto-sign means the company signs that template a
 4. Under Add fillable input blocks, choose who the new block is for in Assign new blocks to, then press the block type, for example + Short Text, + Signature or + Initials. Choose Client or Business. Yellow blocks on the page show that tag. A newly added Business block is named with Business in front, for example Business Signature. Blocks already saved keep their names.
    For a Phone block, Phone format in the agreement chooses how the number is shown: As entered, International (+27 82 111 2222) or Local (082 111 2222). Numbers from other countries always show in international format. Existing templates keep As entered, so a number typed straight into a package stays as typed. A newly added Phone block starts on International. Because saved clients are stored as +27, choose Local if a block should show 082 111 2222. The format is applied when the agreement copy is made, and later changes to a client record do not change agreements already made.
 5. Click where the block should go, then choose Insert block and pick the block.
-6. Set Viewable by job title(s) and Signing job title(s). Tick Company Auto-Sign if the company signature should be added automatically once the client signs.
+6. Set Viewable by job title(s) and Signing job title(s). Tick Business Auto-Sign if the business signature should be added automatically once the client signs.
 7. If more than one client signs, set How many clients sign? (1 to 10) and optionally name each role under Client role names (optional).
 8. Press Save template.
 
@@ -193,7 +193,7 @@ A package bundles one or more templates into a signing link for a client. A pack
 - 2 to 10 clients: you get one card per client. Each client needs a name before you create the links, and each client gets their own link.
 - Send the same package to someone else: press Duplicate, enter the new client's details, check the copied details, then create the new link.
 - Follow progress: press Open next to a package to see who has signed, copy or resend links, download PDFs and read the audit trail.
-- Company signature: if the company must sign and Company Auto-Sign did not sign, the package shows Review and sign. Open it, read it, tick the confirmation box and press Confirm and sign. You need an enabled Specimen, 2FA, and a job title that the template allows to sign for the company.
+- Business signature: if the business must sign and Business Auto-Sign did not sign, the package shows Review and sign. Open it, read it, tick the confirmation box and press Confirm and sign. You need an enabled Specimen, 2FA, and a job title that the template allows to sign for the business.
 
 ## 7. How clients sign
 
@@ -220,7 +220,7 @@ An API key lets software, or an AI tool, work with one business through the Sign
 3. Copy the secret straight away. It is shown only once.
 4. In Your API keys, you can rename, deactivate or delete a key.
 
-An API key can sign for the company through the API, using the saved signature of the Admin who created it, if that person's Specimen is enabled, they have 2FA on, and their job title is allowed on the agreement. Webhook addresses can be saved, but webhooks are not delivered yet.
+An API key can sign for the business through the API, using the saved signature of the Admin who created it, if that person's Specimen is enabled, they have 2FA on, and their job title is allowed on the agreement. Webhook addresses can be saved, but webhooks are not delivered yet.
 
 Every endpoint is in the API Reference: https://signing.co.za/docs and https://signing.co.za/docs.md.
 
@@ -241,7 +241,7 @@ There is no limit on clients or on packages sent. Signed files are kept. If a bu
 
 ## 8a. Signed documents
 
-If you create an account, or you already have one, open Signed documents at https://signing.co.za/app/signed. The list shows every document you signed as a client with the verified email or WhatsApp number on your account, including documents you signed before you created the account. Documents you signed for a business as a company signer, including Auto-Sign, stay in that business workspace and are not listed here. You can open a document and download the finished signed PDF. These copies stay there and cannot be deleted. A package with several clients shows only the agreements you were part of.
+If you create an account, or you already have one, open Signed documents at https://signing.co.za/app/signed. The list shows every document you signed as a client with the verified email or WhatsApp number on your account, including documents you signed before you created the account. Documents you signed for a business as a business signer, including Auto-Sign, stay in that business workspace and are not listed here. You can open a document and download the finished signed PDF. These copies stay there and cannot be deleted. A package with several clients shows only the agreements you were part of.
 
 ## 9. Settings, Trash and help
 
@@ -270,13 +270,13 @@ Active sessions (https://signing.co.za/app/sessions) lists the devices signed in
 - Every client needs a name before you create the signing link.
 - A Filer or Clerk can send only packages they made.
 - If the template shows a warning about a code with no matching block, fix the template first.
-- A package that is signed, declined, waiting for the company signature, or in the Trash cannot be sent again.
+- A package that is signed, declined, waiting for the business signature, or in the Trash cannot be sent again.
 
-### Why did the company signature not happen automatically?
+### Why did the business signature not happen automatically?
 
-- Company Auto-Sign must be ticked on every agreement that needs the company.
-- A client box that is not marked Safe for Auto-Sign switches Auto-Sign off for that package. A person then signs for the company after review.
-- One person must be able to sign all the agreements that need the company, with an enabled Specimen and a matching job title.
+- Business Auto-Sign must be ticked on every agreement that needs the business.
+- A client box that is not marked Safe for Auto-Sign switches Auto-Sign off for that package. A person then signs for the business after review.
+- One person must be able to sign all the agreements that need the business, with an enabled Specimen and a matching job title.
 
 ### Why is my Specimen not used?
 

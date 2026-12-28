@@ -199,7 +199,7 @@ func alertEmail(b store.Business, recipient store.Member, fresh []store.TitleAle
 	teamLink := emailSite + "/app/b/" + b.ID + "?tab=team"
 	tmplLink := emailSite + "/app/b/" + b.ID + "?tab=templates"
 	specLink := emailSite + "/app/b/" + b.ID + "?tab=specimen"
-	clients := "Clients can still sign. Only the company signature waits until this is fixed."
+	clients := "Clients can still sign. Only the business signature waits until this is fixed."
 
 	var subject string
 	var paras []string
@@ -211,33 +211,33 @@ func alertEmail(b store.Business, recipient store.Member, fresh []store.TitleAle
 			switch {
 			case mine:
 				subject = "Turn on your Specimen so you can sign for " + b.Name
-				paras = append(paras, fmt.Sprintf("Your job title %s is the signing title on the template %s for %s, but your Specimen is off. The company signature cannot be added until your Specimen is on.", quote(a.Title), templateLabel(a), b.Name))
+				paras = append(paras, fmt.Sprintf("Your job title %s is the signing title on the template %s for %s, but your Specimen is off. The business signature cannot be added until your Specimen is on.", quote(a.Title), templateLabel(a), b.Name))
 				paras = append(paras, clients)
 				paras = append(paras, "To fix this:\n1. Open the Team tab of "+b.Name+":\n"+teamLink+"\n2. Click Enable Specimen on your row.\n3. If your 2FA is off, turn it on first: "+help2FA+"\n4. Then save your signature and initials in the Specimen tab:\n"+specLink)
 			case len(a.Holders) == 1:
 				name := joinNames(a.Holders)
 				subject = "Turn on " + name + "'s Specimen so they can sign for " + b.Name
-				paras = append(paras, fmt.Sprintf("%s holds the job title %s, which is the signing title on the template %s for %s, but their Specimen is off. The company signature cannot be added until their Specimen is on.", name, quote(a.Title), templateLabel(a), b.Name))
+				paras = append(paras, fmt.Sprintf("%s holds the job title %s, which is the signing title on the template %s for %s, but their Specimen is off. The business signature cannot be added until their Specimen is on.", name, quote(a.Title), templateLabel(a), b.Name))
 				paras = append(paras, clients)
 				paras = append(paras, "To fix this:\n1. Open the Team tab of "+b.Name+":\n"+teamLink+"\n2. Click Enable Specimen on "+name+"'s row.\n3. If their 2FA is off, they need to turn it on first: "+help2FA+"\n4. Then "+name+" saves their signature and initials in the Specimen tab:\n"+specLink)
 			default:
 				names := joinNames(a.Holders)
 				subject = "Turn on a Specimen so someone can sign for " + b.Name
-				paras = append(paras, fmt.Sprintf("%s hold the job title %s, which is the signing title on the template %s for %s, but none of them has their Specimen on. The company signature cannot be added until one of them turns their Specimen on.", names, quote(a.Title), templateLabel(a), b.Name))
+				paras = append(paras, fmt.Sprintf("%s hold the job title %s, which is the signing title on the template %s for %s, but none of them has their Specimen on. The business signature cannot be added until one of them turns their Specimen on.", names, quote(a.Title), templateLabel(a), b.Name))
 				paras = append(paras, clients)
 				paras = append(paras, "To fix this:\n1. Open the Team tab of "+b.Name+":\n"+teamLink+"\n2. Click Enable Specimen on the row of one of them.\n3. If their 2FA is off, they need to turn it on first: "+help2FA+"\n4. Then that person saves their signature and initials in the Specimen tab:\n"+specLink)
 			}
 		} else {
 			subject = "No active team member holds the signing title " + quote(a.Title) + " for " + b.Name
-			paras = append(paras, fmt.Sprintf("The template %s for %s needs someone with the signing title %s, but no active team member holds that title. The company signature cannot be added until someone does.", templateLabel(a), b.Name, quote(a.Title)))
+			paras = append(paras, fmt.Sprintf("The template %s for %s needs someone with the signing title %s, but no active team member holds that title. The business signature cannot be added until someone does.", templateLabel(a), b.Name, quote(a.Title)))
 			paras = append(paras, clients)
 			paras = append(paras, "You can fix this in either of two ways:\n1. Open the Team tab of "+b.Name+" and click Edit job title on the row of the person who should sign, then give them the title "+quote(a.Title)+":\n"+teamLink+"\n2. Or open the Templates tab and change \"Signing job title(s)\" on "+templateLabel(a)+" to a title someone on your team already holds:\n"+tmplLink)
 		}
 		return subject, strings.Join(paras, "\n\n")
 	}
 
-	subject = "Company signatures for " + b.Name + " need attention"
-	paras = append(paras, fmt.Sprintf("%d signing titles on templates for %s cannot get a company signature yet. Here is what is missing for each one.", len(fresh), b.Name))
+	subject = "Business signatures for " + b.Name + " need attention"
+	paras = append(paras, fmt.Sprintf("%d signing titles on templates for %s cannot get a business signature yet. Here is what is missing for each one.", len(fresh), b.Name))
 	for i, a := range fresh {
 		n := fmt.Sprintf("%d. ", i+1)
 		if a.Reason == ReasonSpecimenOff {

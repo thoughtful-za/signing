@@ -424,10 +424,10 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             </span>
             <span className="tpl-row-badges">
               {t.autoSign && (
-                <span className="tpl-flag" title="Auto-sign: the company signs automatically once the client signs">
+                <span className="tpl-flag" title="Auto-sign: the business signs automatically once the client signs">
                   <span className="tpl-flag-tick" aria-hidden="true">✓</span>
                   Auto-sign
-                  <span className="sr-only">: the company signs automatically once the client signs</span>
+                  <span className="sr-only">: the business signs automatically once the client signs</span>
                 </span>
               )}
               {!arch && previewOn[t.id] && (
@@ -578,7 +578,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
           <h3 className="tpl-helper-sub">How to create one</h3>
           <ol className="tpl-helper-steps">
             <li>Click <strong>+ New template</strong>.</li>
-            <li>Write or paste your agreement, and add the boxes your clients and your company fill in or sign.</li>
+            <li>Write or paste your agreement, and add the boxes your clients and your business fill in or sign.</li>
             <li>Save it. After that, pick it whenever you make a package to send.</li>
           </ol>
 
@@ -715,7 +715,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                 Signing job title(s)
               </label>
               <span className="sa-hint">
-                Titles authorised to sign on behalf of your company.
+                Titles authorised to sign on behalf of your business.
               </span>
               <input
                 id="sign-titles" data-sg-control="tpl.sign_titles"
@@ -740,9 +740,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                 onChange={(e) => setCurrent({ ...current, autoSign: e.target.checked })}
               />
               <span className="sa-checkbox-text">
-                Company Auto-Sign
+                Business Auto-Sign
                 <span className="sa-checkbox-sub">
-                  Applies the company Specimen automatically once the client signs.
+                  Applies the business Specimen automatically once the client signs.
                 </span>
               </span>
             </label>

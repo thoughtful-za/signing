@@ -29,7 +29,7 @@ func draftCellListPackage(t *testing.T, st *store.Memory, svc *Service, actor st
 		},
 	}
 	if !auto {
-		tmpl.Fields = append(tmpl.Fields, store.Field{ID: "csig", Type: "signature", Label: "Company signature", Party: "company"})
+		tmpl.Fields = append(tmpl.Fields, store.Field{ID: "csig", Type: "signature", Label: "Business signature", Party: "company"})
 		tmpl.BodyHTML += `<p>{{csig}}</p>`
 	}
 	_ = st.PutTemplate(ctx, tmpl)

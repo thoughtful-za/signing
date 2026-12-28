@@ -56,7 +56,7 @@ func TestAuditWordingAPIKeyAndReopenedMarks(t *testing.T) {
 				"fields": []map[string]any{
 					{"id": "client_sig", "type": "signature", "party": "client", "label": "Client signature"},
 					{"id": "client_ini", "type": "initials", "party": "client", "label": "Client initials"},
-					{"id": "company_sig", "type": "signature", "party": "company", "label": "Company signature"},
+					{"id": "company_sig", "type": "signature", "party": "company", "label": "Business signature"},
 				},
 			})
 			if s != 200 {

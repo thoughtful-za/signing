@@ -72,7 +72,7 @@ func mcTemplate(t *testing.T, h *harness, biz, name string, titles []string, ext
 	body := map[string]any{
 		"name": name, "kind": "html", "signingTitles": titles, "autoSign": false,
 		"bodyHtml": "<p>" + name + " for the staff member.</p><p>Company: {{co_" + strings.ReplaceAll(strings.ToLower(name), " ", "_") + "}}</p>",
-		"fields":   []map[string]any{{"id": "sig_" + strings.ReplaceAll(strings.ToLower(name), " ", "_"), "type": "signature", "party": "client", "label": "Signature"}, {"id": "co_" + strings.ReplaceAll(strings.ToLower(name), " ", "_"), "type": "signature", "party": "company", "label": "Company signature"}},
+		"fields":   []map[string]any{{"id": "sig_" + strings.ReplaceAll(strings.ToLower(name), " ", "_"), "type": "signature", "party": "client", "label": "Signature"}, {"id": "co_" + strings.ReplaceAll(strings.ToLower(name), " ", "_"), "type": "signature", "party": "company", "label": "Business signature"}},
 	}
 	for k, v := range extra {
 		body[k] = v
@@ -289,7 +289,7 @@ func TestManualCountersignDifferentTitles(t *testing.T) {
 	full := mcPDFText(t, h, base+"/pdf")
 	rec := full[strings.Index(full, "Signing record"):]
 	if !strings.Contains(rec, "Hana HR (HR Manager, Countersigned") || !strings.Contains(rec, "Dineo Director (Director, Countersigned") {
-		t.Fatalf("record should list both company signers:\n%s", rec)
+		t.Fatalf("record should list both business signers:\n%s", rec)
 	}
 	// Separate agreement PDFs, when the package has them, show the same.
 	p = mcStatus(t, h, tm.biz, pkg)
@@ -382,7 +382,7 @@ func TestManualCountersignSimultaneous(t *testing.T) {
 
 func TestManualCountersignMultiClientMixed(t *testing.T) {
 	h, tm := mcMakeTeam(t)
-	a := mcTemplate(t, h, tm.biz, "Staff Contract", []string{"HR Manager"}, map[string]any{"clientCount": 2, "clientRoles": []string{"Employee", "Witness"}, "bodyHtml": "<p>Staff Contract for {{w_sig}}</p><p>{{sig_staff_contract}} {{w_sig}}</p><p>{{co_staff_contract}}</p>", "fields": []map[string]any{{"id": "sig_staff_contract", "type": "signature", "party": "client", "label": "Signature"}, {"id": "w_sig", "type": "signature", "party": "client:2", "label": "Witness signature"}, {"id": "co_staff_contract", "type": "signature", "party": "company", "label": "Company signature"}}})
+	a := mcTemplate(t, h, tm.biz, "Staff Contract", []string{"HR Manager"}, map[string]any{"clientCount": 2, "clientRoles": []string{"Employee", "Witness"}, "bodyHtml": "<p>Staff Contract for {{w_sig}}</p><p>{{sig_staff_contract}} {{w_sig}}</p><p>{{co_staff_contract}}</p>", "fields": []map[string]any{{"id": "sig_staff_contract", "type": "signature", "party": "client", "label": "Signature"}, {"id": "w_sig", "type": "signature", "party": "client:2", "label": "Witness signature"}, {"id": "co_staff_contract", "type": "signature", "party": "company", "label": "Business signature"}}})
 	b := mcTemplate(t, h, tm.biz, "Director Undertaking", []string{"Director"}, nil)
 	pkg, status := mcSendAndClientSigns(t, h, tm.biz, []string{a, b}, []map[string]any{{"name": "Lerato Dube"}, {"name": "Witness Person"}})
 	if status != "pending_review" {

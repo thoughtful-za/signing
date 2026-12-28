@@ -165,7 +165,7 @@ export function ProfilePage({
           Your name
         </h2>
         <p className="sa-card-sub">
-          This is the name shown in the top corner, on your Team lists, and on company signatures made from now on.
+          This is the name shown in the top corner, on your Team lists, and on business signatures made from now on.
         </p>
 
         {!editingName ? (
@@ -270,7 +270,7 @@ export function ProfilePage({
         </h2>
         <p className="sa-card-sub">
           Each business you belong to keeps its own job title for you. A job title decides which templates you can see
-          and which agreements you can sign for that company.
+          and which agreements you can sign for that business.
         </p>
 
         <div aria-live="polite">
@@ -346,7 +346,7 @@ export function ProfilePage({
       <aside className="sa-card sg-m3-pane-sticky" aria-label="Account links">
         <h2 className="sa-card-title">Account and security</h2>
         <p className="sa-card-sub">
-          Keep your sign-in method and active devices up to date. Your name and job titles appear on agreements you sign for a company.
+          Keep your sign-in method and active devices up to date. Your name and job titles appear on agreements you sign for a business.
         </p>
         <div className="sa-row">
           <Link className="sa-btn sa-btn-secondary sa-btn-sm" to="/app/security">Security and 2FA</Link>

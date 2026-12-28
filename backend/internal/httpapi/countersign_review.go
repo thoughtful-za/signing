@@ -14,7 +14,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/store"
 )
 
-// Package review for the company signer.
+// Package review for the business signer.
 //
 // GET /v1/businesses/{id}/packages/{pid}/review returns everything the
 // "Review and sign" page needs in one call: the package, the frozen document
@@ -80,7 +80,7 @@ func (s *Server) blobDataURL(r *http.Request, key string, blobErr *error) string
 }
 
 // routedToMember reports whether the frozen documents name this member's Title
-// or this member as the company signer.
+// or this member as the business signer.
 func routedToMember(snap store.PackageSnapshot, m store.Member) bool {
 	for _, d := range snap.Documents {
 		for _, title := range d.SigningTitles {
@@ -104,7 +104,7 @@ func needsCompanySignature(snap store.PackageSnapshot) bool {
 	return false
 }
 
-// canSeePackage is the view rule plus the routed company signer, who must be
+// canSeePackage is the view rule plus the routed business signer, who must be
 // able to open a package sent to their Title even when their Specimen is off.
 func (s *Server) canSeePackage(r *http.Request, m store.Member, p store.Package) (bool, error) {
 	if store.PackageInTrash(p) && m.Role != store.RoleAdmin && m.Role != store.RoleFiler {
@@ -316,7 +316,7 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		"signedBy":      p.CompanySignedBy,
 		"signedByName":  companySignedByName,
 		"specimenVer":   p.CompanySpecimenVer,
-		// After the company signed, the images recorded at that moment, so the
+		// After the business signed, the images recorded at that moment, so the
 		// screen shows the same signature as the finished PDF even if the
 		// signer saved a new Specimen later.
 		"signedSignaturePng": s.blobDataURL(r, signedSigKey, &blobErr),
@@ -379,7 +379,7 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		add("legacy", "This package was sent with an older version of Signing.co.za and cannot be signed here.")
 	}
 	if haveSnap && !needsCompany && p.Status != store.PkgSigned {
-		add("no_company_signature", "This package does not need a company signature.")
+		add("no_company_signature", "This package does not need a business signature.")
 	}
 	if p.Status != store.PkgDraft && haveSnap && !clientDone && p.Status != store.PkgSigned && p.Status != store.PkgDeclined {
 		add("client_not_finished", "The client has not finished signing yet.")
@@ -389,7 +389,7 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 		if !routed {
 			who := strings.Join(titles, ", ")
 			if who == "" {
-				who = "the chosen company signer"
+				who = "the chosen business signer"
 			}
 			add("wrong_title", "This package is routed to "+who+", and your Title is "+m.Title+".")
 		}
@@ -410,7 +410,7 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 	if canSign {
 		blockers = []reviewBlocker{}
 	}
-	// Per-agreement company signing: each agreement that needs the company
+	// Per-agreement business signing: each agreement that needs the business
 	// shows whether it is signed, and if not, who is still needed.
 	if haveSnap {
 		viewerReady := u.TOTPEnabled && m.SpecimenEnabled && specSaved && (m.Status == "" || m.Status == store.MemberActive)
@@ -472,15 +472,15 @@ func (s *Server) handlePackageReview(w http.ResponseWriter, r *http.Request) {
 							kept = append(kept, b)
 						}
 					}
-					blockers = append([]reviewBlocker{{Code: "already_signed_yours", Message: "You have signed the agreements you can sign for the company. " + strings.Join(still, ". ") + "."}}, kept...)
+					blockers = append([]reviewBlocker{{Code: "already_signed_yours", Message: "You have signed the agreements you can sign for the business. " + strings.Join(still, ". ") + "."}}, kept...)
 				} else if !routed || len(p.CompanyDocSigns) > 0 {
 					for i := range blockers {
 						if blockers[i].Code == "wrong_title" {
-							blockers[i].Message = "You cannot sign the agreements still waiting for the company. " + strings.Join(still, ". ") + ". Your job title is " + m.Title + "."
+							blockers[i].Message = "You cannot sign the agreements still waiting for the business. " + strings.Join(still, ". ") + ". Your job title is " + m.Title + "."
 						}
 					}
 					if routed {
-						blockers = append(blockers, reviewBlocker{Code: "not_allowed_remaining", Message: "You cannot sign the agreements still waiting for the company. " + strings.Join(still, ". ") + "."})
+						blockers = append(blockers, reviewBlocker{Code: "not_allowed_remaining", Message: "You cannot sign the agreements still waiting for the business. " + strings.Join(still, ". ") + "."})
 					}
 				}
 			} else {

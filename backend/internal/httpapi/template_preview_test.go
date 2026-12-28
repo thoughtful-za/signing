@@ -54,7 +54,7 @@ func makeTemplate(t *testing.T, h *harness, biz string, extra map[string]any) st
 		"fields": []map[string]any{
 			{"id": "client_name", "type": "fullname", "party": "client", "label": "Client full name"},
 			{"id": "client_sig", "type": "signature", "party": "client", "label": "Client signature"},
-			{"id": "company_sig", "type": "signature", "party": "company", "label": "Company signature"},
+			{"id": "company_sig", "type": "signature", "party": "company", "label": "Business signature"},
 		},
 		"viewableByTitles": []string{"Sales Desk"},
 	}

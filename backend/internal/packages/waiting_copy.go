@@ -14,11 +14,11 @@ import (
 const (
 	PDFKindSent    = "sent"    // the document exactly as it was sent (frozen.pdf)
 	PDFKindSigned  = "signed"  // the finished, sealed PDF
-	PDFKindWaiting = "waiting" // a copy made on request while the company has not signed yet
+	PDFKindWaiting = "waiting" // a copy made on request while the business has not signed yet
 )
 
 // WaitingForCompany reports whether the client has finished and the package is
-// waiting for the company signature (pending_review, or an older half-signed
+// waiting for the business signature (pending_review, or an older half-signed
 // or sent package whose client completion was recorded).
 func WaitingForCompany(p store.Package) bool {
 	if p.ClientCompletedAt == nil || p.SignedPDFKey != "" {
@@ -29,7 +29,7 @@ func WaitingForCompany(p store.Package) bool {
 		return true
 	case store.PkgHalfSigned:
 		// half-signed is also set by the client's first mark; with a recorded
-		// completion it is an older package waiting for the company.
+		// completion it is an older package waiting for the business.
 		return true
 	}
 	return false

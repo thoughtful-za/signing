@@ -22,7 +22,7 @@ The Signing.co.za REST API lets your own systems do what people do on Signing.co
 
 Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET https://signing.co.za/api/v1/businesses`. Paths below are written without the `/api` prefix.
 
-> **Sealing status:** Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The finished PDF contains the full signed agreement, the client's filled-in details, their initials and signatures, any company countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail, which you can read with GET /v1/businesses/{id}/packages/{pid}/audit. A certificate seal that shows any later change is planned.
+> **Sealing status:** Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The finished PDF contains the full signed agreement, the client's filled-in details, their initials and signatures, any business countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail, which you can read with GET /v1/businesses/{id}/packages/{pid}/audit. A certificate seal that shows any later change is planned.
 
 ## Contents
 
@@ -116,7 +116,7 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 | POST | `/v1/businesses/{id}/packages/{pid}/duplicate` | API key or session | Duplicate a package for a different client (creates a draft) |
 | GET | `/v1/businesses/{id}/packages/{pid}/duplicate-check` | API key or session | Show the check step of a duplicate |
 | POST | `/v1/businesses/{id}/packages/{pid}/duplicate-check` | API key or session | Check and confirm a duplicate before it can be sent |
-| POST | `/v1/businesses/{id}/packages/{pid}/countersign` | API key or session | Countersign for the company |
+| POST | `/v1/businesses/{id}/packages/{pid}/countersign` | API key or session | Countersign for the business |
 | POST | `/v1/businesses/{id}/packages/{pid}/decline` | API key or session | Decline a package |
 | GET | `/v1/businesses/{id}/packages/{pid}/pdf` | API key or session | Download the PDF |
 | POST | `/v1/businesses/{id}/packages/{pid}/delete` | API key or session | Move an unsigned package to trash (soft delete) |
@@ -150,9 +150,9 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 
 1. **Create an API key.** An Admin creates a key in the Signing.co.za web app, or calls POST /v1/businesses/{id}/apikeys from a signed-in Admin session. Store the returned secret (sk_…) securely; it is shown only once.
 2. **Find or create a template.** GET /v1/businesses/{id}/templates lists templates; POST /v1/businesses/{id}/templates creates one (Manager or Admin).
-3. **Create a signing package.** POST /v1/businesses/{id}/packages with the template IDs and any pre-filled, locked fields. The response includes the draft package and the Company Auto-Sign result.
+3. **Create a signing package.** POST /v1/businesses/{id}/packages with the template IDs and any pre-filled, locked fields. The response includes the draft package and the Business Auto-Sign result.
 4. **Send it and get the short link.** POST /v1/businesses/{id}/packages/{pid}/send returns the link, e.g. https://signing.co.za/s/Qm7xK2pL9vTa. Share it with the signer, or open it inside your site with embed.js.
-5. **Track completion.** Webhook delivery is not active yet (see Webhooks), so poll GET /v1/businesses/{id}/packages/{pid} until status is signed (or pending_review when a company countersignature is needed).
+5. **Track completion.** Webhook delivery is not active yet (see Webhooks), so poll GET /v1/businesses/{id}/packages/{pid} until status is signed (or pending_review when a business countersignature is needed).
 6. **Download the signed PDF and audit log.** GET /v1/businesses/{id}/packages/{pid}/pdf returns the sealed PDF, and GET /v1/businesses/{id}/packages/{pid}/audit returns the hash-chained audit trail.
 
 ```bash
@@ -1057,7 +1057,7 @@ Returns 404 if this person did not sign the package.
 
 **Download the finished signed PDF from that history** · Auth: Session (browser)
 
-Returns the finished signed PDF when it is ready. While the company has not signed yet, this returns the waiting copy.
+Returns the finished signed PDF when it is ready. While the business has not signed yet, this returns the waiting copy.
 
 ### GET /v1/signed-documents/{biz}/{pid}/documents
 
@@ -2125,7 +2125,7 @@ Each alert is one open problem on one template. `kind` is `signing` for a signin
 | `templateName` | string | Name of the template. |
 | `holders` | object[] | For `specimen_off`: the active members who hold the Title, each with `userId`, `name` and `specimenEnabled`. |
 
-Admins are emailed once when a new signing problem appears (same business, template, Title and kind). Later team or template changes do not send the same email again while the problem stays open. If a problem is fixed and comes back, Admins get one new email, and at most one email per problem in 24 hours. Clients can still sign while a problem is open; only the company signature waits.
+Admins are emailed once when a new signing problem appears (same business, template, Title and kind). Later team or template changes do not send the same email again while the problem stays open. If a problem is fixed and comes back, Admins get one new email, and at most one email per problem in 24 hours. Clients can still sign while a problem is open; only the business signature waits.
 
 | Status | Meaning |
 |---|---|
@@ -2247,8 +2247,8 @@ Request body (JSON):
 | `headerHtml / bodyHtml / footerHtml` | string | Template HTML. A template can be at most 50 A4 pages and can contain at most 20 pictures. Pictures are stored separately and referred to with `data-pic`. Remote picture addresses are not kept. An older saved template over the page limit can still be opened and edited, but it cannot be used in a new package until it is shortened. |
 | `fields` | Field[] | Field definitions with id, type, label, party (client or company), maxLength, options, safeForAutoSign, page, x, y, w, h, required. |
 | `viewableByTitles` | string[] | Titles that may view/use the template. |
-| `signingTitles` | string[] | Titles that countersign for the company. |
-| `autoSign` | boolean | Company Auto-Sign with the signing Title's Specimen. |
+| `signingTitles` | string[] | Titles that countersign for the business. |
+| `autoSign` | boolean | Business Auto-Sign with the signing Title's Specimen. |
 | `requireInitialsEveryPage` | boolean |  |
 | `initialsCorner` | string | Defaults to "bottom-right". |
 | `expiryDays` | integer | 0 means this template follows the business setting. Otherwise 1 to 90 days, set for this template only. It can be shorter or longer than the business setting. |
@@ -3001,7 +3001,7 @@ Example response:
 
 **Create a draft package** · Auth: API key or session
 
-Creates a draft from one or more templates and evaluates Company Auto-Sign. Any active role may create packages, limited to templates visible to its Title. A package can include at most 10 agreements. If that limit is reached, the error names the limit (code `package_template_limit`).
+Creates a draft from one or more templates and evaluates Business Auto-Sign. Any active role may create packages, limited to templates visible to its Title. A package can include at most 10 agreements. If that limit is reached, the error names the limit (code `package_template_limit`).
 
 Path parameters:
 
@@ -3166,7 +3166,7 @@ Example response:
 
 **Send a package (creates the short link)** · Auth: API key or session
 
-Freezes the rendered PDF, creates a 12-character base62 short code, sets the expiry, and returns the signing link. Only the creator, an Admin or a Manager may send. Only a draft can be sent for the first time. Calling send again on a package that is still waiting for the client (sent or half-signed) returns the same link and keeps the same document, so a client who already opened the link or started signing can carry on. If that link has expired, the same link is given a new expiry period. Sending is refused when the package is signed, waiting for the company signature (pending_review), declined, cancelled, in the Trash, or was made with an older version of Signing.co.za.
+Freezes the rendered PDF, creates a 12-character base62 short code, sets the expiry, and returns the signing link. Only the creator, an Admin or a Manager may send. Only a draft can be sent for the first time. Calling send again on a package that is still waiting for the client (sent or half-signed) returns the same link and keeps the same document, so a client who already opened the link or started signing can carry on. If that link has expired, the same link is given a new expiry period. Sending is refused when the package is signed, waiting for the business signature (pending_review), declined, cancelled, in the Trash, or was made with an older version of Signing.co.za.
 
 Path parameters:
 
@@ -3256,7 +3256,7 @@ Responses:
 
 **Duplicate a package for a different client** · Auth: API key or session
 
-Makes a new draft package for a different client from an existing package, which can be in any state (draft, sent, signed, declined, expired, cancelled) and may be in the Trash. The duplicate keeps the same agreements in the same order, the settings (expiry length, counted afresh when it is sent; whether a PIN is used; message; redirect), and the values the team filled in. It never copies anything the client filled in or signed, client marks, consent, company signatures, PDFs, hashes, signing record events, the old PIN, or the old client's details. A Full name, Email or Phone box that held the old client's own name, email or phone is filled from the new client instead. The duplicate gets its own id and, when sent, its own link, dates and signing record. The original is never changed. The person (or API key) duplicating becomes the creator of the new package. Permissions are the same as creating a package: Admin, Manager and Filer can use any template; a Clerk only templates their job title can use. A person who cannot see the original cannot duplicate it. The duplicate cannot be sent until the copied team values have been checked and confirmed with POST .../duplicate-check. Wording: if a template changed since the original was sent, send wording "original" (the wording saved when it was sent) or "latest" (the template as it is now); without a choice the reply is 409 with code wording_choice_needed and the differences. If a template was archived, deleted, or is not available to your job title, the package cannot be duplicated, because an archived template cannot be used for a new package. With the latest wording, values for boxes that were removed or changed type are listed in droppedValues instead of being lost silently. If the original used a PIN, give a new pin for the new client (4 to 32 characters), now or in the check step. Packages with 2 to 10 clients work the same way: send clients with one entry per client, each client who had a PIN gets a new pin, and when the duplicate is sent each new client gets their own signing link (links in the send reply). With wording latest, the duplicate has as many clients as the latest template, which can differ from the original.
+Makes a new draft package for a different client from an existing package, which can be in any state (draft, sent, signed, declined, expired, cancelled) and may be in the Trash. The duplicate keeps the same agreements in the same order, the settings (expiry length, counted afresh when it is sent; whether a PIN is used; message; redirect), and the values the team filled in. It never copies anything the client filled in or signed, client marks, consent, business signatures, PDFs, hashes, signing record events, the old PIN, or the old client's details. A Full name, Email or Phone box that held the old client's own name, email or phone is filled from the new client instead. The duplicate gets its own id and, when sent, its own link, dates and signing record. The original is never changed. The person (or API key) duplicating becomes the creator of the new package. Permissions are the same as creating a package: Admin, Manager and Filer can use any template; a Clerk only templates their job title can use. A person who cannot see the original cannot duplicate it. The duplicate cannot be sent until the copied team values have been checked and confirmed with POST .../duplicate-check. Wording: if a template changed since the original was sent, send wording "original" (the wording saved when it was sent) or "latest" (the template as it is now); without a choice the reply is 409 with code wording_choice_needed and the differences. If a template was archived, deleted, or is not available to your job title, the package cannot be duplicated, because an archived template cannot be used for a new package. With the latest wording, values for boxes that were removed or changed type are listed in droppedValues instead of being lost silently. If the original used a PIN, give a new pin for the new client (4 to 32 characters), now or in the check step. Packages with 2 to 10 clients work the same way: send clients with one entry per client, each client who had a PIN gets a new pin, and when the duplicate is sent each new client gets their own signing link (links in the send reply). With wording latest, the duplicate has as many clients as the latest template, which can differ from the original.
 
 Request body (JSON):
 
@@ -3329,7 +3329,7 @@ curl -X POST 'https://s.thought.bz/v1/businesses/BUSINESS_ID/packages/NEW_PACKAG
 
 ### POST /v1/businesses/{id}/packages/{pid}/countersign
 
-**Countersign for the company** · Auth: API key or session
+**Countersign for the business** · Auth: API key or session
 
 For packages waiting in pending_review (or half-signed). Requires an enabled Specimen and 2FA, and the package must be routed to the caller's Title.
 
@@ -3393,7 +3393,7 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Countersigned and sealed |
-| `400` | Not waiting for a company signature, not routed to your Title, or Specimen/2FA missing |
+| `400` | Not waiting for a business signature, not routed to your Title, or Specimen/2FA missing |
 
 ### POST /v1/businesses/{id}/packages/{pid}/decline
 
@@ -3438,7 +3438,7 @@ Example response:
 
 **Download the PDF** · Auth: API key or session
 
-Returns the finished PDF once the package is signed. While the client has signed and the package is waiting for the company signature (pending_review), it returns a copy made on request, with the client's saved details and signature filled in. That copy says on the page that the client has signed, the company has not signed yet, and it is not the final document. It is named not-final-waiting-for-company-signature.pdf, it is never stored, and opening it adds no audit line. In every other state before signing is finished, it returns the PDF exactly as it was sent. Add ?original=1 to get the PDF exactly as it was sent, in any state. The response header X-Signing-Pdf-Kind says which one you got: signed, waiting or sent. Downloading the finished PDF or the PDF as sent records a "downloaded" audit event.
+Returns the finished PDF once the package is signed. While the client has signed and the package is waiting for the business signature (pending_review), it returns a copy made on request, with the client's saved details and signature filled in. That copy says on the page that the client has signed, the business has not signed yet, and it is not the final document. It is named not-final-waiting-for-company-signature.pdf, it is never stored, and opening it adds no audit line. In every other state before signing is finished, it returns the PDF exactly as it was sent. Add ?original=1 to get the PDF exactly as it was sent, in any state. The response header X-Signing-Pdf-Kind says which one you got: signed, waiting or sent. Downloading the finished PDF or the PDF as sent records a "downloaded" audit event.
 
 Path parameters:
 
@@ -3847,7 +3847,7 @@ Example response:
 
 **Finish signing** · Auth: Public
 
-Requires consent, every client signature, and initials when the template asks for them. Then: Company Auto-Sign seals it; otherwise, if a company signer is configured, it moves to pending_review; otherwise it is sealed.
+Requires consent, every client signature, and initials when the template asks for them. Then: Business Auto-Sign seals it; otherwise, if a business signer is configured, it moves to pending_review; otherwise it is sealed.
 
 Path parameters:
 
@@ -4436,7 +4436,7 @@ Example response:
 
 ## Sealing
 
-Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The finished PDF contains the full signed agreement, the client's filled-in details, their initials and signatures, any company countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail, which you can read with GET /v1/businesses/{id}/packages/{pid}/audit. A certificate seal that shows any later change is planned.
+Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The finished PDF contains the full signed agreement, the client's filled-in details, their initials and signatures, any business countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail, which you can read with GET /v1/businesses/{id}/packages/{pid}/audit. A certificate seal that shows any later change is planned.
 
 ### POST /v1/seal/hash
 
@@ -4475,7 +4475,7 @@ Example response:
 | `429` | Too many requests |
 | `500` | Signer unavailable |
 
-> Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The finished PDF contains the full signed agreement, the client's filled-in details, their initials and signatures, any company countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail, which you can read with GET /v1/businesses/{id}/packages/{pid}/audit. A certificate seal that shows any later change is planned.
+> Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The finished PDF contains the full signed agreement, the client's filled-in details, their initials and signatures, any business countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail, which you can read with GET /v1/businesses/{id}/packages/{pid}/audit. A certificate seal that shows any later change is planned.
 
 <a id="webhooks-guide"></a>
 
@@ -4523,7 +4523,7 @@ Clicking the dark overlay also closes the modal. The iframe origin is taken from
 | `draft` | Created, not yet sent. |
 | `sent` | Sent; short link active. |
 | `half-signed` | The client has started applying marks. |
-| `pending_review` | Client finished; waiting for a company countersignature. |
+| `pending_review` | Client finished; waiting for a business countersignature. |
 | `signed` | Completed and sealed. |
 | `declined` | Declined by the business. |
 | `cancelled` | Reserved status value. |
@@ -4554,12 +4554,12 @@ Full object shapes (Business, Member, Template, Field, Package, AuditEvent, APIK
 ## Signing, Password Proof, and Disable Account Updates
 
 ### Finished signed PDF
-When all required parties have signed, Signing.co.za renders the finished PDF on its server from the immutable package snapshot captured at send time. The PDF contains the full signed agreement, filled-in client and company values (with dates formatted such as `25 December 2026`), drawn/uploaded/typed client signatures and initials, per-page corner initials when required, any company countersignature, and a Signing Record on the last page showing the true agreement page count, the SHA-256 fingerprint of the document as sent (`frozen.pdf`), and the SAST audit trail in plain English with human field labels. There is no certificate-based digital seal yet.
+When all required parties have signed, Signing.co.za renders the finished PDF on its server from the immutable package snapshot captured at send time. The PDF contains the full signed agreement, filled-in client and company values (with dates formatted such as `25 December 2026`), drawn/uploaded/typed client signatures and initials, per-page corner initials when required, any business countersignature, and a Signing Record on the last page showing the true agreement page count, the SHA-256 fingerprint of the document as sent (`frozen.pdf`), and the SAST audit trail in plain English with human field labels. There is no certificate-based digital seal yet.
 
 ### Public signing endpoints
 PIN-protected links require the PIN in the `X-Signing-Pin` HTTP header or in the JSON `pin` field on POST requests. URL query PINs are rejected.
 - `GET /api/v1/sign/{code}`: returns `{ "package", "templates", "documents", "values", "marks", "business" }`. Legacy pre-snapshot packages return `410 Gone` with `code: "legacy_package"`.
-- `GET /api/v1/sign/{code}/document.pdf`: returns the PDF for the signer. Once the package is signed, this is the finished signed PDF. While the client has signed and the package is waiting for the company signature (pending_review), it is a copy made on request, with the client's saved details and signature filled in, which says on the page that the client has signed, the company has not signed yet, and it is not the final document (file name not-final-waiting-for-company-signature.pdf). Before the client finishes, and after a decline, it is the PDF exactly as it was sent. Add `?original=1` to get the PDF exactly as it was sent, in any state. The response header `X-Signing-Pdf-Kind` says which one you got: signed, waiting or sent. The same PIN rules apply.
+- `GET /api/v1/sign/{code}/document.pdf`: returns the PDF for the signer. Once the package is signed, this is the finished signed PDF. While the client has signed and the package is waiting for the business signature (pending_review), it is a copy made on request, with the client's saved details and signature filled in, which says on the page that the client has signed, the business has not signed yet, and it is not the final document (file name not-final-waiting-for-company-signature.pdf). Before the client finishes, and after a decline, it is the PDF exactly as it was sent. Add `?original=1` to get the PDF exactly as it was sent, in any state. The response header `X-Signing-Pdf-Kind` says which one you got: signed, waiting or sent. The same PIN rules apply.
 - `POST /api/v1/sign/{code}/marks` and `/marks/all`: require `imagePng` (`data:image/png;base64,...`), accept `method` `"draw"` (or `"drawn"`), `"upload"` (or `"uploaded"`), or `"typed"`, and reject client-supplied `imageKey`.
 
 ### Password change (`POST /api/v1/auth/password`)
@@ -4576,8 +4576,8 @@ Request fields: `password` (min 10 chars), `currentPassword`, `code` (2FA), `for
 
 When a package contains 2 or more agreements and is sent after this release, each agreement gets its own PDF:
 
-- **As sent**, **waiting for company signature** (generated on request with `X-Signing-Pdf-Kind: waiting`), and **finished signed PDF** (all-or-nothing atomic sealing with its own stored SHA-256 hash).
-- Each finished PDF has its own page numbers (`Page 1 of N` for that agreement), its own signatures, initials and company signature where that agreement has them, and its own Signing Record last page naming the agreement, the package and the signers.
+- **As sent**, **waiting for business signature** (generated on request with `X-Signing-Pdf-Kind: waiting`), and **finished signed PDF** (all-or-nothing atomic sealing with its own stored SHA-256 hash).
+- Each finished PDF has its own page numbers (`Page 1 of N` for that agreement), its own signatures, initials and business signature where that agreement has them, and its own Signing Record last page naming the agreement, the package and the signers.
 - Single-agreement packages and packages sent before this release are unchanged.
 
 ### Team endpoints

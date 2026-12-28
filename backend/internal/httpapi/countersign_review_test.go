@@ -320,7 +320,7 @@ func TestCountersignDeletedPackageRefused(t *testing.T) {
 		t.Fatalf("a package the client has signed cannot be moved to Trash, got %d %v", st, body)
 	}
 	// An older delete flag on a package that is not fully signed keeps it in Trash,
-	// so the company signature stays blocked.
+	// so the business signature stays blocked.
 	p, err := f.h.store.GetPackage(t.Context(), f.bizID, pkgID)
 	if err != nil {
 		t.Fatal(err)
@@ -332,7 +332,7 @@ func TestCountersignDeletedPackageRefused(t *testing.T) {
 	}
 	st, _, _ = f.h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkgID+"/countersign", map[string]any{})
 	if st == 200 {
-		t.Fatalf("countersign of a package waiting for the company with an old Trash flag must stay blocked, got %d", st)
+		t.Fatalf("countersign of a package waiting for the business with an old Trash flag must stay blocked, got %d", st)
 	}
 }
 
@@ -419,7 +419,7 @@ func (f csFixture) template(t *testing.T, autoSign bool, titles []string) string
 			{"id": "client_name", "type": "fullname", "party": "client", "label": "Client name", "required": true},
 			{"id": "client_sig", "type": "signature", "party": "client", "label": "Client signature"},
 			{"id": "client_ini", "type": "initials", "party": "client", "label": "Client initials"},
-			{"id": "company_sig", "type": "signature", "party": "company", "label": "Company signature"},
+			{"id": "company_sig", "type": "signature", "party": "company", "label": "Business signature"},
 		},
 	})
 	if status != 200 {
@@ -442,7 +442,7 @@ func (f csFixture) sendDraft(t *testing.T, tmplID, name string) (pkgID, code str
 		t.Fatalf("send %d %v", status, body)
 	}
 	if body["package"].(map[string]any)["autoSign"] == true {
-		t.Fatalf("test package should need a manual company signature")
+		t.Fatalf("test package should need a manual business signature")
 	}
 	return pkgID, body["package"].(map[string]any)["shortCode"].(string)
 }

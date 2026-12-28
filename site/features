@@ -842,8 +842,8 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
         </article>
         <article class="card fx-card">
           <div class="fx-card-top"><span class="fx-num">05</span></div>
-          <h3>Company-Side Auto-Sign</h3>
-          <p>Save your company's signature once and use <code>autoSign</code> for staff contracts, renewals and standard commercial agreements that you send out often. The company side is then signed without anyone signing each copy by hand.</p>
+          <h3>Business-Side Auto-Sign</h3>
+          <p>Save your business's signature once and use <code>autoSign</code> for staff contracts, renewals and standard commercial agreements that you send out often. The business side is then signed without anyone signing each copy by hand.</p>
         </article>
         <article class="card fx-card">
           <div class="fx-card-top"><span class="fx-num">06</span></div>
@@ -869,7 +869,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
         <div class="fx-sec-copy">
           <p class="fx-sec-kicker">Section 02 · <span class="fx-badge fx-badge-live">Step 1 Core</span></p>
           <h2 id="sealing-title">Sealing: <span class="fx-h2-sub">Encrypted and Locked PDF</span></h2>
-          <p class="fx-sec-desc">Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The finished PDF contains the full signed agreement, the client's filled-in details, their initials and signatures, any company countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail. A certificate seal that shows any later change, and a public page where anyone can check a PDF, are planned.</p>
+          <p class="fx-sec-desc">Today, when everyone has signed, Signing.co.za makes a new PDF on its server. The finished PDF contains the full signed agreement, the client's filled-in details, their initials and signatures, any business countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail. A certificate seal that shows any later change, and a public page where anyone can check a PDF, are planned.</p>
         </div>
       </header>
       <div class="fx-grid">

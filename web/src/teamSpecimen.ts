@@ -2,7 +2,7 @@
 //
 // A Specimen is used on documents only when an Admin has enabled it
 // (member.specimenEnabled) and a signature picture is saved: sealing the
-// company signature fails when the signature image is missing. Initials are
+// business signature fails when the signature image is missing. Initials are
 // added when saved, but a Specimen without initials cannot add them. So the
 // green tick means enabled, with both a signature and initials saved.
 // Anything else is said in words, never with a tick.

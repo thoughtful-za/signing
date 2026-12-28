@@ -1394,7 +1394,7 @@ dialog.sa-key-dialog::backdrop {
   }
 }
 
-/* Company Specimen: separate Signature and Initials blocks */
+/* Business Specimen: separate Signature and Initials blocks */
 .sp-steps {
   list-style: none;
   display: flex;

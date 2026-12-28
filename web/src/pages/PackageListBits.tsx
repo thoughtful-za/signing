@@ -17,10 +17,10 @@ export function WaitingForCompanyBanner({ businessId, packages }: { businessId: 
       <div style={{ flex: 1 }}>
         <strong>
           {waiting.length === 1
-            ? "1 package is waiting for the company signature."
-            : waiting.length + " packages are waiting for the company signature."}
+            ? "1 package is waiting for the business signature."
+            : waiting.length + " packages are waiting for the business signature."}
         </strong>{" "}
-        The client has finished. Open each one, read what they completed, then sign for the company.
+        The client has finished. Open each one, read what they completed, then sign for the business.
         <ul className="cs-waiting-list">
           {waiting.map((p) => (
             <li key={p.id}>

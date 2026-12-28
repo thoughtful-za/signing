@@ -93,7 +93,7 @@ const STEPS: FlowStep[] = [
     dogImg: "/toolkit/brand/dogs/dog-concierge-512.png",
     headline: "Lock approved terms and pre-fill known values",
     detail:
-      "Check the required fields and lock the commercial schedules. Where it is authorised, the company side is signed automatically. Then the client's short signing link is created.",
+      "Check the required fields and lock the commercial schedules. Where it is authorised, the business side is signed automatically. Then the client's short signing link is created.",
     artifact: "signing.co.za/s/k8m2p · terms locked",
   },
   {
@@ -119,7 +119,7 @@ const STEPS: FlowStep[] = [
     dogImg: "/toolkit/brand/dogs/dog-guardian-512.png",
     headline: "Signing record and audit trail fingerprint",
     detail:
-      "When everyone has signed, Signing.co.za builds the finished PDF on its server. It contains the full signed agreement, the client's filled-in details, their initials and signatures, any company countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. There is no certificate-based digital seal yet, so a PDF reader cannot show whether the file was changed later. A certificate seal is planned.",
+      "When everyone has signed, Signing.co.za builds the finished PDF on its server. It contains the full signed agreement, the client's filled-in details, their initials and signatures, any business countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. There is no certificate-based digital seal yet, so a PDF reader cannot show whether the file was changed later. A certificate seal is planned.",
     artifact: "SHA-256 9f86d081...e4b7c21a · recorded in the audit trail",
   },
   {

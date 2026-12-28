@@ -20,7 +20,7 @@ func pdfText(t *testing.T, raw []byte) string {
 	return string(out)
 }
 
-// signOne sends a package to a client, has the client sign, and countersigns for the company.
+// signOne sends a package to a client, has the client sign, and countersigns for the business.
 func signOne(t *testing.T, h *harness, biz, tmpl, name string) (pkgID string, signed []byte) {
 	t.Helper()
 	st, body, _ := h.do("POST", "/api/v1/businesses/"+biz+"/packages", map[string]any{
@@ -174,7 +174,7 @@ func TestProfileNameChangeReachesMembershipsAndKeepsSignedRecords(t *testing.T) 
 		t.Fatalf("signature record createdByName %q -> %q", createdByBefore, pkgRec.CreatedByName)
 	}
 
-	// A company signature made after the change uses the new name.
+	// A business signature made after the change uses the new name.
 	pkgAfter, pdfAfter := signOne(t, h, biz, tmpl, "After rename")
 	textAfter := pdfText(t, pdfAfter)
 	if !strings.Contains(textAfter, "Thandi Mokoena-Dlamini") {

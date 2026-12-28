@@ -85,7 +85,7 @@ export function CreateBusinessPage({
 
     const trimmedName = collapseSpace(name);
     if (trimmedName.length < 2) {
-      setError("Enter your company or organisation name (at least 2 characters).");
+      setError("Enter your business or organisation name (at least 2 characters).");
       setFieldError("name");
       focusSoon(() => nameRef.current, true);
       return;
@@ -174,7 +174,7 @@ export function CreateBusinessPage({
     <>
       <GuideBanner
         title="Create a business"
-        description="Set up a workspace for your company or organisation. You will start as the business Admin and can invite teammates once it is created."
+        description="Set up a workspace for your business or organisation. You will start as the business Admin and can invite teammates once it is created."
         role="concierge"
         badge={<StatusBadge tone="enabled">2FA verified</StatusBadge>}
       />
@@ -183,13 +183,13 @@ export function CreateBusinessPage({
         <section className="sa-card">
           <h2 className="sa-card-title">Business details</h2>
           <p className="sa-card-sub">
-            Your company name appears on signing pages and signed documents sent to clients.
+            Your business name appears on signing pages and signed documents sent to clients.
           </p>
 
           <form onSubmit={submit} noValidate>
             <div className="sa-field">
               <label className="sa-label" htmlFor="biz-name">
-                Company or organisation name
+                Business or organisation name
               </label>
               <span className="sa-hint">
                 Example: Mokoena Logistics (Pty) Ltd or Bright Smile Dental

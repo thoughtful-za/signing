@@ -204,7 +204,7 @@ export function DashboardPage({
       id: "business",
       done: bizDone,
       title: "Create your first business",
-      desc: "A Business holds your company templates, team members, and signed documents.",
+      desc: "A Business holds your business templates, team members, and signed documents.",
       actionLabel: "Create a business",
       to: "/app/businesses/new",
     },
@@ -313,7 +313,7 @@ export function DashboardPage({
             <EmptyState
               role="rescue-resting"
               title="Here just for your signed documents?"
-              description="You do not need a business to keep or download agreements you signed. If you later want to send agreements for a company, you can create a business anytime."
+              description="You do not need a business to keep or download agreements you signed. If you later want to send agreements for a business, you can create a business anytime."
               action={
                 <Link
                   className="sa-btn sa-btn-secondary"
@@ -445,7 +445,7 @@ export function DashboardPage({
               1. Business
             </h3>
             <p className="sa-card-sub" style={{ marginBottom: 0 }}>
-              Your company space. It holds your team members, job titles, templates, and signed
+              Your business space. It holds your team members, job titles, templates, and signed
               records. One account can belong to several businesses.
             </p>
           </div>

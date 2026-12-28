@@ -459,7 +459,7 @@ func TestAutoSignExpiryVisibilityAuditDeleteAPI(t *testing.T) {
 	if auto["enabled"].(bool) {
 		t.Fatal("unlocked terms should disable auto-sign")
 	}
-	if !strings.Contains(auto["warning"].(string), "Company Auto-Sign") {
+	if !strings.Contains(auto["warning"].(string), "Business Auto-Sign") {
 		t.Fatalf("warning %v", auto)
 	}
 

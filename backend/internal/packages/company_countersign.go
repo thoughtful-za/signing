@@ -12,24 +12,24 @@ import (
 	"github.com/thoughtful-za/signing/internal/store"
 )
 
-// Manual company signing, one agreement at a time.
+// Manual business signing, one agreement at a time.
 //
-// Each agreement that needs the company (it lists company signing titles or
-// names a company signer) must be signed by an active member with an enabled,
-// saved Specimen who is allowed on THAT agreement: its chosen company signer,
+// Each agreement that needs the business (it lists business signing titles or
+// names a business signer) must be signed by an active member with an enabled,
+// saved Specimen who is allowed on THAT agreement: its chosen business signer,
 // or, when no signer is chosen, a holder of one of its signing titles.
 //
-// When one person may sign every agreement that still needs the company, one
-// click signs them all and records the company signature exactly as before
+// When one person may sign every agreement that still needs the business, one
+// click signs them all and records the business signature exactly as before
 // (CompanySignedBy and its Specimen fields). When different agreements need
 // different people, each person signs only the agreements they may sign, and
 // each of those signatures is kept in CompanyDocSigns. The package stays in
-// pending_review until every agreement that needs the company is signed.
+// pending_review until every agreement that needs the business is signed.
 
 // docNeedsCompanySigner reports whether an agreement is routed to a company
-// signer: it lists company signing titles or names a company signer. This is
+// signer: it lists business signing titles or names a business signer. This is
 // the same test that decides whether a finished client signature waits for
-// the company.
+// the business.
 func docNeedsCompanySigner(d store.DocumentSnapshot) bool {
 	return len(d.SigningTitles) > 0 || strings.TrimSpace(d.CompanySignerID) != ""
 }
@@ -60,8 +60,8 @@ func docSignFor(p store.Package, idx int) (store.CompanyDocSign, bool) {
 	return store.CompanyDocSign{}, false
 }
 
-// companyProgress works out, for each agreement, whether the company has
-// signed it. legacy is the member recorded as the whole-package company signer
+// companyProgress works out, for each agreement, whether the business has
+// signed it. legacy is the member recorded as the whole-package business signer
 // while the package is still waiting (a sealing attempt that did not finish,
 // recorded before per-agreement signing). Their signature counts on the
 // agreements they were allowed to sign.
@@ -134,7 +134,7 @@ func agreementLabel(d store.DocumentSnapshot, idx int) string {
 	return fmt.Sprintf("Agreement %d, \"%s\",", idx+1, name)
 }
 
-// neededWho describes who may sign an agreement for the company.
+// neededWho describes who may sign an agreement for the business.
 func neededWho(d store.DocumentSnapshot, members []store.Member) string {
 	if id := strings.TrimSpace(d.CompanySignerID); id != "" {
 		for _, m := range members {
@@ -145,10 +145,10 @@ func neededWho(d store.DocumentSnapshot, members []store.Member) string {
 				return m.Name
 			}
 		}
-		return "the chosen company signer"
+		return "the chosen business signer"
 	}
 	if len(d.SigningTitles) == 0 {
-		return "a company signer"
+		return "a business signer"
 	}
 	return joinOr(d.SigningTitles)
 }
@@ -198,7 +198,7 @@ func stillNeededSentence(ctx context.Context, s *Service, p store.Package, snap 
 	return strings.Join(parts, ". ") + ".", nil
 }
 
-// Countersign signs, for the company, every agreement the actor is allowed to
+// Countersign signs, for the business, every agreement the actor is allowed to
 // sign that is not signed yet. See the note at the top of this file.
 func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.User, pkgID string) (store.Package, error) {
 	p, err := s.Store.GetPackage(ctx, actor.BusinessID, pkgID)
@@ -209,17 +209,17 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 		return store.Package{}, fmt.Errorf("an enabled Specimen and 2FA are required to countersign")
 	}
 	if actor.Status != "" && actor.Status != store.MemberActive {
-		return store.Package{}, fmt.Errorf("only an active member can sign for the company")
+		return store.Package{}, fmt.Errorf("only an active member can sign for the business")
 	}
 	if store.PackageInTrash(p) {
-		return store.Package{}, fmt.Errorf("this package is in the Trash, so it cannot be signed for the company")
+		return store.Package{}, fmt.Errorf("this package is in the Trash, so it cannot be signed for the business")
 	}
 	if p.Status != store.PkgPendingReview && p.Status != store.PkgHalfSigned {
-		return store.Package{}, fmt.Errorf("this package is not waiting for a company signature")
+		return store.Package{}, fmt.Errorf("this package is not waiting for a business signature")
 	}
 	// half-signed is also set as soon as the client places a first mark, so it
 	// does not mean the client has finished. Only a recorded client completion
-	// allows the company signature.
+	// allows the business signature.
 	if p.ClientCompletedAt == nil {
 		return store.Package{}, fmt.Errorf("the client has not finished signing yet")
 	}
@@ -251,17 +251,17 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	}
 
 	// Record this person's signature on the agreements they may sign, without
-	// overwriting a signature another company signer saved at the same moment.
+	// overwriting a signature another business signer saved at the same moment.
 	var signedNow []int
 	var remaining []int
 	retrySealOnly := false
 	p, err = s.updatePackage(ctx, p.BusinessID, p.ID, func(cur *store.Package) (bool, error) {
 		signedNow, remaining, retrySealOnly = nil, nil, false
 		if store.PackageInTrash(*cur) {
-			return false, fmt.Errorf("this package is in the Trash, so it cannot be signed for the company")
+			return false, fmt.Errorf("this package is in the Trash, so it cannot be signed for the business")
 		}
 		if cur.Status != store.PkgPendingReview && cur.Status != store.PkgHalfSigned {
-			return false, fmt.Errorf("this package is not waiting for a company signature")
+			return false, fmt.Errorf("this package is not waiting for a business signature")
 		}
 		cp, err := s.companyProgress(ctx, *cur, snap)
 		if err != nil {
@@ -291,7 +291,7 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 				return false, err
 			}
 			if alreadyMine {
-				return false, fmt.Errorf("you have already signed the agreements you can sign for the company. %s", still)
+				return false, fmt.Errorf("you have already signed the agreements you can sign for the business. %s", still)
 			}
 			routedAnywhere := false
 			for _, i := range needed {
@@ -303,7 +303,7 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 				// Same wording as before for someone not routed to the package.
 				return false, fmt.Errorf("this package is not routed to your Title. %s", still)
 			}
-			return false, fmt.Errorf("you cannot sign the agreements still waiting for the company. %s", still)
+			return false, fmt.Errorf("you cannot sign the agreements still waiting for the business. %s", still)
 		}
 
 		// Agreements already signed by the old whole-package signer are kept
@@ -392,9 +392,9 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 	return s.seal(ctx, p, snap)
 }
 
-// CompanyAgreementStates describes each agreement's company signature for the
+// CompanyAgreementStates describes each agreement's business signature for the
 // package page, from the point of view of viewer.
-// CompanyAgreementState describes one agreement's company signature for the
+// CompanyAgreementState describes one agreement's business signature for the
 // package page.
 type CompanyAgreementState struct {
 	Index          int        `json:"index"` // from 1
@@ -486,9 +486,9 @@ func (s *Service) CompanyAgreementStates(ctx context.Context, p store.Package, s
 	return out, nil
 }
 
-// docCompanyAssets returns, for each agreement, the company signature to draw
+// docCompanyAssets returns, for each agreement, the business signature to draw
 // when different agreements were signed by different people. It returns nil
-// when the package has one company signer, so those PDFs are made as before.
+// when the package has one business signer, so those PDFs are made as before.
 func (s *Service) docCompanyAssets(ctx context.Context, p store.Package, snap store.PackageSnapshot) ([]*pdf.CompanySignAsset, error) {
 	if len(p.CompanyDocSigns) == 0 {
 		return nil, nil
@@ -502,7 +502,7 @@ func (s *Service) docCompanyAssets(ctx context.Context, p store.Package, snap st
 				continue
 			}
 			// An agreement with company boxes but no signing titles or chosen
-			// signer shows the last company signature, as the package does.
+			// signer shows the last business signature, as the package does.
 			ds = p.CompanyDocSigns[len(p.CompanyDocSigns)-1]
 		}
 		key := fmt.Sprintf("%s|%d|%s|%s", ds.SignedBy, ds.SpecimenVer, ds.SigKey, ds.IniKey)
@@ -515,7 +515,7 @@ func (s *Service) docCompanyAssets(ctx context.Context, p store.Package, snap st
 			if m, err := s.Store.GetMember(ctx, p.BusinessID, ds.SignedBy); err == nil {
 				name, title = m.Name, m.Title
 			} else if !errors.Is(err, store.ErrNotFound) {
-				return nil, fmt.Errorf("could not load company signer: %w", store.StorageFault(err))
+				return nil, fmt.Errorf("could not load business signer: %w", store.StorageFault(err))
 			}
 		}
 		sigKey, iniKey := ds.SigKey, ds.IniKey
@@ -552,7 +552,7 @@ func (s *Service) docCompanyAssets(ctx context.Context, p store.Package, snap st
 }
 
 // docsForSeal is the snapshot's agreements for the combined PDF. When
-// different agreements have different company signers, each agreement carries
+// different agreements have different business signers, each agreement carries
 // its own.
 func docsForSeal(snap store.PackageSnapshot, docAssets []*pdf.CompanySignAsset) []pdf.DocumentInput {
 	docs := renderDocsFromSnapshot(snap)
@@ -568,8 +568,8 @@ func docsForSeal(snap store.PackageSnapshot, docAssets []*pdf.CompanySignAsset) 
 	return docs
 }
 
-// companyRecordSigners lists every client and every company signer on the
-// Signing Record of a combined PDF signed by several company signers. It
+// companyRecordSigners lists every client and every business signer on the
+// Signing Record of a combined PDF signed by several business signers. It
 // returns nil otherwise, so the record is written as before.
 func companyRecordSigners(p store.Package, docAssets []*pdf.CompanySignAsset) []pdf.SignerSummary {
 	if docAssets == nil {

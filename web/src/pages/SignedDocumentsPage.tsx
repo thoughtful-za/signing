@@ -205,7 +205,7 @@ export function SignedDocumentDetailPage() {
         From {doc.businessName || "a business"}. Signed {formatWhen(doc.signedAt)}. This copy stays here and cannot be deleted.
       </p>
       <StatusBadge tone={doc.finishedPdfAvailable ? "signed" : "pending"}>
-        {doc.finishedPdfAvailable ? "Signed" : doc.waitingForCompany ? "Waiting for the company" : "Signed by you"}
+        {doc.finishedPdfAvailable ? "Signed" : doc.waitingForCompany ? "Waiting for the business" : "Signed by you"}
       </StatusBadge>
       {doc.agreements.length > 1 && (
         <ul className="sa-card-sub" style={{ marginTop: 16 }}>

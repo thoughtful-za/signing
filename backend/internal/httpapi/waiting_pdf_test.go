@@ -128,7 +128,7 @@ func TestWaitingPDFShowsClientDetails(t *testing.T) {
 		t.Fatalf("client original=1 should return the sent PDF, status %d", st)
 	}
 
-	// Company signs: finished PDF, byte for byte the same from every route,
+	// Business signs: finished PDF, byte for byte the same from every route,
 	// and never the waiting copy.
 	if st, b, _ := f.h.do("POST", "/api/v1/businesses/"+f.bizID+"/packages/"+pkgID+"/countersign", map[string]any{}); st != 200 {
 		t.Fatalf("countersign %d %v", st, b)

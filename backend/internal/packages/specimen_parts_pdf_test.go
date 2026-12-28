@@ -94,7 +94,7 @@ func autoSignCompanyDoc(t *testing.T, st *store.Memory, svc *Service, actor stor
 	ctx := context.Background()
 	tmpl := store.Template{
 		ID: "t-" + name, BusinessID: biz.ID, Name: name, Kind: "html",
-		BodyHTML:                 "<p>Company signature and initials example.</p>",
+		BodyHTML:                 "<p>Business signature and initials example.</p>",
 		ViewableByTitles:         []string{"HR Manager"},
 		SigningTitles:            []string{"HR Manager"},
 		AutoSign:                 true,
@@ -104,7 +104,7 @@ func autoSignCompanyDoc(t *testing.T, st *store.Memory, svc *Service, actor stor
 		Fields: []store.Field{
 			{ID: "sig", Type: "signature", Label: "Signature", Party: "client"},
 			{ID: "ini", Type: "initials", Label: "Initials", Party: "client"},
-			{ID: "csig", Type: "signature", Label: "Company signature", Party: "company"},
+			{ID: "csig", Type: "signature", Label: "Business signature", Party: "company"},
 			{ID: "cini", Type: "initials", Label: "Company initials", Party: "company"},
 		},
 	}
@@ -160,7 +160,7 @@ func TestCompanySpecimenSignatureAndInitialsReachTheirOwnPlaces(t *testing.T) {
 	pdfBytes := autoSignCompanyDoc(t, st, svc, actor, biz, "SeparateMarks")
 	sizes := pdfImageSizes(t, pdfBytes)
 	if sizes["301x101"] == 0 {
-		t.Fatalf("company signature image missing from finished PDF: %v", sizes)
+		t.Fatalf("business signature image missing from finished PDF: %v", sizes)
 	}
 	if sizes["151x97"] < 2 {
 		t.Fatalf("company initials image should appear in the initials field and on every page: %v", sizes)

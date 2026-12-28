@@ -947,7 +947,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
       </header>
       <div class="r-cases">
         <article class="card r-case">
-          <p class="r-case-q">"My business partner and I run the company together."</p>
+          <p class="r-case-q">"My business partner and I run the business together."</p>
           <p class="r-case-a"><span class="r-badge r-badge-admin">Admin</span> Only an Admin can invite people, change roles, change job titles, turn a Specimen on, change business settings and create API keys.</p>
         </article>
         <article class="card r-case">
@@ -963,8 +963,8 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
           <p class="r-case-a"><span class="r-badge r-badge-clerk">Clerk</span> A Clerk creates packages from the templates their job title is allowed to use, and sends the packages they made.</p>
         </article>
         <article class="card r-case">
-          <p class="r-case-q">"Our director signs agreements for the company."</p>
-          <p class="r-case-a"><span class="r-badge r-badge-any">Any role</span> Signing for the company depends on the person's job title and an enabled Specimen, not on their role.</p>
+          <p class="r-case-q">"Our director signs agreements for the business."</p>
+          <p class="r-case-a"><span class="r-badge r-badge-any">Any role</span> Signing for the business depends on the person's job title and an enabled Specimen, not on their role.</p>
         </article>
         <article class="card r-case">
           <p class="r-case-q">"I am not sure yet."</p>
@@ -1016,7 +1016,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
             <li>Sees every template, including archived ones, and can create, edit and archive templates.</li>
             <li>Creates packages from any template.</li>
             <li>Sends packages, including packages other people made.</li>
-            <li>Sees packages they made, packages made from templates they created, packages they signed for the company, and packages their job title is allowed to see.</li>
+            <li>Sees packages they made, packages made from templates they created, packages they signed for the business, and packages their job title is allowed to see.</li>
           </ul>
           <p class="r-role-note">Needs 2FA. Cannot manage the team, job titles, settings, API keys or Trash.</p>
         </article>
@@ -1052,7 +1052,7 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
             <li>Sees the templates that list their job title.</li>
             <li>Creates packages from those templates.</li>
             <li>Sends the packages they made.</li>
-            <li>Sees packages they made, packages they signed for the company, and packages their job title is allowed to see.</li>
+            <li>Sees packages they made, packages they signed for the business, and packages their job title is allowed to see.</li>
           </ul>
           <p class="r-role-note">Needs 2FA only if the business requires 2FA for everyone, or if their Specimen is enabled. Cannot edit templates, see Trash or manage the team.</p>
         </article>
@@ -1093,9 +1093,9 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
             <tr><th scope="row">Create packages</th><td data-role="Admin" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>From any template</span></span></td><td data-role="Manager" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>From any template</span></span></td><td data-role="Filer" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>From any template</span></span></td><td data-role="Clerk" class="r-part"><span class="r-cell"><span>From templates that list their job title</span></span></td></tr>
             <tr><th scope="row">Send packages</th><td data-role="Admin" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>Any package</span></span></td><td data-role="Manager" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>Any package</span></span></td><td data-role="Filer" class="r-part"><span class="r-cell"><span>Only packages they made</span></span></td><td data-role="Clerk" class="r-part"><span class="r-cell"><span>Only packages they made</span></span></td></tr>
             <tr><th scope="row">Decline a package that was sent and is not finished</th><td data-role="Admin" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>Any package</span></span></td><td data-role="Manager" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>Any package</span></span></td><td data-role="Filer" class="r-part"><span class="r-cell"><span>Only packages they made</span></span></td><td data-role="Clerk" class="r-part"><span class="r-cell"><span>Only packages they made</span></span></td></tr>
-            <tr><th scope="row">See packages</th><td data-role="Admin" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>All</span></span></td><td data-role="Manager" class="r-part"><span class="r-cell"><span>Their own, from templates they created, ones they signed for the company, and ones their job title may see</span></span></td><td data-role="Filer" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>All</span></span></td><td data-role="Clerk" class="r-part"><span class="r-cell"><span>Their own, ones they signed for the company, and ones their job title may see</span></span></td></tr>
+            <tr><th scope="row">See packages</th><td data-role="Admin" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>All</span></span></td><td data-role="Manager" class="r-part"><span class="r-cell"><span>Their own, from templates they created, ones they signed for the business, and ones their job title may see</span></span></td><td data-role="Filer" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>All</span></span></td><td data-role="Clerk" class="r-part"><span class="r-cell"><span>Their own, ones they signed for the business, and ones their job title may see</span></span></td></tr>
             <tr><th scope="row">See a package's audit trail and download its PDF</th><td data-role="Admin" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>For packages they can see</span></span></td><td data-role="Manager" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>For packages they can see</span></span></td><td data-role="Filer" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>For packages they can see</span></span></td><td data-role="Clerk" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>For packages they can see</span></span></td></tr>
-            <tr><th scope="row">Sign for the company</th><td data-role="Admin" class="r-part"><span class="r-cell"><span>If their Specimen is enabled and their job title matches</span></span></td><td data-role="Manager" class="r-part"><span class="r-cell"><span>If their Specimen is enabled and their job title matches</span></span></td><td data-role="Filer" class="r-part"><span class="r-cell"><span>If their Specimen is enabled and their job title matches</span></span></td><td data-role="Clerk" class="r-part"><span class="r-cell"><span>If their Specimen is enabled and their job title matches</span></span></td></tr>
+            <tr><th scope="row">Sign for the business</th><td data-role="Admin" class="r-part"><span class="r-cell"><span>If their Specimen is enabled and their job title matches</span></span></td><td data-role="Manager" class="r-part"><span class="r-cell"><span>If their Specimen is enabled and their job title matches</span></span></td><td data-role="Filer" class="r-part"><span class="r-cell"><span>If their Specimen is enabled and their job title matches</span></span></td><td data-role="Clerk" class="r-part"><span class="r-cell"><span>If their Specimen is enabled and their job title matches</span></span></td></tr>
             <tr><th scope="row">View and search clients (and pick for a new package)</th><td data-role="Admin" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>Yes</span></span></td><td data-role="Manager" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>Yes</span></span></td><td data-role="Filer" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>Yes</span></span></td><td data-role="Clerk" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>Yes</span></span></td></tr>
             <tr><th scope="row">Create, edit, combine and delete (hide) clients</th><td data-role="Admin" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>All clients</span></span></td><td data-role="Manager" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>All clients</span></span></td><td data-role="Filer" class="r-no"><span class="r-cell"><span class="r-mark r-mark-no" aria-hidden="true">✗</span> <span class="g-sr">No</span></span></td><td data-role="Clerk" class="r-part"><span class="r-cell"><span>Only clients they created</span></span></td></tr>
             <tr><th scope="row">Undelete hidden clients and undo weekly AI tidy</th><td data-role="Admin" class="r-yes"><span class="r-cell"><span class="r-mark r-mark-yes" aria-hidden="true">✓</span> <span>Yes</span></span></td><td data-role="Manager" class="r-no"><span class="r-cell"><span class="r-mark r-mark-no" aria-hidden="true">✗</span> <span class="g-sr">No</span></span></td><td data-role="Filer" class="r-no"><span class="r-cell"><span class="r-mark r-mark-no" aria-hidden="true">✗</span> <span class="g-sr">No</span></span></td><td data-role="Clerk" class="r-no"><span class="r-cell"><span class="r-mark r-mark-no" aria-hidden="true">✗</span> <span class="g-sr">No</span></span></td></tr>
@@ -1133,15 +1133,15 @@ html[data-theme="dark"] .fx-hero,html[data-theme="dark"] .g-hero,[data-theme="da
         <article class="card r-three-card">
           <p class="r-three-q">Which documents is this person linked to?</p>
           <h3>Job title</h3>
-          <p>For example Director, HR Manager or Sales. Each template can list the job titles that may see it, and the job titles that sign for the company. Only an Admin can change a job title.</p>
+          <p>For example Director, HR Manager or Sales. Each template can list the job titles that may see it, and the job titles that sign for the business. Only an Admin can change a job title.</p>
         </article>
         <article class="card r-three-card">
           <p class="r-three-q">What does this person's signature look like?</p>
           <h3>Specimen</h3>
-          <p>The signature and initials a person saves for one business. Anyone can save their own. An Admin turns it on. Once it is on, it can be placed on documents that the person's job title signs for the company.</p>
+          <p>The signature and initials a person saves for one business. Anyone can save their own. An Admin turns it on. Once it is on, it can be placed on documents that the person's job title signs for the business.</p>
         </article>
       </div>
-      <p class="g-tip"><strong>Example:</strong> Thabo is a Clerk, and his job title is Director. As a Clerk he cannot edit templates. But if a template lists Director as a company signer, and an Admin has enabled his Specimen, Thabo can sign those documents for the company.</p>
+      <p class="g-tip"><strong>Example:</strong> Thabo is a Clerk, and his job title is Director. As a Clerk he cannot edit templates. But if a template lists Director as a business signer, and an Admin has enabled his Specimen, Thabo can sign those documents for the business.</p>
     </div>
   </section>
 

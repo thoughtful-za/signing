@@ -43,7 +43,7 @@ func validateTemplateForSending(t store.Template) error {
 	return nil
 }
 
-const AutoSignWarning = "Client input on this field disables Company Auto-Sign, so a [Title] Specimen will need to review and countersign after the client signs. Fill and lock it now to keep Auto-Sign."
+const AutoSignWarning = "Client input on this field disables Business Auto-Sign, so a [Title] Specimen will need to review and countersign after the client signs. Fill and lock it now to keep Auto-Sign."
 
 type Service struct {
 	Store    store.Store
@@ -85,9 +85,9 @@ type AutoSignResult struct {
 	Open    []string `json:"open,omitempty"`
 }
 
-// agreementNeedsCompany reports whether an agreement needs the company to sign
-// or initial it: it lists company signing titles, names a company signer, or
-// has a company signature or initials box.
+// agreementNeedsCompany reports whether an agreement needs the business to sign
+// or initial it: it lists business signing titles, names a business signer, or
+// has a business signature or initials box.
 func agreementNeedsCompany(titles []string, signerID string, fields []store.Field) bool {
 	if len(titles) > 0 || strings.TrimSpace(signerID) != "" {
 		return true
@@ -104,7 +104,7 @@ func isCompanyParty(party string) bool {
 	return strings.EqualFold(strings.TrimSpace(party), "company")
 }
 
-// autoSignDoc is one agreement as far as Company Auto-Sign is concerned.
+// autoSignDoc is one agreement as far as Business Auto-Sign is concerned.
 type autoSignDoc struct {
 	Name            string
 	AutoSign        bool
@@ -161,8 +161,8 @@ func evaluateAutoSignDocs(docs []autoSignDoc, values map[string]store.FieldValue
 	if !anyAuto {
 		return AutoSignResult{Enabled: false}
 	}
-	// Every agreement that needs the company must have Company Auto-Sign on.
-	// An agreement that needs nothing from the company does not block it.
+	// Every agreement that needs the business must have Business Auto-Sign on.
+	// An agreement that needs nothing from the business does not block it.
 	var notAuto []string
 	for _, d := range docs {
 		if agreementNeedsCompany(d.SigningTitles, d.CompanySignerID, d.Fields) && !d.AutoSign {
@@ -174,9 +174,9 @@ func evaluateAutoSignDocs(docs []autoSignDoc, values map[string]store.FieldValue
 		if len(notAuto) > 1 {
 			verb = "are"
 		}
-		return AutoSignResult{Enabled: false, Warning: "Company Auto-Sign is off for this package because " + quoteNames(notAuto) + " " + verb + " not set to Company Auto-Sign. A person will review and sign for the company after the client signs."}
+		return AutoSignResult{Enabled: false, Warning: "Business Auto-Sign is off for this package because " + quoteNames(notAuto) + " " + verb + " not set to Business Auto-Sign. A person will review and sign for the business after the client signs."}
 	}
-	// Different chosen company signers cannot all sign automatically.
+	// Different chosen business signers cannot all sign automatically.
 	chosen := map[string]bool{}
 	for _, d := range docs {
 		if agreementNeedsCompany(d.SigningTitles, d.CompanySignerID, d.Fields) && strings.TrimSpace(d.CompanySignerID) != "" {
@@ -184,7 +184,7 @@ func evaluateAutoSignDocs(docs []autoSignDoc, values map[string]store.FieldValue
 		}
 	}
 	if len(chosen) > 1 {
-		return AutoSignResult{Enabled: false, Warning: "Company Auto-Sign is off for this package because its agreements choose different company signers. A person will review and sign for the company after the client signs."}
+		return AutoSignResult{Enabled: false, Warning: "Business Auto-Sign is off for this package because its agreements choose different business signers. A person will review and sign for the business after the client signs."}
 	}
 	var open []string
 	for _, d := range docs {
@@ -245,13 +245,13 @@ func evaluateAutoSignDocs(docs []autoSignDoc, values map[string]store.FieldValue
 		if len(emptyCompany) > 1 {
 			verb = "are"
 		}
-		return AutoSignResult{Enabled: false, Warning: "Company Auto-Sign is off for this package because the company box " + strings.Join(emptyCompany, ", ") + " " + verb + " empty. Fill it before sending, or a person will review and sign for the company after the client signs.", Open: open}
+		return AutoSignResult{Enabled: false, Warning: "Business Auto-Sign is off for this package because the business box " + strings.Join(emptyCompany, ", ") + " " + verb + " empty. Fill it before sending, or a person will review and sign for the business after the client signs.", Open: open}
 	}
 	return AutoSignResult{Enabled: true}
 }
 
 // snapshotLacksPerDocAutoSign is true for a snapshot that does not record
-// Company Auto-Sign per agreement while the package itself is auto-sign. Every
+// Business Auto-Sign per agreement while the package itself is auto-sign. Every
 // snapshot written since snapshots were introduced records it, so this only
 // guards against an unexpected older snapshot, which keeps its old behaviour.
 func snapshotLacksPerDocAutoSign(snap store.PackageSnapshot) bool {
@@ -1258,7 +1258,7 @@ func (s *Service) FillField(ctx context.Context, code, pin, fieldID, value, ip, 
 		return err
 	}
 	if store.IsCompanyParty(f.Party) {
-		return fmt.Errorf("this field is for the company only")
+		return fmt.Errorf("this field is for the business only")
 	}
 	if store.PartyClientIndex(f.Party) != idx {
 		return fmt.Errorf("this field belongs to another signer")
@@ -1359,7 +1359,7 @@ func (s *Service) ApplyMark(ctx context.Context, code, pin, fieldID, kind, metho
 			return err
 		}
 		if store.IsCompanyParty(f.Party) {
-			return fmt.Errorf("this box is for the company signer")
+			return fmt.Errorf("this box is for the business signer")
 		}
 		if store.PartyClientIndex(f.Party) != idx {
 			return fmt.Errorf("this box belongs to another signer")
@@ -1768,7 +1768,7 @@ func (s *Service) ClientDecline(ctx context.Context, code, pin, reason, ip, ua s
 }
 
 // memberQualifiesForEveryCompanyAgreement reports whether m may sign for the
-// company on every agreement in the package that needs the company.
+// company on every agreement in the package that needs the business.
 func memberQualifiesForEveryCompanyAgreement(m store.Member, docs []autoSignDoc) bool {
 	for _, d := range docs {
 		if !agreementNeedsCompany(d.SigningTitles, d.CompanySignerID, d.Fields) {
@@ -1845,7 +1845,7 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 		}
 	} else {
 		// One person must be allowed to sign every agreement that needs the
-		// company: the chosen company signer, or a holder of one of that
+		// company: the chosen business signer, or a holder of one of that
 		// agreement's signing titles.
 		docs := autoSignDocsFromSnapshot(snap)
 		for i := range members {
@@ -1880,7 +1880,7 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 	p.CompanySignedBy = signer.UserID
 	p.CompanySpecimenVer = spec.ActiveVersion
 	p.UpdatedAt = time.Now().UTC()
-	// Persist company signer selection before sealing (status stays non-signed until seal succeeds).
+	// Persist business signer selection before sealing (status stays non-signed until seal succeeds).
 	signerID, signerVer := p.CompanySignedBy, p.CompanySpecimenVer
 	sigKey, iniKey := p.CompanySpecimenSigKey, p.CompanySpecimenIniKey
 	p, err = s.saveProgress(ctx, p, func(cur *store.Package) {
@@ -1905,7 +1905,7 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 
 // Countersign is in company_countersign.go.
 
-// Decline lets the company close a package that was sent and is not finished.
+// Decline lets the business close a package that was sent and is not finished.
 // Only the person who created it, an Admin or a Manager may decline, the same
 // people who may send it. A signed package can never be declined.
 func (s *Service) Decline(ctx context.Context, actor store.Member, pkgID, reason string) error {
@@ -1955,7 +1955,7 @@ func (s *Service) Decline(ctx context.Context, actor store.Member, pkgID, reason
 	return ErrPackageChanged
 }
 
-// recordSpecimenImages stores the exact Specimen images active when the company
+// recordSpecimenImages stores the exact Specimen images active when the business
 // signs, so the sealed document uses them even if older version numbers clash.
 // A retry of a sealing that failed keeps the images recorded the first time,
 // unless a different person is now signing. A package signed before these keys
@@ -1977,7 +1977,7 @@ func recordSpecimenImages(p *store.Package, signerID string, spec store.Specimen
 // same version number, because a swap back used to reuse the old number and the
 // next save then reused the number after it. Taking the first row with the
 // number could pick the wrong image. Instead, use the row that was active at
-// the signing time: the latest row created at or before the company signing
+// the signing time: the latest row created at or before the business signing
 // audit event. If that cannot be decided, fall back to the first row with the
 // recorded number, as before. Nothing stored is changed.
 func (s *Service) legacySpecimenKeys(ctx context.Context, p store.Package, events []store.AuditEvent) (string, string, error) {
@@ -2032,11 +2032,11 @@ func (s *Service) resolveCompanySpecimen(ctx context.Context, p store.Package, e
 	}
 	member, err := s.Store.GetMember(ctx, p.BusinessID, p.CompanySignedBy)
 	if err != nil {
-		return nil, fmt.Errorf("could not load company signer: %w", err)
+		return nil, fmt.Errorf("could not load business signer: %w", err)
 	}
 	var sigKey, iniKey string
 	if p.CompanySpecimenSigKey != "" {
-		// Recorded when the company signed: the exact images active then.
+		// Recorded when the business signed: the exact images active then.
 		sigKey, iniKey = p.CompanySpecimenSigKey, p.CompanySpecimenIniKey
 	} else {
 		var lerr error
@@ -2211,8 +2211,8 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 	if err != nil {
 		return store.Package{}, fmt.Errorf("cannot seal package: %w", err)
 	}
-	// When different agreements were signed for the company by different
-	// people, each agreement gets its own company signature.
+	// When different agreements were signed for the business by different
+	// people, each agreement gets its own business signature.
 	docAssets, err := s.docCompanyAssets(ctx, p, snap)
 	if err != nil {
 		return store.Package{}, fmt.Errorf("cannot seal package: %w", err)
@@ -2495,7 +2495,7 @@ func (s *Service) VisiblePackages(ctx context.Context, actor store.Member, inclu
 	return out, nil
 }
 
-// routedCompanySigner lets the company signer a package is routed to (by Title
+// routedCompanySigner lets the business signer a package is routed to (by Title
 // or by member id, as frozen when it was sent) see it in their list, even when
 // their Specimen is switched off. Without this they could not find a package
 // that is waiting for them, or learn why they cannot sign it yet.
@@ -2520,8 +2520,8 @@ func (s *Service) routedCompanySigner(ctx context.Context, actor store.Member, p
 	return false
 }
 
-// RecordedCompanySpecimenImages returns the company Specimen images a signed
-// package shows: the keys recorded when the company signed, or for older
+// RecordedCompanySpecimenImages returns the business Specimen images a signed
+// package shows: the keys recorded when the business signed, or for older
 // packages the history row that was active at the signing time.
 func (s *Service) RecordedCompanySpecimenImages(ctx context.Context, p store.Package) (string, string, error) {
 	if p.CompanySignedBy == "" {

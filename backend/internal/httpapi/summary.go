@@ -14,7 +14,7 @@ import (
 // A count that cannot be read is left out, so the page does not show 0 by mistake.
 //
 // Signed documents: a package whose status is "signed", meaning every required
-// signature is done, including the company's. One package is one signed document,
+// signature is done, including the business's. One package is one signed document,
 // even when it bundles several templates, because it is signed once and sealed as
 // one PDF. Signed packages in Trash are not counted.
 //

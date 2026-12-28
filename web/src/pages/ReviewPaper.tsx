@@ -35,7 +35,7 @@ function isChecked(v: string): boolean {
   return ["true", "yes", "1", "checked", "on"].includes(v.trim().toLowerCase());
 }
 
-/** Static HTML for one field as the company reviewer sees it. */
+/** Static HTML for one field as the business reviewer sees it. */
 export function reviewFieldHtml(
   field: SignField,
   value: SignFieldValue | undefined,
@@ -52,7 +52,7 @@ export function reviewFieldHtml(
       if (company.signed && img) {
         return (
           '<span class="' + cls + ' cs-fld-mark is-done"><span class="cs-fld-label">' + label +
-          ' (company)</span><img class="cs-mark-img" alt="Company ' + kindWord.toLowerCase() + '" src="' +
+          ' (business)</span><img class="cs-mark-img" alt="Business ' + kindWord.toLowerCase() + '" src="' +
           escapeHtml(img) + '" />' +
           (company.signerName ? '<span class="cs-fld-by">' + escapeHtml(company.signerName) + "</span>" : "") +
           "</span>"
@@ -60,7 +60,7 @@ export function reviewFieldHtml(
       }
       return (
         '<span class="' + cls + ' cs-fld-mark is-company-open"><span class="cs-fld-label">' + label +
-        ' (company)</span><span class="cs-fld-empty">Company ' + kindWord.toLowerCase() + " goes here</span></span>"
+        ' (business)</span><span class="cs-fld-empty">Business ' + kindWord.toLowerCase() + " goes here</span></span>"
       );
     }
     if (mark && mark.imagePng) {

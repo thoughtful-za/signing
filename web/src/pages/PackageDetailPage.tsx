@@ -311,7 +311,7 @@ export function PackageDetailPage() {
   async function countersign() {
     if (busyRef.current) return;
     if (!confirmed) {
-      setConfirmError("Tick the box to confirm you have read the document and want to sign it for the company.");
+      setConfirmError("Tick the box to confirm you have read the document and want to sign it for the business.");
       focusSoon(() => confirmBoxRef.current);
       return;
     }
@@ -332,7 +332,7 @@ export function PackageDetailPage() {
       setSignError(
         raw.startsWith("cannot seal")
           ? "The finished PDF could not be created. Please try again, and contact sterling@thoughtful.co.za if it keeps failing."
-          : raw || "The company signature could not be added.",
+          : raw || "The business signature could not be added.",
       );
       setPhase("failed");
       await load();
@@ -467,7 +467,7 @@ export function PackageDetailPage() {
   const p = data.package;
   const st = packageStatus(p);
   const signed = p.status === "signed";
-  // Same rule as the PDF endpoint: the client finished and the company has not
+  // Same rule as the PDF endpoint: the client finished and the business has not
   // signed yet, even if the client link has since expired.
   const waitingCopy =
     Boolean(p.clientCompletedAt) &&
@@ -476,7 +476,7 @@ export function PackageDetailPage() {
   const companySigned = signed && Boolean(p.companySignedBy);
   const companyView = {
     signed: companySigned,
-    // The images recorded when the company signed, so this matches the finished PDF.
+    // The images recorded when the business signed, so this matches the finished PDF.
     signaturePng: companySigned ? data.company.signedSignaturePng || (p.companySignedBy === data.viewer.userId ? data.viewer.signaturePng : undefined) : undefined,
     initialsPng: companySigned ? data.company.signedInitialsPng || (p.companySignedBy === data.viewer.userId ? data.viewer.initialsPng : undefined) : undefined,
     signerName: companySigned ? data.company.signedByName : undefined,
@@ -502,7 +502,7 @@ export function PackageDetailPage() {
     ];
     if (data.company.needsCompany || companySigned) {
       steps.push({
-        label: "Company signs",
+        label: "Business signs",
         state: signed ? "done" : p.clientCompletedAt ? "now" : "todo",
       });
     }
@@ -551,10 +551,10 @@ export function PackageDetailPage() {
         {phase === "done" && !signed && p.status !== "declined" && (
           <div className="sa-notice sa-notice-ok" role="status">
             <div>
-              <strong>Signed for the company.</strong>{" "}
+              <strong>Signed for the business.</strong>{" "}
               {data.companyStillNeeded
                 ? "The package is not finished yet. " + data.companyStillNeeded
-                : "The package is waiting for the other company signatures."}
+                : "The package is waiting for the other business signatures."}
             </div>
           </div>
         )}
@@ -562,9 +562,9 @@ export function PackageDetailPage() {
           signed && (
             <div className="sa-notice sa-notice-ok" role="status">
               <div>
-                <strong>{phase === "done" ? "Signed for the company." : "This package is signed by everyone."}</strong>{" "}
+                <strong>{phase === "done" ? "Signed for the business." : "This package is signed by everyone."}</strong>{" "}
                 The finished PDF has the client's details and marks
-                {companySigned ? " and the company signature" : ""}.
+                {companySigned ? " and the business signature" : ""}.
                 {splitAgreements.length > 1 ? (
                   <AgreementDownloads
                     agreements={splitAgreements}
@@ -676,7 +676,7 @@ export function PackageDetailPage() {
             <p className="sa-card-sub">
               {p.clientCompletedAt
                 ? "This is what " + clientName + " completed and signed, shown on the page as it will appear in the PDF." +
-                  (waitingCopy ? " The company has not signed yet, so there is no finished PDF yet." : "")
+                  (waitingCopy ? " The business has not signed yet, so there is no finished PDF yet." : "")
                 : p.status === "draft"
                   ? "This package has not been sent yet."
                   : "This is the document as it stands now. " + clientName + " has not finished yet, so some boxes may still be empty."}
@@ -684,7 +684,7 @@ export function PackageDetailPage() {
             {signed && companySigned && p.companySignedBy !== data.viewer.userId && (
               <div className="sa-notice sa-notice-info cs-doc-note">
                 <span>
-                  The company signature from {data.company.signedByName || "the company signer"} is placed in the finished
+                  The business signature from {data.company.signedByName || "the business signer"} is placed in the finished
                   PDF. Download it to see the final page.
                 </span>
               </div>
@@ -811,8 +811,8 @@ export function PackageDetailPage() {
               )}
               {waitingCopy && (
                 <p className="sa-hint cs-pdf-note">
-                  The copy shows what {clientName} filled in and signed. The company has not signed yet, so it is not the
-                  final document. The finished PDF is made when the company signs.
+                  The copy shows what {clientName} filled in and signed. The business has not signed yet, so it is not the
+                  final document. The finished PDF is made when the business signs.
                 </p>
               )}
               </>
@@ -991,12 +991,12 @@ export function PackageDetailPage() {
                 <li>
                   <span className="cs-who-name">
                     {companySigned
-                      ? data.company.signedByName || "Company signer"
+                      ? data.company.signedByName || "Business signer"
                       : data.company.signingTitles.length > 0
                         ? data.company.signingTitles.join(", ")
-                        : "Chosen company signer"}
+                        : "Chosen business signer"}
                   </span>
-                  <span className="cs-who-role">Company</span>
+                  <span className="cs-who-role">Business</span>
                   <StatusBadge tone={signed ? "signed" : data.company.waitingCompany ? "required" : "draft"}>
                     {signed ? "Signed" : p.status === "declined" ? "Declined" : data.company.waitingCompany ? "Waiting to sign" : "After the client finishes"}
                   </StatusBadge>
@@ -1005,7 +1005,7 @@ export function PackageDetailPage() {
             </ul>
             {companyAgreements.length > 0 && p.status !== "draft" && (
               <div className="cs-company-agreements">
-                <p className="sa-hint">Company signature on each agreement:</p>
+                <p className="sa-hint">Business signature on each agreement:</p>
                 <ul className="cs-who">
                   {companyAgreements.map((a) => (
                     <li key={a.index}>
@@ -1014,8 +1014,8 @@ export function PackageDetailPage() {
                       </span>
                       <span className="cs-who-role">
                         {a.signed
-                          ? "Signed by " + (a.signedByName || "the company signer") + (a.signedByTitle ? " (" + a.signedByTitle + ")" : "")
-                          : "Needs " + (a.needed || "a company signer")}
+                          ? "Signed by " + (a.signedByName || "the business signer") + (a.signedByTitle ? " (" + a.signedByTitle + ")" : "")
+                          : "Needs " + (a.needed || "a business signer")}
                       </span>
                       <StatusBadge tone={a.signed ? "signed" : data.company.waitingCompany ? "required" : "draft"}>
                         {a.signed
@@ -1040,7 +1040,7 @@ export function PackageDetailPage() {
             )}
             {!companySigned && data.company.needsCompany && data.company.eligible.length > 0 && (
               <p className="sa-hint cs-eligible">
-                Can sign for the company:{" "}
+                Can sign for the business:{" "}
                 {data.company.eligible.map((m) => m.name + " (" + m.title + ")").join(", ")}
               </p>
             )}
@@ -1052,29 +1052,29 @@ export function PackageDetailPage() {
           {!signed && p.status !== "declined" && (
             <section className="sa-card cs-sign-card" aria-labelledby="cs-sign-heading" ref={signPanelRef}>
               <h2 id="cs-sign-heading" className="sa-card-title">
-                Sign for the company
+                Sign for the business
               </h2>
 
               {canSign ? (
                 <>
                   <p className="sa-card-sub">
                     {mineToSign.length > 0 && mineToSign.length < companyAgreements.filter((a) => !a.signed).length
-                      ? "Read the agreements first. When you sign, your saved company signature and initials below are placed only on " +
+                      ? "Read the agreements first. When you sign, your saved business signature and initials below are placed only on " +
                         mineToSign.map((a) => "Agreement " + a.index + " (" + a.name + ")").join(" and ") +
-                        ". The other agreements wait for their own company signer."
+                        ". The other agreements wait for their own business signer."
                       : mineToSign.length > 0 && companyAgreements.some((a) => a.signed)
-                        ? "Read the agreements first. When you sign, your saved company signature and initials below are placed on " +
+                        ? "Read the agreements first. When you sign, your saved business signature and initials below are placed on " +
                           mineToSign.map((a) => "Agreement " + a.index + " (" + a.name + ")").join(" and ") +
                           "."
                         : data.documents.length > 1
-                          ? "Read all " + data.documents.length + " agreements first. When you sign, your saved company signature and initials below are placed on every agreement that needs them."
-                          : "Read the document first. When you sign, your saved company signature and initials below are placed on it."}
+                          ? "Read all " + data.documents.length + " agreements first. When you sign, your saved business signature and initials below are placed on every agreement that needs them."
+                          : "Read the document first. When you sign, your saved business signature and initials below are placed on it."}
                   </p>
-                  <div className="cs-specimen" aria-label="Your saved company signature and initials">
+                  <div className="cs-specimen" aria-label="Your saved business signature and initials">
                     <figure className="cs-specimen-box">
                       <div className="cs-specimen-img">
                         {data.viewer.signaturePng ? (
-                          <img src={data.viewer.signaturePng} alt="Your saved company signature" />
+                          <img src={data.viewer.signaturePng} alt="Your saved business signature" />
                         ) : (
                           <span className="cs-fld-empty">Signature image not available</span>
                         )}
@@ -1084,7 +1084,7 @@ export function PackageDetailPage() {
                     <figure className="cs-specimen-box">
                       <div className="cs-specimen-img">
                         {data.viewer.initialsPng ? (
-                          <img src={data.viewer.initialsPng} alt="Your saved company initials" />
+                          <img src={data.viewer.initialsPng} alt="Your saved business initials" />
                         ) : (
                           <span className="cs-fld-empty">No separate initials saved</span>
                         )}
@@ -1106,7 +1106,7 @@ export function PackageDetailPage() {
                         setConfirmError("");
                       }}
                     >
-                      Sign for the company
+                      Sign for the business
                     </button>
                   )}
 
@@ -1136,14 +1136,14 @@ export function PackageDetailPage() {
                       )}
                       {phase === "signing" && (
                         <p className="cs-progress" role="status" aria-live="polite">
-                          <span className="cs-spinner" aria-hidden="true" /> Adding the company signature and preparing the
+                          <span className="cs-spinner" aria-hidden="true" /> Adding the business signature and preparing the
                           finished PDF…
                         </p>
                       )}
                       {phase === "failed" && (
                         <div className="sa-notice sa-notice-error" role="alert">
                           <div>
-                            <strong>The company signature was not added.</strong> {signError} Nothing was lost. You can try
+                            <strong>The business signature was not added.</strong> {signError} Nothing was lost. You can try
                             again.
                           </div>
                         </div>
@@ -1179,7 +1179,7 @@ export function PackageDetailPage() {
                   <p className="sa-card-sub">
                     {data.company.waitingCompany
                       ? "You cannot sign this package yet. Here is why:"
-                      : "There is nothing for the company to sign right now. Here is where it stands:"}
+                      : "There is nothing for the business to sign right now. Here is where it stands:"}
                   </p>
                   <ul className="cs-blockers">
                     {blockers.map((b) => {

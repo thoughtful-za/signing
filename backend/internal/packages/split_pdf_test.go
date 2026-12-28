@@ -152,7 +152,7 @@ func TestSplitPDF_TwoAgreementsAutoSign_CompanyOnlyWherePresent(t *testing.T) {
 			{ID: "comp_sig_1", Type: store.FieldSignature, Label: "Company Signature", Party: "company", SafeForAutoSign: true},
 		},
 	)
-	// Agreement 2: client-only acknowledgement (no company signing titles or fields).
+	// Agreement 2: client-only acknowledgement (no business signing titles or fields).
 	t2 := makeDocTemplate("t2", biz.ID, "Device Policy Acknowledgement",
 		"<p>Device policy acknowledged by {{emp_name}}.</p><p>{{sig_2}}</p>",
 		false, true,
@@ -221,7 +221,7 @@ func TestSplitPDF_TwoAgreementsAutoSign_CompanyOnlyWherePresent(t *testing.T) {
 	txt1 := pdfText(t, doc1Bytes)
 	txt2 := pdfText(t, doc2Bytes)
 
-	// Doc 1 has its own content, Page 1 of 2, company signature, and Signing Record naming agreement, package, signers.
+	// Doc 1 has its own content, Page 1 of 2, business signature, and Signing Record naming agreement, package, signers.
 	for _, want := range []string{"Employment Agreement", "Page 1 of 2", "Agreement 1 of 2", "Onboarding Pack", "Naledi Khumalo", "Thandi Mokoena", signed.DocumentPDFs[0].PDFHash} {
 		if !strings.Contains(txt1, want) {
 			t.Fatalf("doc1 PDF missing %q:\n%s", want, txt1)
@@ -231,7 +231,7 @@ func TestSplitPDF_TwoAgreementsAutoSign_CompanyOnlyWherePresent(t *testing.T) {
 		t.Fatalf("doc1 PDF must not contain doc2 body:\n%s", txt1)
 	}
 
-	// Doc 2 has its own content, Page 1 of 2, NO company signature block, and its own Signing Record.
+	// Doc 2 has its own content, Page 1 of 2, NO business signature block, and its own Signing Record.
 	for _, want := range []string{"Device Policy Acknowledgement", "Page 1 of 2", "Agreement 2 of 2", "Onboarding Pack", "Naledi Khumalo", signed.DocumentPDFs[1].PDFHash} {
 		if !strings.Contains(txt2, want) {
 			t.Fatalf("doc2 PDF missing %q:\n%s", want, txt2)
@@ -241,7 +241,7 @@ func TestSplitPDF_TwoAgreementsAutoSign_CompanyOnlyWherePresent(t *testing.T) {
 		t.Fatalf("doc2 PDF must not contain doc1 body:\n%s", txt2)
 	}
 	if strings.Contains(txt2, "Company countersignature") {
-		t.Fatalf("doc2 PDF should not have company countersignature block:\n%s", txt2)
+		t.Fatalf("doc2 PDF should not have business countersignature block:\n%s", txt2)
 	}
 
 	if os.Getenv("DUMP_SPLIT_SAMPLES") == "1" {

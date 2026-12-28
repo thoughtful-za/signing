@@ -60,7 +60,7 @@ func TestSignerFieldSaveAndCAS(t *testing.T) {
 				t.Fatalf("admin user: %v", err)
 			}
 
-			// Enable and save company Specimen so both manual countersign and auto-sign can run.
+			// Enable and save business Specimen so both manual countersign and auto-sign can run.
 			if s, b, _ := h.do("POST", "/api/v1/businesses/"+bizID+"/members/"+admin.ID+"/specimen/enable", map[string]any{}); s != 200 {
 				t.Fatalf("enable specimen %d %v", s, b)
 			}
@@ -88,7 +88,7 @@ func TestSignerFieldSaveAndCAS(t *testing.T) {
 						{"id": "auto_date", "type": "date", "party": "client", "label": "Auto date", "required": true, "autoFillSigningDate": true, "safeForAutoSign": true},
 						{"id": "client_sig", "type": "signature", "party": "client", "label": "Client signature"},
 						{"id": "client_ini", "type": "initials", "party": "client", "label": "Client initials"},
-						{"id": "company_sig", "type": "signature", "party": "company", "label": "Company signature"},
+						{"id": "company_sig", "type": "signature", "party": "company", "label": "Business signature"},
 					},
 				})
 				if s != 200 {

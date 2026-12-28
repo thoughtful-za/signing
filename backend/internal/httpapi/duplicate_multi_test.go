@@ -25,7 +25,7 @@ func dmTemplate(t *testing.T, h *harness, biz, name string, count int, roles []s
 	fields = append(fields, map[string]any{"id": "note", "type": "short", "label": "Team note", "party": "company"})
 	fields = append(fields, map[string]any{"id": "price", "type": "short", "label": "Price", "party": "company"})
 	body += "<p>{{note}} {{price}} {{co}}</p>"
-	co := map[string]any{"id": "co", "type": "signature", "label": "Company signature", "party": "company"}
+	co := map[string]any{"id": "co", "type": "signature", "label": "Business signature", "party": "company"}
 	fields = append(fields, co)
 	in := map[string]any{"name": name, "kind": "html", "clientCount": count, "clientRoles": roles, "bodyHtml": body, "fields": fields}
 	if auto {
@@ -334,7 +334,7 @@ func TestDuplicateMultiClientCountChangedInLatest(t *testing.T) {
 		fields = append(fields, map[string]any{"id": fmt.Sprintf("s%d", i), "type": "signature", "label": fmt.Sprintf("Client %d signature", i), "party": party})
 		body += fmt.Sprintf("<p>{{n%d}} {{s%d}}</p>", i, i)
 	}
-	fields = append(fields, map[string]any{"id": "note", "type": "short", "label": "Team note", "party": "company"}, map[string]any{"id": "price", "type": "short", "label": "Price", "party": "company"}, map[string]any{"id": "co", "type": "signature", "label": "Company signature", "party": "company"})
+	fields = append(fields, map[string]any{"id": "note", "type": "short", "label": "Team note", "party": "company"}, map[string]any{"id": "price", "type": "short", "label": "Price", "party": "company"}, map[string]any{"id": "co", "type": "signature", "label": "Business signature", "party": "company"})
 	body += "<p>{{note}} {{price}} {{co}}</p>"
 	st, _, raw := h.do("PUT", "/api/v1/businesses/"+biz+"/templates/"+tA, map[string]any{"name": "Grow", "kind": "html", "clientCount": 3, "clientRoles": []string{"One", "Two", "Three"}, "bodyHtml": body, "fields": fields})
 	if st != 200 {

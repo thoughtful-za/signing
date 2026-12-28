@@ -106,7 +106,7 @@ func TestAutoSignRuleSingleAgreementStillSigns(t *testing.T) {
 	}
 	done := asClientSigns(t, st, svc, pkg.ShortCode)
 	if done.Status != store.PkgSigned || done.SignedPDFKey == "" || done.CompanySignedBy != "u1" {
-		t.Fatalf("expected signed with company signer u1, got status=%s signer=%s", done.Status, done.CompanySignedBy)
+		t.Fatalf("expected signed with business signer u1, got status=%s signer=%s", done.Status, done.CompanySignedBy)
 	}
 	blob, err := st.GetBlob(t.Context(), done.SignedPDFKey)
 	if err != nil || len(blob.Bytes) < 100 {
@@ -122,7 +122,7 @@ func TestAutoSignRuleMixedAutoAndNot(t *testing.T) {
 	}
 	done := asClientSigns(t, st, svc, pkg.ShortCode)
 	if done.Status != store.PkgPendingReview {
-		t.Errorf("mixed package should wait for review, got %s (company signer %s)", done.Status, done.CompanySignedBy)
+		t.Errorf("mixed package should wait for review, got %s (business signer %s)", done.Status, done.CompanySignedBy)
 	}
 }
 
@@ -152,7 +152,7 @@ func TestAutoSignRuleDifferentExplicitSigners(t *testing.T) {
 	pkg, _ := asSend(t, st, svc, actor, biz, []asDoc{{name: "A", auto: true, signerID: "u1"}, {name: "B", auto: true, signerID: "u2"}}, nil)
 	done := asClientSigns(t, st, svc, pkg.ShortCode)
 	if done.Status != store.PkgPendingReview {
-		t.Errorf("different chosen company signers, expected review, got %s signer %s", done.Status, done.CompanySignedBy)
+		t.Errorf("different chosen business signers, expected review, got %s signer %s", done.Status, done.CompanySignedBy)
 	}
 }
 
@@ -277,7 +277,7 @@ func TestAutoSignRuleCompanyBoxOptionalOrFilled(t *testing.T) {
 func TestAutoSignRuleWarningNamesAgreement(t *testing.T) {
 	st, svc, _, _, actor, biz := setupPkgEnv(t)
 	_, auto := asSend(t, st, svc, actor, biz, []asDoc{{name: "Auto One", auto: true}, {name: "Manual Two", auto: false}}, nil)
-	if !strings.Contains(auto.Warning, `"Manual Two"`) || !strings.Contains(auto.Warning, "not set to Company Auto-Sign") {
+	if !strings.Contains(auto.Warning, `"Manual Two"`) || !strings.Contains(auto.Warning, "not set to Business Auto-Sign") {
 		t.Errorf("warning should name the agreement: %q", auto.Warning)
 	}
 	if strings.Contains(auto.Warning, "\u2014") {

@@ -32,7 +32,7 @@ export function PricingPage({ user }: { user?: { id: string; fullName?: string }
                 <li><b>R0</b><span>per document</span></li>
                 <li><b>R0</b><span>per signer</span></li>
               </ul>
-              <p className="pr-includes"><strong>Included:</strong> businesses, templates, multi-client packages (1 to 10 clients), Company Auto-Sign, team roles, the Clients directory, API keys and signed PDFs. Free usage limits: 10 businesses per person, 100 active templates and 100 members per business, 10 active API keys, 200 API calls a minute, 100 AI requests a day, and 10 agreements per package. There is no limit on clients or packages sent. Signed files are kept.</p>
+              <p className="pr-includes"><strong>Included:</strong> businesses, templates, multi-client packages (1 to 10 clients), Business Auto-Sign, team roles, the Clients directory, API keys and signed PDFs. Free usage limits: 10 businesses per person, 100 active templates and 100 members per business, 10 active API keys, 200 API calls a minute, 100 AI requests a day, and 10 agreements per package. There is no limit on clients or packages sent. Signed files are kept.</p>
               <p className="pr-invite">While we roll out, sign-up needs an invitation code.</p>
             </aside>
           </div>

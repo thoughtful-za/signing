@@ -352,7 +352,7 @@ func TestSignedDocumentsMultiClientPDFIsolationAndRemovedStaff(t *testing.T) {
 		}
 	}
 
-	// Mark company countersignature by admin to also test removed-staff access.
+	// Mark business countersignature by admin to also test removed-staff access.
 	pkg, err := h.store.GetPackage(t.Context(), biz, pkgID)
 	if err != nil {
 		t.Fatal(err)
@@ -364,10 +364,10 @@ func TestSignedDocumentsMultiClientPDFIsolationAndRemovedStaff(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A company signer does not get the package in personal history.
+	// A business signer does not get the package in personal history.
 	st, body, _ = h.do("GET", "/api/v1/signed-documents", nil)
 	if st != 200 || len(body["documents"].([]any)) != 0 {
-		t.Fatalf("company signer must not see company-only docs in personal history, got %d %v", st, body)
+		t.Fatalf("business signer must not see company-only docs in personal history, got %d %v", st, body)
 	}
 	// ...but once removed from the business, they must NOT see company-only signed docs!
 	mem, err := h.store.GetMember(t.Context(), biz, adminID)

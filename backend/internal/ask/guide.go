@@ -501,7 +501,7 @@ func CompileRecipe(recipe, mode string, params map[string]string, pageName, role
 			GuideStep{Action: ActionClick, Control: "tpl.new", Note: "Start a new template."},
 			GuideStep{Action: ActionType, Control: "tpl.name", Value: cleanParam(params, "name", 100), Note: "Give the template a clear name so your team can find it.", Example: "Example: Staff Employment Contract"},
 			GuideStep{Action: ActionType, Control: "tpl.view_titles", Value: cleanParam(params, "view_titles", 120), Note: "Enter job titles that can view packages made from this template, or leave blank for everyone.", Example: "Example: HR Manager, Director"},
-			GuideStep{Action: ActionType, Control: "tpl.sign_titles", Value: cleanParam(params, "sign_titles", 120), Note: "Enter job titles allowed to sign for the company.", Example: "Example: Managing Director"},
+			GuideStep{Action: ActionType, Control: "tpl.sign_titles", Value: cleanParam(params, "sign_titles", 120), Note: "Enter job titles allowed to sign for the business.", Example: "Example: Managing Director"},
 			GuideStep{Action: ActionPoint, Control: "tpl.editor", Note: "Write or paste your agreement wording here and add signature or field blocks."},
 			GuideStep{Action: ActionWaitUser, Control: "tpl.save", Note: "Check the template, then press Save template yourself."},
 		)
@@ -557,13 +557,13 @@ func CompileRecipe(recipe, mode string, params map[string]string, pageName, role
 		)
 
 	case "company_sign_package":
-		title = "Sign for the company"
+		title = "Sign for the business"
 		if pageName != "package_detail" {
 			steps = append(steps, needWorkspaceSteps(pageName, "docs", "Open the Packages tab.")...)
-			steps = append(steps, GuideStep{Action: ActionPoint, Control: "pkg.list", Note: "Open the package that is waiting for company signature."})
+			steps = append(steps, GuideStep{Action: ActionPoint, Control: "pkg.list", Note: "Open the package that is waiting for business signature."})
 		}
 		steps = append(steps,
-			GuideStep{Action: ActionWaitUser, Control: "pkg.countersign", Note: "Review the signed agreement, then press Sign for company yourself."},
+			GuideStep{Action: ActionWaitUser, Control: "pkg.countersign", Note: "Review the signed agreement, then press Sign for business yourself."},
 		)
 
 	case "invite_team_member":
@@ -594,7 +594,7 @@ func CompileRecipe(recipe, mode string, params map[string]string, pageName, role
 		title = "Set up or update your Specimen"
 		steps = append(steps, needWorkspaceSteps(pageName, "specimen", "Open the Specimen tab.")...)
 		steps = append(steps,
-			GuideStep{Action: ActionWaitUser, Control: "spec.area", Note: "Draw or upload your company signature and initials here, then save them yourself."},
+			GuideStep{Action: ActionWaitUser, Control: "spec.area", Note: "Draw or upload your business signature and initials here, then save them yourself."},
 		)
 
 	case "create_api_key":
@@ -644,7 +644,7 @@ func CompileRecipe(recipe, mode string, params map[string]string, pageName, role
 		title = "Check title matching"
 		steps = append(steps, needWorkspaceSteps(pageName, "matcher", "Open the Matcher tab.")...)
 		steps = append(steps,
-			GuideStep{Action: ActionPoint, Control: "matcher.overview", Note: "See which job titles match each template's view and company-sign rules."},
+			GuideStep{Action: ActionPoint, Control: "matcher.overview", Note: "See which job titles match each template's view and business-sign rules."},
 		)
 
 	default:

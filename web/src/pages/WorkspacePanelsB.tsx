@@ -1039,7 +1039,7 @@ export function EditTitleDialog({
         </div>
         <p id="sa-edit-title-help2" className="sa-card-sub" style={{ fontSize: 13.5, marginBottom: 14 }}>
           A job title decides which templates this person can view and which agreements they can sign
-          for the company. Changing it can add or remove that access.
+          for the business. Changing it can add or remove that access.
         </p>
         {error && (
           <div id="sa-edit-title-error" className="sa-notice sa-notice-error" role="alert" style={{ marginBottom: 14 }}>
@@ -1314,7 +1314,7 @@ function MatcherAlerts({
         {heading}
       </h3>
       <p className="sa-card-sub">
-        Clients can still sign. Only the company signature waits until these are fixed.
+        Clients can still sign. Only the business signature waits until these are fixed.
       </p>
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
         {alerts.map((a, i) => {

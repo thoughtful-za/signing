@@ -37,7 +37,7 @@ const STAGES: StageMeta[] = [
     shortLabel: "Verify",
     kicker: "02 / 06 · Verify",
     title: "Every field and clause is checked before a link goes out",
-    desc: "Before anything is sent, Security checks the required answers, the page initials, the dates, the signer's details and who may sign for the company. Each check that passes gets a Seal Green tick.",
+    desc: "Before anything is sent, Security checks the required answers, the page initials, the dates, the signer's details and who may sign for the business. Each check that passes gets a Seal Green tick.",
     dogName: "Security",
     dogNote: "Required fields & signer details verified",
     dogImg: "/toolkit/brand/dogs/dog-watchdog-inspecting-512.png",
@@ -73,7 +73,7 @@ const STAGES: StageMeta[] = [
     shortLabel: "Seal",
     kicker: "05 / 06 · Seal",
     title: "A signing record and a SHA-256 fingerprint in the audit trail",
-    desc: "When everyone has signed, Signing.co.za builds the finished PDF on its server. It contains the full signed agreement, the client's filled-in details, their initials and signatures, any company countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. There is no certificate-based digital seal yet, so a PDF reader cannot show whether the file was changed later. A certificate seal is planned.",
+    desc: "When everyone has signed, Signing.co.za builds the finished PDF on its server. It contains the full signed agreement, the client's filled-in details, their initials and signatures, any business countersignature, and a signing record on the last page listing the SHA-256 fingerprint of the document as sent and the SAST audit trail. There is no certificate-based digital seal yet, so a PDF reader cannot show whether the file was changed later. A certificate seal is planned.",
     dogName: "Protector",
     dogNote: "Signing record added, fingerprint recorded",
     dogImg: "/toolkit/brand/dogs/dog-guardian-verifying-512.png",
@@ -608,7 +608,7 @@ export function HomePage({ user, signedInHint = false }: { user: { id: string; f
                           <div className="s3-verify-item">
                             <span className="s3-v-tick">✓</span>
                             <div>
-                              <strong>Company Auto-Sign Authority</strong>
+                              <strong>Business Auto-Sign Authority</strong>
                               <span>Director specimen verified &amp; armed</span>
                             </div>
                           </div>

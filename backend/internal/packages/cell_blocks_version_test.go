@@ -30,7 +30,7 @@ func draftCellPackage(t *testing.T, st *store.Memory, svc *Service, actor store.
 		},
 	}
 	if !auto {
-		tmpl.Fields = append(tmpl.Fields, store.Field{ID: "csig", Type: "signature", Label: "Company signature", Party: "company"})
+		tmpl.Fields = append(tmpl.Fields, store.Field{ID: "csig", Type: "signature", Label: "Business signature", Party: "company"})
 		tmpl.BodyHTML += `<p>{{csig}}</p>`
 	}
 	_ = st.PutTemplate(ctx, tmpl)
@@ -178,7 +178,7 @@ func TestPackageSentBeforeKeepsEarlierCellLayout(t *testing.T) {
 		t.Error("original=1 must return the stored sent PDF unchanged")
 	}
 
-	// Company signs.
+	// Business signs.
 	done, err := svc.Countersign(ctx, actor, u, mid.ID)
 	if err != nil {
 		t.Fatalf("countersign: %v", err)

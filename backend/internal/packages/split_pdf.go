@@ -68,7 +68,7 @@ func renderDocFromSnapshot(d store.DocumentSnapshot) pdf.DocumentInput {
 }
 
 // docHasCompanySign reports whether a specific agreement in a package requires
-// or includes a company signature (via signing titles, explicit company signer,
+// or includes a business signature (via signing titles, explicit business signer,
 // or any company-party field).
 func docHasCompanySign(d store.DocumentSnapshot) bool {
 	if len(d.SigningTitles) > 0 || strings.TrimSpace(d.CompanySignerID) != "" {
@@ -84,7 +84,7 @@ func docHasCompanySign(d store.DocumentSnapshot) bool {
 
 // buildSignerSummaries builds the list of signers for the Signing Record last
 // page. Keeping this as a slice makes it straightforward for multi-client
-// packages to add every client signer alongside the company signer.
+// packages to add every client signer alongside the business signer.
 func buildSignerSummaries(p store.Package, compAsset *pdf.CompanySignAsset) []pdf.SignerSummary {
 	signers := []pdf.SignerSummary{
 		{

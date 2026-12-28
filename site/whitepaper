@@ -211,8 +211,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <article>
 <h2 id="1-executive-summary-mission">1. Executive Summary &amp; Mission</h2>
 <blockquote>
-<p><strong>What works today (25 December 2026).</strong> Live now: invitation-code sign-up with email and WhatsApp verification, sign-in with 2FA, businesses, members, roles and Titles, Specimens, document templates, packages with short signing links, client signing, Company Auto-Sign and countersigning, the append-only hash-chained audit trail, the REST API with API keys, webhook registration, and the embeddable signing widget (<code>embed.js</code>).</p>
-<p style="margin-top:10px"><strong>Sealing today:</strong> when everyone has signed, the server builds the finished PDF containing the full signed agreement, filled-in details, initials and signatures, any company countersignature, and a signing record on the last page showing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail.</p>
+<p><strong>What works today (25 December 2026).</strong> Live now: invitation-code sign-up with email and WhatsApp verification, sign-in with 2FA, businesses, members, roles and Titles, Specimens, document templates, packages with short signing links, client signing, Business Auto-Sign and countersigning, the append-only hash-chained audit trail, the REST API with API keys, webhook registration, and the embeddable signing widget (<code>embed.js</code>).</p>
+<p style="margin-top:10px"><strong>Sealing today:</strong> when everyone has signed, the server builds the finished PDF containing the full signed agreement, filled-in details, initials and signatures, any business countersignature, and a signing record on the last page showing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked, so the file itself does not show a later change. The SHA-256 fingerprint of this PDF is written in the audit trail.</p>
 <p style="margin-top:10px"><strong>Designed but not built yet:</strong> the AATL certificate seal with PAdES, timestamps and LTV, and locking the PDF; hash-only local signing and the locally attached last page; public PDF verification (today <code>/verify</code> is the page where a user confirms their email and WhatsApp); browser Drop &amp; Seal; the desktop Folder Auto-Sealer; the multi-language SDKs; the office USB token bridge; outbound webhook delivery; reminders; API key scope checks; AI Security; and Get paid.</p>
 </blockquote>
 <p><strong>Signing.co.za</strong> is a free, open-source electronic document signing and PDF verification platform built and operated by <strong>Thought (Pty) Ltd</strong> in South Africa. It lets an organisation prepare a document, send a signing link, collect legally attributable electronic signatures, and, in the design, receive back a tamper-evident PDF sealed with an Adobe Approved Trust List (AATL) certificate. In the design, anyone, without an account, will also be able to seal a PDF with <strong>Drop &amp; Seal</strong> or check any PDF's signatures with <strong><code>/verify</code></strong> (Seal &amp; Verify). The box below says which parts work today.</p>
@@ -332,7 +332,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
   P --&gt; W{AI Security}
   W --&gt; L[Short link signing.co.za/s/code12]
   L --&gt; C[Client reads, fills, initials, signs]
-  C --&gt; S[Company side: Auto-Sign, manual sign, or Pending Review]
+  C --&gt; S[Business side: Auto-Sign, manual sign, or Pending Review]
   S --&gt; F[Last page + AATL seal + LTV]
 </pre>
 <h3 id="31-invitation-code-onboarding-and-registration">3.1 Invitation-code onboarding and registration</h3>
@@ -398,7 +398,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <p><strong>Disabling 2FA (block rule).</strong> If a user disables 2FA, they <strong>cannot access any business</strong> where their role (Admin, Manager or Filer), their registered Specimen, or the business's "Require 2FA for all members" setting requires 2FA. Their roles and Specimen <strong>stay intact</strong> (not stripped), and access unlocks again as soon as they re-enable 2FA. Every change is written to the audit log.</p>
 <p><strong>Creating a business.</strong> A user with 2FA enabled taps <em>Create Business</em> and becomes its first <strong>Admin</strong>. The founder must also have a <strong>Title</strong>: the field is pre-filled as <em>Administrator</em>, can be edited, and cannot be left blank.</p>
 <ul>
-<li><strong>Business profile:</strong> company name, registration number, VAT number (optional), address, contact email and phone, website.</li>
+<li><strong>Business profile:</strong> business name, registration number, VAT number (optional), address, contact email and phone, website.</li>
 <li><strong>Logo and branding:</strong> logo and brand colour, used on signing pages, emails and the audit last page.</li>
 <li><strong>Defaults:</strong> signing-link expiry (30 days by default, up to 90; see 3.8), time zone (SAST), reminders, optional redirect URL after signing, and <strong>deleted-document retention of N months</strong> (default 12).</li>
 </ul>
@@ -423,7 +423,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <p>Each member has three things:</p>
 <ul>
 <li><strong>Name</strong>, e.g. <em>Thandi Mokoena</em>. It must look like a real person's name because it is printed on legal agreements and audit trails: at least two words; only letters (including accented and other Unicode letters), spaces, <code>-</code>, <code>'</code> and <code>.</code>; no digits, emojis, URLs or other symbols. Rejected examples: <em>Erc 9922</em>, <em>aaaa</em>, placeholder junk like <em>test</em>.</li>
-<li><strong>Title</strong>, e.g. <em>HR Manager</em>, <em>Director</em>, <em>Sales Lead</em>. <strong>The Title itself acts as a group</strong>: a template can say "signed on the company side by HR Manager", and whoever currently holds that Title can do it, without editing templates. A Title must look like a real job title: letters, spaces and standard punctuation (<code>-</code>, <code>/</code>, <code>&amp;</code>, <code>.</code>, <code>,</code>, <code>(</code>, <code>)</code>), no digits, emojis, URLs or random symbols, 2–60 characters. Spaces are trimmed and repeated spaces collapsed, so <em>HR  Manager</em> is saved as <em>HR Manager</em> and causes no false mismatch. <strong>Each member has one Title per Business</strong>, which keeps the signature block clean and the Title Matcher a one-to-one match; people who wear two hats are covered because a template can select multiple Titles for viewing or signing.</li>
+<li><strong>Title</strong>, e.g. <em>HR Manager</em>, <em>Director</em>, <em>Sales Lead</em>. <strong>The Title itself acts as a group</strong>: a template can say "signed on the business side by HR Manager", and whoever currently holds that Title can do it, without editing templates. A Title must look like a real job title: letters, spaces and standard punctuation (<code>-</code>, <code>/</code>, <code>&amp;</code>, <code>.</code>, <code>,</code>, <code>(</code>, <code>)</code>), no digits, emojis, URLs or random symbols, 2–60 characters. Spaces are trimmed and repeated spaces collapsed, so <em>HR  Manager</em> is saved as <em>HR Manager</em> and causes no false mismatch. <strong>Each member has one Title per Business</strong>, which keeps the signature block clean and the Title Matcher a one-to-one match; people who wear two hats are covered because a template can select multiple Titles for viewing or signing.</li>
 <li><strong>Role. One person has one role in the same Business</strong>: one of <strong>Admin</strong>, <strong>Manager</strong>, <strong>Filer</strong> or <strong>Clerk</strong>, never several. In another Business the same user can hold a different role. <strong>Specimen is not a role</strong> (see 3.5).</li>
 </ul>
 <p>Name and Title checks run both in the browser and on the server, at registration, on invites, at business creation, and on profile edits.</p>
@@ -444,7 +444,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <tr>
 <td><strong>Manager</strong></td>
 <td>Required</td>
-<td>Creates, edits and archives Document Templates; configures Initials, Signature, Client Input and Auto-Sign rules and who signs on the company side (a specific member with an enabled Specimen, or a Title group); views and downloads every contract generated from their templates, whether draft, half-signed / pending, or fully signed; plus all Clerk actions.</td>
+<td>Creates, edits and archives Document Templates; configures Initials, Signature, Client Input and Auto-Sign rules and who signs on the business side (a specific member with an enabled Specimen, or a Title group); views and downloads every contract generated from their templates, whether draft, half-signed / pending, or fully signed; plus all Clerk actions.</td>
 </tr>
 <tr>
 <td><strong>Filer</strong></td>
@@ -621,7 +621,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <li><strong>Automatic Admin alert:</strong> whenever any template requires a Title that no active member with an enabled Specimen holds, the Admin is notified with a dashboard alert and an email from <code>noreply@signing.co.za</code>.</li>
 <li><strong>Side-by-side Title Matcher:</strong> people and their Titles on the left, templates and their required Titles on the right. The Admin resolves a mismatch in one step, either by renaming the person's Title to match the template, or by updating the template's required Title.</li>
 <li>The matcher checks both the <strong>signing Titles</strong> a template requires and the <strong>viewer Titles</strong> under <em>Viewable by Title(s)</em>, so a rename never leaves a template pointing at a missing Title.</li>
-<li>Only a member with an <strong>enabled Specimen</strong> can sign on behalf of a Title group, so editing a Title alone never grants signing power. If a member should no longer sign on the company side, the Admin disables their Specimen (it is never deleted), and any template Title that relied on them shows up as a mismatch.</li>
+<li>Only a member with an <strong>enabled Specimen</strong> can sign on behalf of a Title group, so editing a Title alone never grants signing power. If a member should no longer sign on the business side, the Admin disables their Specimen (it is never deleted), and any template Title that relied on them shows up as a mismatch.</li>
 </ul>
 <h3 id="35-specimen-a-signing-profile-not-a-role">3.5 Specimen: a signing profile, not a role</h3>
 <ul>
@@ -632,7 +632,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <li><strong>Swap back:</strong> the holder can swap back to any earlier version, making it active for future documents; the swap is recorded too.</li>
 <li><strong>Business Specimen capture is stricter than a client's:</strong> only <strong>drawing/signing on screen</strong>, or <strong>uploading a signature/initials image</strong>. The upload should be a <strong>transparent PNG</strong>; if it is not, the white/light background is removed automatically and a preview is shown. <strong>Typed cursive fonts are not allowed</strong> for a Business Specimen. (Clients may draw, upload, or choose a typed font.)</li>
 <li><strong>Past signed documents never change.</strong> Every already-signed PDF and its audit trail permanently keeps the exact Specimen version stamped when it was signed; editing or swapping back affects only future signings.</li>
-<li><strong>What it unlocks:</strong> signing or counter-signing Pending Review documents routed to them or their Title group, Company Auto-Sign when the template allows it, and viewing and downloading everything signed with their Specimen (including by Company Auto-Sign) and everything waiting for them or their Title group.</li>
+<li><strong>What it unlocks:</strong> signing or counter-signing Pending Review documents routed to them or their Title group, Business Auto-Sign when the template allows it, and viewing and downloading everything signed with their Specimen (including by Business Auto-Sign) and everything waiting for them or their Title group.</li>
 <li>If a member disables 2FA, their Specimen cannot be used until 2FA is re-enabled.</li>
 </ul>
 <h3 id="36-document-templates">3.6 Document Templates</h3>
@@ -642,7 +642,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <li><strong>True WYSIWYG on real A4 pages.</strong> The backend renders HTML templates into <strong>real paginated A4 PDF pages</strong> with headless Chromium (<code>@page</code> CSS and native header/footer templates), when creating or previewing a template, when drafting a Package, and before the client opens the link. Every user always sees real A4 pages stacked page after page (via PDF.js). What you preview is byte-for-byte what gets sealed, and per-page Initials land in the same spot on every page.</li>
 <li><strong>MS Word-style inline A4 editor.</strong> Users edit <strong>directly on the paginated A4 document</strong> (text, Header, Footer, placeholders, Signature/Initials boxes). Only <strong>non-document elements</strong>, things that will never be part of the final PDF, are split out into a visually distinct panel: the <strong>toolbars</strong>, the user-to-AI chat / editing instructions, template settings and Title visibility. On desktop this is a side-by-side split; on a phone, a clean switch or collapsible drawer. The interface stays simple.</li>
 <li><strong>Optional AI drafting assistant</strong> with live side-by-side preview. <strong>No AI is used in the signing path</strong>: once a signing link is generated the PDF is frozen and hashed.</li>
-<li><strong>Template settings:</strong> company-side signer (a specific member with an enabled Specimen or a Title group), Company Auto-Sign on/off, and default expiry (can only shorten the Business expiry).</li>
+<li><strong>Template settings:</strong> company-side signer (a specific member with an enabled Specimen or a Title group), Business Auto-Sign on/off, and default expiry (can only shorten the Business expiry).</li>
 <li><strong>Viewable by Title(s):</strong> the Manager or Admin selects one or more Titles that may view the template and the contracts generated from it, whatever their role. Every view or download is recorded in the audit trail.</li>
 </ul>
 <p><strong>Field rules.</strong></p>
@@ -679,13 +679,13 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 </tbody>
 </table></div>
 <p>The character limit (or option rules for choice types) keeps text inside the box and stops anyone smuggling clauses into a routine field. Each field is assigned to <strong>Client</strong> or <strong>Business</strong>, and a Manager can mark routine identity/metadata blocks (Signer Name, Location, auto Date, ID, Phone) as <strong>"Safe for Auto-Sign"</strong>.</p>
-<p><strong>Company Auto-Sign: three states.</strong></p>
+<p><strong>Business Auto-Sign: three states.</strong></p>
 <div class="tw"><table>
 <thead>
 <tr>
 <th>State</th>
 <th>What the Clerk does with contract fields</th>
-<th>Company Auto-Sign</th>
+<th>Business Auto-Sign</th>
 </tr>
 </thead>
 <tbody>
@@ -702,7 +702,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <tr>
 <td>3</td>
 <td>Leaves any non-safe field <strong>unlocked</strong> for the client</td>
-<td><strong>Disabled</strong>, with a clear warning: <em>"Client input on this field disables Company Auto-Sign, so a [Title] Specimen will need to review and countersign after the client signs. Fill and lock it now to keep Auto-Sign."</em></td>
+<td><strong>Disabled</strong>, with a clear warning: <em>"Client input on this field disables Business Auto-Sign, so a [Title] Specimen will need to review and countersign after the client signs. Fill and lock it now to keep Auto-Sign."</em></td>
 </tr>
 </tbody>
 </table></div>
@@ -713,10 +713,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <li><strong>Multiple AI Security checks.</strong> A Business can create and assign several Security checks, for example different Security checks watching different Templates, rules or risk levels. A Security check can be assigned to any Business or Template.</li>
 <li><strong>Optional</strong>, turned on per Business or per Template by an Admin or Manager, who also configure the rules and receive the alerts.</li>
 <li><strong>How it knows where the line is:</strong> <strong>plain-English watch rules</strong> written by an Admin or Manager (e.g. flag unusual contract durations, non-standard conditions, unexpected custom promises, odd quantities, or missing required details), plus an <strong>automatic baseline from past documents</strong>: each new Package's fields are compared with the business's own recent signed documents from the same template, so outliers are spotted even without a hand-written rule.</li>
-<li><strong>Live alert and optional hold.</strong> A normal result is silent, so the Clerk is not held up. An out-of-line result sends a live alert to Admin and Manager highlighting the exact unusual field or value and why it stood out, and can optionally pause Company Auto-Sign until approved.</li>
+<li><strong>Live alert and optional hold.</strong> A normal result is silent, so the Clerk is not held up. An out-of-line result sends a live alert to Admin and Manager highlighting the exact unusual field or value and why it stood out, and can optionally pause Business Auto-Sign until approved.</li>
 <li><strong>Configurable circuit breakers</strong> for an out-of-line result, applied automatically by severity or with one click from the alert:
   1. <strong>Alert only</strong>: notify Admin and Manager immediately with the exact field and reason.
-  2. <strong>Stop signing / freeze the signing link</strong>: hold the Package and pause Company Auto-Sign until cleared.
+  2. <strong>Stop signing / freeze the signing link</strong>: hold the Package and pause Business Auto-Sign until cleared.
   3. <strong>Pause editing</strong>: temporarily block further edits or new Package drafts on that template, or by that user.
   4. <strong>Temporarily disable the member's business access</strong>: an emergency pause until an Admin re-enables them, respecting the Last-Admin guardrail.</li>
 </ul>
@@ -766,11 +766,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <td><strong>Pending Review</strong>: queue of the assigned member with an enabled Specimen, or the Title group</td>
 </tr>
 <tr>
-<td>Company Auto-Sign on, and client input only in safe or locked fields</td>
+<td>Business Auto-Sign on, and client input only in safe or locked fields</td>
 <td>The enabled Specimen's signature and initials are applied automatically</td>
 </tr>
 <tr>
-<td>Company Auto-Sign off (no client input needing review)</td>
+<td>Business Auto-Sign off (no client input needing review)</td>
 <td>Waits for the assigned member with an enabled Specimen to sign</td>
 </tr>
 <tr>
@@ -780,7 +780,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 </tbody>
 </table></div>
 <p>In Pending Review the Specimen checks the client's inputs, then approves and counter-signs, or declines with a reason, which notifies the Clerk.</p>
-<p><strong>Today:</strong> once all parties are done, the server builds the finished PDF containing the full signed agreement, filled-in details, initials and signatures, any company countersignature, and a signing record on the last page showing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked. The SHA-256 fingerprint of this PDF is written in the audit trail. It is stored in S3 in Cape Town.</p>
+<p><strong>Today:</strong> once all parties are done, the server builds the finished PDF containing the full signed agreement, filled-in details, initials and signatures, any business countersignature, and a signing record on the last page showing the SHA-256 fingerprint of the document as sent and the SAST audit trail. No certificate is applied, and the PDF is not encrypted or locked. The SHA-256 fingerprint of this PDF is written in the audit trail. It is stored in S3 in Cape Town.</p>
 <p><strong>Finalise, seal, lock, store (design, not built yet).</strong> Once all parties are done, the backend flattens the visual signatures and initials, builds the audit trail, and <strong>always appends the <code>signing.co.za</code> last page</strong> before the final AATL sealing, so it is tamper-evident. The last page does more than carry the branding. It is a <strong>permanent track record</strong>, a <strong>signing audit summary</strong> (who signed, when, how verified) and a <strong>document statistics</strong> page, so every signed agreement from the signing platform is sealed and verifiable like a Seal &amp; Verify seal. The PDF is sealed with Thought (Pty) Ltd's GlobalSign AATL certificate through the office USB token, plus an RFC 3161 timestamp and LTV data (about 0.3–1 s, hidden inside the confirmation screen), and locked with DocMDP P=1. It is stored in S3 in Cape Town with no automatic deletion, and completion webhooks notify connected systems.</p>
 <h3 id="39-audit-trail-visibility-and-deletion">3.9 Audit trail, visibility, and deletion</h3>
 <ul>
@@ -1034,7 +1034,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <td><strong>Template</strong></td>
 <td><code>ORG#&lt;org_id&gt;</code></td>
 <td><code>TEMPLATE#&lt;template_id&gt;</code></td>
-<td>Attributes: company signer rule <code>MEMBER#&lt;user_id&gt;</code> or <code>TITLE#&lt;title_slug&gt;</code></td>
+<td>Attributes: business signer rule <code>MEMBER#&lt;user_id&gt;</code> or <code>TITLE#&lt;title_slug&gt;</code></td>
 <td>None</td>
 </tr>
 <tr>
@@ -1227,7 +1227,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <tbody>
 <tr>
 <td><strong>Signing platform (live)</strong></td>
-<td>Shared invitation-code sign-up with Email OTP (SES) and WhatsApp OTP (Respond.io), optional password or 5-minute magic-link login, persistent secure sessions, TOTP 2FA with per-business enforcement, multiple Businesses, four roles (Admin, Manager, Filer, Clerk) plus optional Admin-enabled Specimen with version history, Title groups and Title Matcher, Document Templates with the inline A4 editor, typed Input Blocks, 3-state Company Auto-Sign, AI Security, short <code>/s/&lt;code12&gt;</code> signing links, the Signing.co.za last page, immutable view &amp; download audit trail, soft delete with N-month retention, REST API at <code>s.thought.bz</code>, and the <code>embed.js</code> signing widget.</td>
+<td>Shared invitation-code sign-up with Email OTP (SES) and WhatsApp OTP (Respond.io), optional password or 5-minute magic-link login, persistent secure sessions, TOTP 2FA with per-business enforcement, multiple Businesses, four roles (Admin, Manager, Filer, Clerk) plus optional Admin-enabled Specimen with version history, Title groups and Title Matcher, Document Templates with the inline A4 editor, typed Input Blocks, 3-state Business Auto-Sign, AI Security, short <code>/s/&lt;code12&gt;</code> signing links, the Signing.co.za last page, immutable view &amp; download audit trail, soft delete with N-month retention, REST API at <code>s.thought.bz</code>, and the <code>embed.js</code> signing widget.</td>
 </tr>
 <tr>
 <td><strong>Seal &amp; Verify</strong></td>

@@ -1341,7 +1341,7 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Each business keeps its own copy of the member's name (Team tab, Specimen,
-	// and the name printed for a company signature made later). Bring every copy
+	// and the name printed for a business signature made later). Bring every copy
 	// up to date, including paused or removed memberships. Saving the same name
 	// again repairs any copy that an earlier failed save missed.
 	members, err := s.Store.ListMemberships(r.Context(), fresh.ID)
@@ -2251,7 +2251,7 @@ func (s *Server) handleDecline(w http.ResponseWriter, r *http.Request) {
 }
 
 // WaitingPDFFilename is the download name of the copy made while the client
-// has signed and the company has not signed yet.
+// has signed and the business has not signed yet.
 const WaitingPDFFilename = "not-final-waiting-for-company-signature.pdf"
 
 // wantsOriginalPDF reports whether the caller asked for the document exactly
@@ -2569,7 +2569,7 @@ type publicCurrentClient struct {
 
 // publicPackageView is the only package information a signer sees through their
 // link. It leaves out client emails and phones, other clients' links and PINs,
-// who created the package, internal storage keys, and company signing details.
+// who created the package, internal storage keys, and business signing details.
 type publicPackageView struct {
 	ID                   string                `json:"id"`
 	Name                 string                `json:"name"`

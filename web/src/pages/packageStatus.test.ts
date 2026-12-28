@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { auditLabel, blockerHelp, packageDetailPath, packageStatus, sortForList } from "./packageStatus";
 
 describe("packageStatus", () => {
-  it("marks a client-finished package as waiting for the company", () => {
+  it("marks a client-finished package as waiting for the business", () => {
     const s = packageStatus({ id: "1", name: "A", status: "pending_review", clientCompletedAt: "2026-12-25T08:00:00Z" });
     expect(s.waitingForCompany).toBe(true);
-    expect(s.label).toBe("Client finished, waiting for company signature");
+    expect(s.label).toBe("Client finished, waiting for business signature");
   });
   it("does not treat half-signed as finished", () => {
     const s = packageStatus({ id: "1", name: "A", status: "half-signed" });
@@ -20,7 +20,7 @@ describe("packageStatus", () => {
     expect(packageStatus({ id: "1", name: "A", status: "draft" }).label).toBe("Draft, not sent yet");
     expect(packageStatus({ id: "1", name: "A", status: "sent" }).label).toBe("Sent, waiting for the client");
     expect(packageStatus({ id: "1", name: "A", status: "signed" }).label).toBe("Signed by everyone");
-    expect(packageStatus({ id: "1", name: "A", status: "declined" }).label).toBe("Declined by the company");
+    expect(packageStatus({ id: "1", name: "A", status: "declined" }).label).toBe("Declined by the business");
   });
   it("puts waiting packages first", () => {
     const list = [
@@ -38,7 +38,7 @@ describe("packageStatus", () => {
     expect(blockerHelp({ code: "specimen_not_enabled", message: "" }, "b1", { role: "Admin", name: "x" }).href).toBe("/app/b/b1?tab=team");
   });
   it("labels audit actions", () => {
-    expect(auditLabel("countersigned")).toBe("Signed for the company");
+    expect(auditLabel("countersigned")).toBe("Signed for the business");
     expect(auditLabel("viewed", "client")).toBe("Opened signing link");
     expect(auditLabel("viewed", "member")).toBe("Opened in the dashboard");
     expect(auditLabel("viewed_dashboard", "member")).toBe("Opened in the dashboard");

@@ -347,7 +347,7 @@ function SpecimenBlock({
       </div>
       <p className="sp-block-sub">
         {part === "signature"
-          ? "Your full handwritten signature. It goes where the company signs."
+          ? "Your full handwritten signature. It goes where the business signs."
           : "The first letters of your names"}
       </p>
 
@@ -541,8 +541,8 @@ function NotEnabledNotice({
       await onEnabled();
       setDone(
         savedSomething
-          ? "Your Specimen is enabled. Your saved signature and initials can now be used when the company signs."
-          : "Your Specimen is enabled. Save your signature and initials below so they can be used when the company signs.",
+          ? "Your Specimen is enabled. Your saved signature and initials can now be used when the business signs."
+          : "Your Specimen is enabled. Save your signature and initials below so they can be used when the business signs.",
       );
     } catch (e) {
       setError((e as Error).message || "Could not enable your Specimen. Please try again.");
@@ -687,10 +687,10 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
   return (
     <EnlargeProvider>
       <section className="sa-card">
-      <h2 className="sa-card-title">Company Specimen</h2>
+      <h2 className="sa-card-title">Business Specimen</h2>
       <p className="sa-card-sub">
-        A Specimen is your own handwritten signature and initials, saved for this business. When the company signs a
-        document, Signing.co.za places your signature where the company signs and your initials where the company
+        A Specimen is your own handwritten signature and initials, saved for this business. When the business signs a
+        document, Signing.co.za places your signature where the business signs and your initials where the business
         initials. Save each one in its own block below. You can replace one later without redoing the other. Typed
         fonts are not used for a Specimen.
       </p>
