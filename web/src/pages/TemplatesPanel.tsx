@@ -397,7 +397,13 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       await loadTemplates();
     } catch (err) {
       const apiErr = err as ApiError;
-      if (apiErr.problems && apiErr.problems.length) setPublishProblems(apiErr.problems);
+      if (apiErr.problems && apiErr.problems.length) {
+        setPublishProblems(apiErr.problems);
+        requestAnimationFrame(() => {
+          const target = document.getElementById("tpl-publish-problems-settings") || document.getElementById("tpl-publish-problems");
+          target?.scrollIntoView({ block: "center", behavior: "smooth" });
+        });
+      }
       setError(apiErr.message || "Could not publish this template.");
       setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
     } finally {
@@ -1037,6 +1043,16 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </div>
             )}
             {error && limitHit && <LimitPrompt businessId={businessId} limit={limitHit} message={error} />}
+            {publishProblems.length > 0 && (
+              <div className="sa-notice sa-notice-error" role="alert" id="tpl-publish-problems-settings">
+                <strong>This template is not ready to publish.</strong>
+                <ul className="tpl-publish-problems">
+                  {publishProblems.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {current.id && current.publishState !== "draft" ? (
               canManage ? (
                 <button
@@ -1117,7 +1133,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       )}
 
       {publishProblems.length > 0 && (
-        <div className="sa-notice sa-notice-error tpl-publish-banner" role="alert">
+        <div className="sa-notice sa-notice-error tpl-publish-banner" role="alert" id="tpl-publish-problems">
           <strong>This template is not ready to publish.</strong>
           <ul className="tpl-publish-problems">
             {publishProblems.map((p) => (
