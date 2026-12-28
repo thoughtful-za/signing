@@ -7,7 +7,8 @@ import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState, RoleIllustration } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
-import { FIELD_TYPES, Template } from "../types";
+import { FIELD_TYPES, Field, Template } from "../types";
+import { makeTemplateField } from "../templateFields";
 import {
   MAX_CLIENT_COUNT,
   clientPartyValue,
@@ -371,28 +372,27 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     });
   }
 
-  function addField(type: string, label: string) {
-    const party = partyClientIndex(newFieldParty) > currentClientCount ? "client" : newFieldParty;
-    const whoPrefix = party === "company"
-      ? "Company "
-      : currentClientCount > 1
-        ? `${clientRoleLabel(partyClientIndex(party), currentClientRoles, currentClientCount)} `
-        : "";
+  function addField(type: string) {
+    const field = makeTemplateField({
+      type,
+      party: newFieldParty,
+      existingCount: current.fields.length,
+      clientCount: currentClientCount,
+      clientRoles: currentClientRoles,
+    });
     setCurrent({
       ...current,
-      fields: [
-        ...current.fields,
-        {
-          id: `${type}-${Date.now().toString(36).slice(-4)}-${current.fields.length + 1}`,
-          type,
-          label: whoPrefix + label,
-          party,
-          maxLength: 80,
-          safeForAutoSign: type !== "multiline",
-          ...(type === "phone" ? { phoneFormat: "international" as const } : {}),
-        },
-      ],
+      fields: [...current.fields, field],
     });
+  }
+
+  function addFieldFromEditor(field: Field) {
+    setCurrent((c) => (c.fields.some((f) => f.id === field.id) ? c : { ...c, fields: [...c.fields, field] }));
+  }
+
+  function removeFieldFromEditor(id: string) {
+    setCurrent((c) => ({ ...c, fields: c.fields.filter((f) => f.id !== id) }));
+    setOrphanBlockMsg(null);
   }
 
   if (!inDetail) {
@@ -650,6 +650,10 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             docKey={editorKey}
             businessId={businessId}
             canUseHelper={canManage}
+            clientCount={currentClientCount}
+            clientRoles={currentClientRoles}
+            onAddField={addFieldFromEditor}
+            onRemoveField={removeFieldFromEditor}
             onChange={(v) =>
               setCurrent((c) => ({ ...c, headerHtml: v.headerHtml, bodyHtml: v.bodyHtml, footerHtml: v.footerHtml }))
             }
@@ -928,7 +932,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                     {clientRoleLabel(n, currentClientRoles, currentClientCount)}
                   </option>
                 ))}
-                <option value="company">Company</option>
+                <option value="company">{partyBadgeText("company")}</option>
               </select>
             </div>
             <div className="sa-row" style={{ marginBottom: 14 }}>
@@ -937,7 +941,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                   key={id}
                   className="sa-btn sa-btn-ghost sa-btn-sm"
                   type="button"
-                  onClick={() => addField(id, label)}
+                  onClick={() => addField(id)}
                 >
                   + {label}
                 </button>
@@ -1002,7 +1006,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                           {clientRoleLabel(n, currentClientRoles, currentClientCount)}
                         </option>
                       ))}
-                      <option value="company">Company</option>
+                      <option value="company">{partyBadgeText("company")}</option>
                     </select>
                   </label>
                 </div>

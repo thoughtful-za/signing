@@ -51,4 +51,16 @@ describe("User Guide files stay in place", () => {
     const html = readFileSync(helpHtml, "utf8");
     expect(html).toContain('href="/features"');
   });
+
+  it("describes creating a block from Insert block in the editor", () => {
+    const html = readFileSync(helpHtml, "utf8");
+    const md = readFileSync(helpMd, "utf8");
+    for (const text of [html, md]) {
+      expect(text).toContain("Create a new block");
+      expect(text).toContain("Insert block");
+      expect(text).toContain("Fill the window");
+      expect(text).not.toContain("\u2014");
+      expect(text).not.toMatch(/Part 1|Part 2/);
+    }
+  });
 });
