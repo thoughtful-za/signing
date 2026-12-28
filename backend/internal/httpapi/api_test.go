@@ -227,6 +227,34 @@ func (h *harness) enable2FA() string {
 	return secret
 }
 
+func (h *harness) unpublishTemplate(biz, tid string) {
+	h.t.Helper()
+	st, body, raw := h.do("POST", "/api/v1/businesses/"+biz+"/templates/"+tid+"/unpublish", map[string]any{})
+	if st != 200 {
+		h.t.Fatalf("unpublish %s: %d %v %s", tid, st, body, raw)
+	}
+}
+
+func (h *harness) publishTemplate(biz, tid string) {
+	h.t.Helper()
+	st, body, raw := h.do("POST", "/api/v1/businesses/"+biz+"/templates/"+tid+"/publish", map[string]any{})
+	if st != 200 {
+		h.t.Fatalf("publish %s: %d %v %s", tid, st, body, raw)
+	}
+}
+
+func (h *harness) forcePublished(biz, tid string) {
+	h.t.Helper()
+	tmpl, err := h.store.GetTemplate(h.t.Context(), biz, tid)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	tmpl.PublishState = "published"
+	if err := h.store.PutTemplate(h.t.Context(), tmpl); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
 func (h *harness) readyAdmin() (bizID, secret string) {
 	h.signup("Thandi Mokoena", "thandi@example.co.za", "071 777 2233")
 	h.verifyBoth("thandi@example.co.za", "+27717772233")

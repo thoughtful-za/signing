@@ -67,6 +67,8 @@ export type Template = {
   initialsCorner: string;
   excludeFinalSignaturePage: boolean;
   fields: Field[];
+  publishState?: string;
+  saveAsDraft?: boolean;
 };
 
 export type PackageClient = {

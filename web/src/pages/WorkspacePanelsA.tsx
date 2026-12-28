@@ -88,7 +88,7 @@ export function PackagesPanel({
       api<{ templates: Template[] }>(`/api/v1/businesses/${businessId}/templates`),
     ]);
     setPackages(asList(p.packages));
-    setTemplates(normalizeTemplates(t.templates));
+    setTemplates(normalizeTemplates(t.templates).filter((tmpl) => tmpl.publishState !== "draft" && !(tmpl as Template & { archived?: boolean }).archived));
   }
 
   useEffect(() => {
@@ -214,8 +214,8 @@ export function PackagesPanel({
         ) : templates.length === 0 ? (
           <div className="sa-notice sa-notice-info">
             <div>
-              <strong>You need at least one template first.</strong> Create a template with your
-              agreement text and signature fields, then come back here to send it.
+              <strong>You need at least one published template first.</strong> Create a template with your
+              agreement text and signature fields, publish it, then come back here to send it.
               <div style={{ marginTop: 10 }}>
                 <button
                   className="sa-btn sa-btn-primary sa-btn-sm"

@@ -165,6 +165,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}", s.handleGetTemplate)
 	m.HandleFunc("PUT /v1/businesses/{id}/templates/{tid}", s.handleSaveTemplate)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/archive", s.handleArchiveTemplate)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/publish", s.handlePublishTemplate)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/unpublish", s.handleUnpublishTemplate)
 	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/preview", s.handlePreviewTemplate)
 	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/preview-link", s.handleGetTemplatePreviewLink)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/preview-link", s.handleCreateTemplatePreviewLink)
@@ -1971,6 +1973,9 @@ func (s *Server) handleListTemplates(w http.ResponseWriter, r *http.Request) {
 			out[i].HTMLOmitted = true
 		}
 	}
+	for i := range out {
+		out[i].SaveAsDraft = false
+	}
 	writeJSON(w, 200, map[string]any{"templates": out})
 }
 
@@ -1996,6 +2001,7 @@ func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 		writeTemplateLimitErr(w, err)
 		return
 	}
+	saved.SaveAsDraft = false
 	missing := pdf.TemplateMissingBlockCodes(saved.HeaderHTML, saved.BodyHTML, saved.FooterHTML, saved.Fields)
 	warnings := pdf.TemplateBlockCodeWarnings(saved.Name, missing)
 	if warnings == nil {
@@ -2028,6 +2034,46 @@ func (s *Server) handleGetTemplate(w http.ResponseWriter, r *http.Request) {
 	t.BodyHTML = pdf.RewritePictureSrc(t.BodyHTML, picPrefix)
 	t.FooterHTML = pdf.RewritePictureSrc(t.FooterHTML, picPrefix)
 	writeJSON(w, 200, map[string]any{"template": t, "warnings": warnings})
+}
+
+func (s *Server) handlePublishTemplate(w http.ResponseWriter, r *http.Request) {
+	_, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	saved, problems, err := s.Templates.Publish(r.Context(), m, b, r.PathValue("tid"))
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if len(problems) > 0 {
+		writeJSON(w, 400, map[string]any{
+			"error":    "This template is not ready to publish.",
+			"code":     "publish_check",
+			"problems": problems,
+		})
+		return
+	}
+	saved.SaveAsDraft = false
+	picPrefix := "/api/v1/businesses/" + m.BusinessID + "/pictures/"
+	saved.HeaderHTML = pdf.RewritePictureSrc(saved.HeaderHTML, picPrefix)
+	saved.BodyHTML = pdf.RewritePictureSrc(saved.BodyHTML, picPrefix)
+	saved.FooterHTML = pdf.RewritePictureSrc(saved.FooterHTML, picPrefix)
+	writeJSON(w, 200, map[string]any{"template": saved})
+}
+
+func (s *Server) handleUnpublishTemplate(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	saved, err := s.Templates.Unpublish(r.Context(), m, r.PathValue("tid"))
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	saved.SaveAsDraft = false
+	writeJSON(w, 200, map[string]any{"template": saved})
 }
 
 func (s *Server) handleArchiveTemplate(w http.ResponseWriter, r *http.Request) {

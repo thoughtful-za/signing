@@ -103,6 +103,8 @@ Example: `GET https://s.thought.bz/v1/businesses` is the same route as `GET http
 | GET | `/v1/businesses/{id}/templates/{tid}` | API key or session | Get a template |
 | PUT | `/v1/businesses/{id}/templates/{tid}` | API key or session | Replace a template |
 | POST | `/v1/businesses/{id}/templates/{tid}/archive` | API key or session | Archive a template |
+| POST | `/v1/businesses/{id}/templates/{tid}/publish` | API key or session | Publish a template |
+| POST | `/v1/businesses/{id}/templates/{tid}/unpublish` | API key or session | Unpublish a template |
 | GET | `/v1/businesses/{id}/templates/{tid}/preview` | API key or session | Preview a template as PDF |
 | GET | `/v1/businesses/{id}/templates/{tid}/preview-link` | API key or session | Read a template's preview link |
 | POST | `/v1/businesses/{id}/templates/{tid}/preview-link` | API key or session | Create a template's preview link |
@@ -2231,7 +2233,7 @@ Example response:
 
 **Create a template** · Auth: API key or session
 
-Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature, signername, signertitle. A Business Full Name block, and the signername and signertitle types, are filled automatically from the member who signs for the Business. They stay in the text flow. Only signature and initials can float. A business can keep at most 100 active templates. Archived templates do not count. If that limit is reached, the error names the limit (code `template_limit`).
+Manager or Admin only. Send a Template object (see Schemas). A create that leaves out `saveAsDraft` is published, so existing callers can use the template in a package straight away. Send `"saveAsDraft": true` to keep a draft. A draft cannot be used for a new package until it is published. Templates saved before publishing existed stay published. A published template cannot be changed until it is unpublished. Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature, signername, signertitle. A Business Full Name block, and the signername and signertitle types, are filled automatically from the member who signs for the Business. They stay in the text flow. Only signature and initials can float. A business can keep at most 100 active templates. Archived templates do not count. If that limit is reached, the error names the limit (code `template_limit`).
 
 Path parameters:
 
@@ -2254,6 +2256,7 @@ Request body (JSON):
 | `requireInitialsEveryPage` | boolean |  |
 | `initialsCorner` | string | Defaults to "bottom-right". |
 | `expiryDays` | integer | 0 means this template follows the business setting. Otherwise 1 to 90 days, set for this template only. It can be shorter or longer than the business setting. |
+| `saveAsDraft` | boolean | Optional on create. When true, the new template is a draft and cannot be used for a new package until it is published. When left out, create publishes the template so existing callers keep working. |
 
 Example request:
 
@@ -2619,7 +2622,7 @@ Example response:
 
 **Replace a template** · Auth: API key or session
 
-Manager or Admin only. Same body as create; the stored createdAt and createdBy are kept. Send the full template, because the body replaces the stored one.
+Manager or Admin only. Same body as create; the stored createdAt and createdBy are kept. Send the full template, because the body replaces the stored one. A published template is refused until it is unpublished. After a successful replace, the template is a draft again.
 
 Path parameters:
 
@@ -2737,6 +2740,56 @@ Example response:
 | Status | Meaning |
 |---|---|
 | `200` | Archived |
+| `400` | Not allowed or not found |
+
+### POST /v1/businesses/{id}/templates/{tid}/publish
+
+**Publish a template** · Auth: API key or session
+
+Manager or Admin only. Runs the publish checks and, if they pass, makes the current saved content the version used for new packages. If a check fails, the template is not published and the response lists the problems in plain language.
+
+Path parameters:
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | string | Business ID. |
+| `tid` | string | Template ID. |
+
+Example request:
+
+```bash
+curl -X POST 'https://s.thought.bz/v1/businesses/BUSINESS_ID/templates/TEMPLATE_ID/publish' \
+  -H 'Authorization: Bearer sk_YOUR_API_KEY'
+```
+
+| Status | Meaning |
+|---|---|
+| `200` | Published |
+| `400` | Not ready to publish, not allowed, or not found |
+
+### POST /v1/businesses/{id}/templates/{tid}/unpublish
+
+**Unpublish a template** · Auth: API key or session
+
+Manager or Admin only. Turns a published template back into a draft so it can be edited. It cannot be used for a new package until it is published again. Packages already sent keep their own snapshot and are not changed.
+
+Path parameters:
+
+| Name | Type | Description |
+|---|---|---|
+| `id` | string | Business ID. |
+| `tid` | string | Template ID. |
+
+Example request:
+
+```bash
+curl -X POST 'https://s.thought.bz/v1/businesses/BUSINESS_ID/templates/TEMPLATE_ID/unpublish' \
+  -H 'Authorization: Bearer sk_YOUR_API_KEY'
+```
+
+| Status | Meaning |
+|---|---|
+| `200` | Unpublished |
 | `400` | Not allowed or not found |
 
 ### GET /v1/businesses/{id}/templates/{tid}/preview

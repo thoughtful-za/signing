@@ -41,6 +41,8 @@ import { A4, deskHeightPx, footerPageLabel, isPageGap, mmToPx, pageBodyHeightPx 
 import { clearPageGaps, paginateBody } from "./paginateDom";
 import { isMarkType, isSignerIdentityField, placedTokenHtml, signerIdentityPlaceholder } from "../markPlace";
 import { beginMarkDrag, chipIsMark, clampPlacedMarksInView, moveMarkDrag, type DragSession } from "./markDrag";
+import { EditorSplit, editorSplitStyle, useEditorSideSplit, useSideBySideSplit } from "./EditorSplit";
+import { EDITOR_SIDE_DEFAULT } from "./editorSplit";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -67,6 +69,9 @@ type Props = {
   onRemoveField?: (id: string) => void;
   onChange: (next: EditorValue) => void;
   onSave: () => void;
+  onPublish?: () => void;
+  onUnpublish?: () => void;
+  publishedLock?: boolean;
   saving: boolean;
   savedMsg: string;
   unsaved?: boolean;
@@ -91,7 +96,7 @@ function fullscreenSupported(): boolean {
 
 const FILL_TIP_KEY = "signing_fill_window_tip_dismissed";
 
-export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, saving, error, unsaved = true, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField, startEditing = false, autoSignPreview, requireInitialsEveryPage = false, onRequireInitialsEveryPage }: Props) {
+export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, onPublish, onUnpublish, publishedLock = false, saving, error, unsaved = true, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField, startEditing = false, autoSignPreview, requireInitialsEveryPage = false, onRequireInitialsEveryPage }: Props) {
   const [view, setView] = useState<"doc" | "html">("doc");
   const viewRef = useRef<"doc" | "html">("doc");
   const pointTimer = useRef<number | null>(null);
@@ -138,6 +143,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   pickedChipRef.current = pickedChip;
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const partRefs = useRef<Record<Part, HTMLDivElement | null>>({ headerHtml: null, bodyHtml: null, footerHtml: null });
   const models = useRef<Record<Part, EditorModel | null>>({ headerHtml: null, bodyHtml: null, footerHtml: null });
   const edited = useRef<Record<Part, boolean>>({ headerHtml: false, bodyHtml: false, footerHtml: false });
@@ -488,7 +494,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   }, [docKey, value, renderPart, view]);
 
   // Update chip labels when the field list changes, without touching the HTML.
-  const fieldsSig = JSON.stringify(fields.map((f) => [f.id, f.label, f.party, f.partyLabel, f.type, f.autoFillSigningDate]));
+  const fieldsSig = JSON.stringify(fields.map((f) => [f.id, f.label, f.party, f.partyLabel, f.type, f.autoFillSigningDate, f.safeForAutoSign]));
   useEffect(() => {
     const roots: HTMLElement[] = [];
     for (const p of PARTS) {
@@ -512,6 +518,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           chip.setAttribute("data-sg-type", f.type || "");
         }
         prepareChipForSelect(chip);
+        const autoSafe = Boolean(f?.safeForAutoSign) && f?.type !== "signature" && f?.type !== "initials";
+        chip.classList.toggle("is-autosign", autoSafe);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1697,8 +1705,20 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   useEffect(() => {
     // The page shell isolates its layers, which would keep the answers bar above
     // the editor. Lift that while the editor fills the window or screen.
-    document.body.classList.toggle("sg-editor-expanded", mode !== "normal");
-    return () => document.body.classList.remove("sg-editor-expanded");
+    const expandedNow = mode !== "normal";
+    document.body.classList.toggle("sg-editor-expanded", expandedNow);
+    const html = document.documentElement;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    if (expandedNow) {
+      html.style.overflow = "hidden";
+      document.body.style.overflow = "hidden";
+    }
+    return () => {
+      document.body.classList.remove("sg-editor-expanded");
+      html.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+    };
   }, [mode]);
 
   const prevMode = useRef<Mode>("normal");
@@ -1795,7 +1815,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   }, [pickedChip, phoneUi]);
 
   const expanded = mode !== "normal";
-  const readOnlyDoc = mode === "normal" && !phoneUi;
+  const readOnlyDoc = publishedLock || (mode === "normal" && !phoneUi);
   const [settingsHost, setSettingsHost] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const update = () => {
@@ -1812,6 +1832,14 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
 
   const codeWarnings = missingBlockCodeWarnings(value, fields.map((f) => f.id));
   const showAi = Boolean(businessId) && canUseHelper && !phoneUi && !readOnlyDoc;
+  const splitWide = useSideBySideSplit(600);
+  const sideShown = Boolean(
+    (pickedChip && onPatchField && !settingsHost) ||
+    (showAi && businessId) ||
+    (expanded && !phoneUi && !pickedChip),
+  );
+  const editorSplitOn = expanded && !phoneUi && splitWide && sideShown;
+  const editorSplit = useEditorSideSplit(stageRef, editorSplitOn, EDITOR_SIDE_DEFAULT);
   useEffect(() => {
     if (readOnlyDoc) document.body.dataset.sgTemplateReadonly = "1";
     else delete document.body.dataset.sgTemplateReadonly;
@@ -2713,13 +2741,28 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
             <button type="button" className="sg-tool sg-tool-text sg-exit" onClick={exitExpanded}>
               {mode === "screen" ? "Exit full screen" : "Exit full window"}
             </button>
-            <button type="button" className={"sg-tool sg-tool-text sg-save" + (unsaved ? " is-unsaved" : " is-saved")} disabled={saving || !unsaved} aria-busy={saving} onClick={onSave}>
-              {saving ? "Saving…" : "Save template"}
-            </button>
+            {!publishedLock && (
+              <button type="button" className={"sg-tool sg-tool-text sg-save" + (unsaved ? " is-unsaved" : " is-saved")} disabled={saving || !unsaved} aria-busy={saving} onClick={onSave}>
+                {saving ? "Saving…" : "Save template"}
+              </button>
+            )}
+            {!publishedLock && onPublish && (
+              <button type="button" className="sg-tool sg-tool-text sg-publish" disabled={saving} aria-busy={saving} onClick={onPublish}>
+                Publish
+              </button>
+            )}
+            {publishedLock && onUnpublish && (
+              <button type="button" className="sg-tool sg-tool-text sg-publish" disabled={saving} aria-busy={saving} onClick={onUnpublish}>
+                Unpublish
+              </button>
+            )}
           </>
         )}
       </div>
       {note && <p className="sg-note" role="status">{note}</p>}
+      {publishedLock && (
+        <p className="sg-note" role="status">This template is published and cannot be edited. Unpublish it to make changes.</p>
+      )}
       <p className="sg-phone-note">
         Editing a template is easier on a computer or tablet. We suggest not using a phone for this. You can still edit here if you need to.
       </p>
@@ -2757,7 +2800,11 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         </div>
       )}
 
-      <div className={"sg-stage" + (showAi ? " has-ai" : "") + (expanded ? " is-expanded" : "")}>
+      <div
+        ref={stageRef}
+        className={"sg-stage" + (showAi ? " has-ai" : "") + (expanded ? " is-expanded" : "") + (editorSplitOn ? " has-split" : "")}
+        style={editorSplitOn ? editorSplitStyle(editorSplit.width) : undefined}
+      >
       <div className={"sg-work" + (expanded ? " is-expanded" : "")} hidden={view !== "doc"}>
       {expanded && (
         <nav className={"sg-pages" + (pagesOpen ? "" : " is-closed")} aria-label="Pages">
@@ -3208,6 +3255,17 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           settingsHost,
         );
       })()}
+      {editorSplitOn && (
+        <EditorSplit
+          width={editorSplit.width}
+          min={editorSplit.min}
+          max={editorSplit.max}
+          onPointerDrag={editorSplit.setFromPointer}
+          onNudge={editorSplit.nudge}
+          onSet={editorSplit.setTo}
+          onReset={editorSplit.reset}
+        />
+      )}
       <div className={"sg-side" + (pickedChip && onPatchField && !settingsHost ? " has-block" : "") + (showAi && businessId ? " has-ai" : "")} hidden={!(pickedChip && onPatchField && !settingsHost) && !(showAi && businessId) && !(expanded && !phoneUi && !pickedChip)}>
       {expanded && !phoneUi && !pickedChip && <div id="sg-template-options-slot" className="sg-template-options" />}
       {!settingsHost && pickedChip && onPatchField && (() => {

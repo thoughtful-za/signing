@@ -41,6 +41,7 @@ func TestRawCodes_TemplateSaveWarnsAndSendRefuses(t *testing.T) {
 		t.Fatalf("get template warnings: %d %v", st, body)
 	}
 
+	h.unpublishTemplate(e.biz, tid)
 	st, body, _ = h.do("PUT", base+"/"+tid, map[string]any{
 		"name": "Employment Agreement", "kind": "html", "bodyHtml": "<p>Hello {{emp_name2}}</p>",
 		"fields": []map[string]any{{"id": "emp_name2", "type": "short", "label": "Name"}},
@@ -60,6 +61,7 @@ func TestRawCodes_TemplateSaveWarnsAndSendRefuses(t *testing.T) {
 	if st != 200 {
 		t.Fatalf("update %d", st)
 	}
+	h.forcePublished(e.biz, tid)
 	_, body, _ = h.do("POST", "/api/v1/businesses/"+e.biz+"/packages", map[string]any{"name": "Raw", "templateIds": []string{tid}, "clientName": "Test Client", "clientEmail": "c@example.co.za"})
 	pid := body["package"].(map[string]any)["id"].(string)
 	st, body = e.send(t, pid)
@@ -68,10 +70,12 @@ func TestRawCodes_TemplateSaveWarnsAndSendRefuses(t *testing.T) {
 	}
 
 	// Fix the template, send, then send again: the same link comes back.
+	h.unpublishTemplate(e.biz, tid)
 	_, _, _ = h.do("PUT", base+"/"+tid, map[string]any{
 		"name": "Employment Agreement", "kind": "html", "bodyHtml": "<p>Hello {{emp_name2}}</p>",
 		"fields": []map[string]any{{"id": "emp_name2", "type": "short", "label": "Name"}},
 	})
+	h.forcePublished(e.biz, tid)
 	st, body = e.send(t, pid)
 	if st != 200 {
 		t.Fatalf("send after fix: %d %v", st, body)

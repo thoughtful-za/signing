@@ -31,6 +31,10 @@ func TestSaveRejectsMarkAndTextTypeConversion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	saved.PublishState = "draft"
+	if err := st.PutTemplate(ctx, saved); err != nil {
+		t.Fatal(err)
+	}
 
 	changed := saved
 	changed.Fields = []store.Field{

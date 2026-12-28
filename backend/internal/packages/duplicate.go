@@ -14,6 +14,7 @@ import (
 	"github.com/thoughtful-za/signing/internal/limits"
 	"github.com/thoughtful-za/signing/internal/pdf"
 	"github.com/thoughtful-za/signing/internal/store"
+	"github.com/thoughtful-za/signing/internal/templates"
 )
 
 // Duplicating a package for a different client.
@@ -348,6 +349,10 @@ func (s *Service) sourceDocs(ctx context.Context, p store.Package) ([]store.Docu
 			}
 			return nil, false, err
 		}
+		t, err = templates.TemplateForPackage(t)
+		if err != nil {
+			return nil, false, err
+		}
 		docs = append(docs, templateDocs([]store.Template{t})...)
 	}
 	return docs, false, nil
@@ -433,6 +438,9 @@ func (s *Service) planWording(ctx context.Context, actor store.Member, p store.P
 	}
 	for _, id := range p.TemplateIDs {
 		t, err := s.Store.GetTemplate(ctx, p.BusinessID, id)
+		if err == nil {
+			t, err = templates.TemplateForPackage(t)
+		}
 		a := DuplicateAgreement{TemplateID: id}
 		if d, ok := origByID[id]; ok {
 			a.Name = d.Name
@@ -1012,6 +1020,7 @@ type DuplicateCheckInput struct {
 	ClientName *string                `json:"clientName,omitempty"`
 	Clients    []DuplicateClientInput `json:"clients,omitempty"`
 }
+
 func (s *Service) oldDetailsOfSource(ctx context.Context, np store.Package) ([]oldDetail, bool) {
 	if np.DuplicatedFrom == "" {
 		return nil, false
@@ -1042,6 +1051,10 @@ func (s *Service) duplicateDocs(ctx context.Context, np store.Package) ([]store.
 			if errors.Is(err, store.ErrNotFound) {
 				continue
 			}
+			return nil, err
+		}
+		t, err = templates.TemplateForPackage(t)
+		if err != nil {
 			return nil, err
 		}
 		tmpls = append(tmpls, t)

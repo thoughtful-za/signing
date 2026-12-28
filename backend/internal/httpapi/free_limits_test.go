@@ -32,6 +32,7 @@ func TestActiveTemplateLimitBlocksNewAndUnarchive(t *testing.T) {
 		t.Fatalf("create over template limit: %d %s", st, raw)
 	}
 
+	h.unpublishTemplate(biz, "tpl000")
 	st, _, raw = h.do("PUT", "/api/v1/businesses/"+biz+"/templates/tpl000", map[string]any{
 		"name": "Edited", "kind": "html", "bodyHtml": "<p>Still here</p>",
 	})
@@ -44,6 +45,7 @@ func TestActiveTemplateLimitBlocksNewAndUnarchive(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	h.unpublishTemplate(biz, "old")
 	st, _, raw = h.do("PUT", "/api/v1/businesses/"+biz+"/templates/old", map[string]any{
 		"name": "Old", "kind": "html", "bodyHtml": "<p>Hi</p>", "archived": false,
 	})
@@ -81,6 +83,7 @@ func TestExistingTemplatesOverLimitStayEditable(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	h.unpublishTemplate(biz, "keep000")
 	st, _, raw := h.do("PUT", "/api/v1/businesses/"+biz+"/templates/keep000", map[string]any{
 		"name": "Kept", "kind": "html", "bodyHtml": "<p>Keep editing</p>",
 	})

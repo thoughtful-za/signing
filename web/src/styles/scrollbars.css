@@ -1,0 +1,36 @@
+/* Brand scrollbars for the signed-in web app. Bright seal green stays visible
+   on Ink Navy and on white paper. Firefox uses scrollbar-color; Chromium also
+   gets the matching WebKit rules. */
+:root {
+  --signing-scrollbar-thumb: #10b981;
+  --signing-scrollbar-thumb-hover: #34d399;
+  --signing-scrollbar-track: #0b1523;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--signing-scrollbar-thumb) var(--signing-scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--signing-scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--signing-scrollbar-thumb);
+  border-radius: 999px;
+  border: 2px solid var(--signing-scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--signing-scrollbar-thumb-hover);
+}
+
+*::-webkit-scrollbar-corner {
+  background: var(--signing-scrollbar-track);
+}

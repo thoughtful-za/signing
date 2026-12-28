@@ -6715,6 +6715,107 @@
         }
       }
     },
+    "/v1/businesses/{id}/templates/{tid}/publish": {
+      "post": {
+        "tags": [
+          "Templates"
+        ],
+        "summary": "Publish a template",
+        "operationId": "post__v1_businesses_id_templates_tid_publish",
+        "description": "Manager or Admin only. Runs the publish checks. If a check fails, the template is not published and the response lists the problems. A successful publish makes the current saved content the version used for new packages.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "API key or session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "tid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Template ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published"
+          },
+          "400": {
+            "description": "Not ready to publish, not allowed, or not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/businesses/{id}/templates/{tid}/unpublish": {
+      "post": {
+        "tags": [
+          "Templates"
+        ],
+        "summary": "Unpublish a template",
+        "operationId": "post__v1_businesses_id_templates_tid_unpublish",
+        "description": "Manager or Admin only. Turns a published template back into a draft so it can be edited. Packages already sent keep their own snapshot.",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-auth": "API key or session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Business ID."
+          },
+          {
+            "name": "tid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Template ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unpublished"
+          },
+          "400": {
+            "description": "Not allowed or not found"
+          }
+        }
+      }
+    },
     "/v1/businesses/{id}/templates/{tid}/preview": {
       "get": {
         "tags": [
@@ -13436,6 +13537,14 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "publishState": {
+            "type": "string",
+            "description": "draft or published. Empty on templates saved before publishing existed; those stay published."
+          },
+          "saveAsDraft": {
+            "type": "boolean",
+            "description": "Request flag on create. When true, the new template stays a draft. When left out, create publishes the template."
           }
         }
       },

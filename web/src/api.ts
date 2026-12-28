@@ -3,12 +3,14 @@ let csrf = "";
 export class ApiError extends Error {
   status: number;
   code?: string;
+  problems?: string[];
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(message: string, status: number, code?: string, problems?: string[]) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.problems = problems;
   }
 }
 
@@ -83,7 +85,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     const message = typeof data.error === "string" && data.error ? data.error : "Request failed";
     const code = typeof data.code === "string" ? data.code : undefined;
-    const err = new ApiError(message, res.status, code);
+    const problems = Array.isArray(data.problems) ? data.problems.filter((p): p is string => typeof p === "string") : undefined;
+    const err = new ApiError(message, res.status, code, problems);
     if (typeof window !== "undefined") {
       const lower = (code || "").toLowerCase();
       if (res.status === 403 && lower === "2fa_pending") {

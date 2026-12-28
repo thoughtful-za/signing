@@ -47,6 +47,17 @@ func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid request")
 		return
 	}
+	if tid := strings.TrimSpace(in.TemplateID); tid != "" {
+		t, err := s.Store.GetTemplate(r.Context(), m.BusinessID, tid)
+		if err != nil {
+			writeLookupErr(w, err, 404, "template not found")
+			return
+		}
+		if t.IsPublished() {
+			writeErr(w, 400, store.PublishedEditError)
+			return
+		}
+	}
 	if strings.TrimSpace(in.UploadID) != "" && !validImportUploadID(strings.TrimSpace(in.UploadID)) {
 		writeErr(w, 400, "that attached file could not be read")
 		return

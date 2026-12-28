@@ -160,6 +160,8 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 	now := time.Now().UTC()
 	creating := t.ID == ""
 	wasArchived := false
+	saveAsDraft := t.SaveAsDraft
+	t.SaveAsDraft = false
 	if creating {
 		id, err := crypto.RandomHex(8)
 		if err != nil {
@@ -168,6 +170,11 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		t.ID = id
 		t.CreatedAt = now
 		t.CreatedBy = actor.UserID
+		if saveAsDraft {
+			t.PublishState = "draft"
+		} else {
+			t.PublishState = "published"
+		}
 	} else {
 		existing, err := s.Store.GetTemplate(ctx, actor.BusinessID, t.ID)
 		if err != nil {
@@ -176,6 +183,9 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		wasArchived = existing.Archived
 		t.CreatedAt = existing.CreatedAt
 		t.CreatedBy = existing.CreatedBy
+		if existing.IsPublished() {
+			return store.Template{}, fmt.Errorf("%s", store.PublishedEditError)
+		}
 		if len(t.Pictures) == 0 {
 			t.Pictures = existing.Pictures
 		}
@@ -213,6 +223,9 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 	}
 	if err := claimTemplatePictures(ctx, s.Store, &t, lim.MaxPictures); err != nil {
 		return store.Template{}, err
+	}
+	if !creating {
+		t.PublishState = "draft"
 	}
 	pics := LoadTemplatePictures(ctx, s.Store, t)
 	if err := checkTemplatePages(t, pics, lim.MaxPages); err != nil {

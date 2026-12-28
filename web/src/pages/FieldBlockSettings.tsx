@@ -287,7 +287,7 @@ function AutoSignHelp() {
         });
         window.setTimeout(() => window.scrollTo(x, y), 0);
       }} role="dialog" aria-label="Safe for Auto-Sign">
-        Tick this if the business is happy to sign automatically, whatever the client types here. Leave it unticked if the client could type something that changes the meaning of the document. If this block is not ticked, automatic signing still happens when your own staff fill it in and lock it before sending. If it is left open for the client and is not locked, the agreement waits for the business to review it instead of being signed automatically.
+        Tick this if the business is happy to sign automatically, whatever the client types here. Leave it unticked if the client could type something that changes the meaning of the document. If this block is not ticked, automatic signing still happens when your own staff fill it in and lock it before sending. If it is left open for the client and is not locked, the agreement waits for the business to review it instead of being signed automatically. In the template editor, a ticked input block has a solid green outline. That outline is only in the editor.
       </div>
     </span>
   );

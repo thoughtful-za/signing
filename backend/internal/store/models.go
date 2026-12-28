@@ -201,15 +201,15 @@ type Field struct {
 	// Placed is true when a signature or initials block floats in front of the
 	// text. PlaceDx and PlaceDy are millimetre offsets from the inline anchor.
 	// Unplaced blocks keep the original inline position.
-	Placed  bool    `json:"placed,omitempty"`
-	PlaceDx float64 `json:"placeDx,omitempty"`
-	PlaceDy float64 `json:"placeDy,omitempty"`
-	Page                int      `json:"page"`
-	X                   float64  `json:"x"`
-	Y                   float64  `json:"y"`
-	W                   float64  `json:"w"`
-	H                   float64  `json:"h"`
-	Required            bool     `json:"required"`
+	Placed   bool    `json:"placed,omitempty"`
+	PlaceDx  float64 `json:"placeDx,omitempty"`
+	PlaceDy  float64 `json:"placeDy,omitempty"`
+	Page     int     `json:"page"`
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
+	W        float64 `json:"w"`
+	H        float64 `json:"h"`
+	Required bool    `json:"required"`
 }
 
 type Template struct {
@@ -244,7 +244,25 @@ type Template struct {
 	CreatedBy string            `json:"createdBy"`
 	CreatedAt time.Time         `json:"createdAt"`
 	UpdatedAt time.Time         `json:"updatedAt"`
+	// PublishState is empty on templates saved before publishing existed.
+	// Those templates stay published. "draft" means the template cannot be
+	// used for a new package yet. A published template is read-only until
+	// it is unpublished.
+	PublishState string `json:"publishState,omitempty"`
+	// SaveAsDraft is a request flag. The web app sets it so a new template
+	// stays a draft. API callers that leave it out keep the earlier create
+	// behaviour: the new template is published and can be used straight away.
+	SaveAsDraft bool `json:"saveAsDraft,omitempty"`
 }
+
+// IsPublished reports whether this template may be used for a new package.
+// Templates saved before publishing existed have an empty PublishState and
+// stay published.
+func (t Template) IsPublished() bool {
+	return t.PublishState != "draft"
+}
+
+const PublishedEditError = "this template is published. Unpublish it before making changes"
 
 // TemplatePicture is one stored picture belonging to a template.
 type TemplatePicture struct {

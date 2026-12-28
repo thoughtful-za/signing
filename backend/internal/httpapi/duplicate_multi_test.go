@@ -336,10 +336,12 @@ func TestDuplicateMultiClientCountChangedInLatest(t *testing.T) {
 	}
 	fields = append(fields, map[string]any{"id": "note", "type": "short", "label": "Team note", "party": "company"}, map[string]any{"id": "price", "type": "short", "label": "Price", "party": "company"}, map[string]any{"id": "co", "type": "signature", "label": "Business signature", "party": "company"})
 	body += "<p>{{note}} {{price}} {{co}}</p>"
+	h.unpublishTemplate(biz, tA)
 	st, _, raw := h.do("PUT", "/api/v1/businesses/"+biz+"/templates/"+tA, map[string]any{"name": "Grow", "kind": "html", "clientCount": 3, "clientRoles": []string{"One", "Two", "Three"}, "bodyHtml": body, "fields": fields})
 	if st != 200 {
 		t.Fatalf("update template %d %s", st, raw)
 	}
+	h.publishTemplate(biz, tA)
 	st, prev, raw := h.do("GET", base+oid+"/duplicate", nil)
 	if st != 200 || prev["wording"].(map[string]any)["choiceNeeded"] != true {
 		t.Fatalf("preview %d %s", st, raw)

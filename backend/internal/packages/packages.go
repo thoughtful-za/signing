@@ -368,6 +368,10 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 		if err != nil {
 			return store.Package{}, AutoSignResult{}, err
 		}
+		t, err = templates.TemplateForPackage(t)
+		if err != nil {
+			return store.Package{}, AutoSignResult{}, err
+		}
 		if !business.CanUseTemplate(actor, t) {
 			return store.Package{}, AutoSignResult{}, fmt.Errorf("this template is not visible to your Title")
 		}
@@ -564,6 +568,10 @@ func (s *Service) UpdateDraftClients(ctx context.Context, actor store.Member, pk
 	reqClients := 1
 	for _, tid := range p.TemplateIDs {
 		t, err := s.Store.GetTemplate(ctx, actor.BusinessID, tid)
+		if err != nil {
+			return store.Package{}, err
+		}
+		t, err = templates.TemplateForPackage(t)
 		if err != nil {
 			return store.Package{}, err
 		}
@@ -842,6 +850,10 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 			if err != nil {
 				return store.Package{}, err
 			}
+			t, err = templates.TemplateForPackage(t)
+			if err != nil {
+				return store.Package{}, err
+			}
 			if err := validateTemplateForSending(t); err != nil {
 				return store.Package{}, err
 			}
@@ -912,13 +924,13 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 		Documents:                 s.fillDocPictures(ctx, snap, renderDocsFromSnapshot(snap)),
 		DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 		MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
-		FloatMarks: pdf.FloatMarksFor(snap.RendererVersion),
+		FloatMarks:                pdf.FloatMarksFor(snap.RendererVersion),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:                    snap.PrefilledFields,
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 		CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
-		KeepIndent: pdf.IndentFor(snap.RendererVersion),
+		KeepIndent:           pdf.IndentFor(snap.RendererVersion),
 	})
 	if err != nil {
 		return store.Package{}, err
@@ -1006,10 +1018,10 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 				Values:                    snap.PrefilledFields,
 				CellBlocksOnNewLines:      pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 				CellListMarkers:           pdf.CellListMarkersFor(snap.RendererVersion),
-				KeepIndent:  pdf.IndentFor(snap.RendererVersion),
+				KeepIndent:                pdf.IndentFor(snap.RendererVersion),
 				DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 				MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
-				FloatMarks: pdf.FloatMarksFor(snap.RendererVersion),
+				FloatMarks:                pdf.FloatMarksFor(snap.RendererVersion),
 			})
 			if err != nil {
 				return store.Package{}, err
@@ -2455,13 +2467,13 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 				Marks:                     markAssets,
 				DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 				MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
-				FloatMarks: pdf.FloatMarksFor(snap.RendererVersion),
+				FloatMarks:                pdf.FloatMarksFor(snap.RendererVersion),
 				PageInitials:              pageInitials,
 				CompanySign:               docComp,
 				SigningDate:               now,
 				CellBlocksOnNewLines:      pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 				CellListMarkers:           pdf.CellListMarkersFor(snap.RendererVersion),
-				KeepIndent:  pdf.IndentFor(snap.RendererVersion),
+				KeepIndent:                pdf.IndentFor(snap.RendererVersion),
 				IncludeRecord: &pdf.LastPageInput{
 					BusinessName:   biz.Name,
 					AgreementName:  d.Name,
@@ -2503,7 +2515,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		Documents:                 s.fillDocPictures(ctx, snap, docsForSeal(snap, docAssets)),
 		DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 		MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
-		FloatMarks: pdf.FloatMarksFor(snap.RendererVersion),
+		FloatMarks:                pdf.FloatMarksFor(snap.RendererVersion),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:                    p.Fields,
 		Marks:                     markAssets,
@@ -2514,7 +2526,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 
 		CellBlocksOnNewLines: pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 		CellListMarkers:      pdf.CellListMarkersFor(snap.RendererVersion),
-		KeepIndent: pdf.IndentFor(snap.RendererVersion),
+		KeepIndent:           pdf.IndentFor(snap.RendererVersion),
 		IncludeRecord: &pdf.LastPageInput{
 			BusinessName: biz.Name,
 			PackageName:  p.Name,

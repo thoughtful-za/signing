@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/thoughtful-za/signing/internal/store"
+	"github.com/thoughtful-za/signing/internal/templates"
 )
 
 // DraftFieldInput is one staff fill or lock on a draft package.
@@ -36,6 +37,10 @@ func (s *Service) UpdateDraftFields(ctx context.Context, actor store.Member, pkg
 	fieldsByID := map[string]store.Field{}
 	for _, tid := range p.TemplateIDs {
 		t, err := s.Store.GetTemplate(ctx, actor.BusinessID, tid)
+		if err != nil {
+			return store.Package{}, AutoSignResult{}, err
+		}
+		t, err = templates.TemplateForPackage(t)
 		if err != nil {
 			return store.Package{}, AutoSignResult{}, err
 		}

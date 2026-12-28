@@ -673,11 +673,18 @@ li.sg-page-gap {
   white-space: nowrap;
 }
 
+.sg-chip.is-autosign {
+  outline: 2px solid #017d47;
+  outline-offset: 1px;
+  border-style: solid;
+}
+
 .sg-chip.is-selected,
 .sg-chip:focus-visible {
-  outline: 3px solid #017d47;
-  outline-offset: 2px;
+  outline: 3px solid #f8fafc;
+  outline-offset: 3px;
   border-style: solid;
+  box-shadow: 0 0 0 6px #38bdf8;
 }
 
 .sg-block-settings {
@@ -845,11 +852,12 @@ li.sg-page-gap {
   inset: 0;
   z-index: 1000;
   border-radius: 0;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
   height: 100dvh;
   box-sizing: border-box;
   padding: 10px 12px;
+  overflow: hidden;
 }
 
 .sg-editor:fullscreen {
@@ -916,6 +924,14 @@ li.sg-page-gap {
 
 body.sg-editor-expanded .sa-shell {
   isolation: auto;
+}
+
+/* Fill the window and Full screen cover the page. Stop the page behind from
+   scrolling: that outer scrollbar moved nothing visible. */
+html:has(body.sg-editor-expanded),
+body.sg-editor-expanded {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 /* Distinct per-client chip accents (always paired with explicit text labels) */
@@ -1249,9 +1265,9 @@ body.sg-editor-expanded .sa-shell {
 }
 .sg-chip[data-sg-party="company"].is-selected,
 .sg-chip[data-sg-party="company"]:focus-visible {
-  outline: 3px solid #1e3a8a;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px #ffffff;
+  outline: 3px solid #f8fafc;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #1e3a8a;
 }
 .sg-pop {
   background: #112034;
@@ -1300,7 +1316,7 @@ body.sg-editor-expanded .sa-shell {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: 340px;
+  width: var(--sg-editor-side-width, 340px);
   flex: none;
   min-width: 0;
   min-height: 0;
@@ -1382,7 +1398,7 @@ body.sg-editor-expanded .sa-shell {
 
 @media (max-width: 899px) {
   .sg-side {
-    width: 320px;
+    width: var(--sg-editor-side-width, 320px);
   }
   .sg-side > .sg-ai,
   .sg-stage.is-expanded.has-ai .sg-side > .sg-ai {
@@ -1623,6 +1639,11 @@ button.sg-block-settings-close:focus-visible {
   color: #f8fafc;
   cursor: default;
 }
+.sg-publish {
+  border-color: #017d47;
+  color: #d1fae5;
+  font-weight: 700;
+}
 .sg-save.is-unsaved,
 .tpl-save-btn.is-unsaved {
   background: #017d47;
@@ -1779,6 +1800,73 @@ body[data-sg-template-readonly="1"] .sga-panel {
 }
 .sg-placed-anchor {
   line-height: inherit;
+}
+
+.sg-stage.has-split {
+  gap: 0;
+}
+
+.sg-stage.has-split > .sg-side {
+  width: var(--sg-editor-side-width, 340px);
+}
+
+.sg-stage.is-expanded > .sg-side {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.sg-split {
+  flex: none;
+  align-self: stretch;
+  width: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  position: relative;
+  z-index: 3;
+}
+
+.sg-split::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 50%;
+  width: 3px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #33507a;
+  opacity: 0.55;
+}
+
+.sg-split:hover::before,
+.sg-split:focus-visible::before,
+body.sg-split-dragging .sg-split::before {
+  background: #10b981;
+  opacity: 1;
+}
+
+.sg-split:focus-visible {
+  outline: 3px solid #34d399;
+  outline-offset: 1px;
+}
+
+body.sg-split-dragging,
+body.sg-split-dragging * {
+  cursor: col-resize !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+@media (max-width: 599px) {
+  .sg-split {
+    display: none;
+  }
 }
 p:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))),
 div:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))) {

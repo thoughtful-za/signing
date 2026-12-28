@@ -126,6 +126,7 @@ func TestMultiClientTemplateOrphanProtection(t *testing.T) {
 	tid := body["template"].(map[string]any)["id"].(string)
 
 	// Lowering clientCount to 2 without reassigning/removing Client 3's blocks must fail and name them.
+	h.unpublishTemplate(biz, tid)
 	tplBody["id"] = tid
 	tplBody["clientCount"] = 2
 	st, body, _ = h.do("PUT", "/api/v1/businesses/"+biz+"/templates/"+tid, tplBody)
@@ -141,6 +142,7 @@ func TestMultiClientTemplateOrphanProtection(t *testing.T) {
 	fields := tplBody["fields"].([]map[string]any)
 	fields[2]["party"] = "client:2"
 	fields[5]["party"] = "client:2"
+	h.unpublishTemplate(biz, tid)
 	st, body, _ = h.do("PUT", "/api/v1/businesses/"+biz+"/templates/"+tid, tplBody)
 	if st != 200 {
 		t.Fatalf("expected 200 after reassigning blocks, got %d %v", st, body)
@@ -655,8 +657,9 @@ func TestMultiClientNamesRequiredBeforeSendAndLegacyNoNameStillWorks(t *testing.
 	pidGrow := drGrow["package"].(map[string]any)["id"].(string)
 
 	// Grow template T1 to 2 clients with roles ["Tenant", "Guarantor"].
+	h.unpublishTemplate(biz, tid1)
 	st, _, _ = h.do("PUT", "/api/v1/businesses/"+biz+"/templates/"+tid1, map[string]any{
-		"id": tid1, "name": "Solo Agreement", "kind": "html",
+		"id": tid1, "name": "Solo Agreement", "kind": "html", "autoSign": true,
 		"clientCount": 2, "clientRoles": []string{"Tenant", "Guarantor"},
 		"bodyHtml": "<p>Two {{sig1}} {{sig2}}</p>",
 		"fields": []map[string]any{
@@ -667,6 +670,7 @@ func TestMultiClientNamesRequiredBeforeSendAndLegacyNoNameStillWorks(t *testing.
 	if st != 200 {
 		t.Fatalf("grow template to 2 clients: %d", st)
 	}
+	h.publishTemplate(biz, tid1)
 
 	// Send must be refused naming Guarantor (Client 2)!
 	st, sendGrowErr, _ := h.do("POST", "/api/v1/businesses/"+biz+"/packages/"+pidGrow+"/send", map[string]any{})

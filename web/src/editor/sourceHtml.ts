@@ -299,6 +299,7 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
     party.className = "sg-chip-party";
     party.textContent = editorPartyTypeTag(f.partyLabel || partyBadgeText(f.party), f.type, f.autoFillSigningDate);
     chip.appendChild(party);
+    if (f.safeForAutoSign && !isMarkType(f.type)) chip.classList.add("is-autosign");
     if (isMarkType(f.type)) {
       chip.classList.add("sg-chip-mark");
       chip.classList.add(f.type === "initials" ? "sg-chip-initials" : "sg-chip-signature");

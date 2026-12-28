@@ -139,6 +139,7 @@ func TestTemplatePreviewLinkLifecycle(t *testing.T) {
 	}
 
 	// Latest saved version shows.
+	h.unpublishTemplate(biz, tid)
 	st, body, _ = h.do("PUT", "/api/v1/businesses/"+biz+"/templates/"+tid, map[string]any{"name": "Service Agreement v2", "kind": "html", "bodyHtml": "<p>Updated text</p>"})
 	if st != 200 {
 		t.Fatalf("update %d %v", st, body)

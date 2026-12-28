@@ -135,6 +135,7 @@ func TestTemplatePicturesPersistInSentPackageAndPDF(t *testing.T) {
 	}
 	code := sent["package"].(map[string]any)["shortCode"].(string)
 
+	h.unpublishTemplate(biz, tid)
 	st, _, raw = h.do("PUT", "/api/v1/businesses/"+biz+"/templates/"+tid, map[string]any{
 		"name": "With logo", "kind": "html", "bodyHtml": "<p>No picture now.</p>",
 		"fields": []map[string]any{{"id": "sig", "type": "signature", "party": "client", "label": "Signature"}},

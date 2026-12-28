@@ -186,6 +186,7 @@ func TestResendKeepsSameLinkAndDocument(t *testing.T) {
 	}
 
 	// Template changes after sending must not change the document already sent.
+	h.unpublishTemplate(e.biz, e.tmpl)
 	h.do("PUT", "/api/v1/businesses/"+e.biz+"/templates/"+e.tmpl, map[string]any{"name": "Service Agreement", "kind": "html", "bodyHtml": "<p>Changed body</p>", "expiryDays": 20})
 
 	st, body := e.send(t, id)

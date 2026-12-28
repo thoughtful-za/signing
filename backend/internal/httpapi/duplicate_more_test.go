@@ -225,8 +225,9 @@ func TestDuplicateWordingChoiceAndUnavailable(t *testing.T) {
 		t.Fatalf("send %d %v", st, b)
 	}
 	// Change the template: remove note, add extra.
+	h.unpublishTemplate(e.biz, e.tmpl)
 	st, b, _ := h.do("PUT", "/api/v1/businesses/"+e.biz+"/templates/"+e.tmpl, map[string]any{
-		"name": "Service Agreement", "kind": "html",
+		"name": "Service Agreement", "kind": "html", "autoSign": true,
 		"bodyHtml": "<p>New wording for {{client_full}}. Start {{start_date}}. Price {{price}}. Phone {{client_phone}}. Extra {{extra}}.</p><p>{{sig}}</p>",
 		"fields": []map[string]any{
 			{"id": "client_full", "type": "fullname", "party": "client", "label": "Full name"},
@@ -240,6 +241,7 @@ func TestDuplicateWordingChoiceAndUnavailable(t *testing.T) {
 	if st != 200 {
 		t.Fatalf("update template %d %v", st, b)
 	}
+	h.publishTemplate(e.biz, e.tmpl)
 	st, prev, _ := h.do("GET", e.path(id)+"/duplicate", nil)
 	if st != 200 || prev["wording"].(map[string]any)["choiceNeeded"] != true {
 		t.Fatalf("preview %d %v", st, prev)

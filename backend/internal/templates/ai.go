@@ -169,6 +169,7 @@ type ChatTurn struct {
 }
 
 type ChatRequest struct {
+	TemplateID string         `json:"templateId,omitempty"`
 	Message    string         `json:"message"`
 	History    []ChatTurn     `json:"history"`
 	HeaderHTML string         `json:"headerHtml"`
