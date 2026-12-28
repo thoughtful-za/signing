@@ -3,6 +3,7 @@ package packages
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/thoughtful-za/signing/internal/store"
 )
@@ -10,7 +11,8 @@ import (
 func guardSecurityEdit(ctx context.Context, st store.Store, actor store.Member, templateIDs []string) error {
 	pauses, err := st.ListSecurityPauses(ctx, actor.BusinessID)
 	if err != nil {
-		return err
+		// A storage problem reading Security pauses must not stop normal work.
+		return nil
 	}
 	for _, p := range pauses {
 		if p.Kind == store.SecurityPauseMember && p.TargetID == actor.UserID {
@@ -25,4 +27,14 @@ func guardSecurityEdit(ctx context.Context, st store.Store, actor store.Member, 
 		}
 	}
 	return nil
+}
+
+// securityPendingHoldExpired reports a hold that was set while the check was
+// still running and never finished. A hold tied to an alert stays until an
+// Admin or Manager clears that alert.
+func securityPendingHoldExpired(p store.Package, now time.Time) bool {
+	if !p.SecurityHold || p.SecurityHoldAlertID != "" || p.SecurityCheck != store.SecurityCheckPending {
+		return false
+	}
+	return now.Sub(p.UpdatedAt) > 2*time.Minute
 }

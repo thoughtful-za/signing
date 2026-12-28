@@ -97,12 +97,14 @@ export function SecurityAlertPage() {
         )}
         {(alert.findings || []).map((f, i) => (
           <div key={i} className="sa-notice" style={{ marginBottom: 12 }}>
-            <strong>{f.block || "Wording"}</strong>
-            {f.value ? <div>Value: {f.value}</div> : null}
-            {f.usual ? <div>Usual on this template: {f.usual}</div> : null}
-            <div>{f.why}</div>
-            {f.enteredByName ? <div>Entered by {f.enteredByName}</div> : null}
-            {f.surrounding ? <p className="sa-hint">{f.surrounding}</p> : null}
+            <div style={{ minWidth: 0 }}>
+              <strong>{f.block || "Wording"}</strong>
+              {f.value ? <div>Value: {f.value}</div> : null}
+              {f.usual ? <div>Usual on this template: {f.usual}</div> : null}
+              <div>{f.why}</div>
+              {f.enteredByName ? <div>Entered by {f.enteredByName}</div> : null}
+              {f.surrounding ? <p className="sa-hint">{f.surrounding}</p> : null}
+            </div>
           </div>
         ))}
         {alert.actions && alert.actions.length > 0 && (

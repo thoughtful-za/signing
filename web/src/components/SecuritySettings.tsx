@@ -115,14 +115,18 @@ export function SecuritySettings({ businessId, actorRole }: { businessId: string
           </h3>
           {checks.length === 0 && <p className="sa-hint">Add a check and write the watch rules in plain English.</p>}
           {checks.map((c) => (
-            <div key={c.id} className="sa-notice" style={{ marginBottom: 10 }}>
-              <strong>{c.name}</strong>
-              <div className="sa-hint">{c.rules}</div>
-              <div className="sa-hint">
-                {RESPONSES.find((r) => r.id === c.response)?.label || "Alert only"}
-                {c.templateIds && c.templateIds.length > 0 ? ` · ${c.templateIds.length} template(s)` : " · All templates"}
+            <div key={c.id} className="sa-notice" style={{ marginBottom: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+                <strong>{c.name}</strong>
+                <div className="sa-hint" style={{ whiteSpace: "pre-wrap" }}>{c.rules}</div>
+                <div className="sa-hint">
+                  {RESPONSES.find((r) => r.id === c.response)?.label || "Alert only"}
+                  {c.templateIds && c.templateIds.length > 0
+                    ? ` · ${c.templateIds.length} ${c.templateIds.length === 1 ? "template" : "templates"}`
+                    : " · All templates"}
+                </div>
               </div>
-              <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={busy} onClick={() => void remove(c.id)}>
+              <button className="sa-btn sa-btn-ghost sa-btn-sm" type="button" disabled={busy} onClick={() => void remove(c.id)} aria-label={`Remove the Security check ${c.name}`}>
                 Remove
               </button>
             </div>

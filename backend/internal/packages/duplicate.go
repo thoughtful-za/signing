@@ -641,6 +641,9 @@ func clientKindOfField(f store.Field) string {
 // Duplicate makes a new draft package for new clients from an existing one.
 func (s *Service) Duplicate(ctx context.Context, actor store.Member, biz store.Business, src store.Package, in DuplicateInput) (DuplicateResult, error) {
 	var res DuplicateResult
+	if err := guardSecurityEdit(ctx, s.Store, actor, src.TemplateIDs); err != nil {
+		return res, err
+	}
 	if err := s.canDuplicateSource(ctx, actor, src); err != nil {
 		return res, err
 	}

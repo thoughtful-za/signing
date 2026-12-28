@@ -1058,6 +1058,14 @@ func (s *Service) openPublicPackageForClientOpt(ctx context.Context, code, pin s
 			return store.Package{}, store.PackageClient{}, 0, fmt.Errorf("enter the PIN to open this document")
 		}
 	}
+	if p.SecurityHold && securityPendingHoldExpired(p, time.Now().UTC()) {
+		// The check never finished (for example the request was cut off).
+		// A check that found nothing wrong must not keep the client out.
+		p.SecurityHold = false
+		p.SecurityCheck = store.SecurityCheckSkipped
+		p.UpdatedAt = time.Now().UTC()
+		_ = s.Store.PutPackage(ctx, p)
+	}
 	if p.SecurityHold {
 		return store.Package{}, store.PackageClient{}, 0, fmt.Errorf("this document is on hold while the business checks it")
 	}

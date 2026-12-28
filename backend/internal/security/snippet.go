@@ -13,6 +13,7 @@ import (
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 
+	"github.com/thoughtful-za/signing/internal/clients"
 	"github.com/thoughtful-za/signing/internal/pdf"
 	"github.com/thoughtful-za/signing/internal/store"
 )
@@ -63,7 +64,17 @@ func RenderSnippet(alert store.SecurityAlert) ([]byte, error) {
 	if len(alert.Findings) > 0 && strings.TrimSpace(alert.Findings[0].Why) != "" {
 		label = clipRunes(oneLine(alert.Findings[0].Why), 70)
 	}
-	drawText(img, bold, 36, 56, colWhite, clipRunes(label, 62))
+	for size := 32.0; size > 18 && textWidth(bold, label) > snippetWidth-72; size -= 2 {
+		_ = bold.Close()
+		bold, err = loadFace(pdf.SansBold(), size)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if textWidth(bold, label) > snippetWidth-72 {
+		label = clipRunes(label, 60) + "..."
+	}
+	drawText(img, bold, 36, 56, colWhite, label)
 
 	y := 130
 	if len(alert.Findings) == 0 {
@@ -81,6 +92,9 @@ func RenderSnippet(alert store.SecurityAlert) ([]byte, error) {
 		y += 36
 		surround := scrubText(f.Surrounding)
 		value := scrubText(f.Value)
+		if sensitiveLabel(f.Block) {
+			value = maskLabelled(value)
+		}
 		if looksLikeSecret(value) {
 			value = "••••"
 		}
@@ -179,4 +193,15 @@ func textWidth(face font.Face, s string) int {
 
 func snippetBlobKey(businessID, alertID string) string {
 	return fmt.Sprintf("security-snippets/%s/%s.jpg", businessID, alertID)
+}
+
+func sensitiveLabel(label string) bool {
+	return clients.IsSensitiveField("", label, "")
+}
+
+func maskLabelled(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return s
+	}
+	return clients.MaskSensitiveValue(s)
 }

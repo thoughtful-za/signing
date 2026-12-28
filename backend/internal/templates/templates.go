@@ -184,6 +184,16 @@ func (s *Service) Archive(ctx context.Context, actor store.Member, id string) er
 	if err != nil {
 		return err
 	}
+	if pauses, perr := s.Store.ListSecurityPauses(ctx, actor.BusinessID); perr == nil {
+		for _, pz := range pauses {
+			if pz.Kind == store.SecurityPauseMember && pz.TargetID == actor.UserID {
+				return fmt.Errorf("Security has paused editing for you until an Admin or Manager clears the alert")
+			}
+			if pz.Kind == store.SecurityPauseTemplate && pz.TargetID == t.ID {
+				return fmt.Errorf("Security has paused editing on this template until an Admin or Manager clears the alert")
+			}
+		}
+	}
 	t.Archived = true
 	t.UpdatedAt = time.Now().UTC()
 	return s.Store.PutTemplate(ctx, t)

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/thoughtful-za/signing/internal/security"
 	"github.com/thoughtful-za/signing/internal/store"
@@ -58,22 +59,19 @@ func (s *Server) securityRoutes() {
 }
 
 func (s *Server) requireSecurityManager(w http.ResponseWriter, r *http.Request) (store.User, store.Member, store.Business, bool) {
-	u, sess, key, ok := s.requireUserAllowPending2FA(w, r)
+	_, m, b, ok := s.memberOf(w, r, r.PathValue("id"))
 	if !ok {
 		return store.User{}, store.Member{}, store.Business{}, false
 	}
-	_ = sess
-	_ = key
-	m, b, err := s.Business.Accessible(r.Context(), u, r.PathValue("id"))
-	if err != nil {
-		writeBizErr(w, 403, err)
+	if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+		writeErrCode(w, 403, "session_required", "this needs a signed-in session on the Signing.co.za website, not an API key")
 		return store.User{}, store.Member{}, store.Business{}, false
 	}
 	if m.Role != store.RoleAdmin && m.Role != store.RoleManager {
 		writeErr(w, 403, "only an Admin or Manager can use Security")
 		return store.User{}, store.Member{}, store.Business{}, false
 	}
-	return u, m, b, true
+	return store.User{}, m, b, true
 }
 
 func (s *Server) handleGetSecurity(w http.ResponseWriter, r *http.Request) {
@@ -175,19 +173,38 @@ func (s *Server) handleListSecurityAlerts(w http.ResponseWriter, r *http.Request
 	writeJSON(w, 200, map[string]any{"alerts": out})
 }
 
-func (s *Server) handleGetSecurityAlert(w http.ResponseWriter, r *http.Request) {
-	u, _, _, ok := s.requireUserAllowPending2FA(w, r)
+// securityAlertForViewer loads an alert for a signed-in Admin or Manager of
+// that alert's business. API keys and sessions still waiting for a 2FA code
+// are refused, the same as the other business pages.
+func (s *Server) securityAlertForViewer(w http.ResponseWriter, r *http.Request) (store.User, store.Member, store.SecurityAlert, bool) {
+	u, sess, key, ok := s.requireUserAllowPending2FA(w, r)
 	if !ok {
-		return
+		return store.User{}, store.Member{}, store.SecurityAlert{}, false
+	}
+	u, sess, key, ok = s.checkSessionGates(w, u, sess, key, true)
+	if !ok {
+		return store.User{}, store.Member{}, store.SecurityAlert{}, false
 	}
 	a, err := s.Store.GetSecurityAlert(r.Context(), r.PathValue("aid"))
 	if err != nil {
 		writeLookupErr(w, err, 404, "alert not found")
-		return
+		return store.User{}, store.Member{}, store.SecurityAlert{}, false
 	}
 	m, _, err := s.Business.Accessible(r.Context(), u, a.BusinessID)
-	if err != nil || (m.Role != store.RoleAdmin && m.Role != store.RoleManager) {
+	if err != nil {
+		writeErr(w, 403, "only an Admin or Manager of this business can open this alert")
+		return store.User{}, store.Member{}, store.SecurityAlert{}, false
+	}
+	if m.Role != store.RoleAdmin && m.Role != store.RoleManager {
 		writeErr(w, 403, "only an Admin or Manager can open this alert")
+		return store.User{}, store.Member{}, store.SecurityAlert{}, false
+	}
+	return u, m, a, true
+}
+
+func (s *Server) handleGetSecurityAlert(w http.ResponseWriter, r *http.Request) {
+	_, _, a, ok := s.securityAlertForViewer(w, r)
+	if !ok {
 		return
 	}
 	svc := s.securityService()
@@ -199,18 +216,8 @@ func (s *Server) handleGetSecurityAlert(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) handleClearSecurityAlert(w http.ResponseWriter, r *http.Request) {
-	u, _, _, ok := s.requireUserAllowPending2FA(w, r)
+	_, m, a, ok := s.securityAlertForViewer(w, r)
 	if !ok {
-		return
-	}
-	a, err := s.Store.GetSecurityAlert(r.Context(), r.PathValue("aid"))
-	if err != nil {
-		writeLookupErr(w, err, 404, "alert not found")
-		return
-	}
-	m, _, err := s.Business.Accessible(r.Context(), u, a.BusinessID)
-	if err != nil {
-		writeBizErr(w, 403, err)
 		return
 	}
 	cleared, err := s.securityService().Clear(r.Context(), m, a.ID)

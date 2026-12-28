@@ -17,9 +17,10 @@ import (
 const (
 	baselineLimit     = 20
 	snippetKeep       = 14 * 24 * time.Hour
-	snippetURLKeep    = 7 * 24 * time.Hour
+	snippetURLKeep    = 48 * time.Hour
 	pingGroupWindow   = 2 * time.Minute
 	maxChecks         = 12
+	inlineCheckLimit  = 16 * time.Second
 	maxRulesChars     = 2000
 	FallbackImageURL  = "https://signing.co.za/whatsapp/security-alert.jpg"
 	DefaultTemplate   = "security_unusual_document_alert"
@@ -259,12 +260,34 @@ func (s *Service) AfterSend(ctx context.Context, actor store.Member, biz store.B
 			return p
 		}
 	}
-	_ = s.RunCheck(ctx, biz.ID, p.ID, actor.UserID)
-	cur, err := s.Store.GetPackage(ctx, biz.ID, p.ID)
+	// No queue is configured in production, so the check runs here. It uses its
+	// own bounded context: if the sender closes the page, the check still
+	// finishes and a pending hold is never left behind by a cancelled request.
+	runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), inlineCheckLimit)
+	defer cancel()
+	if err := s.RunCheck(runCtx, biz.ID, p.ID, actor.UserID); err != nil {
+		s.releaseStalePendingHold(context.WithoutCancel(ctx), biz.ID, p.ID)
+	}
+	cur, err := s.Store.GetPackage(context.WithoutCancel(ctx), biz.ID, p.ID)
 	if err == nil {
 		return cur
 	}
 	return p
+}
+
+// releaseStalePendingHold frees a package that is still held only because its
+// check did not finish, so a failed check never blocks the client.
+func (s *Service) releaseStalePendingHold(ctx context.Context, businessID, packageID string) {
+	cur, err := s.Store.GetPackage(ctx, businessID, packageID)
+	if err != nil {
+		return
+	}
+	if cur.SecurityHold && cur.SecurityHoldAlertID == "" && cur.SecurityCheck == store.SecurityCheckPending {
+		cur.SecurityHold = false
+		cur.SecurityCheck = store.SecurityCheckSkipped
+		cur.UpdatedAt = s.now()
+		_ = s.Store.PutPackage(ctx, cur)
+	}
 }
 
 func (s *Service) RunCheck(ctx context.Context, businessID, packageID, actorID string) error {
@@ -478,7 +501,19 @@ func (s *Service) raise(ctx context.Context, biz store.Business, p store.Package
 		return err
 	}
 	resp := strongestResponse(checks)
+	holdWanted := false
+	for _, c := range checks {
+		if c.Response == store.SecurityResponseHold {
+			holdWanted = true
+		}
+	}
 	check := checks[0]
+	for _, c := range checks {
+		if c.Response == resp {
+			check = c
+			break
+		}
+	}
 	findings := make([]store.SecurityFinding, 0, len(result.Findings))
 	for _, f := range result.Findings {
 		entered, enteredName := actor.UserID, actor.Name
@@ -513,11 +548,19 @@ func (s *Service) raise(ctx context.Context, biz store.Business, p store.Package
 	}
 	s.storeSnippet(ctx, &alert)
 	actions := s.applyResponse(ctx, biz, p, actor, alert, resp)
+	if holdWanted && resp != store.SecurityResponseHold {
+		actions = append(actions, "Held the package and paused Business Auto-Sign")
+		s.logPkg(ctx, p, "security_hold", actor.UserID, actor.Name, actor.Role, alert.ID)
+	}
 	alert.Actions = actions
 	_ = s.Store.PutSecurityAlert(ctx, alert)
 	s.logPkg(ctx, p, "security_alert", actor.UserID, actor.Name, actor.Role, alert.Summary)
 	s.logBiz(ctx, biz.ID, "security_alert", actor.UserID, actor.Name, actor.Role, alert.ID)
-	_ = s.finishCheckKeepHold(ctx, p, alert, resp)
+	if holdWanted {
+		_ = s.finishCheckKeepHold(ctx, p, alert, store.SecurityResponseHold)
+	} else {
+		_ = s.finishCheckKeepHold(ctx, p, alert, resp)
+	}
 	s.notifyWhatsApp(ctx, biz, alert)
 	return nil
 }
@@ -573,7 +616,7 @@ func (s *Service) applyResponse(ctx context.Context, biz store.Business, p store
 				actions = append(actions, "Could not pause this member: "+err.Error())
 			} else {
 				pid, _ := crypto.RandomHex(6)
-				_ = s.Store.PutSecurityPause(ctx, store.SecurityPause{ID: pid, BusinessID: biz.ID, Kind: store.SecurityPauseAccess, TargetID: actor.UserID, AlertID: alert.ID, CreatedAt: s.now()})
+				_ = s.Store.PutSecurityPause(ctx, store.SecurityPause{ID: pid, BusinessID: biz.ID, Kind: store.SecurityPauseAccess, TargetID: actor.UserID, AlertID: alert.ID, CreatedAt: s.now(), PriorStatus: target.Status})
 				actions = append(actions, "Paused this member's business access")
 				s.logBiz(ctx, biz.ID, "security_pause_access", actor.UserID, actor.Name, actor.Role, alert.ID)
 			}
@@ -640,11 +683,12 @@ func (s *Service) Clear(ctx context.Context, actor store.Member, alertID string)
 			continue
 		}
 		_ = s.Store.DeleteSecurityPause(ctx, a.BusinessID, pz.ID)
-		if pz.Kind == store.SecurityPauseAccess {
+		if pz.Kind == store.SecurityPauseAccess && (pz.PriorStatus == "" || pz.PriorStatus == store.MemberActive) {
 			if m, err := s.Store.GetMember(ctx, a.BusinessID, pz.TargetID); err == nil && m.Status == store.MemberPaused {
 				m.Status = store.MemberActive
 				m.UpdatedAt = now
 				_ = s.Store.PutMember(ctx, m)
+				s.logBiz(ctx, a.BusinessID, "security_access_restored", actor.UserID, actor.Name, actor.Role, a.ID)
 			}
 		}
 	}

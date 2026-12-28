@@ -86,6 +86,8 @@ type SecurityPause struct {
 	TargetID   string    `json:"targetId"`
 	AlertID    string    `json:"alertId"`
 	CreatedAt  time.Time `json:"createdAt"`
+	// PriorStatus is the member status before Security paused their access.
+	PriorStatus string `json:"priorStatus,omitempty"`
 }
 
 // SecurityPing tracks one WhatsApp alert conversation for a phone number.
