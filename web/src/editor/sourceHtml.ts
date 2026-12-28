@@ -6,6 +6,7 @@
 // back, a node that is still as it was loaded gives back its original source,
 // and only nodes that changed are written out again.
 import { parseFragment } from "parse5";
+import { partyBadgeText, partyTone } from "../clientParty";
 import { parseSafeStyle, safeStyleCss } from "./formatAllow";
 import { prepareChipForSelect } from "./chipSelect";
 
@@ -281,11 +282,10 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
   label.textContent = f ? (f.label || f.type || fieldId) : fieldId;
   chip.appendChild(label);
   if (f) {
-    const pLow = (f.party || "").trim().toLowerCase();
-    chip.setAttribute("data-sg-party", pLow === "company" ? "company" : pLow.startsWith("client:") ? "c" + pLow.slice(7) : "c1");
+    chip.setAttribute("data-sg-party", partyTone(f.party));
     const party = doc.createElement("span");
     party.className = "sg-chip-party";
-    party.textContent = f.partyLabel || (pLow === "company" ? "Business" : "Client");
+    party.textContent = f.partyLabel || partyBadgeText(f.party);
     chip.appendChild(party);
   }
   prepareChipForSelect(chip);

@@ -22,6 +22,9 @@ import { safeColor, safeFontFamily, safeFontSize, safeLineHeight, TOOLBAR_COLORS
 import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "./importFile";
 import { attachEditorPictureSrc, countPictures, MAX_TEMPLATE_PICTURES, pictureHtml, uploadTemplatePicture } from "./pictures";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
+import { clientPartyValue, partyBadgeText, partyTone } from "../clientParty";
+import { FIELD_TYPES, Field } from "../types";
+import { fieldCodeInDocument, fieldTypeLabel, makeTemplateField } from "../templateFields";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -41,6 +44,10 @@ type Props = {
   businessId?: string;
   /** False for roles that cannot edit templates (not a Manager or Admin). */
   canUseHelper?: boolean;
+  clientCount?: number;
+  clientRoles?: string[];
+  onAddField?: (field: Field) => void;
+  onRemoveField?: (id: string) => void;
   onChange: (next: EditorValue) => void;
   onSave: () => void;
   saving: boolean;
@@ -49,8 +56,6 @@ type Props = {
   selectedFieldId?: string | null;
   onSelectField?: (id: string | null) => void;
   onPatchField?: (id: string, next: Field) => void;
-  clientCount?: number;
-  clientRoles?: string[];
 };
 
 type Mode = "normal" | "window" | "screen";
@@ -65,7 +70,7 @@ function fullscreenSupported(): boolean {
 
 const FILL_TIP_KEY = "signing_fill_window_tip_dismissed";
 
-export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, saving, savedMsg, error, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [] }: Props) {
+export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, saving, savedMsg, error, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField }: Props) {
   const [view, setView] = useState<"doc" | "html">("doc");
   const viewRef = useRef<"doc" | "html">("doc");
   const pointTimer = useRef<number | null>(null);
@@ -74,6 +79,11 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [canFull, setCanFull] = useState(false);
   const [active, setActive] = useState<Part>("bodyHtml");
   const [insertOpen, setInsertOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newBlockType, setNewBlockType] = useState("short");
+  const [newBlockParty, setNewBlockParty] = useState("client");
+  const [newBlockName, setNewBlockName] = useState("");
+  const [createError, setCreateError] = useState("");
   const [tableOpen, setTableOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
   const [fileDropPart, setFileDropPart] = useState<Part | null>(null);
@@ -105,6 +115,19 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const htmlRefs = useRef<Record<Part, HTMLTextAreaElement | null>>({ headerHtml: null, bodyHtml: null, footerHtml: null });
   const fieldsRef = useRef(fields);
   fieldsRef.current = fields;
+  const createdFields = useRef<Field[]>([]);
+  const undoneCreated = useRef<Field[]>([]);
+  const insertUndo = useRef<Array<{ part: Part; before: string; after: string; created?: Field }>>([]);
+  const insertRedo = useRef<Array<{ part: Part; before: string; after: string; created?: Field }>>([]);
+  const newBlockNameRef = useRef<HTMLInputElement>(null);
+  const onAddFieldRef = useRef(onAddField);
+  onAddFieldRef.current = onAddField;
+  const onRemoveFieldRef = useRef(onRemoveField);
+  onRemoveFieldRef.current = onRemoveField;
+  const clientCountRef = useRef(clientCount);
+  clientCountRef.current = clientCount;
+  const clientRolesRef = useRef(clientRoles);
+  clientRolesRef.current = clientRoles;
   const valueRef = useRef(value);
   valueRef.current = value;
   const windowBtnRef = useRef<HTMLButtonElement>(null);
@@ -340,9 +363,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         if (label) label.textContent = f ? f.label || f.type || id : id;
         const partyEl = chip.querySelector(".sg-chip-party");
         if (partyEl && f) {
-          const pLow = (f.party || "").trim().toLowerCase();
-          chip.setAttribute("data-sg-party", pLow === "company" ? "company" : pLow.startsWith("client:") ? "c" + pLow.slice(7) : "c1");
-          partyEl.textContent = f.partyLabel || (pLow === "company" ? "Business" : "Client");
+          chip.setAttribute("data-sg-party", partyTone(f.party));
+          partyEl.textContent = f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount);
         }
         prepareChipForSelect(chip);
       }
@@ -488,13 +510,57 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     });
   };
 
+  const snapshotPart = (part: Part): string => {
+    if (viewRef.current === "html") {
+      return htmlRefs.current[part]?.value ?? valueRef.current[part];
+    }
+    return readPart(part);
+  };
+
+  const applyPartHtml = (part: Part, html: string) => {
+    if (viewRef.current === "html") {
+      const next = { ...valueRef.current, [part]: html };
+      lastEmitted.current = next;
+      onChange(next);
+      return;
+    }
+    renderPart(part, html);
+    edited.current[part] = true;
+    emitFromDoc();
+  };
+
+  const tryUndoInsert = (): boolean => {
+    const top = insertUndo.current[insertUndo.current.length - 1];
+    if (!top) return false;
+    if (snapshotPart(top.part) !== top.after) return false;
+    insertUndo.current.pop();
+    insertRedo.current.push(top);
+    applyPartHtml(top.part, top.before);
+    if (top.created) dropCreatedField(top.created);
+    return true;
+  };
+
+  const tryRedoInsert = (): boolean => {
+    const top = insertRedo.current[insertRedo.current.length - 1];
+    if (!top) return false;
+    if (snapshotPart(top.part) !== top.before) return false;
+    insertRedo.current.pop();
+    insertUndo.current.push(top);
+    if (top.created) restoreCreatedField(top.created);
+    applyPartHtml(top.part, top.after);
+    return true;
+  };
+
   const exec = (cmd: string, arg?: string) => {
     if (view !== "doc") return;
+    if (cmd === "undo" && tryUndoInsert()) return;
+    if (cmd === "redo" && tryRedoInsert()) return;
     if (cmd === "undo" && undoFallback.current.length > 0) {
       const snap = undoFallback.current.pop()!;
       renderPart(snap.part, snap.html);
       edited.current[snap.part] = true;
       emitFromDoc();
+      syncCreatedFieldsAfterHistory();
       return;
     }
     restoreSelection();
@@ -507,6 +573,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     markEdited(active);
     rememberSelection();
     readSelectionFormat();
+    if (cmd === "undo" || cmd === "redo") syncCreatedFieldsAfterHistory();
   };
 
   const applyInlineStyle = (prop: string, value: string) => {
@@ -684,17 +751,23 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     }
   };
 
-  const insertField = (f: FieldInfo) => {
+  const insertField = (f: FieldInfo, created?: Field) => {
     setInsertOpen(false);
+    setCreateOpen(false);
+    setCreateError("");
+    const part = active;
+    const before = snapshotPart(part);
     if (view === "html") {
-      const ta = htmlRefs.current[active];
+      const ta = htmlRefs.current[part];
       const token = "{{" + f.id + "}}";
       if (!ta) return;
       const a = ta.selectionStart ?? ta.value.length;
       const b = ta.selectionEnd ?? a;
       const next = ta.value.slice(0, a) + token + ta.value.slice(b);
-      lastEmitted.current = { ...valueRef.current, [active]: next };
+      lastEmitted.current = { ...valueRef.current, [part]: next };
       onChange(lastEmitted.current);
+      insertUndo.current.push({ part, before, after: next, created });
+      insertRedo.current = [];
       requestAnimationFrame(() => {
         ta.focus();
         ta.setSelectionRange(a + token.length, a + token.length);
@@ -705,11 +778,112 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     // Insert the code as plain text at the caret (a non-editable chip would be
     // pushed outside its paragraph by the browser), then show it as a chip.
     document.execCommand("insertText", false, "{{" + f.id + "}}");
-    const el = partRefs.current[active];
-    const model = models.current[active];
+    const el = partRefs.current[part];
+    const model = models.current[part];
     if (el && model) chipifyNewTokens(document, el, model, fieldsRef.current);
-    edited.current[active] = true;
+    edited.current[part] = true;
     emitFromDoc();
+    insertUndo.current.push({ part, before, after: readPart(part), created });
+    insertRedo.current = [];
+  };
+
+  const documentHasField = (id: string): boolean => {
+    if (viewRef.current === "html") {
+      return fieldCodeInDocument(
+        {
+          headerHtml: htmlRefs.current.headerHtml?.value ?? valueRef.current.headerHtml,
+          bodyHtml: htmlRefs.current.bodyHtml?.value ?? valueRef.current.bodyHtml,
+          footerHtml: htmlRefs.current.footerHtml?.value ?? valueRef.current.footerHtml,
+        },
+        id,
+      );
+    }
+    return fieldCodeInDocument(
+      { headerHtml: readPart("headerHtml"), bodyHtml: readPart("bodyHtml"), footerHtml: readPart("footerHtml") },
+      id,
+    );
+  };
+
+  const restoreCreatedField = (field: Field) => {
+    onAddFieldRef.current?.(field);
+    if (!fieldsRef.current.some((f) => f.id === field.id)) {
+      fieldsRef.current = [
+        ...fieldsRef.current,
+        { ...field, partyLabel: partyBadgeText(field.party, clientRolesRef.current, clientCountRef.current) },
+      ];
+    }
+    if (!createdFields.current.some((f) => f.id === field.id)) createdFields.current.push(field);
+  };
+
+  const dropCreatedField = (field: Field) => {
+    onRemoveFieldRef.current?.(field.id);
+    fieldsRef.current = fieldsRef.current.filter((f) => f.id !== field.id);
+    createdFields.current = createdFields.current.filter((f) => f.id !== field.id);
+  };
+
+  const syncCreatedFieldsAfterHistory = () => {
+    const stillThere: Field[] = [];
+    for (const field of createdFields.current) {
+      if (documentHasField(field.id)) stillThere.push(field);
+      else {
+        dropCreatedField(field);
+        if (!undoneCreated.current.some((f) => f.id === field.id)) undoneCreated.current.push(field);
+      }
+    }
+    createdFields.current = stillThere;
+    const restored: Field[] = [];
+    for (const field of undoneCreated.current) {
+      if (documentHasField(field.id)) {
+        restoreCreatedField(field);
+      } else {
+        restored.push(field);
+      }
+    }
+    undoneCreated.current = restored;
+  };
+
+  const closeInsertMenu = () => {
+    setInsertOpen(false);
+    setCreateOpen(false);
+    setCreateError("");
+  };
+
+  const openCreateBlock = () => {
+    rememberSelection();
+    setNewBlockType("short");
+    setNewBlockParty("client");
+    setNewBlockName("");
+    setCreateError("");
+    setCreateOpen(true);
+  };
+
+  const confirmCreateBlock = () => {
+    if (!onAddFieldRef.current) return;
+    const name = newBlockName.trim();
+    if (!name) {
+      setCreateError("Give this block a name.");
+      newBlockNameRef.current?.focus();
+      return;
+    }
+    const field = makeTemplateField({
+      type: newBlockType,
+      party: newBlockParty,
+      existingCount: fieldsRef.current.length,
+      clientCount: clientCountRef.current,
+      clientRoles: clientRolesRef.current,
+      name,
+    });
+    const info: FieldInfo = {
+      ...field,
+      partyLabel: partyBadgeText(field.party, clientRolesRef.current, clientCountRef.current),
+    };
+    onAddFieldRef.current(field);
+    fieldsRef.current = [...fieldsRef.current.filter((f) => f.id !== field.id), info];
+    createdFields.current.push(field);
+    undoneCreated.current = undoneCreated.current.filter((f) => f.id !== field.id);
+    closeInsertMenu();
+    insertField(info, field);
+    setNote("The new block is on the page and in the template block list. Press Undo to remove it. Nothing is saved until you press Save template.");
   };
 
   const insertTable = (rows: number, cols: number) => {
@@ -741,6 +915,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     }
     setView(next);
     setInsertOpen(false);
+    setCreateOpen(false);
     setTableOpen(false);
     requestAnimationFrame(() => {
       if (next === "doc") {
@@ -792,6 +967,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           setFormatOpen(false);
           setTableOpen(false);
           setInsertOpen(false);
+          setCreateOpen(false);
+          setCreateError("");
           return;
         }
         if (pickedChipRef.current) {
@@ -812,7 +989,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [mode, formatOpen, tableOpen, insertOpen]);
+  }, [mode, formatOpen, tableOpen, insertOpen, createOpen]);
 
   useEffect(() => {
     if (!formatOpen && !tableOpen && !insertOpen) return;
@@ -822,12 +999,16 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       setFormatOpen(false);
       setTableOpen(false);
       setInsertOpen(false);
+      setCreateOpen(false);
+      setCreateError("");
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setFormatOpen(false);
         setTableOpen(false);
         setInsertOpen(false);
+        setCreateOpen(false);
+        setCreateError("");
       }
     };
     document.addEventListener("pointerdown", close, true);
@@ -902,8 +1083,20 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
 
   useEffect(() => {
     if (docKey) clearAiHighlight();
+    createdFields.current = [];
+    undoneCreated.current = [];
+    insertUndo.current = [];
+    insertRedo.current = [];
+    setInsertOpen(false);
+    setCreateOpen(false);
+    setCreateError("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey]);
+
+  useLayoutEffect(() => {
+    if (!insertOpen || !createOpen) return;
+    newBlockNameRef.current?.focus();
+  }, [insertOpen, createOpen]);
 
   useEffect(() => () => clearAiHighlight(), []);
 
@@ -1264,6 +1457,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
               setFormatOpen((v) => !v);
               setTableOpen(false);
               setInsertOpen(false);
+              setCreateOpen(false);
             }}
           >
             Format
@@ -1393,7 +1587,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         }} />
         <span className="sg-sep" aria-hidden="true" />
         <span className="sg-pop-wrap">
-          <button type="button" className="sg-tool sg-tool-text" aria-expanded={tableOpen} disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => { setTableOpen((v) => !v); setInsertOpen(false); }}>
+          <button type="button" className="sg-tool sg-tool-text" aria-expanded={tableOpen} disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => { setTableOpen((v) => !v); setInsertOpen(false); setCreateOpen(false); }}>
             Table
           </button>
           {tableOpen && (
@@ -1407,25 +1601,122 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           )}
         </span>
         <span className="sg-pop-wrap">
-          <button type="button" className="sg-tool sg-tool-text sg-tool-insert" aria-expanded={insertOpen} onMouseDown={(e) => e.preventDefault()} onClick={() => { setInsertOpen((v) => !v); setTableOpen(false); }}>
+          <button
+            type="button"
+            className="sg-tool sg-tool-text sg-tool-insert"
+            aria-expanded={insertOpen}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              rememberSelection();
+              setTableOpen(false);
+              setFormatOpen(false);
+              setInsertOpen((open) => {
+                const next = !open;
+                if (!next) {
+                  setCreateOpen(false);
+                  setCreateError("");
+                  return false;
+                }
+                if (fields.length === 0 && onAddField) {
+                  setNewBlockType("short");
+                  setNewBlockParty("client");
+                  setNewBlockName("");
+                  setCreateError("");
+                  setCreateOpen(true);
+                } else {
+                  setCreateOpen(false);
+                }
+                return true;
+              });
+            }}
+          >
             Insert block
           </button>
           {insertOpen && (
-            <span className="sg-pop sg-pop-fields" role="group" aria-label="Insert an input, signature or initials block">
-              {fields.length === 0 && <span className="sg-pop-empty">Add input blocks in Template settings first.</span>}
-              {fields.map((f) => {
-                const pLow = (f.party || "").trim().toLowerCase();
-                const tone = pLow === "company" ? "company" : pLow.startsWith("client:") ? "c" + pLow.slice(7) : "c1";
-                return (
-                  <button key={f.id} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
-                    <span className="sg-chip sg-chip-sample" data-sg-party={tone}>
-                      <span className="sg-chip-label">{f.label || f.type}</span>
-                      <span className="sg-chip-party">{f.partyLabel || (pLow === "company" ? "Business" : "Client")}</span>
-                    </span>
-                    <span className="sg-pop-id">{f.id}</span>
+            <span className={"sg-pop sg-pop-fields" + (createOpen ? " sg-pop-create" : "")} role="group" aria-label="Insert an input, signature or initials block">
+              {createOpen && onAddField ? (
+                <form
+                  className="sg-create-block"
+                  aria-label="Create a new block"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    confirmCreateBlock();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      closeInsertMenu();
+                    }
+                  }}
+                >
+                  <p className="sg-pop-empty">Pick the type and who fills it in, then give it a name. Enter adds it at the cursor. Escape cancels.</p>
+                  <label className="sg-create-label">
+                    Block type
+                    <select
+                      aria-label="Block type"
+                      value={newBlockType}
+                      onChange={(e) => setNewBlockType(e.target.value)}
+                    >
+                      {FIELD_TYPES.map(([id, label]) => (
+                        <option key={id} value={id}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="sg-create-label">
+                    Who fills this in?
+                    <select
+                      aria-label="Who fills this in?"
+                      value={newBlockParty}
+                      onChange={(e) => setNewBlockParty(e.target.value)}
+                    >
+                      {Array.from({ length: Math.max(1, clientCount) }, (_, idx) => idx + 1).map((n) => (
+                        <option key={n} value={clientPartyValue(n)}>
+                          {partyBadgeText(clientPartyValue(n), clientRoles, clientCount)}
+                        </option>
+                      ))}
+                      <option value="company">{partyBadgeText("company", clientRoles, clientCount)}</option>
+                    </select>
+                  </label>
+                  <label className="sg-create-label">
+                    Name
+                    <input
+                      ref={newBlockNameRef}
+                      aria-label="Name"
+                      value={newBlockName}
+                      placeholder={fieldTypeLabel(newBlockType)}
+                      autoComplete="off"
+                      autoFocus
+                      onChange={(e) => {
+                        setNewBlockName(e.target.value);
+                        if (createError) setCreateError("");
+                      }}
+                    />
+                  </label>
+                  {createError && <p className="sg-create-error" role="alert">{createError}</p>}
+                  <button type="submit" className="sg-tool sg-tool-text sg-create-submit">
+                    Add block
                   </button>
-                );
-              })}
+                </form>
+              ) : (
+                <>
+                  {onAddField && (
+                    <button type="button" className="sg-tool sg-tool-text sg-create-start" onClick={openCreateBlock}>
+                      Create a new block
+                    </button>
+                  )}
+                  {fields.length === 0 && <span className="sg-pop-empty">This template has no blocks yet. Create one here.</span>}
+                  {fields.map((f) => (
+                    <button key={f.id} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
+                      <span className="sg-chip sg-chip-sample" data-sg-party={partyTone(f.party)}>
+                        <span className="sg-chip-label">{f.label || f.type}</span>
+                        <span className="sg-chip-party">{f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount)}</span>
+                      </span>
+                      <span className="sg-pop-id">{f.id}</span>
+                    </button>
+                  ))}
+                </>
+              )}
             </span>
           )}
         </span>
@@ -1660,6 +1951,20 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                     emitFromDoc();
                     onSave();
                   }
+                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+                    if (tryUndoInsert()) {
+                      e.preventDefault();
+                      return;
+                    }
+                    requestAnimationFrame(() => syncCreatedFieldsAfterHistory());
+                  }
+                  if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) {
+                    if (tryRedoInsert()) {
+                      e.preventDefault();
+                      return;
+                    }
+                    requestAnimationFrame(() => syncCreatedFieldsAfterHistory());
+                  }
                 }}
               />
             </section>
@@ -1688,6 +1993,22 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 const next = { ...valueRef.current, [p.key]: e.target.value };
                 lastEmitted.current = next;
                 onChange(next);
+              }}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+                  if (tryUndoInsert()) {
+                    e.preventDefault();
+                    return;
+                  }
+                  requestAnimationFrame(() => syncCreatedFieldsAfterHistory());
+                }
+                if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) {
+                  if (tryRedoInsert()) {
+                    e.preventDefault();
+                    return;
+                  }
+                  requestAnimationFrame(() => syncCreatedFieldsAfterHistory());
+                }
               }}
             />
           </div>

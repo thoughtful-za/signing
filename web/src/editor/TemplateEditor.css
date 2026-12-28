@@ -314,6 +314,66 @@
   padding: 4px;
 }
 
+.sg-pop-fields {
+  left: auto;
+  right: 0;
+  min-width: 260px;
+  max-width: min(360px, calc(100vw - 24px));
+  max-height: min(70vh, 520px);
+}
+
+.sg-pop-create {
+  min-width: 260px;
+}
+
+.sg-create-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sg-create-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #e2e8f0;
+}
+
+.sg-create-label select,
+.sg-create-label input {
+  min-height: 40px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #16243a;
+  color: #f1f5f9;
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 8px;
+}
+
+.sg-create-label select:focus-visible,
+.sg-create-label input:focus-visible {
+  outline: 3px solid #34d399;
+  outline-offset: 2px;
+}
+
+.sg-create-error {
+  margin: 0;
+  font-size: 13px;
+  color: #fde68a;
+}
+
+.sg-create-submit,
+.sg-create-start {
+  justify-content: center;
+  font-weight: 700;
+}
+
+.sg-create-start {
+  border-color: #b8962e;
+}
+
 .sg-hint {
   margin: 0;
   font-size: 13px;
