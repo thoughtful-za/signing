@@ -24,6 +24,15 @@ const (
 // Older packages keep the earlier inline boxes and corner page initials.
 const MarkLayoutRendererVersion = 6
 
+// FloatMarkRendererVersion is the renderer version from which a placed
+// signature or initials block floats over the text and takes no space in the
+// line. Packages sent with version 6 keep the earlier placed layout.
+const FloatMarkRendererVersion = 7
+
+func FloatMarksFor(rendererVersion int) bool {
+	return rendererVersion >= FloatMarkRendererVersion
+}
+
 // MarkLayoutFor reports whether a package snapshot uses the larger mark boxes
 // and free placement.
 func MarkLayoutFor(rendererVersion int) bool {

@@ -39,6 +39,25 @@ export function readChipPlace(chip: HTMLElement): { dx: number; dy: number; plac
   };
 }
 
+
+function placeLiftedChip(chip: HTMLElement, dx: number, dy: number) {
+  const id = chip.getAttribute("data-sg-lift");
+  if (!id) return;
+  const sheet = chip.closest(".sg-sheet") as HTMLElement | null;
+  if (!sheet) return;
+  const anchor = sheet.querySelector<HTMLElement>('.sg-placed-anchor[data-sg-lift="' + id + '"]');
+  if (!anchor) return;
+  const sheetRect = sheet.getBoundingClientRect();
+  const anchorRect = anchor.getBoundingClientRect();
+  const scale = sheet.offsetWidth ? sheetRect.width / sheet.offsetWidth : 1;
+  const safe = Number.isFinite(scale) && scale > 0.05 ? scale : 1;
+  const leftPx = (anchorRect.left - sheetRect.left) / safe - sheet.clientLeft;
+  const topPx = (anchorRect.top - sheetRect.top) / safe - sheet.clientTop;
+  chip.style.position = "absolute";
+  chip.style.left = "calc(" + leftPx.toFixed(2) + "px + " + dx + "mm)";
+  chip.style.top = "calc(" + topPx.toFixed(2) + "px + " + dy + "mm)";
+}
+
 export function writeChipPlace(chip: HTMLElement, dx: number, dy: number) {
   const x = clampPlace(dx);
   const y = clampPlace(dy);
@@ -46,10 +65,11 @@ export function writeChipPlace(chip: HTMLElement, dx: number, dy: number) {
   chip.setAttribute("data-placed", "1");
   chip.setAttribute("data-dx", x.toFixed(2));
   chip.setAttribute("data-dy", y.toFixed(2));
-  chip.style.position = "relative";
+  chip.style.position = chip.parentElement?.classList.contains("sg-placed-anchor") || chip.hasAttribute("data-sg-lift") ? "absolute" : "relative";
   chip.style.left = x + "mm";
   chip.style.top = y + "mm";
   chip.style.zIndex = "4";
+  placeLiftedChip(chip, x, y);
 }
 
 export function pageBoxForChip(chip: HTMLElement): { left: number; top: number; right: number; bottom: number } | null {
@@ -118,9 +138,10 @@ export function clampPlacedMarksInView(root: ParentNode) {
   for (const chip of chips) {
     const dx = Number.parseFloat(chip.getAttribute("data-dx") || "0") || 0;
     const dy = Number.parseFloat(chip.getAttribute("data-dy") || "0") || 0;
-    chip.style.position = "relative";
+    chip.style.position = chip.parentElement?.classList.contains("sg-placed-anchor") || chip.hasAttribute("data-sg-lift") ? "absolute" : "relative";
     chip.style.left = dx + "mm";
     chip.style.top = dy + "mm";
+    placeLiftedChip(chip, dx, dy);
     const page = pageBoxForChip(chip);
     if (!page) continue;
     const box = chip.getBoundingClientRect();
@@ -132,5 +153,6 @@ export function clampPlacedMarksInView(root: ParentNode) {
     if (Math.abs(adjX) < 0.05 && Math.abs(adjY) < 0.05) continue;
     chip.style.left = (dx + adjX) + "mm";
     chip.style.top = (dy + adjY) + "mm";
+    placeLiftedChip(chip, dx + adjX, dy + adjY);
   }
 }

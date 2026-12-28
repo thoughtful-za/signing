@@ -471,13 +471,13 @@
   top: 6mm;
   height: 16mm;
   border-bottom: 1px solid #e2e8f0;
-  overflow: visible;
+  overflow: hidden;
 }
 .sg-band-footer {
   bottom: 6mm;
   height: 18mm;
   border-top: 1px solid #e2e8f0;
-  overflow: visible;
+  overflow: hidden;
   font-size: 8.5pt;
   color: #475569;
 }
@@ -1762,4 +1762,25 @@ body[data-sg-template-readonly="1"] .sga-panel {
   border: 0;
   box-shadow: none;
   padding: 0;
+}
+
+.sg-placed-anchor {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  vertical-align: baseline;
+  line-height: 0;
+}
+.sg-placed-anchor > .sg-chip-placed {
+  position: absolute;
+  z-index: 6;
+}
+.sg-placed-anchor {
+  line-height: inherit;
+}
+p:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))),
+div:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))) {
+  min-height: 1.2em;
 }

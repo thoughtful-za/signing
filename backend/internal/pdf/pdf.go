@@ -174,6 +174,11 @@ type PackageRenderInput struct {
 	// MarkLayoutRendererVersion or later set this. Older packages keep the
 	// earlier boxes.
 	MarkLayout bool
+
+	// FloatMarks draws a placed signature or initials block over the text
+	// without taking space in the line. Set for renderer version
+	// FloatMarkRendererVersion or later.
+	FloatMarks bool
 }
 
 // CellBlocksRendererVersion is the renderer version, saved in a package's
@@ -203,7 +208,7 @@ const PackageHeaderFooterRendererVersion = 3
 
 // CurrentRendererVersion is the renderer version saved in the snapshot of a
 // package sent now.
-const CurrentRendererVersion = MarkLayoutRendererVersion
+const CurrentRendererVersion = FloatMarkRendererVersion
 
 // PackageHeaderFooterFor reports whether a package snapshot asks for the
 // package-wide header and footer lookup when an agreement is rendered alone.
@@ -275,6 +280,7 @@ func RenderA4(in RenderInput) ([]byte, error) {
 		KeepIndent:           true,
 		DrawPictures:         true,
 		MarkLayout:           true,
+		FloatMarks: true,
 	})
 	return b, err
 }
@@ -1022,7 +1028,7 @@ func renderPackagePass(
 			}
 			if m, ok := in.Marks[f.ID]; ok {
 				if di, okImg := markImgs[f.ID]; okImg {
-					drawClientMarkBox(doc, f, m, di, clientNameForField(f, m), bodyBreak, in.MarkLayout)
+					drawClientMarkBox(doc, f, m, di, clientNameForField(f, m), bodyBreak, in.MarkLayout, in.FloatMarks)
 					return
 				}
 			}
@@ -1044,6 +1050,7 @@ func renderPackagePass(
 			fieldValues:          fieldVals,
 			renderedInline:       map[string]bool{},
 			markLayout: in.MarkLayout,
+			floatMarks: in.FloatMarks,
 			drawInlineMark: func(fid string) {
 				if f, ok := fieldsByID[fid]; ok {
 					drawMarkForField(f)
@@ -1384,7 +1391,7 @@ func drawFieldsTable(hr *htmlRenderer, fields []store.Field, values map[string]s
 	doc.Ln(2)
 }
 
-func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedImage, fallbackName string, breakY float64, layout bool) {
+func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedImage, fallbackName string, breakY float64, layout bool, cleanMeta bool) {
 	boxH := 23.0
 	boxW := contentWidthA4
 	if f.Type == store.FieldInitials {
@@ -1418,7 +1425,11 @@ func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedIm
 	if layout {
 		imgW = boxW - 6
 	}
-	placeImageFit(doc, img, pageMarginLeft+3, y+6.2, imgW, boxH-8.0)
+	if cleanMeta && layout {
+		placeImageFit(doc, img, pageMarginLeft+2, y+5.2, boxW-4, boxH-10)
+	} else {
+		placeImageFit(doc, img, pageMarginLeft+3, y+6.2, imgW, boxH-8.0)
+	}
 
 	metaX := pageMarginLeft + 80
 	metaW := contentWidthA4 - 83
@@ -1435,6 +1446,17 @@ func drawClientMarkBox(doc *fpdf.Fpdf, f store.Field, m MarkAsset, img decodedIm
 	}
 	doc.SetFont(fontFamilySans, "", 8.0)
 	doc.SetTextColor(71, 85, 105)
+	if cleanMeta && layout {
+		line := "Signed by: " + signer
+		if f.Type == store.FieldInitials {
+			line = "Initialled by: " + signer
+		}
+		doc.SetFont(fontFamilySans, "", 7)
+		doc.SetXY(pageMarginLeft+2, y+boxH-4.2)
+		doc.CellFormat(boxW-4, 3.2, line, "", 0, "L", false, 0, "")
+		doc.SetXY(pageMarginLeft, y+boxH+2.5)
+		return
+	}
 	if f.Type == store.FieldInitials {
 		doc.SetXY(metaX, y+5.8)
 		doc.CellFormat(metaW, 4.0, "Initialled by: "+signer+" ("+formatMethod(m.Method)+")", "", 1, "L", false, 0, "")

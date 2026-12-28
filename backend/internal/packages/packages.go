@@ -912,6 +912,7 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 		Documents:                 s.fillDocPictures(ctx, snap, renderDocsFromSnapshot(snap)),
 		DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 		MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
+		FloatMarks: pdf.FloatMarksFor(snap.RendererVersion),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:                    snap.PrefilledFields,
 
@@ -1008,6 +1009,7 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 				KeepIndent:  pdf.IndentFor(snap.RendererVersion),
 				DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 				MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
+				FloatMarks: pdf.FloatMarksFor(snap.RendererVersion),
 			})
 			if err != nil {
 				return store.Package{}, err
@@ -2453,6 +2455,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 				Marks:                     markAssets,
 				DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 				MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
+				FloatMarks: pdf.FloatMarksFor(snap.RendererVersion),
 				PageInitials:              pageInitials,
 				CompanySign:               docComp,
 				SigningDate:               now,
@@ -2500,6 +2503,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		Documents:                 s.fillDocPictures(ctx, snap, docsForSeal(snap, docAssets)),
 		DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
 		MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
+		FloatMarks: pdf.FloatMarksFor(snap.RendererVersion),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:                    p.Fields,
 		Marks:                     markAssets,

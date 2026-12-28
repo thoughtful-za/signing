@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { EditorModel, FieldInfo, chipifyNewTokens, loadSource, rootIsUnchanged, serializeRoot } from "./sourceHtml";
+import { EditorModel, FieldInfo, chipifyNewTokens, loadSource, rootIsUnchanged, serializeRoot, wrapPlacedMarks, liftBandMarks, restoreBandMarks } from "./sourceHtml";
 import { chipFromTarget, fieldIdOfChip, markChipSelected, prepareChipForSelect } from "./chipSelect";
 import { FieldBlockSettings, FieldTypeOptions } from "../pages/FieldBlockSettings";
 import { cleanPastedHtml, plainTextToHtml } from "./pasteClean";
@@ -294,6 +294,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
 
   const copyBand = (from: HTMLElement, to: HTMLElement) => {
     if (from === to) return;
+    const desk = pageRef.current;
+    if (desk) restoreBandMarks(desk);
     to.innerHTML = from.innerHTML;
     if (businessId) attachEditorPictureSrc(to, businessId);
   };
@@ -328,7 +330,9 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       if (prev.length === tops.length && prev.every((v, i) => v === tops[i])) return prev;
       return tops;
     });
+    wrapPlacedMarks(desk);
     clampPlacedMarksInView(desk);
+    liftBandMarks(desk);
   };
 
   // Paginate the body into A4 pages after the document is shown or edited.
@@ -513,11 +517,15 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   }, [fieldsSig, view]);
 
   const readPart = (part: Part): string => {
+    const desk = pageRef.current;
+    if (desk) restoreBandMarks(desk);
     const el = partRefs.current[part];
     const model = models.current[part];
     if (!el || !model) return valueRef.current[part];
-    if (!edited.current[part] || rootIsUnchanged(el, model)) return model.source;
-    return serializeRoot(el, model);
+    let html = model.source;
+    if (edited.current[part] && !rootIsUnchanged(el, model)) html = serializeRoot(el, model);
+    if (desk) liftBandMarks(desk);
+    return html;
   };
 
   const emitFromDoc = () => {
@@ -1242,6 +1250,27 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     setActive(part);
     const before = snapshotPart(part);
     const mark = isMarkType(f.type || created?.type);
+    const insertedType = f.type || created?.type || "";
+    const insertedParty = f.party || created?.party || "";
+    if (mark && (insertedParty === "client" || insertedParty === "")) {
+      const defaultId = insertedType === "initials" ? "ini" : "sig";
+      if (f.id !== defaultId) {
+        const def = fieldsRef.current.find((item) => item.id === defaultId);
+        if (def && def.placed && isMarkType(def.type) && def.type === insertedType) {
+          fieldsRef.current = fieldsRef.current.filter((item) => item.id !== defaultId);
+          onRemoveFieldRef.current?.(defaultId);
+          for (const partName of ["bodyHtml", "headerHtml", "footerHtml"] as Part[]) {
+            const root = partRefs.current[partName];
+            if (!root) continue;
+            root.querySelectorAll('[data-sg-chip="' + defaultId + '"]').forEach((node) => {
+              const anchor = node.parentElement;
+              node.remove();
+              if (anchor && anchor.classList.contains("sg-placed-anchor")) anchor.remove();
+            });
+          }
+        }
+      }
+    }
     const token = mark ? placedTokenHtml(f.id, { placed: true, dx: 0, dy: 0 }) : "{{" + f.id + "}}";
     if (mark) {
       f.placed = true;

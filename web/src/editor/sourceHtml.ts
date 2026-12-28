@@ -548,6 +548,9 @@ function rebuildStartTag(original: string, el: Element): string {
 }
 
 function serializeNode(n: Node, model: EditorModel): string {
+  if (n.nodeType === 1 && (n as Element).classList.contains("sg-placed-anchor")) {
+    return Array.from(n.childNodes).map((c) => serializeNode(c, model)).join("");
+  }
   const same = unchanged(n, model);
   if (isChip(n)) {
     const rec = recOf(n, model);
@@ -689,4 +692,89 @@ export function chipifyNewTokens(doc: Document, root: Node, model: EditorModel, 
 /** Insert a field token at the caret as plain text, then show it as a chip. */
 export function insertTokenAtCaret(doc: Document, token: string): boolean {
   return doc.execCommand("insertText", false, token);
+}
+
+/** Wrap a placed signature or initials chip in a zero-size anchor so it floats over the text. */
+export function wrapPlacedMarks(root: ParentNode) {
+  const chips = Array.from(root.querySelectorAll<HTMLElement>('.sg-chip-placed[data-placed="1"]'));
+  for (const chip of chips) {
+    const parent = chip.parentElement;
+    if (!parent || parent.classList.contains("sg-placed-anchor")) {
+      const anchor = parent && parent.classList.contains("sg-placed-anchor") ? parent : null;
+      if (anchor) {
+        chip.style.position = "absolute";
+        chip.style.left = (chip.getAttribute("data-dx") || "0") + "mm";
+        chip.style.top = (chip.getAttribute("data-dy") || "0") + "mm";
+      }
+      continue;
+    }
+    const anchor = chip.ownerDocument.createElement("span");
+    anchor.className = "sg-placed-anchor";
+    anchor.setAttribute("contenteditable", "false");
+    parent.insertBefore(anchor, chip);
+    anchor.appendChild(chip);
+    chip.style.position = "absolute";
+    chip.style.left = (chip.getAttribute("data-dx") || "0") + "mm";
+    chip.style.top = (chip.getAttribute("data-dy") || "0") + "mm";
+    chip.style.zIndex = "6";
+  }
+}
+
+let liftSeq = 0;
+
+/** Put header/footer placed blocks back inside their anchors before the HTML is read or copied. */
+export function restoreBandMarks(root: ParentNode) {
+  const lifted = Array.from(root.querySelectorAll<HTMLElement>(".sg-chip-placed[data-sg-lift]"));
+  for (const chip of lifted) {
+    const id = chip.getAttribute("data-sg-lift") || "";
+    const scope = chip.closest(".sg-sheet") || root;
+    const anchor = scope.querySelector<HTMLElement>('.sg-placed-anchor[data-sg-lift="' + id + '"]');
+    chip.removeAttribute("data-sg-lift");
+    if (!anchor) {
+      chip.remove();
+      continue;
+    }
+    anchor.appendChild(chip);
+    chip.style.position = "absolute";
+    chip.style.left = (chip.getAttribute("data-dx") || "0") + "mm";
+    chip.style.top = (chip.getAttribute("data-dy") || "0") + "mm";
+  }
+}
+
+/**
+ * Header and footer bands clip long text. A placed block inside a band is moved
+ * onto the page sheet so the band can stay clipped while the block stays visible.
+ */
+export function liftBandMarks(root: ParentNode) {
+  restoreBandMarks(root);
+  const bands = Array.from(root.querySelectorAll<HTMLElement>(".sg-band"));
+  for (const band of bands) {
+    const sheet = band.closest(".sg-sheet") as HTMLElement | null;
+    if (!sheet) continue;
+    const chips = Array.from(band.querySelectorAll<HTMLElement>('.sg-chip-placed[data-placed="1"]'));
+    for (const chip of chips) {
+      const anchor = chip.parentElement;
+      if (!anchor || !anchor.classList.contains("sg-placed-anchor")) continue;
+      let id = anchor.getAttribute("data-sg-lift");
+      if (!id) {
+        liftSeq += 1;
+        id = "lift" + liftSeq;
+        anchor.setAttribute("data-sg-lift", id);
+      }
+      const sheetRect = sheet.getBoundingClientRect();
+      const anchorRect = anchor.getBoundingClientRect();
+      const scale = sheet.offsetWidth ? sheetRect.width / sheet.offsetWidth : 1;
+      const safe = Number.isFinite(scale) && scale > 0.05 ? scale : 1;
+      const leftPx = (anchorRect.left - sheetRect.left) / safe - sheet.clientLeft;
+      const topPx = (anchorRect.top - sheetRect.top) / safe - sheet.clientTop;
+      const dx = chip.getAttribute("data-dx") || "0";
+      const dy = chip.getAttribute("data-dy") || "0";
+      sheet.appendChild(chip);
+      chip.setAttribute("data-sg-lift", id);
+      chip.style.position = "absolute";
+      chip.style.left = "calc(" + leftPx.toFixed(2) + "px + " + dx + "mm)";
+      chip.style.top = "calc(" + topPx.toFixed(2) + "px + " + dy + "mm)";
+      chip.style.zIndex = "8";
+    }
+  }
 }

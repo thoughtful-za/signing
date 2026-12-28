@@ -51,6 +51,11 @@ type textRun struct {
 	// the left of the item's first line.
 	listMark   bool
 	listMarker string
+
+	// anchorField is a placed signature or initials anchor. It has no width.
+	anchorField string
+	anchorDx    float64
+	anchorDy    float64
 }
 
 // inlineItem is either a normal styled text run or a recognised field marker.
@@ -72,6 +77,7 @@ type htmlRenderer struct {
 	drawPlacedMark        func(fieldID string, x, y float64)
 	estimateMarkBoxHeight func(fieldID string) float64
 	markLayout            bool
+	floatMarks            bool
 	drawCellMark          func(fieldID string, x, y, w, h float64)
 	leftMargin            float64
 	rightMargin           float64
@@ -635,6 +641,15 @@ func (r *htmlRenderer) renderInlineItems(items []inlineItem, x, width, lineH, tr
 				if len(lines) <= 4 && r.doc.GetY()+proseH+markH > r.breakTrigger {
 					r.doc.AddPage()
 				}
+			}
+			if r.floatMarks && r.markLayout && (it.placed || f.Placed) {
+				dx, dy := it.dx, it.dy
+				if !it.placed && f.Placed {
+					dx, dy = f.PlaceDx, f.PlaceDy
+				}
+				proseBuf = append(proseBuf, textRun{style: it.run.style, anchorField: f.ID, anchorDx: dx, anchorDy: dy})
+				drewAnything = true
+				continue
 			}
 			if r.markLayout && (it.placed || f.Placed) {
 				dx, dy := it.dx, it.dy
@@ -1418,7 +1433,7 @@ func trimRuns(runs []textRun) []textRun {
 			break
 		}
 		runs[0].text = strings.TrimLeft(runs[0].text, " 	")
-		if runs[0].text == "" {
+		if runs[0].text == "" && runs[0].anchorField == "" {
 			runs = runs[1:]
 		} else {
 			break
@@ -1430,7 +1445,7 @@ func trimRuns(runs []textRun) []textRun {
 			break
 		}
 		runs[last].text = strings.TrimRight(runs[last].text, " 	")
-		if runs[last].text == "" {
+		if runs[last].text == "" && runs[last].anchorField == "" {
 			runs = runs[:last]
 		} else {
 			break
@@ -1507,7 +1522,7 @@ func (r *htmlRenderer) runWidth(text string, s textStyle) float64 {
 // at a real break from the template, false when it ends because the column is full.
 func (r *htmlRenderer) flushLineAs(hard bool) {
 	curLine := *r.wrapCur
-	for len(curLine) > 0 && !curLine[len(curLine)-1].paraSep && !curLine[len(curLine)-1].listMark && strings.TrimSpace(curLine[len(curLine)-1].text) == "" {
+	for len(curLine) > 0 && !curLine[len(curLine)-1].paraSep && !curLine[len(curLine)-1].listMark && curLine[len(curLine)-1].anchorField == "" && strings.TrimSpace(curLine[len(curLine)-1].text) == "" {
 		curLine = curLine[:len(curLine)-1]
 	}
 	if r.breaks != nil && len(curLine) > 0 {
@@ -1560,6 +1575,9 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 		listMark   bool
 		listMarker string
 		listIndent float64
+		anchorField string
+		anchorDx float64
+		anchorDy float64
 	}
 	var tokens []token
 	for _, run := range runs {
@@ -1569,6 +1587,10 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 		}
 		if run.listMark {
 			tokens = append(tokens, token{listMark: true, listMarker: run.listMarker, listIndent: run.listIndent, style: run.style})
+			continue
+		}
+		if run.anchorField != "" {
+			tokens = append(tokens, token{anchorField: run.anchorField, anchorDx: run.anchorDx, anchorDy: run.anchorDy, style: run.style, listIndent: run.listIndent})
 			continue
 		}
 		parts := strings.Split(run.text, "\n")
@@ -1642,7 +1664,7 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 	}
 
 	appendToLine := func(txt string, st textStyle, w float64) {
-		if len(curLine) > 0 && !curLine[len(curLine)-1].paraSep && !curLine[len(curLine)-1].listMark && curLine[len(curLine)-1].style == st {
+		if len(curLine) > 0 && !curLine[len(curLine)-1].paraSep && !curLine[len(curLine)-1].listMark && curLine[len(curLine)-1].anchorField == "" && curLine[len(curLine)-1].style == st {
 			curLine[len(curLine)-1].text += txt
 		} else {
 			curLine = append(curLine, textRun{text: txt, style: st, listIndent: lineIndent})
@@ -1653,6 +1675,10 @@ func (r *htmlRenderer) wrapRuns(runs []textRun, maxWidth float64) [][]textRun {
 	for _, tok := range tokens {
 		if tok.listMark {
 			pendingMarks = append(pendingMarks, textRun{style: tok.style, listMark: true, listMarker: tok.listMarker, listIndent: tok.listIndent})
+			continue
+		}
+		if tok.anchorField != "" {
+			curLine = append(curLine, textRun{style: tok.style, anchorField: tok.anchorField, anchorDx: tok.anchorDx, anchorDy: tok.anchorDy, listIndent: lineIndent})
 			continue
 		}
 		if tok.paraSep {
@@ -1841,6 +1867,12 @@ func (r *htmlRenderer) drawLineRunsAligned(line []textRun, x, y, width, lineH fl
 	}
 	r.noteDrawn(line, true)
 	for _, run := range line {
+		if run.anchorField != "" {
+			if r.drawPlacedMark != nil {
+				r.drawPlacedMark(run.anchorField, curX+run.anchorDx, y+run.anchorDy)
+			}
+			continue
+		}
 		if run.text == "" {
 			continue
 		}

@@ -1953,15 +1953,3 @@
 .sp-portal-slot[data-placed="1"][data-mark] .sp-inline-mark-btn {
   max-width: none;
 }
-.sp-portal-slot[data-placed="1"][data-mark="signature"] {
-  display: inline-block;
-  width: 72mm;
-  height: 28mm;
-  vertical-align: top;
-}
-.sp-portal-slot[data-placed="1"][data-mark="initials"] {
-  display: inline-block;
-  width: 40mm;
-  height: 18mm;
-  vertical-align: top;
-}

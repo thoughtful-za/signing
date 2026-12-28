@@ -105,6 +105,8 @@ const SHORT_TYPE_NAMES: Record<string, string> = {
   checkbox: "Checkbox",
   initials: "Initials",
   signature: "Signature",
+  signername: "Signer name",
+  signertitle: "Signer title",
 };
 
 /** Editor-only chip tag, for example Client/Text or Business/Signing day. */

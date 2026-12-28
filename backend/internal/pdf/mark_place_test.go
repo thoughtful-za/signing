@@ -21,7 +21,7 @@ func TestMarkSizesAndPlacementSurviveSanitize(t *testing.T) {
 }
 
 func TestOldRendererKeepsEarlierMarkLayout(t *testing.T) {
-	if MarkLayoutFor(5) || !MarkLayoutFor(6) || CurrentRendererVersion != 6 {
+	if MarkLayoutFor(5) || !MarkLayoutFor(6) || CurrentRendererVersion != 7 {
 		t.Fatalf("renderer gate wrong: current=%d", CurrentRendererVersion)
 	}
 }

@@ -175,7 +175,7 @@ export function ReviewPaper({
     () => renderStaticDocumentHtml(doc.headerHtml, headerFooterIds, values, marks),
     [doc.headerHtml, headerFooterIds, values, marks],
   );
-  const preparedFooter = useMemo(() => prepareDocumentHtml(doc.footerHtml, headerFooterIds, markFieldIds), [doc.footerHtml, headerFooterIds, markFieldIds]);
+  const preparedFooter = useMemo(() => prepareDocumentHtml(stripPagePlaceholder(doc.footerHtml), headerFooterIds, markFieldIds), [doc.footerHtml, headerFooterIds, markFieldIds]);
   const footer = useMemo(
     () => fillSlots(preparedFooter.html, byId, values, marksByField, company),
     [preparedFooter, byId, values, marksByField, company],
@@ -231,4 +231,12 @@ export function ReviewPaper({
       {footer && <footer className="sp-paper-footer sp-prose" dangerouslySetInnerHTML={{ __html: footer }} />}
     </article>
   );
+}
+
+function stripPagePlaceholder(html: string): string {
+  if (!html) return "";
+  let out = html.replace(/\s*[|·•/-]\s*Page\s+X\s+of\s+Y\b/gi, "");
+  out = out.replace(/\bPage\s+X\s+of\s+Y\s*[|·•/-]\s*/gi, "");
+  out = out.replace(/\bPage\s+X\s+of\s+Y\b/gi, "");
+  return out;
 }
