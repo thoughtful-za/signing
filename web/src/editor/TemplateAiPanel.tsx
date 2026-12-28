@@ -27,6 +27,7 @@ type HelperResponse = {
 
 type Props = {
   businessId: string;
+  templateId?: string;
   fields: FieldInfo[];
   getDocument: () => DocValue;
   onFocus: (focus: HelperFocus) => void;
@@ -38,7 +39,7 @@ type Props = {
 const WELCOME =
   "I'm the Helper. I can read this template with you. Ask me to find a clause, or to suggest a change. I'll only change the page after you say yes. Nothing is saved until you press Save template.";
 
-export default function TemplateAiPanel({ businessId, fields, getDocument, onFocus, onApply, pendingInsert, onInsertChoice }: Props) {
+export default function TemplateAiPanel({ businessId, templateId = "", fields, getDocument, onFocus, onApply, pendingInsert, onInsertChoice }: Props) {
   const [turns, setTurns] = useState<HelperTurn[]>([{ role: "assistant", content: WELCOME }]);
   const [draft, setDraft] = useState("");
   const [waiting, setWaiting] = useState(false);
@@ -125,6 +126,7 @@ export default function TemplateAiPanel({ businessId, fields, getDocument, onFoc
         body: JSON.stringify({
           message: text,
           history,
+          templateId: templateId || undefined,
           headerHtml: doc.headerHtml,
           bodyHtml: doc.bodyHtml,
           footerHtml: doc.footerHtml,

@@ -46,6 +46,12 @@ describe("Insert block can create a new block", () => {
     expect(editor).toContain("requireInitialsEveryPage");
     expect(editor).not.toContain("Put this initials block in the footer");
     expect(panel).toContain("onRequireInitialsEveryPage");
+    expect(panel).toContain('id: "co_sig"');
+    expect(panel).not.toContain("Duplicate template");
+    expect(editor).toContain('defaultId = "co_sig"');
+    expect(editor).toContain("templateId={templateId}");
+    const helper = readFileSync(join(__dirname, "TemplateAiPanel.tsx"), "utf8");
+    expect(helper).toContain("templateId: templateId || undefined");
     const signingBranch = settings.slice(settings.indexOf("{signing || automatic ?"), settings.indexOf("Max length"));
     expect(signingBranch).not.toContain("Safe for Auto-Sign");
     expect(signingBranch).not.toContain("Max length");

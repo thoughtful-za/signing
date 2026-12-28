@@ -774,9 +774,6 @@ func (s *Service) ResolveMismatch(ctx context.Context, actor store.Member, userI
 		if err != nil {
 			return err
 		}
-		if t.IsPublished() {
-			return fmt.Errorf("%s", store.PublishedEditError)
-		}
 		title, err := validate.Title(templateTitle)
 		if err != nil {
 			return err

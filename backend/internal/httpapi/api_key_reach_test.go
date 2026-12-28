@@ -194,7 +194,7 @@ func TestAPIKeyBlockedOnEveryOtherBusinessRoute(t *testing.T) {
 		{"POST", "/specimen"}, {"GET", "/specimen/history"}, {"POST", "/specimen/swap"},
 		{"GET", "/title-matcher"}, {"POST", "/title-matcher/resolve"}, {"GET", "/alerts"},
 		{"GET", "/templates"}, {"POST", "/templates"}, {"GET", "/templates/x"}, {"PUT", "/templates/x"},
-		{"POST", "/templates/x/archive"}, {"GET", "/templates/x/preview"},
+		{"POST", "/templates/x/archive"}, {"POST", "/templates/x/publish"}, {"POST", "/templates/x/unpublish"}, {"GET", "/templates/x/preview"},
 		{"GET", "/templates/x/preview-link"}, {"POST", "/templates/x/preview-link"},
 		{"POST", "/templates/x/preview-link/off"}, {"DELETE", "/templates/x/preview-link"},
 		{"GET", "/packages"}, {"POST", "/packages"}, {"GET", "/packages/x"}, {"POST", "/packages/x/send"},
@@ -243,8 +243,11 @@ func TestAPIKeyDocumentedBusinessCallsStillWork(t *testing.T) {
 	call("GET", "/templates", nil, 200)
 	call("GET", "/templates/"+tid, nil, 200)
 	call("POST", "/templates/"+tid+"/unpublish", map[string]any{}, 200)
-	call("PUT", "/templates/"+tid, map[string]any{"name": "Service Agreement", "kind": "contract", "bodyHtml": "<p>Hello again</p>", "autoSign": true, "fields": []map[string]any{{"id": "sig", "type": "signature", "party": "client", "label": "Signature"}}}, 200)
+	call("PUT", "/templates/"+tid, map[string]any{"name": "Service Agreement", "kind": "contract", "bodyHtml": "<p>Hello again</p>", "autoSign": true, "fields": []map[string]any{{"id": "sig", "type": "signature", "party": "client", "label": "Signature"}, {"id": "co_sig", "type": "signature", "party": "company", "label": "Business signature"}}}, 200)
 	call("POST", "/templates/"+tid+"/publish", map[string]any{}, 200)
+	if st, b := h.doKey("POST", "/api/v1/businesses/"+a+"/templates/"+tid+"/unpublish", e.clerkKey, map[string]any{}); st == 200 {
+		t.Fatalf("clerk key should not unpublish: %d %v", st, b)
+	}
 	pkg := call("POST", "/packages", map[string]any{"name": "Key draft", "templateIds": []string{tid}}, 200)
 	pid := pkg["package"].(map[string]any)["id"].(string)
 	call("GET", "/packages", nil, 200)

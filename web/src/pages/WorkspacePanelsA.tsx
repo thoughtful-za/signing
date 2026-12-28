@@ -51,6 +51,7 @@ export function PackagesPanel({
   const navigate = useNavigate();
   const [packages, setPackages] = useState<Pack[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
+  const [draftOnly, setDraftOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
   const [name, setName] = useState("");
@@ -88,7 +89,10 @@ export function PackagesPanel({
       api<{ templates: Template[] }>(`/api/v1/businesses/${businessId}/templates`),
     ]);
     setPackages(asList(p.packages));
-    setTemplates(normalizeTemplates(t.templates).filter((tmpl) => tmpl.publishState !== "draft" && !(tmpl as Template & { archived?: boolean }).archived));
+    const listed = normalizeTemplates(t.templates);
+    const usable = listed.filter((tmpl) => tmpl.publishState !== "draft");
+    setTemplates(usable);
+    setDraftOnly(usable.length === 0 && listed.some((tmpl) => tmpl.publishState === "draft"));
   }
 
   useEffect(() => {
@@ -214,15 +218,17 @@ export function PackagesPanel({
         ) : templates.length === 0 ? (
           <div className="sa-notice sa-notice-info">
             <div>
-              <strong>You need at least one published template first.</strong> Create a template with your
-              agreement text and signature fields, publish it, then come back here to send it.
+              <strong>You need at least one published template first.</strong>{" "}
+              {draftOnly
+                ? "Publish a template with your agreement text and signature fields, then come back here to send it."
+                : "Create a template with your agreement text and signature fields, publish it, then come back here to send it."}
               <div style={{ marginTop: 10 }}>
                 <button
                   className="sa-btn sa-btn-primary sa-btn-sm"
                   type="button"
                   onClick={onGoTemplates}
                 >
-                  Create your first template
+                  {draftOnly ? "Publish a template" : "Create your first template"}
                 </button>
               </div>
             </div>

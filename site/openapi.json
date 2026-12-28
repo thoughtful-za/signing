@@ -6722,7 +6722,7 @@
         ],
         "summary": "Publish a template",
         "operationId": "post__v1_businesses_id_templates_tid_publish",
-        "description": "Manager or Admin only. Runs the publish checks. If a check fails, the template is not published and the response lists the problems. A successful publish makes the current saved content the version used for new packages.",
+        "description": "Manager or Admin only. Runs the publish checks, including a Business signature block even when Business Auto-Sign is on. If a check fails, the template is not published and the response lists the problems. A successful publish makes the current saved content the version used for new packages. An API key can publish with the same Manager or Admin permission as a template save.",
         "security": [
           {
             "apiKey": []

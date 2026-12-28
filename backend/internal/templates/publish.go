@@ -60,12 +60,10 @@ func PublishProblems(t store.Template) []string {
 			}
 		}
 	}
-	// Business signing today does not always use a company signature block.
-	// Auto-Sign, or a later countersignature, can draw the business signature
-	// at the end of the PDF. A company signature block also counts. A new
-	// template starts with Auto-Sign on, so the default can be published.
-	if !hasCompanySig && !t.AutoSign {
-		out = append(out, "Add a Business signature block, or turn on Business Auto-Sign.")
+	// Publish needs an actual Business signature block, even when Auto-Sign is on.
+	// The starting Business signature on a new template counts before it is placed.
+	if !hasCompanySig {
+		out = append(out, "Add a Business signature block. The starting Business signature block counts even before you place it in the document.")
 	}
 	if t.AutoSign && strings.TrimSpace(t.CompanySignerID) == "" && len(t.SigningTitles) == 0 {
 		// Older templates and the new-template default leave both empty.

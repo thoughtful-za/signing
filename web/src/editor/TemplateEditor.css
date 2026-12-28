@@ -1293,12 +1293,17 @@ body.sg-editor-expanded {
   flex: 1 1 auto;
   min-width: 0;
 }
-@media (min-width: 1100px) {
-  .sg-fill-window .sg-bar,
-  .sg-full-screen .sg-bar,
-  .sg-editor:fullscreen .sg-bar {
-    flex-wrap: nowrap;
-  }
+.sg-fill-window .sg-bar,
+.sg-full-screen .sg-bar,
+.sg-editor:fullscreen .sg-bar {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.sg-fill-window .sg-bar .sg-tool-text,
+.sg-full-screen .sg-bar .sg-tool-text,
+.sg-editor:fullscreen .sg-bar .sg-tool-text {
+  padding-left: 8px;
+  padding-right: 8px;
 }
 .sg-fill-window .sg-save,
 .sg-full-screen .sg-save,
@@ -1663,6 +1668,18 @@ button.sg-block-settings-close:focus-visible {
 }
 .sg-editor.is-readonly .sg-editable {
   cursor: default;
+}
+.sg-editor.is-published .sg-editable:empty::before {
+  content: none;
+}
+.sg-published-lock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.sg-published-lock .sg-note {
+  margin: 0;
 }
 .sg-editor:not(.is-phone) .sg-table-pop,
 .sg-editor:not(.is-phone) .sg-pop-fields {

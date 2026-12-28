@@ -114,6 +114,24 @@ func TestAutoSignRuleSingleAgreementStillSigns(t *testing.T) {
 	}
 }
 
+func TestAutoSignStillWorksWithBusinessSignatureBlock(t *testing.T) {
+	st, svc, _, _, actor, biz := setupPkgEnv(t)
+	pkg, auto := asSend(t, st, svc, actor, biz, []asDoc{{
+		name: "With business signature", auto: true,
+		fields: []store.Field{
+			{ID: "sig", Type: "signature", Label: "Signature", Party: "client", Required: true},
+			{ID: "co_sig", Type: "signature", Label: "Business signature", Party: "company"},
+		},
+	}}, nil)
+	if !auto.Enabled || !pkg.AutoSign {
+		t.Fatalf("business signature block should not turn Auto-Sign off: %+v", auto)
+	}
+	done := asClientSigns(t, st, svc, pkg.ShortCode)
+	if done.Status != store.PkgSigned || done.CompanySignedBy != "u1" {
+		t.Fatalf("expected auto-sign with business signature block, got status=%s signer=%s", done.Status, done.CompanySignedBy)
+	}
+}
+
 func TestAutoSignRuleMixedAutoAndNot(t *testing.T) {
 	st, svc, _, _, actor, biz := setupPkgEnv(t)
 	pkg, auto := asSend(t, st, svc, actor, biz, []asDoc{{name: "Auto One", auto: true}, {name: "Manual Two", auto: false}}, nil)

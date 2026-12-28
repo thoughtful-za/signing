@@ -2073,6 +2073,10 @@ func (s *Server) handleUnpublishTemplate(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	saved.SaveAsDraft = false
+	picPrefix := "/api/v1/businesses/" + m.BusinessID + "/pictures/"
+	saved.HeaderHTML = pdf.RewritePictureSrc(saved.HeaderHTML, picPrefix)
+	saved.BodyHTML = pdf.RewritePictureSrc(saved.BodyHTML, picPrefix)
+	saved.FooterHTML = pdf.RewritePictureSrc(saved.FooterHTML, picPrefix)
 	writeJSON(w, 200, map[string]any{"template": saved})
 }
 

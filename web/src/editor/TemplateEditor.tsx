@@ -60,6 +60,7 @@ type Props = {
   /** Changes when a different template is opened, so the editor reloads. */
   docKey: string;
   businessId?: string;
+  templateId?: string;
   /** False for roles that cannot edit templates (not a Manager or Admin). */
   canUseHelper?: boolean;
   clientCount?: number;
@@ -73,6 +74,8 @@ type Props = {
   onUnpublish?: () => void;
   publishedLock?: boolean;
   saving: boolean;
+  busyAction?: "" | "save" | "publish" | "unpublish";
+  publishProblems?: string[];
   savedMsg: string;
   unsaved?: boolean;
   error: string;
@@ -96,7 +99,7 @@ function fullscreenSupported(): boolean {
 
 const FILL_TIP_KEY = "signing_fill_window_tip_dismissed";
 
-export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, onPublish, onUnpublish, publishedLock = false, saving, error, unsaved = true, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField, startEditing = false, autoSignPreview, requireInitialsEveryPage = false, onRequireInitialsEveryPage }: Props) {
+export default function TemplateEditor({ value, fields, docKey, businessId, templateId = "", canUseHelper = true, onChange, onSave, onPublish, onUnpublish, publishedLock = false, saving, busyAction = "", publishProblems = [], error, unsaved = true, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField, startEditing = false, autoSignPreview, requireInitialsEveryPage = false, onRequireInitialsEveryPage }: Props) {
   const [view, setView] = useState<"doc" | "html">("doc");
   const viewRef = useRef<"doc" | "html">("doc");
   const pointTimer = useRef<number | null>(null);
@@ -1303,13 +1306,15 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     const before = snapshotPart(part);
     const mark = isMarkType(f.type || created?.type);
     const insertedType = f.type || created?.type || "";
-    const insertedParty = f.party || created?.party || "";
+    const insertedParty = (f.party || created?.party || "").toLowerCase();
     let removedDefault: Field | undefined;
-    if (mark && (insertedParty === "client" || insertedParty === "")) {
-      const defaultId = insertedType === "initials" ? "ini" : "sig";
-      if (f.id !== defaultId) {
+    if (mark) {
+      let defaultId = "";
+      if (insertedParty === "company" && insertedType === "signature") defaultId = "co_sig";
+      else if (insertedParty === "client" || insertedParty === "") defaultId = insertedType === "initials" ? "ini" : "sig";
+      if (defaultId && f.id !== defaultId) {
         const def = fieldsRef.current.find((item) => item.id === defaultId);
-        // The default sig/ini is not in the document, so it would show again in the
+        // The default sig/ini/co_sig is not in the document, so it would show again in the
         // signing section and duplicate the block the user is inserting. A default
         // that is in the document (placed by the user) stays where it is.
         if (def && isMarkType(def.type) && def.type === insertedType && !documentHasField(defaultId)) {
@@ -2167,7 +2172,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   return (
     <div
       ref={rootRef}
-      className={"sg-editor" + (readOnlyDoc ? " is-readonly" : "") + (mode === "window" ? " sg-fill-window" : "") + (mode === "screen" ? " sg-full-screen" : "") + (phoneUi ? " is-phone" : "")}
+      className={"sg-editor" + (readOnlyDoc ? " is-readonly" : "") + (publishedLock ? " is-published" : "") + (mode === "window" ? " sg-fill-window" : "") + (mode === "screen" ? " sg-full-screen" : "") + (phoneUi ? " is-phone" : "")}
       data-mode={mode}
     >
       {insertMark && (
@@ -2742,31 +2747,46 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
               {mode === "screen" ? "Exit full screen" : "Exit full window"}
             </button>
             {!publishedLock && (
-              <button type="button" className={"sg-tool sg-tool-text sg-save" + (unsaved ? " is-unsaved" : " is-saved")} disabled={saving || !unsaved} aria-busy={saving} onClick={onSave}>
-                {saving ? "Saving…" : "Save template"}
+              <button type="button" className={"sg-tool sg-tool-text sg-save" + (unsaved ? " is-unsaved" : " is-saved")} disabled={saving || !unsaved} aria-busy={busyAction === "save"} onClick={onSave}>
+                {busyAction === "save" ? "Saving…" : "Save template"}
               </button>
             )}
             {!publishedLock && onPublish && (
-              <button type="button" className="sg-tool sg-tool-text sg-publish" disabled={saving} aria-busy={saving} onClick={onPublish}>
-                Publish
+              <button type="button" className="sg-tool sg-tool-text sg-publish" disabled={saving} aria-busy={busyAction === "publish"} onClick={onPublish}>
+                {busyAction === "publish" ? "Publishing…" : "Publish"}
               </button>
             )}
             {publishedLock && onUnpublish && (
-              <button type="button" className="sg-tool sg-tool-text sg-publish" disabled={saving} aria-busy={saving} onClick={onUnpublish}>
-                Unpublish
+              <button type="button" className="sg-tool sg-tool-text sg-publish" disabled={saving} aria-busy={busyAction === "unpublish"} onClick={onUnpublish}>
+                {busyAction === "unpublish" ? "Unpublishing…" : "Unpublish"}
               </button>
             )}
           </>
         )}
       </div>
       {note && <p className="sg-note" role="status">{note}</p>}
+      {publishProblems.length > 0 && (
+        <div className="sg-code-warning" role="alert">
+          <p><strong>This template is not ready to publish.</strong></p>
+          {publishProblems.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+        </div>
+      )}
       {publishedLock && (
-        <p className="sg-note" role="status">This template is published and cannot be edited. Unpublish it to make changes.</p>
+        <div className="sg-published-lock" role="status">
+          <p className="sg-note">This template is published and cannot be edited. Unpublish it to make changes.</p>
+          {onUnpublish && (
+            <button type="button" className="sg-tool sg-tool-text sg-publish" disabled={saving} aria-busy={busyAction === "unpublish"} onClick={onUnpublish}>
+              {busyAction === "unpublish" ? "Unpublishing…" : "Unpublish"}
+            </button>
+          )}
+        </div>
       )}
       <p className="sg-phone-note">
         Editing a template is easier on a computer or tablet. We suggest not using a phone for this. You can still edit here if you need to.
       </p>
-      {readOnlyDoc && (
+      {readOnlyDoc && !publishedLock && (
         <p className="sg-start-edit" role="note">
           <img src="/ask/helper-avatar.png" alt="" width={36} height={36} />
           <span>To edit this template, use Fill the window or Full screen.</span>
@@ -3240,6 +3260,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
             <FieldBlockSettings
               plain
               readOnly={readOnlyDoc}
+              publishedLock={publishedLock}
               field={field}
               clientCount={clientCount}
               clientRoles={clientRoles}
@@ -3292,6 +3313,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
             <FieldBlockSettings
               plain
               readOnly={readOnlyDoc}
+              publishedLock={publishedLock}
               field={field}
               clientCount={clientCount}
               clientRoles={clientRoles}
@@ -3309,6 +3331,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       {showAi && businessId && (
         <TemplateAiPanel
           businessId={businessId}
+          templateId={templateId}
           fields={fields}
           getDocument={currentDoc}
           onFocus={onHelperFocus}

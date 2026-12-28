@@ -416,6 +416,43 @@ func TestInlineMarkMarkersAllThreeStylesClientAndCompany(t *testing.T) {
 	}
 }
 
+func TestUnplacedCompanySignatureDoesNotDuplicateCountersignature(t *testing.T) {
+	now := time.Date(2026, 12, 25, 11, 0, 0, 0, time.UTC)
+	compSig := makePNGBytes(t, 120, 40, false)
+	docIn := DocumentInput{
+		TemplateID: "t-default-co",
+		Title:      "Default Business Signature",
+		BodyHTML:   "<p>Agreement between the parties.</p>",
+		Fields: []store.Field{
+			{ID: "sig", Type: "signature", Label: "Signature", Party: "client"},
+			{ID: "co_sig", Type: "signature", Label: "Business signature", Party: "company"},
+		},
+	}
+	signedPDF, _, err := RenderPackage(PackageRenderInput{
+		Title:        "Default Business Signature",
+		BusinessName: "AM.CO.ZA (Pty) Ltd",
+		ClientName:   "Thabo Mokoena",
+		Documents:    []DocumentInput{docIn},
+		Marks: map[string]MarkAsset{
+			"sig": {FieldID: "sig", Kind: "signature", Method: "draw", ImageBytes: makePNGBytes(t, 120, 40, false), AppliedAt: now, SignerName: "Thabo Mokoena"},
+		},
+		CompanySign: &CompanySignAsset{
+			SignerName: "Eric Yin", SignerTitle: "Director", Action: "auto_signed",
+			SpecimenVersion: 1, SignatureBytes: compSig, SignedAt: now,
+		},
+	})
+	if err != nil {
+		t.Fatalf("signed RenderPackage failed: %v", err)
+	}
+	signedTxt := extractPDFText(t, signedPDF)
+	if !strings.Contains(signedTxt, "Business signature") {
+		t.Fatalf("unplaced business signature missing from PDF: %s", signedTxt)
+	}
+	if strings.Contains(signedTxt, "Company countersignature") {
+		t.Fatal("automatic countersignature should not appear beside the business signature block")
+	}
+}
+
 func TestEveryAgreementPageHasDocumentFooterNotSigningRecordFooter(t *testing.T) {
 	now := time.Date(2026, 12, 25, 11, 15, 0, 0, time.UTC)
 	sigBytes := makePNGBytes(t, 120, 40, false)

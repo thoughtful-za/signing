@@ -184,6 +184,11 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		t.CreatedAt = existing.CreatedAt
 		t.CreatedBy = existing.CreatedBy
 		if existing.IsPublished() {
+			// Restoring an archived published template is not a content edit.
+			// Keep the stored wording and settings, and only clear Archived.
+			if existing.Archived && !t.Archived {
+				return s.unarchiveStored(ctx, actor, biz, existing)
+			}
 			return store.Template{}, fmt.Errorf("%s", store.PublishedEditError)
 		}
 		if len(t.Pictures) == 0 {
@@ -236,6 +241,43 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 			return store.Template{}, err
 		}
 	}
+	if err := s.Store.PutTemplate(ctx, t); err != nil {
+		return store.Template{}, err
+	}
+	_ = s.Business.RefreshTitleAlerts(ctx, actor.BusinessID)
+	return t, nil
+}
+
+func (s *Service) Unarchive(ctx context.Context, actor store.Member, biz store.Business, id string) (store.Template, error) {
+	t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
+	if err != nil {
+		return store.Template{}, err
+	}
+	return s.unarchiveStored(ctx, actor, biz, t)
+}
+
+func (s *Service) unarchiveStored(ctx context.Context, actor store.Member, biz store.Business, t store.Template) (store.Template, error) {
+	if actor.Role != store.RoleAdmin && actor.Role != store.RoleManager {
+		return store.Template{}, fmt.Errorf("only a Manager or Admin can edit templates")
+	}
+	if pauses, err := s.Store.ListSecurityPauses(ctx, actor.BusinessID); err == nil {
+		for _, p := range pauses {
+			if p.Kind == store.SecurityPauseMember && p.TargetID == actor.UserID {
+				return store.Template{}, fmt.Errorf("Security has paused editing for you until an Admin or Manager clears the alert")
+			}
+			if p.Kind == store.SecurityPauseTemplate && p.TargetID == t.ID {
+				return store.Template{}, fmt.Errorf("Security has paused editing on this template until an Admin or Manager clears the alert")
+			}
+		}
+	}
+	if !t.Archived {
+		return t, nil
+	}
+	if err := limits.CheckActiveTemplates(ctx, s.Store, biz); err != nil {
+		return store.Template{}, err
+	}
+	t.Archived = false
+	t.UpdatedAt = time.Now().UTC()
 	if err := s.Store.PutTemplate(ctx, t); err != nil {
 		return store.Template{}, err
 	}

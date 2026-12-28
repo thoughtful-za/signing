@@ -50,6 +50,7 @@ function defaultTemplate(): Template {
     fields: [
       { id: "sig", type: "signature", label: "Signature", party: "client", maxLength: 0, safeForAutoSign: false },
       { id: "ini", type: "initials", label: "Initials", party: "client", maxLength: 0, safeForAutoSign: false },
+      { id: "co_sig", type: "signature", label: "Business signature", party: "company", maxLength: 0, safeForAutoSign: false },
     ],
   };
 }
@@ -151,7 +152,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const layoutRef = useRef<HTMLDivElement>(null);
   const editorExpanded = useEditorExpandedFlag();
   const splitWide = useSideBySideSplit(840);
-  const splitOn = panel && !editorExpanded && splitWide;
+  const splitOn = inDetail && panel && !editorExpanded && splitWide;
   const split = useEditorSideSplit(layoutRef, splitOn, EDITOR_SIDE_DEFAULT_NORMAL);
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const hideSettingsRef = useRef<HTMLButtonElement>(null);
@@ -180,6 +181,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     setPanel(true);
   }, [selectedFieldId]);
   const [saving, setSaving] = useState(false);
+  const [busyAction, setBusyAction] = useState<"" | "save" | "publish" | "unpublish">("");
   const [savedMsg, setSavedMsg] = useState("");
   const [error, setError] = useState("");
   const [publishProblems, setPublishProblems] = useState<string[]>([]);
@@ -342,34 +344,48 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     setSearchParams({ tab: "templates" });
   }
 
+  async function saveDraft(): Promise<Template | null> {
+    if (!current.name.trim()) {
+      setError("Give this template a name before saving.");
+      focusSoon(() => document.getElementById("tpl-name"));
+      return null;
+    }
+    const path = current.id
+      ? `/api/v1/businesses/${businessId}/templates/${current.id}`
+      : `/api/v1/businesses/${businessId}/templates`;
+    const placedFields = applyPlacementToFields(current.fields, [current.headerHtml, current.bodyHtml, current.footerHtml]);
+    const res = await api<{ template: Template }>(path, {
+      method: current.id ? "PUT" : "POST",
+      body: JSON.stringify({ ...current, fields: placedFields, saveAsDraft: true }),
+    });
+    const saved = normalizeTemplate(res.template);
+    setCurrent(saved);
+    setBaseline(snapshot(saved));
+    if (saved.id && templateParam !== saved.id) {
+      loadedFor.current = saved.id;
+      lastParam.current = saved.id;
+      setSearchParams({ tab: "templates", template: saved.id }, { replace: true });
+    }
+    await loadTemplates();
+    return saved;
+  }
+
   async function publish() {
     if (saving) return;
     setError("");
     setSavedMsg("");
     setPublishProblems([]);
+    setLimitHit("");
     if (!current.name.trim()) {
       setError("Give this template a name before publishing.");
       focusSoon(() => document.getElementById("tpl-name"));
       return;
     }
     setSaving(true);
+    setBusyAction("publish");
     try {
-      const path = current.id
-        ? `/api/v1/businesses/${businessId}/templates/${current.id}`
-        : `/api/v1/businesses/${businessId}/templates`;
-      const placedFields = applyPlacementToFields(current.fields, [current.headerHtml, current.bodyHtml, current.footerHtml]);
-      const savedRes = await api<{ template: Template }>(path, {
-        method: current.id ? "PUT" : "POST",
-        body: JSON.stringify({ ...current, fields: placedFields, saveAsDraft: true }),
-      });
-      const saved = normalizeTemplate(savedRes.template);
-      setCurrent(saved);
-      setBaseline(snapshot(saved));
-      if (saved.id && templateParam !== saved.id) {
-        loadedFor.current = saved.id;
-        lastParam.current = saved.id;
-        setSearchParams({ tab: "templates", template: saved.id }, { replace: true });
-      }
+      const saved = await saveDraft();
+      if (!saved) return;
       const pub = await api<{ template: Template }>(`/api/v1/businesses/${businessId}/templates/${saved.id}/publish`, {
         method: "POST",
         body: "{}",
@@ -386,12 +402,14 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
     } finally {
       setSaving(false);
+      setBusyAction("");
     }
   }
 
   async function unpublish() {
-    if (!current.id || saving) return;
+    if (!current.id || saving || !canManage) return;
     setSaving(true);
+    setBusyAction("unpublish");
     setError("");
     setSavedMsg("");
     try {
@@ -409,35 +427,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       setError(apiErr.message || "Could not unpublish this template.");
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function duplicateCurrent() {
-    if (!current.id || saving) return;
-    setSaving(true);
-    setError("");
-    try {
-      const placedFields = applyPlacementToFields(current.fields, [current.headerHtml, current.bodyHtml, current.footerHtml]);
-      const res = await api<{ template: Template }>(`/api/v1/businesses/${businessId}/templates`, {
-        method: "POST",
-        body: JSON.stringify({
-          ...current,
-          id: "",
-          name: (current.name || "Template") + " copy",
-          fields: placedFields,
-          saveAsDraft: true,
-          archived: false,
-        }),
-      });
-      const saved = normalizeTemplate(res.template);
-      await loadTemplates();
-      setSearchParams({ tab: "templates", template: saved.id });
-      setSavedMsg("Duplicate saved as a draft. Publish it before using it in a package.");
-    } catch (err) {
-      const apiErr = err as ApiError;
-      setError(apiErr.message || "Could not duplicate this template.");
-    } finally {
-      setSaving(false);
+      setBusyAction("");
     }
   }
 
@@ -446,36 +436,23 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     setError("");
     setSavedMsg("");
     setPublishProblems([]);
+    setLimitHit("");
     if (!current.name.trim()) {
       setError("Give this template a name before saving.");
       focusSoon(() => document.getElementById("tpl-name"));
       return;
     }
     setSaving(true);
+    setBusyAction("save");
     try {
-      const path = current.id
-        ? `/api/v1/businesses/${businessId}/templates/${current.id}`
-        : `/api/v1/businesses/${businessId}/templates`;
-      const placedFields = applyPlacementToFields(current.fields, [current.headerHtml, current.bodyHtml, current.footerHtml]);
-      const res = await api<{ template: Template }>(path, {
-        method: current.id ? "PUT" : "POST",
-        body: JSON.stringify({ ...current, fields: placedFields, saveAsDraft: true }),
-      });
-      const saved = normalizeTemplate(res.template);
-      setCurrent(saved);
-      setBaseline(snapshot(saved));
-      if (saved.id && templateParam !== saved.id) {
-        loadedFor.current = saved.id;
-        lastParam.current = saved.id;
-        setSearchParams({ tab: "templates", template: saved.id }, { replace: true });
-      }
-      await loadTemplates();
+      await saveDraft();
     } catch (err) {
       const apiErr = err as ApiError;
       setError(apiErr.message || "Could not save this template.");
       setLimitHit(limitKindFromError(apiErr.message || "", apiErr.code));
     } finally {
       setSaving(false);
+      setBusyAction("");
     }
   }
 
@@ -797,7 +774,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </button>
             </div>
 
-            <fieldset disabled={Boolean(current.id) && current.publishState !== "draft"} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+            <fieldset className={Boolean(current.id) && current.publishState !== "draft" ? "tpl-settings-locked" : undefined} disabled={Boolean(current.id) && current.publishState !== "draft"} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
             <div className="sa-field">
               <label className="sa-label" htmlFor="tpl-name">
                 Template name
@@ -1060,31 +1037,19 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </div>
             )}
             {error && limitHit && <LimitPrompt businessId={businessId} limit={limitHit} message={error} />}
-            {publishProblems.length > 0 && (
-              <div className="sa-notice sa-notice-error" role="alert">
-                <strong>This template is not ready to publish.</strong>
-                <ul className="tpl-publish-problems">
-                  {publishProblems.map((p) => (
-                    <li key={p}>{p}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
             {current.id && current.publishState !== "draft" ? (
-              <>
-                <p className="sa-hint">This template is published and cannot be edited. Unpublish it to make changes.</p>
+              canManage ? (
                 <button
                   className="sa-btn sa-btn-secondary tpl-publish-btn"
                   type="button"
                   style={{ width: "100%", marginTop: 8 }}
                   disabled={saving}
-                  aria-busy={saving}
+                  aria-busy={busyAction === "unpublish"}
                   onClick={() => void unpublish()}
                 >
-                  {saving ? "Unpublishing…" : "Unpublish"}
+                  {busyAction === "unpublish" ? "Unpublishing…" : "Unpublish"}
                 </button>
-              </>
+              ) : null
             ) : (
               <>
             <button
@@ -1092,20 +1057,20 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               type="button"
               style={{ width: "100%" }}
               disabled={saving || !(!current.id || snapshot(current) !== baseline)}
-              aria-busy={saving}
+              aria-busy={busyAction === "save"}
               data-sg-control={current.id ? "tpl.save_existing" : "tpl.save"} data-sg-serious={current.id ? "true" : undefined} onClick={save}
             >
-              {saving ? "Saving template…" : "Save template"}
+              {busyAction === "save" ? "Saving template…" : "Save template"}
             </button>
             <button
               className="sa-btn sa-btn-secondary tpl-publish-btn"
               type="button"
               style={{ width: "100%", marginTop: 8 }}
               disabled={saving}
-              aria-busy={saving}
+              aria-busy={busyAction === "publish"}
               onClick={() => void publish()}
             >
-              {saving ? "Publishing…" : "Publish"}
+              {busyAction === "publish" ? "Publishing…" : "Publish"}
             </button>
               </>
             )}
@@ -1151,6 +1116,17 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
         </div>
       )}
 
+      {publishProblems.length > 0 && (
+        <div className="sa-notice sa-notice-error tpl-publish-banner" role="alert">
+          <strong>This template is not ready to publish.</strong>
+          <ul className="tpl-publish-problems">
+            {publishProblems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div
         ref={layoutRef}
         className={(panel ? "sg-m3-supporting-pane" : "") + (splitOn ? " sg-editor-split-layout" : "")}
@@ -1164,9 +1140,10 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                     partyLabel: partyBadgeText(f.party, currentClientRoles, currentClientCount),
                   }))}
             docKey={editorKey}
+            templateId={current.id}
             startEditing={templateParam === "new"}
             publishedLock={Boolean(current.id) && current.publishState !== "draft"}
-            onUnpublish={() => void unpublish()}
+            onUnpublish={canManage ? () => void unpublish() : undefined}
             businessId={businessId}
             canUseHelper={canManage}
             onAddField={addFieldFromEditor}
@@ -1177,6 +1154,8 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             onSave={save}
             onPublish={() => void publish()}
             saving={saving}
+            busyAction={busyAction}
+            publishProblems={publishProblems}
             savedMsg={savedMsg}
             unsaved={!current.id || snapshot(current) !== baseline}
             error={error}
@@ -1248,16 +1227,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             <p className="tp-share-sub" style={{ marginBottom: 0 }}>
               Save this template first. Then you can make a preview link here.
             </p>
-          </div>
-        )}
-
-        {current.id && canManage && (
-          <div className="tpl-archive">
-            <h3 className="tp-share-title">Duplicate this template</h3>
-            <p className="tp-share-sub">A duplicate is saved as a draft. Publish it before using it in a package.</p>
-            <button type="button" className="sa-btn sa-btn-secondary sa-btn-sm" disabled={saving} onClick={() => void duplicateCurrent()}>
-              Duplicate template
-            </button>
           </div>
         )}
 

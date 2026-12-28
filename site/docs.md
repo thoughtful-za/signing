@@ -2622,7 +2622,7 @@ Example response:
 
 **Replace a template** · Auth: API key or session
 
-Manager or Admin only. Same body as create; the stored createdAt and createdBy are kept. Send the full template, because the body replaces the stored one. A published template is refused until it is unpublished. After a successful replace, the template is a draft again.
+Manager or Admin only. Same body as create; the stored createdAt and createdBy are kept. Send the full template, because the body replaces the stored one. A published template is refused until it is unpublished. Restoring an archived published template is allowed: send the template with `archived` false, and the stored wording and settings stay as they are. After a successful replace of a draft, the template stays a draft.
 
 Path parameters:
 
@@ -2746,7 +2746,7 @@ Example response:
 
 **Publish a template** · Auth: API key or session
 
-Manager or Admin only. Runs the publish checks and, if they pass, makes the current saved content the version used for new packages. If a check fails, the template is not published and the response lists the problems in plain language.
+Manager or Admin only. Runs the publish checks and, if they pass, makes the current saved content the version used for new packages. Publish needs a Business signature block, even when Business Auto-Sign is on. If a check fails, the template is not published and the response lists the problems in plain language. An API key can publish with the same Manager or Admin permission as a template save.
 
 Path parameters:
 
@@ -2771,7 +2771,7 @@ curl -X POST 'https://s.thought.bz/v1/businesses/BUSINESS_ID/templates/TEMPLATE_
 
 **Unpublish a template** · Auth: API key or session
 
-Manager or Admin only. Turns a published template back into a draft so it can be edited. It cannot be used for a new package until it is published again. Packages already sent keep their own snapshot and are not changed.
+Manager or Admin only. Turns a published template back into a draft so it can be edited. It cannot be used for a new package until it is published again. Packages already sent keep their own snapshot and are not changed. An API key can unpublish with the same Manager or Admin permission as a template save.
 
 Path parameters:
 

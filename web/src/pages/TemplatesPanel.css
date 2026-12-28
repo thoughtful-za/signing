@@ -374,3 +374,17 @@
 }
 .tpl-publish-btn { margin-top: 8px; }
 .tpl-publish-problems { margin: 8px 0 0; padding-left: 18px; }
+.tpl-publish-banner { margin: 0 0 12px; }
+.tpl-settings-locked {
+  opacity: 0.62;
+}
+.tpl-settings-locked .sa-input,
+.tpl-settings-locked .sa-select,
+.tpl-settings-locked input,
+.tpl-settings-locked select,
+.tpl-settings-locked textarea {
+  background: #0b1523;
+  color: #94a3b8;
+  border-color: #24344c;
+  cursor: not-allowed;
+}

@@ -237,6 +237,23 @@ func (h *harness) unpublishTemplate(biz, tid string) {
 
 func (h *harness) publishTemplate(biz, tid string) {
 	h.t.Helper()
+	tmpl, err := h.store.GetTemplate(h.t.Context(), biz, tid)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	hasCompanySig := false
+	for _, f := range tmpl.Fields {
+		if f.Type == store.FieldSignature && store.IsCompanyParty(f.Party) {
+			hasCompanySig = true
+			break
+		}
+	}
+	if !hasCompanySig {
+		tmpl.Fields = append(tmpl.Fields, store.Field{ID: "co_sig", Type: store.FieldSignature, Label: "Business signature", Party: "company"})
+		if err := h.store.PutTemplate(h.t.Context(), tmpl); err != nil {
+			h.t.Fatal(err)
+		}
+	}
 	st, body, raw := h.do("POST", "/api/v1/businesses/"+biz+"/templates/"+tid+"/publish", map[string]any{})
 	if st != 200 {
 		h.t.Fatalf("publish %s: %d %v %s", tid, st, body, raw)

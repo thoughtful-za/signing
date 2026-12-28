@@ -15,6 +15,7 @@ func readyTemplate() store.Template {
 		Fields: []store.Field{
 			{ID: "sig", Type: "signature", Label: "Signature", Party: "client"},
 			{ID: "ini", Type: "initials", Label: "Initials", Party: "client"},
+			{ID: "co_sig", Type: "signature", Label: "Business signature", Party: "company"},
 		},
 		ClientCount: 1,
 	}
@@ -44,12 +45,18 @@ func TestPublishProblemsRejectClientBeyondCount(t *testing.T) {
 	}
 }
 
-func TestPublishProblemsNeedBusinessSignatureOrAutoSign(t *testing.T) {
+func TestPublishProblemsNeedBusinessSignatureEvenWithAutoSign(t *testing.T) {
 	tm := readyTemplate()
-	tm.AutoSign = false
+	tm.Fields = tm.Fields[:2]
+	tm.AutoSign = true
 	got := PublishProblems(tm)
 	if !containsProblem(got, "Business signature") {
 		t.Fatalf("expected business signature problem, got %v", got)
+	}
+	tm.AutoSign = false
+	got = PublishProblems(tm)
+	if !containsProblem(got, "Business signature") {
+		t.Fatalf("expected business signature problem with Auto-Sign off, got %v", got)
 	}
 	tm.Fields = append(tm.Fields, store.Field{ID: "co_sig", Type: "signature", Label: "Business Signature", Party: "company"})
 	if got := PublishProblems(tm); len(got) != 0 {

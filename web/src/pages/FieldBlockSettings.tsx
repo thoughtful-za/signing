@@ -46,6 +46,7 @@ export function FieldBlockSettings({
   selected = false,
   plain = false,
   readOnly = false,
+  publishedLock = false,
 }: {
   field: Field;
   clientCount: number;
@@ -56,6 +57,7 @@ export function FieldBlockSettings({
   selected?: boolean;
   plain?: boolean;
   readOnly?: boolean;
+  publishedLock?: boolean;
 }) {
   const labelId = idPrefix + "-label";
   if (readOnly) {
@@ -74,7 +76,7 @@ export function FieldBlockSettings({
     }
     return (
       <div className="tpl-field-card tpl-field-card-plain tpl-field-readonly" id={idPrefix}>
-        <p className="tpl-readonly-note">Read only here. Use Fill the window or Full screen to change this block.</p>
+        <p className="tpl-readonly-note">{publishedLock ? "This template is published. Unpublish it to change this block." : "Read only here. Use Fill the window or Full screen to change this block."}</p>
         <dl className="tpl-readonly-list">
           {rows.map(([k, v]) => (
             <div key={k} className="tpl-readonly-row">
