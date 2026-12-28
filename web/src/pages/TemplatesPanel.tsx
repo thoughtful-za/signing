@@ -665,8 +665,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             docKey={editorKey}
             businessId={businessId}
             canUseHelper={canManage}
-            clientCount={currentClientCount}
-            clientRoles={currentClientRoles}
             onAddField={addFieldFromEditor}
             onRemoveField={removeFieldFromEditor}
             onChange={(v) =>
