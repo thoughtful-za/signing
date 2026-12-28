@@ -703,10 +703,16 @@
 }
 
 .sp-portal-slot[data-placed="1"] .sp-mark-field,
-.sp-portal-slot[data-placed="1"] .sp-field {
+.sp-portal-slot[data-placed="1"] .sp-field,
+.sp-portal-slot[data-placed="1"] > .sp-inline-company,
+.sp-portal-slot[data-placed="1"] > .sp-inline-wrap {
   position: absolute;
   left: 0;
   top: 0;
+}
+
+.sp-portal-slot[data-placed="1"] > .sp-inline-company {
+  white-space: nowrap;
 }
 
 @media (max-width: 599px) {
@@ -717,8 +723,13 @@
     height: auto;
   }
   .sp-portal-slot[data-placed="1"] .sp-mark-field,
-  .sp-portal-slot[data-placed="1"] .sp-field {
+  .sp-portal-slot[data-placed="1"] .sp-field,
+  .sp-portal-slot[data-placed="1"] > .sp-inline-company,
+  .sp-portal-slot[data-placed="1"] > .sp-inline-wrap {
     position: static;
+  }
+  .sp-portal-slot[data-placed="1"] > .sp-inline-company {
+    white-space: normal;
   }
   .sp-mark-box:not(.is-initials),
   .sp-mark-box.is-initials {

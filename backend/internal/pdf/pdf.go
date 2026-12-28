@@ -895,8 +895,16 @@ func renderPackagePass(
 
 	ranges := make([]docPageRange, len(in.Documents))
 	companySigRendered := false
+	type deferredPlacedMark struct {
+		page int
+		fid  string
+		x, y float64
+		draw func(fid string, x, y float64)
+	}
+	var deferredPlaced []deferredPlacedMark
 
 	for idx, d := range in.Documents {
+		deferredPlaced = nil
 		nextDocIdx = idx
 		if perDocCompany {
 			companySigRendered = false
@@ -1048,9 +1056,10 @@ func renderPackagePass(
 				}
 				w, h := MarkSizeMm(f.Type, false)
 				x, y = clampBox(x, y, w, h, pageMarginLeft, pageMarginTop, pageWidthA4-pageMarginRight, bodyBreak)
-				savedX, savedY := doc.GetX(), doc.GetY()
-				drawPlacedMarkBox(doc, f, in, markImgs, compSigImg, compInitImg, clientNameForField, x, y, w, h)
-				doc.SetXY(savedX, savedY)
+				deferredPlaced = append(deferredPlaced, deferredPlacedMark{page: doc.PageNo(), fid: fid, x: x, y: y})
+				if strings.EqualFold(f.Party, "company") && f.Type == store.FieldSignature && in.CompanySign != nil && compSigImg != nil {
+					companySigRendered = true
+				}
 			},
 			estimateMarkBoxHeight: func(fid string) float64 {
 				f, ok := fieldsByID[fid]
@@ -1174,6 +1183,22 @@ func renderPackagePass(
 		if (perDocCompany || idx == len(in.Documents)-1) && in.CompanySign != nil && compSigImg != nil && !companySigRendered {
 			drawCompanyCountersignBlock(doc, in.BusinessName, *in.CompanySign, *compSigImg, bodyBreak)
 			companySigRendered = true
+		}
+
+		if len(deferredPlaced) > 0 {
+			curPage := doc.PageNo()
+			savedX, savedY := doc.GetX(), doc.GetY()
+			for _, item := range deferredPlaced {
+				f, ok := fieldsByID[item.fid]
+				if !ok {
+					continue
+				}
+				doc.SetPage(item.page)
+				w, h := MarkSizeMm(f.Type, false)
+				drawPlacedMarkBox(doc, f, in, markImgs, compSigImg, compInitImg, clientNameForField, item.x, item.y, w, h)
+			}
+			doc.SetPage(curPage)
+			doc.SetXY(savedX, savedY)
 		}
 
 		ranges[idx] = docPageRange{start: startPage, end: doc.PageNo()}
