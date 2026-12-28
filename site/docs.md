@@ -2231,7 +2231,7 @@ Example response:
 
 **Create a template** · Auth: API key or session
 
-Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature. A business can keep at most 100 active templates. Archived templates do not count. If that limit is reached, the error names the limit (code `template_limit`).
+Manager or Admin only. Send a Template object (see Schemas). Field types: multiline, short, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature, signername, signertitle. A Business Full Name block, and the signername and signertitle types, are filled automatically from the member who signs for the Business. They stay in the text flow. Only signature and initials can float. A business can keep at most 100 active templates. Archived templates do not count. If that limit is reached, the error names the limit (code `template_limit`).
 
 Path parameters:
 
@@ -2246,7 +2246,7 @@ Request body (JSON):
 | `name` | string | Required. |
 | `kind` | string | Defaults to "html". |
 | `headerHtml / bodyHtml / footerHtml` | string | Template HTML. A template can be at most 50 A4 pages and can contain at most 20 pictures. Pictures are stored separately and referred to with `data-pic`. Remote picture addresses are not kept. An older saved template over the page limit can still be opened and edited, but it cannot be used in a new package until it is shortened. |
-| `fields` | Field[] | Field definitions with id, type, label, party (client or company), maxLength, options, safeForAutoSign, page, x, y, w, h, required. A signature or initials block may also include `placed` (true when it was dragged), `placeDx` and `placeDy` (millimetre offsets from the inline anchor). |
+| `fields` | Field[] | Field definitions with id, type, label, party (client or company), maxLength, options, safeForAutoSign, page, x, y, w, h, required. A signature or initials block may also include `placed` (true when it floats in front of the text), `placeDx` and `placeDy` (millimetre offsets from the inline anchor). A newly inserted signature or initials block is placed at the cursor. Blocks saved earlier without placement stay inline until they are moved. An existing signature or initials block cannot be changed into another type, and a text block cannot be changed into a signature or initials block. Compatible text types may still be switched. Only signature and initials blocks may use placed, placeDx and placeDy. |
 | `viewableByTitles` | string[] | Titles that may view/use the template. |
 | `signingTitles` | string[] | Titles that countersign for the business. |
 | `autoSign` | boolean | Business Auto-Sign with the signing Title's Specimen. |

@@ -8,6 +8,7 @@ type Doc = { name: string; fields: SignField[] };
 function turnsAutoSignOff(field: SignField, value: SignFieldValue | undefined): boolean {
   if (field.type === "signature" || field.type === "initials") return false;
   if (isCompanyParty(field.party)) {
+    if (field.type === "fullname" || field.type === "signername" || field.type === "signertitle") return false;
     return Boolean(field.required) && !(value?.value || "").trim() && !(field.type === "date" && field.autoFillSigningDate);
   }
   if (field.safeForAutoSign) return false;
@@ -85,7 +86,7 @@ export function DraftFieldsPanel({
     const out: Array<SignField & { agreement: string }> = [];
     for (const d of documents) {
       for (const f of d.fields || []) {
-        if (f.type === "signature" || f.type === "initials") continue;
+        if (f.type === "signature" || f.type === "initials" || f.type === "signername" || f.type === "signertitle" || (f.type === "fullname" && isCompanyParty(f.party))) continue;
         out.push({ ...f, agreement: d.name });
       }
     }

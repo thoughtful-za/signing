@@ -3,6 +3,7 @@ package templates
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +19,85 @@ var allowedTypes = map[string]struct{}{
 	"multiline": {}, "short": {}, "fullname": {}, "location": {}, "date": {},
 	"idpassport": {}, "phone": {}, "email": {}, "number": {}, "dropdown": {},
 	"radio": {}, "checkbox": {}, "initials": {}, "signature": {},
+	"signername": {}, "signertitle": {},
+}
+
+func isMarkFieldType(t string) bool {
+	return t == "signature" || t == "initials"
+}
+
+func isSignerIdentityType(t string) bool {
+	return t == store.FieldSignerName || t == store.FieldSignerTitle
+}
+
+func templateNeedsCompany(t store.Template) bool {
+	if len(t.SigningTitles) > 0 || strings.TrimSpace(t.CompanySignerID) != "" {
+		return true
+	}
+	for _, f := range t.Fields {
+		if store.IsCompanyParty(f.Party) && (f.Type == store.FieldSignature || f.Type == store.FieldInitials) {
+			return true
+		}
+	}
+	return false
+}
+
+func htmlHasFieldToken(html, id string) bool {
+	return strings.Contains(html, "{{"+id+"}}") || strings.Contains(html, "[["+id+"]]")
+}
+
+// ensureSignerIdentityFields adds a Business signer name and title when the
+// template needs a business signature and those automatic blocks are missing.
+// An existing Business Full Name block already stands for the signer name, so
+// it is left as it is. Company short-text blocks, such as a typed company
+// name, are not changed.
+func ensureSignerIdentityFields(t *store.Template) {
+	if t == nil || !templateNeedsCompany(*t) {
+		return
+	}
+	hasName := false
+	hasTitle := false
+	ids := map[string]bool{}
+	for _, f := range t.Fields {
+		ids[f.ID] = true
+		if !store.IsCompanyParty(f.Party) {
+			continue
+		}
+		if f.Type == "fullname" || f.Type == store.FieldSignerName {
+			hasName = true
+		}
+		if f.Type == store.FieldSignerTitle {
+			hasTitle = true
+		}
+	}
+	add := func(id, typ, label string) {
+		if suffix, err := crypto.RandomHex(4); err == nil {
+			id = id + "_" + suffix
+		}
+		base := id
+		n := 2
+		for ids[id] {
+			id = base + "_" + strconv.Itoa(n)
+			n++
+		}
+		t.Fields = append(t.Fields, store.Field{
+			ID: id, Type: typ, Label: label, Party: "company", SafeForAutoSign: true,
+		})
+		token := "{{" + id + "}}"
+		if !htmlHasFieldToken(t.HeaderHTML, id) && !htmlHasFieldToken(t.BodyHTML, id) && !htmlHasFieldToken(t.FooterHTML, id) {
+			if strings.TrimSpace(t.BodyHTML) == "" {
+				t.BodyHTML = "<p>" + token + "</p>"
+			} else {
+				t.BodyHTML += "<p>" + token + "</p>"
+			}
+		}
+	}
+	if !hasName {
+		add("signer_name", store.FieldSignerName, "Signer's name")
+	}
+	if !hasTitle {
+		add("signer_title", store.FieldSignerTitle, "Signer's title")
+	}
 }
 
 type Service struct {
@@ -123,6 +203,11 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 			f.PlaceDx = 0
 			f.PlaceDy = 0
 		}
+		if f.Type == store.FieldSignerName || f.Type == store.FieldSignerTitle {
+			f.Party = "company"
+			f.Required = false
+			f.SafeForAutoSign = true
+		}
 	}
 	if len(orphaned) > 0 {
 		return store.Template{}, fmt.Errorf("cannot lower clients to %d while these blocks still belong to removed clients: %s; reassign or delete them first", t.ClientCount, strings.Join(orphaned, ", "))
@@ -153,6 +238,23 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		if len(t.Pictures) == 0 {
 			t.Pictures = existing.Pictures
 		}
+		oldTypes := map[string]string{}
+		for _, f := range existing.Fields {
+			oldTypes[f.ID] = f.Type
+		}
+		for _, f := range t.Fields {
+			old, ok := oldTypes[f.ID]
+			if !ok {
+				continue
+			}
+			if old != f.Type && (isMarkFieldType(old) || isMarkFieldType(f.Type) || isSignerIdentityType(old) || isSignerIdentityType(f.Type)) {
+				return store.Template{}, fmt.Errorf("a signature, initials, or Business signer block cannot be changed into another type, and a text block cannot be changed into one of those blocks")
+			}
+		}
+	}
+	ensureSignerIdentityFields(&t)
+	if err := pdf.ValidateTemplateHTML(t.Name, t.HeaderHTML, t.BodyHTML, t.FooterHTML); err != nil {
+		return store.Template{}, err
 	}
 	t.BusinessID = actor.BusinessID
 	t.UpdatedAt = now

@@ -106,7 +106,14 @@ function PreviewSection({
   className: string;
   as: "header" | "div" | "footer";
 }) {
-  const prepared = useMemo(() => prepareDocumentHtml(html, knownFieldIds), [html, knownFieldIds]);
+  const markFieldIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const f of fieldsById.values()) {
+      if (f.type === "signature" || f.type === "initials") ids.add(f.id);
+    }
+    return ids;
+  }, [fieldsById]);
+  const prepared = useMemo(() => prepareDocumentHtml(html, knownFieldIds, markFieldIds), [html, knownFieldIds, markFieldIds]);
   const ref = useRef<HTMLDivElement | null>(null);
   const [slots, setSlots] = useState<MountedSlot[]>([]);
 
@@ -198,7 +205,7 @@ function PreviewPaper({ doc }: { doc: PreviewDoc }) {
           as="footer"
         />
       )}
-      {doc.requireInitialsEveryPage && !doc.fields.some((f) => f.type === "initials" && (f.party || "").toLowerCase() !== "company" && (doc.footerHtml || "").includes(f.id)) && (
+      {doc.requireInitialsEveryPage && (
         <p className="tp-initials-note">
           When this document is signed, the signer adds their initials in the {cornerWords(doc.initialsCorner)} corner of
           every page{doc.excludeFinalSignaturePage ? ", except the final signature page" : ""}.

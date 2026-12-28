@@ -11,25 +11,21 @@ import (
 )
 
 // Mark sizes in millimetres for the current renderer. Signature blocks are
-// larger than initials blocks. Footer initials stay small enough for the
-// footer band on every page.
+// larger than initials blocks.
 const (
-	SignatureMarkWMm      = 72.0
-	SignatureMarkHMm      = 28.0
-	InitialsMarkWMm       = 40.0
-	InitialsMarkHMm       = 18.0
-	FooterInitialsMarkWMm = 32.0
-	FooterInitialsMarkHMm = 12.0
+	SignatureMarkWMm = 72.0
+	SignatureMarkHMm = 28.0
+	InitialsMarkWMm  = 40.0
+	InitialsMarkHMm  = 18.0
 )
 
 // MarkLayoutRendererVersion is the renderer version from which signature and
-// initials blocks use the larger signing-area sizes, honour free placement,
-// and draw initials blocks that sit in the footer on every page. Older
-// packages keep the earlier inline boxes and corner page initials.
+// initials blocks use the larger signing-area sizes and honour free placement.
+// Older packages keep the earlier inline boxes and corner page initials.
 const MarkLayoutRendererVersion = 5
 
-// MarkLayoutFor reports whether a package snapshot uses the larger mark boxes,
-// free placement and footer initials blocks.
+// MarkLayoutFor reports whether a package snapshot uses the larger mark boxes
+// and free placement.
 func MarkLayoutFor(rendererVersion int) bool {
 	return rendererVersion >= MarkLayoutRendererVersion
 }
@@ -44,11 +40,9 @@ type MarkPlace struct {
 
 func MarkSizeMm(fieldType string, footer bool) (w, h float64) {
 	if fieldType == store.FieldInitials {
-		if footer {
-			return FooterInitialsMarkWMm, FooterInitialsMarkHMm
-		}
 		return InitialsMarkWMm, InitialsMarkHMm
 	}
+	_ = footer
 	return SignatureMarkWMm, SignatureMarkHMm
 }
 
@@ -145,23 +139,6 @@ func FooterMarkIDs(footerHTML string, fields []store.Field) []string {
 		}
 	}
 	return ids
-}
-
-// FooterHasClientInitials reports whether the footer already places a client
-// initials block, so the corner "initials on every page" stamp would duplicate it.
-func FooterHasClientInitials(footerHTML string, fields []store.Field) bool {
-	for _, f := range fields {
-		if f.Type != store.FieldInitials {
-			continue
-		}
-		if strings.EqualFold(strings.TrimSpace(f.Party), "company") {
-			continue
-		}
-		if htmlHasFieldID(footerHTML, f.ID) {
-			return true
-		}
-	}
-	return false
 }
 
 // ApplyFieldPlacement copies HTML placement onto the field list, and wraps

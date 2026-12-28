@@ -501,7 +501,7 @@
   top: 24mm;
   left: 18mm;
   width: 174mm;
-  z-index: 2;
+  z-index: 5;
 }
 
 .sg-page-gap {
@@ -709,19 +709,40 @@ li.sg-page-gap {
 .sg-chip-mark {
   display: inline-flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 4px;
-  padding: 8px 10px;
+  padding: 8px 10px 10px;
   white-space: normal;
   line-height: 1.3;
   vertical-align: middle;
   box-sizing: border-box;
   cursor: grab;
+  border-width: 2px;
+  border-radius: 4px;
+}
+.sg-chip-sign-line {
+  display: block;
+  width: 100%;
+  margin-top: auto;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.45;
+}
+.sg-pop-group {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  padding: 6px 4px 2px;
+}
+.sg-chip-sample.sg-chip-mark {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 4px 8px;
 }
 
 .sg-chip-mark.sg-chip-placed {
-  position: absolute;
+  position: relative;
   z-index: 4;
   margin: 0;
   box-shadow: 0 2px 8px rgba(17, 32, 52, 0.18);
@@ -749,10 +770,10 @@ li.sg-page-gap {
 }
 
 .sg-footer-ask {
-  position: absolute;
-  z-index: 8;
+  position: fixed;
+  z-index: 1300;
   left: 50%;
-  top: 72px;
+  top: 88px;
   transform: translateX(-50%);
   background: #112034;
   color: #e2e8f0;
@@ -856,10 +877,11 @@ li.sg-page-gap {
   min-height: 0;
 }
 
-.sg-fill-window .sg-ai,
-.sg-full-screen .sg-ai,
-.sg-editor:fullscreen .sg-ai {
-  height: 100%;
+.sg-fill-window .sg-side > .sg-ai,
+.sg-full-screen .sg-side > .sg-ai,
+.sg-editor:fullscreen .sg-side > .sg-ai {
+  height: auto;
+  flex: 1 1 auto;
 }
 
 .sg-status {
@@ -1025,8 +1047,8 @@ body.sg-editor-expanded .sa-shell {
 }
 
 .sg-stage.has-ai {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: row;
   align-items: stretch;
 }
 
@@ -1054,33 +1076,7 @@ body.sg-editor-expanded .sa-shell {
   color: #112034;
 }
 
-/* Normal (not Fill the window) layout: the template settings sit on the right,
-   so the Helper chat goes under the page, full width, instead of squeezing it. */
-.sg-stage.has-ai:not(.is-expanded) .sg-ai {
-  width: 100%;
-  height: 460px;
-  max-height: 70vh;
-}
-
-.sg-stage.has-ai:not(.is-expanded) .sg-ai-form {
-  flex-direction: row;
-  align-items: flex-end;
-}
-
-.sg-stage.has-ai:not(.is-expanded) .sg-ai-send {
-  flex: none;
-}
-
-@media (max-width: 839px) {
-  .sg-stage.has-ai:not(.is-expanded) .sg-ai {
-    height: 400px;
-  }
-}
-
 @media (max-width: 899px) {
-  .sg-stage.is-expanded.has-ai .sg-ai {
-    width: 220px;
-  }
   .sg-stage.is-expanded.has-ai .sg-pages {
     width: 72px;
   }
@@ -1308,23 +1304,27 @@ body.sg-editor-expanded .sa-shell {
 
 .sg-side {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 10px;
+  flex: none;
+  width: 280px;
   min-width: 0;
   min-height: 0;
 }
 .sg-side[hidden] { display: none; }
 .sg-side > .sg-block-settings {
   flex: none;
-  width: 250px;
-  max-width: 250px;
+  width: 100%;
+  max-width: none;
   overflow: auto;
   align-self: stretch;
+  max-height: 46vh;
 }
 .sg-side > .sg-ai {
-  flex: none;
-  width: 280px;
+  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
+  min-height: 220px;
   overflow: auto;
 }
 .sg-stage {
@@ -1347,23 +1347,10 @@ body.sg-editor-expanded .sa-shell {
 .sg-block-settings-title { margin: 0; }
 .sg-block-settings-close { min-height: 32px; }
 
-/* Smaller screens: one right column, settings above help, each scrolls. */
+/* One right-hand column: selected block settings on top, Helper below. */
 @media (max-width: 1279px) {
   .sg-side {
-    flex-direction: column;
     width: 250px;
-    flex: none;
-  }
-  .sg-side > .sg-ai {
-    width: 100%;
-    flex: 1 1 40%;
-    min-height: 180px;
-  }
-  .sg-side > .sg-block-settings {
-    width: 100%;
-    max-width: none;
-    flex: 1 1 40%;
-    min-height: 160px;
   }
 }
 
@@ -1388,38 +1375,17 @@ body.sg-editor-expanded .sa-shell {
   }
 }
 
-/* Normal layout: selected block settings sit to the right of the document.
-   The Helper stays under the page. Fill the window keeps its own side column. */
+/* Settings and Helper stay stacked in the right-hand column in every editor mode. */
 @media (min-width: 600px) {
-  .sg-stage.has-ai:not(.is-expanded) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
-  .sg-stage:not(.is-expanded) > .sg-side {
-    display: contents;
-  }
-  .sg-stage:not(.is-expanded) > .sg-side[hidden] {
-    display: none;
-  }
-  .sg-stage:not(.is-expanded) > .sg-side > .sg-block-settings {
-    grid-column: 2;
-    grid-row: 1;
-    width: 250px;
-    max-width: 250px;
-    align-self: start;
+  .sg-stage > .sg-side {
     position: sticky;
     top: 88px;
+    align-self: start;
     max-height: calc(100vh - 110px);
   }
-  .sg-stage:not(.is-expanded) > .sg-side > .sg-ai {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    width: 100%;
-  }
-  .sg-stage:not(.is-expanded) > .sg-work,
-  .sg-stage:not(.is-expanded) > .sg-html {
-    grid-column: 1;
-    grid-row: 1;
+  .sg-stage.is-expanded > .sg-side {
+    position: static;
+    align-self: stretch;
+    max-height: none;
   }
 }

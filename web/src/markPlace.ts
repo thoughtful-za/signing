@@ -3,7 +3,6 @@
 export const MARK_SIZES = {
   signature: { wMm: 72, hMm: 28 },
   initials: { wMm: 40, hMm: 18 },
-  footerInitials: { wMm: 32, hMm: 12 },
 } as const;
 
 export const CSS_PX_PER_MM = 96 / 25.4;
@@ -18,13 +17,23 @@ export function isMarkType(type: string | undefined): boolean {
   return type === "signature" || type === "initials";
 }
 
-export function markSizeMm(type: string, footer = false): { wMm: number; hMm: number } {
-  if (type === "initials") return footer ? MARK_SIZES.footerInitials : MARK_SIZES.initials;
+export function isSignerIdentityField(field: { type?: string; party?: string }): boolean {
+  const party = (field.party || "").toLowerCase();
+  if (party !== "company") return false;
+  return field.type === "fullname" || field.type === "signername" || field.type === "signertitle";
+}
+
+export function signerIdentityPlaceholder(field: { type?: string }): string {
+  return field.type === "signertitle" ? "Signer's title" : "Signer's name";
+}
+
+export function markSizeMm(type: string): { wMm: number; hMm: number } {
+  if (type === "initials") return MARK_SIZES.initials;
   return MARK_SIZES.signature;
 }
 
-export function markSizePx(type: string, footer = false): { w: number; h: number } {
-  const s = markSizeMm(type, footer);
+export function markSizePx(type: string): { w: number; h: number } {
+  const s = markSizeMm(type);
   return { w: Math.round(s.wMm * CSS_PX_PER_MM), h: Math.round(s.hMm * CSS_PX_PER_MM) };
 }
 
@@ -92,51 +101,34 @@ export function htmlHasField(html: string, fieldId: string): boolean {
   return new RegExp("data-field(?:-id)?\\s*=\\s*[\"']" + esc + "[\"']").test(html);
 }
 
-export function footerHasInitialsForParty(
-  footerHtml: string,
-  fields: Array<{ id: string; type: string; party: string }>,
-  party: string,
-): boolean {
-  const want = (party || "client").trim().toLowerCase();
-  for (const f of fields) {
-    if (f.type !== "initials") continue;
-    const p = (f.party || "client").trim().toLowerCase();
-    const same =
-      p === want ||
-      ((want === "client" || want === "client:1" || want === "") && (p === "client" || p === "client:1" || p === ""));
-    if (same && htmlHasField(footerHtml, f.id)) return true;
-  }
-  return false;
-}
-
-export function footerHasClientInitials(
-  footerHtml: string,
-  fields: Array<{ id: string; type: string; party: string }>,
-): boolean {
-  return fields.some((f) => f.type === "initials" && (f.party || "client").toLowerCase() !== "company" && htmlHasField(footerHtml, f.id));
-}
-
-export function applyPlacementToFields<T extends { id: string; placed?: boolean; placeDx?: number; placeDy?: number }>(
+export function applyPlacementToFields<T extends { id: string; type?: string; placed?: boolean; placeDx?: number; placeDy?: number }>(
   fields: T[],
   htmlParts: string[],
 ): T[] {
   const html = htmlParts.join("\n");
   return fields.map((f) => {
-    const p = placementFromHtml(html, f.id);
-    if (!p.placed) {
-      const next = { ...f };
+    const next = { ...f };
+    if (f.type && !isMarkType(f.type)) {
       delete next.placed;
       delete next.placeDx;
       delete next.placeDy;
       return next;
     }
-    return { ...f, placed: true, placeDx: p.dx, placeDy: p.dy };
+    const p = placementFromHtml(html, f.id);
+    if (!p.placed) {
+      delete next.placed;
+      delete next.placeDx;
+      delete next.placeDy;
+      return next;
+    }
+    return { ...next, placed: true, placeDx: p.dx, placeDy: p.dy };
   });
 }
 
-export function wrapPlacedTokens(html: string, fields: Array<{ id: string; placed?: boolean; placeDx?: number; placeDy?: number }>): string {
+export function wrapPlacedTokens(html: string, fields: Array<{ id: string; type?: string; placed?: boolean; placeDx?: number; placeDy?: number }>): string {
   let out = html || "";
   for (const f of fields) {
+    if (f.type && !isMarkType(f.type)) continue;
     if (!f.placed) continue;
     if (placementFromHtml(out, f.id).placed) continue;
     const token = "{{" + f.id + "}}";

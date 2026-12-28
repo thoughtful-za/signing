@@ -278,7 +278,7 @@ function decodedIndexMap(source: string): { decoded: string; map: number[] } {
   return { decoded, map };
 }
 
-function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: boolean, place?: MarkPlace, footer = false): HTMLElement {
+function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: boolean, place?: MarkPlace): HTMLElement {
   const chip = doc.createElement("span");
   chip.className = CHIP_CLASS + (block ? " sg-chip-block" : "");
   chip.setAttribute("contenteditable", "false");
@@ -298,8 +298,7 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
     if (isMarkType(f.type)) {
       chip.classList.add("sg-chip-mark");
       chip.classList.add(f.type === "initials" ? "sg-chip-initials" : "sg-chip-signature");
-      if (footer && f.type === "initials") chip.classList.add("sg-chip-footer-mark");
-      const size = markSizePx(f.type, footer && f.type === "initials");
+      const size = markSizePx(f.type);
       chip.style.minWidth = size.w + "px";
       chip.style.minHeight = size.h + "px";
       if (f.previewImage) {
@@ -309,6 +308,10 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
         img.src = f.previewImage;
         chip.appendChild(img);
       }
+      const line = doc.createElement("span");
+      line.className = "sg-chip-sign-line";
+      line.setAttribute("aria-hidden", "true");
+      chip.appendChild(line);
       const placed = place?.placed || f.placed;
       if (placed) {
         const dx = place?.placed ? place.dx : f.placeDx || 0;
@@ -317,8 +320,10 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
         chip.setAttribute("data-placed", "1");
         chip.setAttribute("data-dx", dx.toFixed(2));
         chip.setAttribute("data-dy", dy.toFixed(2));
+        chip.style.position = "relative";
         chip.style.left = dx + "mm";
         chip.style.top = dy + "mm";
+        chip.style.zIndex = "4";
       }
     }
   }
@@ -343,8 +348,7 @@ function decorateChips(doc: Document, root: Node, model: EditorModel, fields: Fi
         const fid = fieldIdOfElement(el);
         if (fid) {
           const block = el.localName === "div" || aloneInBlock(parent, [child]);
-          const footer = Boolean(el.closest("[data-sg-part='footerHtml'], .sg-part-footer"));
-          const chip = makeChip(doc, fid, fields, block, parsePlaceAttrs(el), footer);
+          const chip = makeChip(doc, fid, fields, block, parsePlaceAttrs(el));
           const rec0 = nodeRec.get(el);
           const rec: Rec = {
             id: model.nextId++,
@@ -626,13 +630,28 @@ export function rootIsUnchanged(root: Node, model: EditorModel): boolean {
 export function chipifyNewTokens(doc: Document, root: Node, model: EditorModel, fields: FieldInfo[]): void {
   const known = new Set(fields.map((f) => f.id));
   const texts: Text[] = [];
+  const placed: Element[] = [];
   const collect = (n: Node) => {
     for (const c of Array.from(n.childNodes)) {
       if (c.nodeType === 3) texts.push(c as Text);
-      else if (c.nodeType === 1 && !isChip(c) && !isPageGap(c)) collect(c);
+      else if (c.nodeType === 1 && !isChip(c) && !isPageGap(c)) {
+        const el = c as Element;
+        if (fieldIdOfElement(el) && known.has(fieldIdOfElement(el))) placed.push(el);
+        else collect(c);
+      }
     }
   };
   collect(root);
+  for (const el of placed) {
+    const fid = fieldIdOfElement(el);
+    if (!fid || !el.parentNode) continue;
+    const chip = makeChip(doc, fid, fields, false, parsePlaceAttrs(el));
+    const rec: Rec = { id: model.nextId++, kind: "chip", info: null, outerSource: null, sig: "", chipSource: undefined };
+    model.recs.set(rec.id, rec);
+    nodeRec.set(chip, rec);
+    chip.setAttribute(ID_ATTR, String(rec.id));
+    el.parentNode.replaceChild(chip, el);
+  }
   for (const t of texts) {
     const text = t.textContent || "";
     TOKEN_RE.lastIndex = 0;

@@ -618,7 +618,7 @@ func teamValues(p store.Package, docs []store.DocumentSnapshot) (map[string]stor
 		if strings.TrimSpace(v.Value) == "" && !v.Locked {
 			continue
 		}
-		if fp, ok := idx[id]; ok && isMarkType(fp.field.Type) {
+		if fp, ok := idx[id]; ok && (isMarkType(fp.field.Type) || isSignerIdentityField(fp.field)) {
 			continue
 		}
 		out[id] = store.FieldValue{Value: v.Value, Locked: v.Locked, FilledBy: "team"}
@@ -1067,7 +1067,7 @@ func (s *Service) checkView(ctx context.Context, np store.Package) (DuplicateChe
 	for _, d := range docs {
 		for _, f := range d.Fields {
 			fv, ok := np.Fields[f.ID]
-			if !ok || isMarkType(f.Type) {
+			if !ok || isMarkType(f.Type) || isSignerIdentityField(f) {
 				continue
 			}
 			if filledByClient(fv.FilledBy) || fv.FilledBy == "system" {

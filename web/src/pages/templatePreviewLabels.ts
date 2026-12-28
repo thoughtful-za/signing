@@ -15,6 +15,8 @@ export const PREVIEW_TYPE_WORDS: Record<string, string> = {
   checkbox: "Tick box",
   initials: "Initials",
   signature: "Signature",
+  signername: "Signer's name",
+  signertitle: "Signer's title",
 };
 
 export function previewFieldLabel(f: { label?: string; type: string }): string {

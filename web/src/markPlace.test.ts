@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { footerHasInitialsForParty, markSizeMm, placementFromHtml, placedTokenHtml } from "./markPlace";
+import { applyPlacementToFields, markSizeMm, placementFromHtml, placedTokenHtml } from "./markPlace";
 
 describe("signature and initials placement", () => {
-  it("uses a larger signature box than initials, and a smaller footer initials box", () => {
+  it("uses a larger signature box than initials", () => {
     expect(markSizeMm("signature").wMm).toBeGreaterThan(markSizeMm("initials").wMm);
-    expect(markSizeMm("initials", true).hMm).toBeLessThan(markSizeMm("initials").hMm);
+    expect(markSizeMm("signature").hMm).toBeGreaterThan(markSizeMm("initials").hMm);
   });
 
   it("round-trips free placement in HTML", () => {
@@ -13,9 +13,11 @@ describe("signature and initials placement", () => {
     expect(placementFromHtml("{{sig1}}", "sig1").placed).toBe(false);
   });
 
-  it("detects footer initials for the same party", () => {
-    const fields = [{ id: "ini", type: "initials", party: "client" }];
-    expect(footerHasInitialsForParty("<p>{{ini}}</p>", fields, "client")).toBe(true);
-    expect(footerHasInitialsForParty("<p>Page X of Y</p>", fields, "client")).toBe(false);
+  it("never copies floating placement onto a text block", () => {
+    const html = placedTokenHtml("name", { placed: true, dx: 10, dy: 4 });
+    const [field] = applyPlacementToFields([{ id: "name", type: "fullname", placed: true, placeDx: 10, placeDy: 4 }], [html]);
+    expect(field.placed).toBeUndefined();
+    const [sig] = applyPlacementToFields([{ id: "sig", type: "signature", placed: false, placeDx: 0, placeDy: 0 }], [placedTokenHtml("sig", { placed: true, dx: 10, dy: 4 })]);
+    expect(sig.placed).toBe(true);
   });
 });

@@ -20,8 +20,10 @@ const (
 	PkgDeclined      = "declined"
 	PkgCancelled     = "cancelled"
 
-	FieldInitials  = "initials"
-	FieldSignature = "signature"
+	FieldInitials    = "initials"
+	FieldSignature   = "signature"
+	FieldSignerName  = "signername"
+	FieldSignerTitle = "signertitle"
 )
 
 type User struct {
@@ -316,6 +318,10 @@ type PackageSnapshot struct {
 	// after per-agreement PDFs were introduced. Snapshots written before (false)
 	// and single-agreement packages keep the single-PDF layout and behaviour.
 	SeparateDocumentPDFs bool `json:"separateDocumentPdfs,omitempty"`
+	// SignerIdentity is true for packages sent after Business signer name and
+	// title blocks became automatic. Older snapshots keep the values they were
+	// sent with.
+	SignerIdentity bool `json:"signerIdentity,omitempty"`
 }
 
 // DocumentPDF holds the stored sent and signed PDFs and SHA-256 hashes for one

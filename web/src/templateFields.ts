@@ -5,6 +5,7 @@
 
 import { partyBadgeText, partyClientIndex, clientPartyValue, isCompanyParty } from "./clientParty";
 import { Field, FIELD_TYPES } from "./types";
+import { isMarkType } from "./markPlace";
 
 export function fieldTypeLabel(type: string): string {
   return FIELD_TYPES.find(([id]) => id === type)?.[1] || type;
@@ -54,7 +55,7 @@ export type NewTemplateFieldInput = {
 export function makeTemplateField(input: NewTemplateFieldInput): Field {
   const type = isKnownFieldType(input.type) ? input.type : "short";
   const clientCount = input.clientCount >= 1 ? input.clientCount : 1;
-  const party = clampNewFieldParty(input.party, clientCount);
+  const party = type === "signername" || type === "signertitle" ? "company" : clampNewFieldParty(input.party, clientCount);
   const typed = (input.name || "").trim();
   const label = typed || defaultNewFieldLabel(fieldTypeLabel(type), party, clientCount, input.clientRoles);
   const stamp = (input.now ?? Date.now()).toString(36).slice(-4);
@@ -63,10 +64,15 @@ export function makeTemplateField(input: NewTemplateFieldInput): Field {
     type,
     label,
     party,
-    maxLength: 80,
-    safeForAutoSign: type !== "multiline",
+    maxLength: isMarkType(type) || type === "signername" || type === "signertitle" ? 0 : 80,
+    safeForAutoSign: type !== "multiline" && !isMarkType(type),
   };
   if (type === "phone") field.phoneFormat = "international";
+  if (isMarkType(type)) {
+    field.placed = true;
+    field.placeDx = 0;
+    field.placeDy = 0;
+  }
   return field;
 }
 

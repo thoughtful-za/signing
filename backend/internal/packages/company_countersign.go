@@ -353,6 +353,12 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 			}
 			cur.CompanySignedBy = actor.UserID
 			cur.CompanySpecimenVer = spec.ActiveVersion
+			if snap.SignerIdentity {
+				if cur.Fields == nil {
+					cur.Fields = map[string]store.FieldValue{}
+				}
+				fillSignerIdentityValues(snap, cur.Fields, actor, mine...)
+			}
 		} else {
 			cur.CompanyDocSigns = signs
 			if allDone {
@@ -362,6 +368,12 @@ func (s *Service) Countersign(ctx context.Context, actor store.Member, u store.U
 				cur.CompanySpecimenVer = spec.ActiveVersion
 				cur.CompanySpecimenSigKey = spec.SignatureKey
 				cur.CompanySpecimenIniKey = spec.InitialsKey
+			}
+			if snap.SignerIdentity {
+				if cur.Fields == nil {
+					cur.Fields = map[string]store.FieldValue{}
+				}
+				fillSignerIdentityValues(snap, cur.Fields, actor, mine...)
 			}
 		}
 		cur.UpdatedAt = now

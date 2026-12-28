@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { EditorModel, FieldInfo, chipifyNewTokens, loadSource, rootIsUnchanged, serializeRoot } from "./sourceHtml";
 import { chipFromTarget, fieldIdOfChip, markChipSelected, prepareChipForSelect } from "./chipSelect";
 import { FieldBlockSettings } from "../pages/FieldBlockSettings";
@@ -35,11 +34,11 @@ import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "./imp
 import { attachEditorPictureSrc, countPictures, MAX_TEMPLATE_PICTURES, pictureHtml, uploadTemplatePicture } from "./pictures";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { clientPartyValue, partyBadgeText, partyTone } from "../clientParty";
-import { FIELD_TYPES, Field } from "../types";
+import { INPUT_FIELD_TYPES, SIGNING_FIELD_TYPES, Field } from "../types";
 import { fieldCodeInDocument, fieldTypeLabel, makeTemplateField } from "../templateFields";
 import { A4, deskHeightPx, footerPageLabel, isPageGap, mmToPx, pageBodyHeightPx } from "./pageLayout";
 import { clearPageGaps, paginateBody } from "./paginateDom";
-import { footerHasInitialsForParty, isMarkType } from "../markPlace";
+import { isMarkType, isSignerIdentityField, placedTokenHtml, signerIdentityPlaceholder } from "../markPlace";
 import { beginMarkDrag, chipIsMark, moveMarkDrag, type DragSession } from "./markDrag";
 import "./TemplateEditor.css";
 
@@ -72,7 +71,9 @@ type Props = {
   selectedFieldId?: string | null;
   onSelectField?: (id: string | null) => void;
   onPatchField?: (id: string, next: Field) => void;
-  autoSignPreview?: { signerName?: string; signaturePng?: string; initialsPng?: string };
+  autoSignPreview?: { signerName?: string; signerTitle?: string; signaturePng?: string; initialsPng?: string };
+  requireInitialsEveryPage?: boolean;
+  onRequireInitialsEveryPage?: (on: boolean) => void;
 };
 
 type Mode = "normal" | "window" | "screen";
@@ -87,7 +88,7 @@ function fullscreenSupported(): boolean {
 
 const FILL_TIP_KEY = "signing_fill_window_tip_dismissed";
 
-export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, saving, savedMsg, error, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField, autoSignPreview }: Props) {
+export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, saving, savedMsg, error, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField, autoSignPreview, requireInitialsEveryPage = false, onRequireInitialsEveryPage }: Props) {
   const [view, setView] = useState<"doc" | "html">("doc");
   const viewRef = useRef<"doc" | "html">("doc");
   const pointTimer = useRef<number | null>(null);
@@ -120,7 +121,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [pageTops, setPageTops] = useState<number[]>([0]);
   const [phoneUi, setPhoneUi] = useState(() => isPhoneEditor());
   const [aiPoint, setAiPoint] = useState(false);
-  const [footerAsk, setFooterAsk] = useState<{ field: FieldInfo; created?: Field } | null>(null);
+  const [initialsAsk, setInitialsAsk] = useState<{ field: FieldInfo; created?: Field } | null>(null);
   const dragRef = useRef<DragSession | null>(null);
   const [pickedChip, setPickedChip] = useState<HTMLElement | null>(null);
   const pickedChipRef = useRef<HTMLElement | null>(null);
@@ -139,6 +140,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const htmlRefs = useRef<Record<Part, HTMLTextAreaElement | null>>({ headerHtml: null, bodyHtml: null, footerHtml: null });
   const fieldsRef = useRef(fields);
   fieldsRef.current = fields.map((f) => {
+    if (isSignerIdentityField(f)) {
+      const chosen = f.type === "signertitle" ? autoSignPreview?.signerTitle : autoSignPreview?.signerName;
+      return { ...f, previewName: chosen || signerIdentityPlaceholder(f) };
+    }
     const company = (f.party || "").toLowerCase() === "company";
     if (!company || !autoSignPreview) return f;
     if (f.type === "signature" && autoSignPreview.signaturePng) {
@@ -146,9 +151,6 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     }
     if (f.type === "initials" && (autoSignPreview.initialsPng || autoSignPreview.signaturePng)) {
       return { ...f, previewImage: autoSignPreview.initialsPng || autoSignPreview.signaturePng, previewName: autoSignPreview.signerName || f.label };
-    }
-    if (f.type === "fullname" && autoSignPreview.signerName) {
-      return { ...f, previewName: autoSignPreview.signerName };
     }
     return f;
   });
@@ -490,6 +492,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         const partyEl = chip.querySelector(".sg-chip-party");
         if (partyEl && f) {
           chip.setAttribute("data-sg-party", partyTone(f.party));
+          chip.setAttribute("data-sg-type", f.type || "");
           partyEl.textContent = f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount);
         }
         prepareChipForSelect(chip);
@@ -1051,12 +1054,28 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     setInsertOpen(false);
     setCreateOpen(false);
     setCreateError("");
-    setFooterAsk(null);
+    setInitialsAsk(null);
     setActive(part);
     const before = snapshotPart(part);
+    const mark = isMarkType(f.type || created?.type);
+    const token = mark ? placedTokenHtml(f.id, { placed: true, dx: 0, dy: 0 }) : "{{" + f.id + "}}";
+    if (mark) {
+      f.placed = true;
+      f.placeDx = 0;
+      f.placeDy = 0;
+      if (created) {
+        created.placed = true;
+        created.placeDx = 0;
+        created.placeDy = 0;
+      }
+      if (!fieldsRef.current.some((item) => item.id === f.id)) {
+        fieldsRef.current = [...fieldsRef.current, f];
+      } else {
+        fieldsRef.current = fieldsRef.current.map((item) => (item.id === f.id ? { ...item, placed: true, placeDx: 0, placeDy: 0 } : item));
+      }
+    }
     if (view === "html") {
       const ta = htmlRefs.current[part];
-      const token = "{{" + f.id + "}}";
       if (!ta) return;
       const a = ta.selectionStart ?? ta.value.length;
       const b = ta.selectionEnd ?? a;
@@ -1075,8 +1094,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     const model = models.current[part];
     if (part === "footerHtml" && el) {
       el.focus();
-      const token = document.createTextNode((el.textContent || "").trim() ? " {{" + f.id + "}}" : "{{" + f.id + "}}");
-      el.appendChild(token);
+      const plain = document.createTextNode((el.textContent || "").trim() ? " {{" + f.id + "}}" : "{{" + f.id + "}}");
+      el.appendChild(plain);
     } else {
       restoreSelection();
       // Insert the code as plain text at the caret (a non-editable chip would be
@@ -1084,6 +1103,19 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       document.execCommand("insertText", false, "{{" + f.id + "}}");
     }
     if (el && model) chipifyNewTokens(document, el, model, fieldsRef.current);
+    if (mark && el) {
+      const chip = el.querySelector<HTMLElement>('[data-sg-chip="' + f.id + '"]');
+      if (chip) {
+        chip.classList.add("sg-chip-placed");
+        chip.setAttribute("data-placed", "1");
+        chip.setAttribute("data-dx", "0.00");
+        chip.setAttribute("data-dy", "0.00");
+        chip.style.position = "relative";
+        chip.style.left = "0mm";
+        chip.style.top = "0mm";
+        chip.style.zIndex = "4";
+      }
+    }
     edited.current[part] = true;
     emitFromDoc();
     insertUndo.current.push({ part, before, after: readPart(part), created });
@@ -1092,17 +1124,11 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
 
   const insertField = (f: FieldInfo, created?: Field) => {
     const type = f.type || created?.type || "";
-    if (type === "initials") {
-      const party = f.party || created?.party || "client";
-      const footerHtml = viewRef.current === "html"
-        ? (htmlRefs.current.footerHtml?.value ?? valueRef.current.footerHtml)
-        : readPart("footerHtml");
-      if (!footerHasInitialsForParty(footerHtml, fieldsRef.current, party) && active !== "footerHtml") {
-        setInsertOpen(false);
-        setCreateOpen(false);
-        setFooterAsk({ field: f, created });
-        return;
-      }
+    if (type === "initials" && !requireInitialsEveryPage) {
+      setInsertOpen(false);
+      setCreateOpen(false);
+      setInitialsAsk({ field: f, created });
+      return;
     }
     insertFieldNow(f, created);
   };
@@ -1456,19 +1482,25 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   }, [pickedChip, phoneUi]);
 
   const expanded = mode !== "normal";
-  const [settingsHost, setSettingsHost] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const update = () => {
-      const host = document.getElementById("tpl-selected-block-slot");
-      const panel = document.getElementById("template-settings-panel");
-      const wide = window.matchMedia("(min-width: 840px)").matches;
-      const visible = !!host && !!panel && !panel.hidden && wide && mode === "normal" && !phoneUi;
-      setSettingsHost(visible ? host : null);
+  const showBlockSettings = Boolean(pickedChip && onPatchField);
+  const selectedBlockField = (() => {
+    if (!showBlockSettings || !pickedChip) return null;
+    const id = fieldIdOfChip(pickedChip);
+    const f = fields.find((x) => x.id === id);
+    if (!f) return null;
+    return {
+      id,
+      field: {
+        id: f.id,
+        type: f.type,
+        label: f.label,
+        party: f.party,
+        maxLength: f.maxLength ?? 80,
+        safeForAutoSign: Boolean(f.safeForAutoSign),
+        phoneFormat: f.phoneFormat,
+      } as Field,
     };
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [mode, phoneUi, pickedChip]);
+  })();
 
   const codeWarnings = missingBlockCodeWarnings(value, fields.map((f) => f.id));
   const showAi = Boolean(businessId) && canUseHelper && !phoneUi;
@@ -2105,9 +2137,16 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                       value={newBlockType}
                       onChange={(e) => setNewBlockType(e.target.value)}
                     >
-                      {FIELD_TYPES.map(([id, label]) => (
-                        <option key={id} value={id}>{label}</option>
-                      ))}
+                      <optgroup label="Signing">
+                        {SIGNING_FIELD_TYPES.map(([id, label]) => (
+                          <option key={id} value={id}>{label}</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Input blocks">
+                        {INPUT_FIELD_TYPES.map(([id, label]) => (
+                          <option key={id} value={id}>{label}</option>
+                        ))}
+                      </optgroup>
                     </select>
                   </label>
                   <label className="sg-create-label">
@@ -2156,9 +2195,20 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                     Page break
                   </button>
                   {fields.length === 0 && <span className="sg-pop-empty">This template has no blocks yet. Create one here.</span>}
-                  {[...fields].sort((a, b) => Number(isMarkType(b.type)) - Number(isMarkType(a.type))).map((f) => (
+                  {fields.some((f) => isMarkType(f.type) || f.type === "signername" || f.type === "signertitle") && <span className="sg-pop-group">Signing</span>}
+                  {fields.filter((f) => isMarkType(f.type) || f.type === "signername" || f.type === "signertitle").map((f) => (
                     <button key={f.id} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
-                      <span className="sg-chip sg-chip-sample" data-sg-party={partyTone(f.party)}>
+                      <span className={"sg-chip sg-chip-sample sg-chip-mark" + (f.type === "initials" ? " sg-chip-initials" : " sg-chip-signature")} data-sg-party={partyTone(f.party)} data-sg-type={f.type}>
+                        <span className="sg-chip-label">{f.label || f.type}</span>
+                        <span className="sg-chip-party">{f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount)}</span>
+                      </span>
+                      <span className="sg-pop-id">{f.id}</span>
+                    </button>
+                  ))}
+                  {fields.some((f) => !isMarkType(f.type) && f.type !== "signername" && f.type !== "signertitle") && <span className="sg-pop-group">Input blocks</span>}
+                  {fields.filter((f) => !isMarkType(f.type) && f.type !== "signername" && f.type !== "signertitle").map((f) => (
+                    <button key={f.id} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
+                      <span className="sg-chip sg-chip-sample" data-sg-party={partyTone(f.party)} data-sg-type={f.type}>
                         <span className="sg-chip-label">{f.label || f.type}</span>
                         <span className="sg-chip-party">{f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount)}</span>
                       </span>
@@ -2293,15 +2343,23 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           )}
         </nav>
       )}
-      {footerAsk && (
-        <div className="sg-footer-ask" role="dialog" aria-labelledby="sg-footer-ask-title">
-          <p id="sg-footer-ask-title">Put this initials block in the footer so it appears on every page?</p>
+      {initialsAsk && (
+        <div className="sg-footer-ask" role="dialog" aria-labelledby="sg-initials-ask-title">
+          <p id="sg-initials-ask-title">Put initials on every page?</p>
           <div className="sg-row">
-            <button type="button" className="sg-tool sg-tool-text" onClick={() => insertFieldNow(footerAsk.field, footerAsk.created, "footerHtml")}>
-              Put in footer
+            <button
+              type="button"
+              className="sg-tool sg-tool-text"
+              onClick={() => {
+                onRequireInitialsEveryPage?.(true);
+                if (initialsAsk.created) dropCreatedField(initialsAsk.created);
+                setInitialsAsk(null);
+              }}
+            >
+              Yes
             </button>
-            <button type="button" className="sg-tool sg-tool-text" onClick={() => insertFieldNow(footerAsk.field, footerAsk.created)}>
-              Keep at cursor
+            <button type="button" className="sg-tool sg-tool-text" onClick={() => insertFieldNow(initialsAsk.field, initialsAsk.created)}>
+              No
             </button>
           </div>
         </div>
@@ -2639,74 +2697,26 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           </div>
         ))}
       </div>
-      {settingsHost && pickedChip && onPatchField && (() => {
-        const id = fieldIdOfChip(pickedChip);
-        const f = fields.find((x) => x.id === id);
-        if (!f) return null;
-        const field: Field = {
-          id: f.id,
-          type: f.type,
-          label: f.label,
-          party: f.party,
-          maxLength: f.maxLength ?? 80,
-          safeForAutoSign: Boolean(f.safeForAutoSign),
-          phoneFormat: f.phoneFormat,
-        };
-        return createPortal(
+      <div className={"sg-side" + (selectedBlockField ? " has-block" : "") + (showAi && businessId ? " has-ai" : "")} hidden={!selectedBlockField && !(showAi && businessId)}>
+      {selectedBlockField && onPatchField && (
           <div className="sg-block-settings" role="region" aria-label="Selected block settings">
             <div className="sg-block-settings-head">
               <p className="sg-block-settings-title">Selected block settings</p>
               <button type="button" className="sg-tool sg-tool-text sg-block-settings-close" aria-label="Close block settings" onClick={() => clearPickedChip()}>Close</button>
             </div>
             <FieldBlockSettings
-              field={field}
+              field={selectedBlockField.field}
               clientCount={clientCount}
               clientRoles={clientRoles}
               idPrefix="sg-selected-block"
-              onChange={(next) => onPatchField(id, next)}
+              onChange={(next) => onPatchField(selectedBlockField.id, next)}
               onRemove={onRemoveField ? () => {
-                onRemoveField(id);
-                clearPickedChip();
-              } : undefined}
-            />
-          </div>,
-          settingsHost,
-        );
-      })()}
-      <div className={"sg-side" + (pickedChip && onPatchField && !settingsHost ? " has-block" : "") + (showAi && businessId ? " has-ai" : "")} hidden={!(pickedChip && onPatchField && !settingsHost) && !(showAi && businessId)}>
-      {!settingsHost && pickedChip && onPatchField && (() => {
-        const id = fieldIdOfChip(pickedChip);
-        const f = fields.find((x) => x.id === id);
-        if (!f) return null;
-        const field: Field = {
-          id: f.id,
-          type: f.type,
-          label: f.label,
-          party: f.party,
-          maxLength: f.maxLength ?? 80,
-          safeForAutoSign: Boolean(f.safeForAutoSign),
-          phoneFormat: f.phoneFormat,
-        };
-        return (
-          <div className="sg-block-settings" role="region" aria-label="Selected block settings">
-            <div className="sg-block-settings-head">
-              <p className="sg-block-settings-title">Selected block settings</p>
-              <button type="button" className="sg-tool sg-tool-text sg-block-settings-close" aria-label="Close block settings" onClick={() => clearPickedChip()}>Close</button>
-            </div>
-            <FieldBlockSettings
-              field={field}
-              clientCount={clientCount}
-              clientRoles={clientRoles}
-              idPrefix="sg-selected-block"
-              onChange={(next) => onPatchField(id, next)}
-              onRemove={onRemoveField ? () => {
-                onRemoveField(id);
+                onRemoveField(selectedBlockField.id);
                 clearPickedChip();
               } : undefined}
             />
           </div>
-        );
-      })()}
+      )}
       {showAi && businessId && (
         <TemplateAiPanel
           businessId={businessId}

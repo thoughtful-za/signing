@@ -1,6 +1,8 @@
 import { useId, useRef } from "react";
-import { Field } from "../types";
+import { Field, INPUT_FIELD_TYPES } from "../types";
 import { clientPartyValue, clientRoleLabel, partyBadgeText } from "../clientParty";
+import { isMarkType, isSignerIdentityField } from "../markPlace";
+import { fieldTypeLabel } from "../templateFields";
 
 export function FieldBlockSettings({
   field,
@@ -20,15 +22,34 @@ export function FieldBlockSettings({
   selected?: boolean;
 }) {
   const labelId = idPrefix + "-label";
+  const signing = isMarkType(field.type);
+  const automatic = isSignerIdentityField(field);
+  const typeId = idPrefix + "-type";
+  const patch = (next: Field) => {
+    if (signing || automatic || isMarkType(next.type) || next.type === "signername" || next.type === "signertitle") {
+      onChange({ ...next, id: field.id, type: field.type, party: automatic ? "company" : next.party });
+      return;
+    }
+    const type = INPUT_FIELD_TYPES.some(([id]) => id === next.type) ? next.type : field.type;
+    const cleaned: Field = { ...next, id: field.id, type };
+    if (type !== "phone") cleaned.phoneFormat = "";
+    if (type === "phone" && !cleaned.phoneFormat) cleaned.phoneFormat = "international";
+    onChange(cleaned);
+  };
   return (
     <div
-      className={"sa-card sa-card-elevated tpl-field-card" + (selected ? " is-selected" : "")}
+      className={"sa-card sa-card-elevated tpl-field-card" + (selected ? " is-selected" : "") + (signing ? " tpl-field-signing" : "")}
       id={idPrefix}
       style={{ padding: 14, marginBottom: 10 }}
     >
       <div className="sa-between" style={{ marginBottom: 8, gap: 8 }}>
         <strong style={{ fontSize: 13.5 }}>{field.label || field.type}</strong>
         <div className="sa-row" style={{ gap: 6 }}>
+          {signing && (
+            <span className="sa-pill" style={{ fontSize: 11.5 }}>
+              Signing box
+            </span>
+          )}
           <span className="sa-pill" style={{ fontSize: 11.5 }}>
             {partyBadgeText(field.party, clientRoles, clientCount)}
           </span>
@@ -45,13 +66,32 @@ export function FieldBlockSettings({
         </div>
       </div>
       <div className="sa-field" style={{ marginBottom: 8 }}>
+        <label className="sa-label" htmlFor={typeId} style={{ fontSize: 12.5 }}>
+          Block type
+          {signing || automatic ? (
+            <input id={typeId} className="sa-input" value={automatic && field.type === "fullname" ? "Signer's name" : fieldTypeLabel(field.type)} readOnly />
+          ) : (
+            <select
+              id={typeId}
+              className="sa-input"
+              value={INPUT_FIELD_TYPES.some(([id]) => id === field.type) ? field.type : "short"}
+              onChange={(e) => patch({ ...field, type: e.target.value })}
+            >
+              {INPUT_FIELD_TYPES.map(([id, label]) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
+            </select>
+          )}
+        </label>
+      </div>
+      <div className="sa-field" style={{ marginBottom: 8 }}>
         <label className="sa-label" htmlFor={labelId} style={{ fontSize: 12.5 }}>
           Label
           <input
             id={labelId}
             className="sa-input"
             value={field.label}
-            onChange={(e) => onChange({ ...field, label: e.target.value })}
+            onChange={(e) => patch({ ...field, label: e.target.value })}
           />
         </label>
       </div>
@@ -60,8 +100,9 @@ export function FieldBlockSettings({
           Who fills this in?
           <select
             className="sa-input"
-            value={field.party || "client"}
-            onChange={(e) => onChange({ ...field, party: e.target.value })}
+            value={automatic ? "company" : field.party || "client"}
+            disabled={automatic}
+            onChange={(e) => patch({ ...field, party: e.target.value })}
           >
             {Array.from({ length: clientCount }, (_, idx) => idx + 1).map((n) => (
               <option key={n} value={clientPartyValue(n)}>
@@ -72,7 +113,13 @@ export function FieldBlockSettings({
           </select>
         </label>
       </div>
-      {field.type !== "signature" && field.type !== "initials" && (
+      {signing || automatic ? (
+        <p className="sa-card-sub" style={{ marginTop: 0, marginBottom: 8 }}>
+          {automatic && !signing
+            ? "This is filled in automatically from the person who signs for the Business. Nobody types it, and it stays in the line of text."
+            : "This is a signing box. Drag it on the page to place it. It stays a " + (field.type === "initials" ? "initials" : "signature") + " block."}
+        </p>
+      ) : (
         <>
           <div className="sa-field" style={{ marginBottom: 8 }}>
             <label className="sa-label" style={{ fontSize: 12.5 }}>
@@ -83,7 +130,7 @@ export function FieldBlockSettings({
                 min={0}
                 placeholder="No limit"
                 value={field.maxLength ? field.maxLength : ""}
-                onChange={(e) => onChange({ ...field, maxLength: e.target.value === "" ? 0 : Number(e.target.value) })}
+                onChange={(e) => patch({ ...field, maxLength: e.target.value === "" ? 0 : Number(e.target.value) })}
               />
             </label>
             <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>Leave empty or 0 for no limit.</p>
@@ -95,7 +142,7 @@ export function FieldBlockSettings({
                 <select
                   className="sa-input"
                   value={field.phoneFormat || ""}
-                  onChange={(e) => onChange({ ...field, phoneFormat: e.target.value as "" | "international" | "local" })}
+                  onChange={(e) => patch({ ...field, phoneFormat: e.target.value as "" | "international" | "local" })}
                 >
                   <option value="">As entered</option>
                   <option value="international">International (+27 82 111 2222)</option>
@@ -112,7 +159,7 @@ export function FieldBlockSettings({
               <input
                 type="checkbox"
                 checked={field.safeForAutoSign}
-                onChange={(e) => onChange({ ...field, safeForAutoSign: e.target.checked })}
+                onChange={(e) => patch({ ...field, safeForAutoSign: e.target.checked })}
               />
               <span className="sa-checkbox-text">Safe for Auto-Sign</span>
             </label>

@@ -7,9 +7,9 @@ import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState, RoleIllustration } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
-import { FIELD_TYPES, Field, Member, Template } from "../types";
+import { INPUT_FIELD_TYPES, SIGNING_FIELD_TYPES, Field, Member, Template } from "../types";
 import { makeTemplateField } from "../templateFields";
-import { applyPlacementToFields } from "../markPlace";
+import { applyPlacementToFields, isMarkType } from "../markPlace";
 import {
   MAX_CLIENT_COUNT,
   clientPartyValue,
@@ -606,7 +606,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             Open <strong>Get the answers now</strong> in the corner of this page and type something like "create a
             template" or "edit a template". It can show you each step on this page, or do the steps for you. It always
             stops before saving, so you check the template and press Save yourself. On a computer or tablet, the editor also shows Get the answers now (on the right in Fill the
-            window, under the page in the normal editor), so you can keep talking to the Helper
+            window, below the selected block settings in the right-hand column), so you can keep talking to the Helper
             about the open template.
           </p>
           <p>
@@ -682,21 +682,31 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             onSelectField={setSelectedFieldId}
             clientCount={currentClientCount}
             clientRoles={currentClientRoles}
+            requireInitialsEveryPage={current.requireInitialsEveryPage}
+            onRequireInitialsEveryPage={(on) => setCurrent((c) => ({ ...c, requireInitialsEveryPage: on }))}
             autoSignPreview={(() => {
-              if (!current.autoSign || !ownSpecimen) return undefined;
+              if (!current.autoSign) return undefined;
               const ready = members.filter((m) => (m.status === "active" || !m.status) && m.specimenEnabled && m.specimenSignatureSaved);
               const chosen = current.companySignerId || (ready.length === 1 ? ready[0].userId : "");
-              if (!chosen || chosen !== ownSpecimen.userId) return undefined;
+              if (!chosen) return undefined;
+              const person = members.find((m) => m.userId === chosen);
+              const own = ownSpecimen && chosen === ownSpecimen.userId;
               return {
-                signerName: members.find((m) => m.userId === chosen)?.name,
-                signaturePng: ownSpecimen.signaturePng,
-                initialsPng: ownSpecimen.initialsPng,
+                signerName: person?.name,
+                signerTitle: person?.title,
+                signaturePng: own ? ownSpecimen.signaturePng : undefined,
+                initialsPng: own ? ownSpecimen.initialsPng : undefined,
               };
             })()}
             onPatchField={(id, next) => {
               setCurrent((c) => ({
                 ...c,
-                fields: c.fields.map((f) => (f.id === id ? { ...f, ...next, id: f.id } : f)),
+                fields: c.fields.map((f) => {
+                  if (f.id !== id) return f;
+                  const locked = isMarkType(f.type) || isMarkType(next.type) || f.type === "signername" || f.type === "signertitle" || next.type === "signername" || next.type === "signertitle" || (f.type === "fullname" && (f.party || "").toLowerCase() === "company");
+                  const type = locked ? f.type : next.type;
+                  return { ...f, ...next, id: f.id, type };
+                }),
               }));
               setOrphanBlockMsg(null);
             }}
@@ -704,7 +714,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
         </Suspense></div>
 
         <aside className="sa-card sg-m3-pane-sticky" id="template-settings-panel" hidden={!panel}>
-            <div id="tpl-selected-block-slot" />
             <div className="sa-tpl-settings-head">
               <h2 className="sa-card-title">Template settings</h2>
               <button
@@ -1008,8 +1017,22 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                 <option value="company">Business</option>
               </select>
             </div>
+            <p className="sa-hint" style={{ marginBottom: 6 }}>Signing</p>
+            <div className="sa-row" style={{ marginBottom: 10 }}>
+              {SIGNING_FIELD_TYPES.map(([id, label]) => (
+                <button
+                  key={id}
+                  className="sa-btn sa-btn-ghost sa-btn-sm"
+                  type="button"
+                  onClick={() => addField(id)}
+                >
+                  + {label}
+                </button>
+              ))}
+            </div>
+            <p className="sa-hint" style={{ marginBottom: 6 }}>Input blocks</p>
             <div className="sa-row" style={{ marginBottom: 14 }}>
-              {FIELD_TYPES.map(([id, label]) => (
+              {INPUT_FIELD_TYPES.map(([id, label]) => (
                 <button
                   key={id}
                   className="sa-btn sa-btn-ghost sa-btn-sm"
@@ -1031,7 +1054,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                 selected={selectedFieldId === f.id}
                 onChange={(next) => {
                   const fields = [...current.fields];
-                  fields[i] = next;
+                  const locked = isMarkType(f.type) || isMarkType(next.type) || f.type === "signername" || f.type === "signertitle" || next.type === "signername" || next.type === "signertitle" || (f.type === "fullname" && (f.party || "").toLowerCase() === "company");
+                  const type = locked ? f.type : next.type;
+                  fields[i] = { ...next, id: f.id, type };
                   setCurrent({ ...current, fields });
                   setOrphanBlockMsg(null);
                 }}

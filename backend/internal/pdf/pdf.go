@@ -165,10 +165,10 @@ type PackageRenderInput struct {
 	// or later.
 	PackageHeaderFooterFields []store.Field
 
-	// MarkLayout uses the larger signature and initials boxes, honours free
-	// placement, and draws footer initials on every page. Templates and
-	// packages sent with renderer version MarkLayoutRendererVersion or later
-	// set this. Older packages keep the earlier boxes.
+	// MarkLayout uses the larger signature and initials boxes and honours free
+	// placement. Templates and packages sent with renderer version
+	// MarkLayoutRendererVersion or later set this. Older packages keep the
+	// earlier boxes.
 	MarkLayout bool
 }
 
@@ -567,9 +567,6 @@ func renderPackagePass(
 		}
 		d := in.Documents[docIdx]
 		if !d.RequireInitialsEveryPage || (pageInitImg == nil && len(clientInitImgs) == 0) {
-			return false, ""
-		}
-		if in.MarkLayout && FooterHasClientInitials(d.FooterHTML, d.Fields) {
 			return false, ""
 		}
 		if d.ExcludeFinalSignaturePage && knownRanges != nil && docIdx < len(knownRanges) {
@@ -2097,7 +2094,7 @@ func drawFooterMarks(
 		if !ok {
 			continue
 		}
-		w, h := MarkSizeMm(f.Type, f.Type == store.FieldInitials)
+		w, h := MarkSizeMm(f.Type, false)
 		if y+h > pageHeightA4-1.5 {
 			h = pageHeightA4 - 1.5 - y
 		}

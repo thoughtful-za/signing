@@ -14,6 +14,7 @@ import {
   classifyOpenError,
   isClientMarkField,
   isCompanyParty,
+  isMarkType,
   validateSignField,
 } from "../signing/fieldValidation";
 import { PreparedSlot, prepareDocumentHtml, renderStaticDocumentHtml } from "../signing/sanitizeHtml";
@@ -2308,6 +2309,10 @@ function DocumentPaper({
     [packageBlockLookup, packageDocs, doc.fields],
   );
   const knownFieldIds = ownFieldIds;
+  const markFieldIds = useMemo(
+    () => new Set(doc.fields.filter((f) => isMarkType(f.type)).map((f) => f.id)),
+    [doc.fields],
+  );
   const headerFooterIds = shared ? shared.headerFooterIds : ownFieldIds;
   // Only the values of blocks shared from other agreements matter for the body,
   // so typing in this agreement's own boxes never rebuilds the body.
@@ -2326,15 +2331,15 @@ function DocumentPaper({
     [doc.headerHtml, headerFooterIds, values, marks],
   );
   const preparedFooter = useMemo(
-    () => prepareDocumentHtml(doc.footerHtml, headerFooterIds),
-    [doc.footerHtml, headerFooterIds],
+    () => prepareDocumentHtml(doc.footerHtml, headerFooterIds, markFieldIds),
+    [doc.footerHtml, headerFooterIds, markFieldIds],
   );
 
   // Body HTML: sanitised and tokenized ONCE per document/fields definition.
   // Does NOT depend on values/marks so typing never resets the DOM or drops focus.
   const preparedBody = useMemo(
-    () => prepareDocumentHtml(bodyHtml, knownFieldIds),
-    [bodyHtml, knownFieldIds],
+    () => prepareDocumentHtml(bodyHtml, knownFieldIds, markFieldIds),
+    [bodyHtml, knownFieldIds, markFieldIds],
   );
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -2353,7 +2358,8 @@ function DocumentPaper({
         const sid = el.getAttribute("data-sp-slot") || "";
         const meta = slotById.get(sid);
         if (meta) {
-          if (meta.placed) {
+          const field = fieldsById.get(meta.fieldId);
+          if (meta.placed && field && isMarkType(field.type)) {
             el.setAttribute("data-placed", "1");
             el.style.left = (meta.placeDx || 0) + "mm";
             el.style.top = (meta.placeDy || 0) + "mm";
@@ -2365,7 +2371,7 @@ function DocumentPaper({
     mount(bodyRef.current, preparedBody);
     mount(footerRef.current, preparedFooter);
     setPortalSlots(mounted);
-  }, [preparedBody, preparedFooter]);
+  }, [preparedBody, preparedFooter, fieldsById]);
 
   const unplacedFields = useMemo(
     () => doc.fields.filter((f) => !preparedBody.placedFieldIds.has(f.id) && !preparedFooter.placedFieldIds.has(f.id)),

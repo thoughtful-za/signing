@@ -142,6 +142,7 @@ export function ReviewPaper({
 }) {
   const fields = doc.fields || [];
   const known = useMemo(() => new Set(fields.map((f) => f.id)), [fields]);
+  const markFieldIds = useMemo(() => new Set(fields.filter((f) => f.type === "signature" || f.type === "initials").map((f) => f.id)), [fields]);
   const shared = useMemo(
     () => (packageBlockLookup && packageDocs ? sharedBlocksFor(fields, packageDocs) : null),
     [packageBlockLookup, packageDocs, fields],
@@ -163,13 +164,13 @@ export function ReviewPaper({
     () => renderStaticDocumentHtml(doc.headerHtml, headerFooterIds, values, marks),
     [doc.headerHtml, headerFooterIds, values, marks],
   );
-  const preparedFooter = useMemo(() => prepareDocumentHtml(doc.footerHtml, headerFooterIds), [doc.footerHtml, headerFooterIds]);
+  const preparedFooter = useMemo(() => prepareDocumentHtml(doc.footerHtml, headerFooterIds, markFieldIds), [doc.footerHtml, headerFooterIds, markFieldIds]);
   const footer = useMemo(
     () => fillSlots(preparedFooter.html, byId, values, marksByField, company),
     [preparedFooter, byId, values, marksByField, company],
   );
-  const prepared = useMemo(() => prepareDocumentHtml(bodyHtml, known),
-    [bodyHtml, known],
+  const prepared = useMemo(() => prepareDocumentHtml(bodyHtml, known, markFieldIds),
+    [bodyHtml, known, markFieldIds],
   );
   const body = useMemo(
     () => fillSlots(prepared.html, byId, values, marksByField, company),
@@ -206,7 +207,7 @@ export function ReviewPaper({
           />
         </section>
       )}
-      {doc.requireInitialsEveryPage && !fields.some((f) => f.type === "initials" && (f.party || "").toLowerCase() !== "company" && (doc.footerHtml || "").includes(f.id)) && (
+      {doc.requireInitialsEveryPage && (
         <div className="cs-page-initials">
           <span className="cs-fld-label">Client initials on every page</span>
           {pageInitials?.imagePng ? (

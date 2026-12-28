@@ -55,6 +55,9 @@ func (s *Service) UpdateDraftFields(ctx context.Context, actor store.Member, pkg
 		if f.Type == store.FieldSignature || f.Type == store.FieldInitials {
 			return store.Package{}, AutoSignResult{}, fmt.Errorf("signature and initials blocks cannot be filled in here")
 		}
+		if isSignerIdentityField(f) {
+			return store.Package{}, AutoSignResult{}, fmt.Errorf("the Business signer name and title are filled in automatically")
+		}
 		val := next.Value
 		if f.MaxLength > 0 && utf8.RuneCountInString(val) > f.MaxLength {
 			return store.Package{}, AutoSignResult{}, fmt.Errorf("%s is limited to %d characters", fieldLabelOrID(f), f.MaxLength)

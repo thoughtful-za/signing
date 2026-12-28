@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 const editor = readFileSync(join(__dirname, "TemplateEditor.tsx"), "utf8");
 const panel = readFileSync(join(__dirname, "..", "pages", "TemplatesPanel.tsx"), "utf8");
+const settings = readFileSync(join(__dirname, "..", "pages", "FieldBlockSettings.tsx"), "utf8");
 const source = readFileSync(join(__dirname, "sourceHtml.ts"), "utf8");
 
 describe("Insert block can create a new block", () => {
@@ -30,6 +31,27 @@ describe("Insert block can create a new block", () => {
     expect(source).not.toContain('pLow === "company" ? "Company"');
     expect(panel).toContain('partyBadgeText');
     expect(panel).toContain('<option value="company">Business</option>');
+  });
+
+  it("groups signing blocks separately from input blocks", () => {
+    expect(editor).toContain('sg-pop-group">Signing');
+    expect(editor).toContain('sg-pop-group">Input blocks');
+    expect(editor).toContain('<optgroup label="Signing">');
+    expect(panel).toContain("SIGNING_FIELD_TYPES");
+    expect(panel).toContain("INPUT_FIELD_TYPES");
+    expect(settings).toContain("Signing box");
+    expect(settings).toContain("isMarkType");
+    expect(settings).toContain("Block type");
+    expect(settings).toContain("readOnly");
+    expect(settings).toContain("INPUT_FIELD_TYPES");
+    expect(settings).toContain("Max length");
+    expect(editor).toContain("Put initials on every page?");
+    expect(editor).toContain("requireInitialsEveryPage");
+    expect(editor).not.toContain("Put this initials block in the footer");
+    expect(panel).toContain("onRequireInitialsEveryPage");
+    const signingBranch = settings.slice(settings.indexOf("{signing || automatic ?"), settings.indexOf("Max length"));
+    expect(signingBranch).not.toContain("Safe for Auto-Sign");
+    expect(signingBranch).not.toContain("Max length");
   });
 
   it("keeps user-facing create text free of em dashes", () => {

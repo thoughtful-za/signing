@@ -100,6 +100,41 @@ func agreementNeedsCompany(titles []string, signerID string, fields []store.Fiel
 	return false
 }
 
+func isSignerIdentityField(f store.Field) bool {
+	if !isCompanyParty(f.Party) {
+		return false
+	}
+	return f.Type == "fullname" || f.Type == store.FieldSignerName || f.Type == store.FieldSignerTitle
+}
+
+func fillSignerIdentityValues(snap store.PackageSnapshot, fields map[string]store.FieldValue, signer store.Member, onlyDocs ...int) {
+	if fields == nil {
+		return
+	}
+	allow := map[int]bool{}
+	for _, i := range onlyDocs {
+		allow[i] = true
+	}
+	for i, d := range snap.Documents {
+		if len(allow) > 0 && !allow[i] {
+			continue
+		}
+		for _, f := range d.Fields {
+			if !isSignerIdentityField(f) {
+				continue
+			}
+			val := strings.TrimSpace(signer.Name)
+			if f.Type == store.FieldSignerTitle {
+				val = strings.TrimSpace(signer.Title)
+			}
+			if val == "" {
+				continue
+			}
+			fields[f.ID] = store.FieldValue{Value: val, Locked: true, FilledBy: "team"}
+		}
+	}
+}
+
 func isCompanyParty(party string) bool {
 	return strings.EqualFold(strings.TrimSpace(party), "company")
 }
@@ -215,7 +250,7 @@ func evaluateAutoSignDocs(docs []autoSignDoc, values map[string]store.FieldValue
 	var emptyCompany []string
 	for _, d := range docs {
 		for _, f := range d.Fields {
-			if !isCompanyParty(f.Party) || f.Type == store.FieldInitials || f.Type == store.FieldSignature {
+			if !isCompanyParty(f.Party) || f.Type == store.FieldInitials || f.Type == store.FieldSignature || isSignerIdentityField(f) {
 				continue
 			}
 			if !f.Required {
@@ -290,10 +325,17 @@ func (s *Service) fillCompanySignerNames(ctx context.Context, bizID string, tmpl
 			continue
 		}
 		for _, f := range t.Fields {
-			if f.Type != "fullname" || !isCompanyParty(f.Party) {
+			if !isSignerIdentityField(f) {
 				continue
 			}
-			fields[f.ID] = store.FieldValue{Value: m.Name, Locked: true, FilledBy: "team"}
+			val := m.Name
+			if f.Type == store.FieldSignerTitle {
+				val = m.Title
+			}
+			if strings.TrimSpace(val) == "" {
+				continue
+			}
+			fields[f.ID] = store.FieldValue{Value: val, Locked: true, FilledBy: "team"}
 		}
 	}
 }
@@ -671,6 +713,7 @@ func snapshotFromTemplates(tmpls []store.Template, prefilled map[string]store.Fi
 		SentAt:               now,
 		RendererVersion:      pdf.CurrentRendererVersion,
 		SeparateDocumentPDFs: len(tmpls) >= 2,
+		SignerIdentity:       true,
 	}
 }
 
@@ -1956,6 +1999,9 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 	recordSpecimenImages(&p, signer.UserID, spec)
 	p.CompanySignedBy = signer.UserID
 	p.CompanySpecimenVer = spec.ActiveVersion
+	if snap.SignerIdentity {
+		fillSignerIdentityValues(snap, p.Fields, *signer)
+	}
 	p.UpdatedAt = time.Now().UTC()
 	// Persist business signer selection before sealing (status stays non-signed until seal succeeds).
 	signerID, signerVer := p.CompanySignedBy, p.CompanySpecimenVer
@@ -1965,6 +2011,12 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 		cur.CompanySpecimenVer = signerVer
 		cur.CompanySpecimenSigKey = sigKey
 		cur.CompanySpecimenIniKey = iniKey
+		if snap.SignerIdentity {
+			if cur.Fields == nil {
+				cur.Fields = map[string]store.FieldValue{}
+			}
+			fillSignerIdentityValues(snap, cur.Fields, *signer)
+		}
 		cur.UpdatedAt = time.Now().UTC()
 	})
 	if err != nil {
