@@ -162,6 +162,7 @@ function sanitizeElementTree(node: Node, doc: Document): Node | null {
     bgColor: parsed.bgColor,
     lineHeight: isBlockLike ? parsed.lineHeight : "",
     pageBreak: allowPb ? parsed.pageBreak : "",
+    indent: isBlockLike ? parsed.indent : "",
   });
   if (css) out.setAttribute("style", css);
 
@@ -225,6 +226,7 @@ function sanitizeHtmlStringFallback(html: string): string {
         bgColor: parsed.bgColor,
         lineHeight: parsed.lineHeight,
         pageBreak: parsed.pageBreak,
+        indent: parsed.indent,
       });
       let out = "";
       if (align) out += ' class="sp-align-' + align + '"';

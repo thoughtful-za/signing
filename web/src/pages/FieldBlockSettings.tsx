@@ -1,6 +1,39 @@
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Field } from "../types";
+import { fieldTypeLabel } from "../templateFields";
 import { clientPartyValue, clientRoleLabel, partyBadgeText } from "../clientParty";
+
+
+const TEXT_TYPES = ["short", "multiline", "fullname", "location", "email", "phone", "number", "idpassport", "date"];
+const CHOICE_TYPES = ["dropdown", "radio"];
+
+export function compatibleFieldTypes(type: string): string[] {
+  if (TEXT_TYPES.includes(type)) return TEXT_TYPES;
+  if (CHOICE_TYPES.includes(type)) return CHOICE_TYPES;
+  return [];
+}
+
+export function changeFieldType(field: Field, nextType: string): Field {
+  const allowed = compatibleFieldTypes(field.type);
+  if (!allowed.includes(nextType) || nextType === field.type) return field;
+  const next: Field = {
+    ...field,
+    type: nextType,
+    label: field.label,
+    party: field.party,
+    maxLength: field.maxLength,
+    safeForAutoSign: nextType !== "multiline",
+  };
+  if (nextType === "phone") next.phoneFormat = "international";
+  else delete next.phoneFormat;
+  if (nextType === "dropdown" || nextType === "radio") {
+    if (!next.options || next.options.length === 0) next.options = ["Yes", "No"];
+  } else {
+    delete next.options;
+  }
+  if (nextType !== "date") delete next.autoFillSigningDate;
+  return next;
+}
 
 export function FieldBlockSettings({
   field,
@@ -10,6 +43,8 @@ export function FieldBlockSettings({
   onChange,
   onRemove,
   selected = false,
+  plain = false,
+  readOnly = false,
 }: {
   field: Field;
   clientCount: number;
@@ -18,20 +53,25 @@ export function FieldBlockSettings({
   onChange: (next: Field) => void;
   onRemove?: () => void;
   selected?: boolean;
+  plain?: boolean;
+  readOnly?: boolean;
 }) {
   const labelId = idPrefix + "-label";
   return (
     <div
-      className={"sa-card sa-card-elevated tpl-field-card" + (selected ? " is-selected" : "")}
+      className={(plain ? "tpl-field-card tpl-field-card-plain" : "sa-card sa-card-elevated tpl-field-card") + (selected ? " is-selected" : "")}
       id={idPrefix}
       style={{ padding: 14, marginBottom: 10 }}
     >
+      <fieldset disabled={readOnly} className="tpl-field-fieldset" style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       <div className="sa-between" style={{ marginBottom: 8, gap: 8 }}>
-        <strong style={{ fontSize: 13.5 }}>{field.label || field.type}</strong>
+        {!plain && <strong style={{ fontSize: 13.5 }}>{field.label || field.type}</strong>}
         <div className="sa-row" style={{ gap: 6 }}>
+          {!plain && (
           <span className="sa-pill" style={{ fontSize: 11.5 }}>
             {partyBadgeText(field.party, clientRoles, clientCount)}
           </span>
+          )}
           {onRemove && (
             <button
               type="button"
@@ -43,6 +83,25 @@ export function FieldBlockSettings({
             </button>
           )}
         </div>
+      </div>
+      <div className="sa-field" style={{ marginBottom: 8 }}>
+        <label className="sa-label" htmlFor={idPrefix + "-type"} style={{ fontSize: 12.5 }}>
+          Type
+          {compatibleFieldTypes(field.type).length > 1 ? (
+            <select
+              id={idPrefix + "-type"}
+              className="sa-input"
+              value={field.type}
+              onChange={(e) => onChange(changeFieldType(field, e.target.value))}
+            >
+              {compatibleFieldTypes(field.type).map((id) => (
+                <option key={id} value={id}>{fieldTypeLabel(id)}</option>
+              ))}
+            </select>
+          ) : (
+            <input id={idPrefix + "-type"} className="sa-input" value={fieldTypeLabel(field.type)} readOnly />
+          )}
+        </label>
       </div>
       <div className="sa-field" style={{ marginBottom: 8 }}>
         <label className="sa-label" htmlFor={labelId} style={{ fontSize: 12.5 }}>
@@ -72,6 +131,7 @@ export function FieldBlockSettings({
           </select>
         </label>
       </div>
+      <FieldTypeOptions field={field} idPrefix={idPrefix} onChange={onChange} />
       {field.type !== "signature" && field.type !== "initials" && (
         <>
           <div className="sa-field" style={{ marginBottom: 8 }}>
@@ -120,6 +180,7 @@ export function FieldBlockSettings({
           </div>
         </>
       )}
+    </fieldset>
     </div>
   );
 }
@@ -180,4 +241,78 @@ function AutoSignHelp() {
       </div>
     </span>
   );
+}
+
+export function parseOptionLines(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const v = line.trim();
+    if (v && !out.includes(v)) out.push(v);
+  }
+  return out.slice(0, 50);
+}
+
+/** Options that belong to the chosen block type. Shared by settings and the create form. */
+export function FieldTypeOptions({
+  field,
+  idPrefix,
+  onChange,
+}: {
+  field: Field;
+  idPrefix: string;
+  onChange: (next: Field) => void;
+}) {
+  const choice = field.type === "dropdown" || field.type === "radio";
+  const joined = (field.options || []).join("\n");
+  const [text, setText] = useState(joined);
+  const lastJoined = useRef(joined);
+  useEffect(() => {
+    if (joined !== lastJoined.current) {
+      lastJoined.current = joined;
+      setText(joined);
+    }
+  }, [joined]);
+  if (choice) {
+    return (
+      <div className="sa-field" style={{ marginBottom: 8 }}>
+        <label className="sa-label" htmlFor={idPrefix + "-options"} style={{ fontSize: 12.5 }}>
+          Choices, one per line
+          <textarea
+            id={idPrefix + "-options"}
+            className="sa-input"
+            rows={4}
+            value={text}
+            placeholder={"Yes\nNo"}
+            onChange={(e) => {
+              setText(e.target.value);
+              const opts = parseOptionLines(e.target.value);
+              lastJoined.current = opts.join("\n");
+              onChange({ ...field, options: opts });
+            }}
+          />
+        </label>
+        <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>
+          The signer picks one of these. Leave it empty to offer Yes and No.
+        </p>
+      </div>
+    );
+  }
+  if (field.type === "date") {
+    return (
+      <div className="sa-checkbox-row" style={{ marginBottom: 8 }}>
+        <label className="sa-checkbox-row" style={{ marginBottom: 0 }}>
+          <input
+            type="checkbox"
+            checked={Boolean(field.autoFillSigningDate)}
+            onChange={(e) => onChange({ ...field, autoFillSigningDate: e.target.checked })}
+          />
+          <span className="sa-checkbox-text">Signing day</span>
+        </label>
+        <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0, width: "100%" }}>
+          Fills in the day this block's own party signs, in South African time. The signer does not type it.
+        </p>
+      </div>
+    );
+  }
+  return null;
 }

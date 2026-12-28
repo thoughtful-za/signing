@@ -542,7 +542,7 @@ export function SignFieldControl({
           placeholder={field.label + (required ? " *" : "")}
           title={fieldHint(field) || field.label}
           value={rawVal}
-          disabled={disabled}
+          disabled={disabled || (field.type === "date" && Boolean(field.autoFillSigningDate))}
           maxLength={field.maxLength && field.maxLength > 0 ? field.maxLength : undefined}
           aria-invalid={activeErr ? "true" : undefined}
           aria-describedby={activeErr ? errId : undefined}
@@ -998,7 +998,7 @@ export function SignFieldControl({
                     : ""
           }
           value={rawVal}
-          disabled={disabled}
+          disabled={disabled || (field.type === "date" && Boolean(field.autoFillSigningDate))}
           maxLength={field.maxLength && field.maxLength > 0 ? field.maxLength : undefined}
           aria-invalid={activeErr ? "true" : undefined}
           aria-describedby={describedBy}

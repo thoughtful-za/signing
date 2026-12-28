@@ -1622,8 +1622,8 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 					return store.Package{}, fmt.Errorf("apply your initials to %s", fieldDisplayLabel(f))
 				}
 			default:
-				if f.Type == "date" && f.AutoFillSigningDate && strings.TrimSpace(p.Fields[f.ID].Value) == "" {
-					v := store.FieldValue{Value: now.Format("2006-01-02"), FilledBy: "system"}
+				if f.Type == "date" && f.AutoFillSigningDate {
+					v := store.FieldValue{Value: signingDayString(s.businessTimezone(ctx, p.BusinessID), now), FilledBy: "system"}
 					p.Fields[f.ID] = v
 					clientOwnFields[f.ID] = v
 				} else if v, ok := p.Fields[f.ID]; ok {
@@ -2198,6 +2198,40 @@ func packageClientSummaries(p store.Package) []string {
 	return out
 }
 
+func signingDayString(tz string, at time.Time) string {
+	loc := time.FixedZone("SAST", 2*60*60)
+	if tz = strings.TrimSpace(tz); tz != "" {
+		if l, err := time.LoadLocation(tz); err == nil {
+			loc = l
+		}
+	}
+	return at.In(loc).Format("2006-01-02")
+}
+
+func (s *Service) businessTimezone(ctx context.Context, businessID string) string {
+	biz, err := s.Store.GetBusiness(ctx, businessID)
+	if err != nil {
+		return ""
+	}
+	return biz.Timezone
+}
+
+// fillCompanySigningDays sets Business signing-day date blocks to the day the
+// Business signs, including Auto-Sign. Values already stored stay as they are
+// only when the block is not a signing-day block.
+func fillCompanySigningDays(p *store.Package, snap store.PackageSnapshot, day string) {
+	if p.Fields == nil {
+		p.Fields = map[string]store.FieldValue{}
+	}
+	for _, d := range snap.Documents {
+		for _, f := range d.Fields {
+			if f.Type == "date" && f.AutoFillSigningDate && isCompanyParty(f.Party) {
+				p.Fields[f.ID] = store.FieldValue{Value: day, FilledBy: "system"}
+			}
+		}
+	}
+}
+
 func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageSnapshot) (store.Package, error) {
 	// Verify frozen.pdf remains intact and matches the recorded sent hash.
 	src, err := s.Store.GetBlob(ctx, p.PDFKey)
@@ -2247,6 +2281,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 	}
 
 	now := time.Now().UTC()
+	fillCompanySigningDays(&p, snap, signingDayString(biz.Timezone, now))
 	splitDocs := snap.SeparateDocumentPDFs && len(p.DocumentPDFs) == len(snap.Documents) && len(snap.Documents) >= 2
 	var updatedDocPDFs []store.DocumentPDF
 	type pendingBlob struct {
@@ -2407,6 +2442,18 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		}
 		cur.Status = store.PkgSigned
 		cur.UpdatedAt = now
+		if cur.Fields == nil {
+			cur.Fields = map[string]store.FieldValue{}
+		}
+		for _, d := range snap.Documents {
+			for _, f := range d.Fields {
+				if f.Type == "date" && f.AutoFillSigningDate && isCompanyParty(f.Party) {
+					if v, ok := p.Fields[f.ID]; ok {
+						cur.Fields[f.ID] = v
+					}
+				}
+			}
+		}
 		return true, nil
 	})
 	if err != nil {

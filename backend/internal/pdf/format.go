@@ -197,6 +197,7 @@ type safeStyle struct {
 	BgColor    string
 	LineHeight string
 	PageBreak  string
+	IndentPx   float64
 }
 
 func parseSafeStyle(styleVal string, alignable bool) safeStyle {
@@ -227,6 +228,10 @@ func parseSafeStyle(styleVal string, alignable bool) safeStyle {
 			}
 		case "page-break-before", "break-before":
 			out.PageBreak = SafePageBreak(val)
+		case "margin-left":
+			if alignable {
+				out.IndentPx = safeIndentPx(val)
+			}
 		}
 	}
 	return out
@@ -255,6 +260,9 @@ func (s safeStyle) css() string {
 	if s.PageBreak != "" {
 		parts = append(parts, "page-break-before: "+s.PageBreak)
 	}
+	if s.IndentPx > 0 {
+		parts = append(parts, "margin-left: "+strconv.Itoa(int(s.IndentPx))+"px")
+	}
 	return strings.Join(parts, "; ")
 }
 
@@ -267,4 +275,19 @@ func fontFamilyForPDF(canonical string) string {
 	default:
 		return fontFamilySans
 	}
+}
+
+func safeIndentPx(val string) float64 {
+	v := strings.ToLower(strings.TrimSpace(val))
+	if !strings.HasSuffix(v, "px") {
+		return 0
+	}
+	n, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(v, "px")), 64)
+	if err != nil || n <= 0 {
+		return 0
+	}
+	if n > 120 {
+		n = 120
+	}
+	return float64(int(n + 0.5))
 }

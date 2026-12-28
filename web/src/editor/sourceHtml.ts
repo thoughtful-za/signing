@@ -7,6 +7,7 @@
 // and only nodes that changed are written out again.
 import { parseFragment } from "parse5";
 import { partyBadgeText, partyTone } from "../clientParty";
+import { editorPartyTypeTag } from "../templateFields";
 import { parseSafeStyle, safeStyleCss } from "./formatAllow";
 import { prepareChipForSelect } from "./chipSelect";
 import { isPageGap } from "./pageLayout";
@@ -20,6 +21,8 @@ export type FieldInfo = {
   maxLength?: number;
   safeForAutoSign?: boolean;
   phoneFormat?: "" | "international" | "local";
+  options?: string[];
+  autoFillSigningDate?: boolean;
 };
 
 type Loc = {
@@ -283,10 +286,11 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
   label.textContent = f ? (f.label || f.type || fieldId) : fieldId;
   chip.appendChild(label);
   if (f) {
+    chip.setAttribute("data-sg-type", f.type || "");
     chip.setAttribute("data-sg-party", partyTone(f.party));
     const party = doc.createElement("span");
     party.className = "sg-chip-party";
-    party.textContent = f.partyLabel || partyBadgeText(f.party);
+    party.textContent = editorPartyTypeTag(f.partyLabel || partyBadgeText(f.party), f.type, f.autoFillSigningDate);
     chip.appendChild(party);
   }
   prepareChipForSelect(chip);

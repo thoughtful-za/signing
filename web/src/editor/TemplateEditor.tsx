@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { EditorModel, FieldInfo, chipifyNewTokens, loadSource, rootIsUnchanged, serializeRoot } from "./sourceHtml";
 import { chipFromTarget, fieldIdOfChip, markChipSelected, prepareChipForSelect } from "./chipSelect";
-import { FieldBlockSettings } from "../pages/FieldBlockSettings";
+import { FieldBlockSettings, FieldTypeOptions } from "../pages/FieldBlockSettings";
 import { cleanPastedHtml, plainTextToHtml } from "./pasteClean";
 import { missingBlockCodeWarnings } from "./blockCodes";
 import TemplateAiPanel from "./TemplateAiPanel";
@@ -36,7 +36,7 @@ import { attachEditorPictureSrc, countPictures, MAX_TEMPLATE_PICTURES, pictureHt
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { clientPartyValue, partyBadgeText, partyTone } from "../clientParty";
 import { FIELD_TYPES, Field } from "../types";
-import { fieldCodeInDocument, fieldTypeLabel, makeTemplateField } from "../templateFields";
+import { editorPartyTypeTag, fieldCodeInDocument, fieldTypeLabel, makeTemplateField } from "../templateFields";
 import { A4, deskHeightPx, footerPageLabel, isPageGap, mmToPx, pageBodyHeightPx } from "./pageLayout";
 import { clearPageGaps, paginateBody } from "./paginateDom";
 import "./TemplateEditor.css";
@@ -61,11 +61,13 @@ type Props = {
   clientCount?: number;
   clientRoles?: string[];
   onAddField?: (field: Field) => void;
+  startEditing?: boolean;
   onRemoveField?: (id: string) => void;
   onChange: (next: EditorValue) => void;
   onSave: () => void;
   saving: boolean;
   savedMsg: string;
+  unsaved?: boolean;
   error: string;
   selectedFieldId?: string | null;
   onSelectField?: (id: string | null) => void;
@@ -84,12 +86,12 @@ function fullscreenSupported(): boolean {
 
 const FILL_TIP_KEY = "signing_fill_window_tip_dismissed";
 
-export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, saving, savedMsg, error, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField }: Props) {
+export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, saving, error, unsaved = true, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField, startEditing = false }: Props) {
   const [view, setView] = useState<"doc" | "html">("doc");
   const viewRef = useRef<"doc" | "html">("doc");
   const pointTimer = useRef<number | null>(null);
   viewRef.current = view;
-  const [mode, setMode] = useState<Mode>("normal");
+  const [mode, setMode] = useState<Mode>(startEditing ? "window" : "normal");
   const [canFull, setCanFull] = useState(false);
   const [active, setActive] = useState<Part>("bodyHtml");
   const [insertOpen, setInsertOpen] = useState(false);
@@ -97,8 +99,13 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [newBlockType, setNewBlockType] = useState("short");
   const [newBlockParty, setNewBlockParty] = useState("client");
   const [newBlockName, setNewBlockName] = useState("");
+  const [newBlockDraft, setNewBlockDraft] = useState<Field | null>(null);
   const [createError, setCreateError] = useState("");
   const [tableOpen, setTableOpen] = useState(false);
+  const [tableRows, setTableRows] = useState(3);
+  const [tableCols, setTableCols] = useState(3);
+  const [tableHover, setTableHover] = useState({ rows: 0, cols: 0 });
+  const tableGridRef = useRef<HTMLDivElement | null>(null);
   const [formatOpen, setFormatOpen] = useState(false);
   const [fileDropPart, setFileDropPart] = useState<Part | null>(null);
   const [selFmt, setSelFmt] = useState({ font: "", size: "", color: "", bgColor: "", align: "", lineHeight: "", strike: false });
@@ -110,6 +117,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [picLimitMsg, setPicLimitMsg] = useState("");
   const [pendingInsert, setPendingInsert] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [insertCursorOk, setInsertCursorOk] = useState(false);
   const [fillTip, setFillTip] = useState(false);
   const [pagesOpen, setPagesOpen] = useState(true);
   const [pageCount, setPageCount] = useState(1);
@@ -453,7 +461,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   }, [docKey, value, renderPart, view]);
 
   // Update chip labels when the field list changes, without touching the HTML.
-  const fieldsSig = JSON.stringify(fields.map((f) => [f.id, f.label, f.party, f.partyLabel, f.type]));
+  const fieldsSig = JSON.stringify(fields.map((f) => [f.id, f.label, f.party, f.partyLabel, f.type, f.autoFillSigningDate]));
   useEffect(() => {
     const roots: HTMLElement[] = [];
     for (const p of PARTS) {
@@ -467,12 +475,13 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       for (const chip of Array.from(el.querySelectorAll<HTMLElement>(".sg-chip"))) {
         const id = chip.getAttribute("data-sg-chip") || "";
         const f = fields.find((x) => x.id === id);
+        if (f) chip.setAttribute("data-sg-type", f.type || "");
         const label = chip.querySelector(".sg-chip-label");
         if (label) label.textContent = f ? f.label || f.type || id : id;
         const partyEl = chip.querySelector(".sg-chip-party");
         if (partyEl && f) {
           chip.setAttribute("data-sg-party", partyTone(f.party));
-          partyEl.textContent = f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount);
+          partyEl.textContent = editorPartyTypeTag(f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount), f.type, f.autoFillSigningDate);
         }
         prepareChipForSelect(chip);
       }
@@ -617,6 +626,143 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     emitFromDoc();
     window.requestAnimationFrame(() => paginateNow());
   };
+
+
+  const [insertMark, setInsertMark] = useState<{ top: number; left: number; height: number } | null>(null);
+  const insertMarkOn = useRef(false);
+
+  const rangeConnected = (r: Range | null) => {
+    if (!r) return false;
+    try {
+      return r.startContainer.isConnected && !!partFromNode(r.startContainer);
+    } catch {
+      return false;
+    }
+  };
+
+  const caretRect = (r: Range): DOMRect => {
+    const rects = Array.from(r.getClientRects());
+    const hit = rects.find((x) => x.height > 0 || x.width > 0);
+    if (hit) return hit;
+    const box = r.getBoundingClientRect();
+    if (box.height > 0 || box.width > 0) return box;
+    const node = r.startContainer;
+    const el = node.nodeType === 1 ? (node as HTMLElement) : node.parentElement;
+    return el ? el.getBoundingClientRect() : box;
+  };
+
+  const visibleInsertBox = () => {
+    const sc = scrollRef.current;
+    const bar = rootRef.current?.querySelector(".sg-bar")?.getBoundingClientRect();
+    const topLimit = Math.max(8, bar ? bar.bottom + 4 : 8);
+    if (sc) {
+      const s = sc.getBoundingClientRect();
+      return {
+        top: Math.max(s.top + 4, topLimit),
+        bottom: Math.min(s.bottom - 4, window.innerHeight - 8),
+        left: s.left + 4,
+        right: s.right - 4,
+      };
+    }
+    return { top: topLimit, bottom: window.innerHeight - 8, left: 8, right: window.innerWidth - 8 };
+  };
+
+  const caretVisible = (rect: DOMRect) => {
+    const box = visibleInsertBox();
+    const mid = rect.top + Math.max(rect.height, 8) / 2;
+    return mid >= box.top && mid <= box.bottom && rect.left >= box.left - 2 && rect.left <= box.right + 2;
+  };
+
+
+
+  const showInsertMark = (r: Range) => {
+    const rect = caretRect(r);
+    insertMarkOn.current = true;
+    setInsertMark({
+      top: rect.top,
+      left: rect.left,
+      height: Math.max(18, rect.height || 18),
+    });
+  };
+
+  const hideInsertMark = () => {
+    insertMarkOn.current = false;
+    setInsertMark(null);
+  };
+
+
+  useEffect(() => {
+    const update = () => {
+      if (view !== "doc") {
+        setInsertCursorOk(true);
+        return;
+      }
+      const range = rangeConnected(savedRange.current) ? savedRange.current : null;
+      setInsertCursorOk(!!range && caretVisible(caretRect(range)));
+    };
+    update();
+    const sc = scrollRef.current;
+    document.addEventListener("selectionchange", update);
+    window.addEventListener("scroll", update, true);
+    sc?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      document.removeEventListener("selectionchange", update);
+      window.removeEventListener("scroll", update, true);
+      sc?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [view, insertOpen, tableOpen]);
+
+  const INSERT_CURSOR_MSG = "Click in the document where you want to insert.";
+
+  const cursorReadyToInsert = () => {
+    rememberSelection();
+    const range = rangeConnected(savedRange.current) ? savedRange.current : null;
+    if (!range) return false;
+    return caretVisible(caretRect(range));
+  };
+
+  const prepareInsertPoint = () => {
+    if (view !== "doc") return false;
+    if (!cursorReadyToInsert() || !savedRange.current) {
+      hideInsertMark();
+      setNote(INSERT_CURSOR_MSG);
+      return false;
+    }
+    showInsertMark(savedRange.current);
+    return true;
+  };
+
+  const keepInsertedInView = () => {
+    hideInsertMark();
+  };
+
+  const guardInsertCursor = () => {
+    if (view !== "doc") return true;
+    if (cursorReadyToInsert()) return true;
+    hideInsertMark();
+    setNote(INSERT_CURSOR_MSG);
+    return false;
+  };
+
+  useEffect(() => {
+    if (!insertMark) return;
+    const refresh = () => {
+      if (!insertMarkOn.current || !rangeConnected(savedRange.current) || !savedRange.current) return;
+      const rect = caretRect(savedRange.current);
+      setInsertMark({ top: rect.top, left: rect.left, height: Math.max(18, rect.height || 18) });
+    };
+    const sc = scrollRef.current;
+    window.addEventListener("scroll", refresh, true);
+    sc?.addEventListener("scroll", refresh);
+    window.addEventListener("resize", refresh);
+    return () => {
+      window.removeEventListener("scroll", refresh, true);
+      sc?.removeEventListener("scroll", refresh);
+      window.removeEventListener("resize", refresh);
+    };
+  }, [insertMark]);
 
   const restoreSelection = () => {
     const r = savedRange.current;
@@ -850,10 +996,41 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     readSelectionFormat();
   };
 
+  const indentParagraph = (dir: 1 | -1) => {
+    if (view !== "doc") return;
+    let node: Node | null = null;
+    const chip = pickedChipRef.current;
+    if (chip && chip.isConnected) node = chip;
+    else {
+      const sel = document.getSelection();
+      if (sel && sel.rangeCount > 0) node = sel.getRangeAt(0).startContainer;
+      if (!node && savedRange.current) node = savedRange.current.startContainer;
+    }
+    const el = !node ? null : node.nodeType === 1 ? (node as HTMLElement) : node.parentElement;
+    const host = el?.closest("[data-sg-part]") as HTMLElement | null;
+    let block = el?.closest("p,h1,h2,h3,h4,h5,h6,li,blockquote,td,th") as HTMLElement | null;
+    if (!block && el && host && host.contains(el) && el !== host) block = el;
+    if (!block || !host || !host.contains(block)) {
+      setNote("Click in the paragraph you want to indent, or select the block.");
+      return;
+    }
+    const part = (host.getAttribute("data-sg-part") || active) as Part;
+    const cur = parseFloat(block.style.marginLeft || "0") || 0;
+    const next = Math.max(0, Math.min(120, cur + dir * 24));
+    if (next === cur) return;
+    undoFallback.current.push({ part, html: readPart(part) });
+    if (undoFallback.current.length > 20) undoFallback.current.shift();
+    if (next > 0) block.style.marginLeft = next + "px";
+    else block.style.removeProperty("margin-left");
+    markEdited(part);
+  };
+
   const insertPageBreak = () => {
+    if (!guardInsertCursor()) return;
     setFormatOpen(false);
     insertHtml('<hr style="page-break-before: always"><p><br></p>');
     markEdited(active);
+    keepInsertedInView();
   };
 
   const clearSelectionFormatting = () => {
@@ -917,12 +1094,13 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         setActive("bodyHtml");
       }
     } else {
+      if (!guardInsertCursor()) return;
       restoreSelection();
     }
     document.execCommand("insertHTML", false, html);
     markEdited(where === "end" ? "bodyHtml" : active);
+    keepInsertedInView();
     setPendingInsert(null);
-    setNote("The file is on the page. Press Undo if you want it back. Nothing is saved until you press Save template.");
   };
 
   const addPicture = async (file: File) => {
@@ -939,11 +1117,12 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     }
     try {
       const pic = await uploadTemplatePicture(businessId, file);
+      if (!guardInsertCursor()) return;
       insertHtml(pictureHtml(pic.id, businessId));
       const part = partRefs.current[active];
       if (part && businessId) attachEditorPictureSrc(part, businessId);
       markEdited(active);
-      setNote("The picture is on the page. Click it to change the size or alignment.");
+      keepInsertedInView();
     } catch (err) {
       const e = err as Error & { code?: string };
       const msg = e.message || "That picture could not be added.";
@@ -973,6 +1152,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
 
   const insertHtml = (html: string) => {
     restoreSelection();
+
     const ok = document.execCommand("insertHTML", false, html);
     if (!ok) {
       const sel = document.getSelection();
@@ -987,6 +1167,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   };
 
   const insertField = (f: FieldInfo, created?: Field) => {
+    if (view !== "html" && !guardInsertCursor()) return;
     setInsertOpen(false);
     setCreateOpen(false);
     setCreateError("");
@@ -1020,6 +1201,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     emitFromDoc();
     insertUndo.current.push({ part, before, after: readPart(part), created });
     insertRedo.current = [];
+    keepInsertedInView();
   };
 
   const documentHasField = (id: string): boolean => {
@@ -1088,6 +1270,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     setNewBlockType("short");
     setNewBlockParty("client");
     setNewBlockName("");
+    setNewBlockDraft({ id: "draft", type: "short", label: "", party: "client", maxLength: 80, safeForAutoSign: true });
     setCreateError("");
     setCreateOpen(true);
   };
@@ -1112,16 +1295,32 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       ...field,
       partyLabel: partyBadgeText(field.party, clientRolesRef.current, clientCountRef.current),
     };
+    if (newBlockDraft && newBlockDraft.type === field.type) {
+      field.maxLength = newBlockDraft.maxLength;
+      field.safeForAutoSign = newBlockDraft.safeForAutoSign;
+      if (field.type === "phone") field.phoneFormat = newBlockDraft.phoneFormat ?? "international";
+      if ((field.type === "dropdown" || field.type === "radio") && newBlockDraft.options && newBlockDraft.options.length > 0) field.options = newBlockDraft.options;
+      if (field.type === "date" && newBlockDraft.autoFillSigningDate) field.autoFillSigningDate = true;
+    }
+    if ((field.type === "dropdown" || field.type === "radio") && (!field.options || field.options.length === 0)) field.options = ["Yes", "No"];
     onAddFieldRef.current(field);
-    fieldsRef.current = [...fieldsRef.current.filter((f) => f.id !== field.id), info];
+    fieldsRef.current = [...fieldsRef.current.filter((f) => f.id !== field.id), { ...info, ...field, partyLabel: info.partyLabel }];
     createdFields.current.push(field);
     undoneCreated.current = undoneCreated.current.filter((f) => f.id !== field.id);
     closeInsertMenu();
     insertField(info, field);
-    setNote("The new block is on the page and in the template block list. Press Undo to remove it. Nothing is saved until you press Save template.");
   };
 
+
+  useEffect(() => {
+    if (!tableOpen) return;
+    setTableHover({ rows: 0, cols: 0 });
+    const id = window.requestAnimationFrame(() => tableGridRef.current?.focus({ preventScroll: true }));
+    return () => window.cancelAnimationFrame(id);
+  }, [tableOpen]);
+
   const insertTable = (rows: number, cols: number) => {
+    if (!guardInsertCursor()) return;
     setTableOpen(false);
     let html = "<table><tbody>";
     for (let r = 0; r < rows; r++) {
@@ -1132,6 +1331,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     html += "</tbody></table><p><br></p>";
     insertHtml(html);
     markEdited(active);
+    keepInsertedInView();
   };
 
   const onPaste = (part: Part) => (e: React.ClipboardEvent<HTMLDivElement>) => {
@@ -1371,6 +1571,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   }, [pickedChip, phoneUi]);
 
   const expanded = mode !== "normal";
+  const readOnlyDoc = mode === "normal" && !phoneUi;
   const [settingsHost, setSettingsHost] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const update = () => {
@@ -1709,9 +1910,18 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   return (
     <div
       ref={rootRef}
-      className={"sg-editor" + (mode === "window" ? " sg-fill-window" : "") + (mode === "screen" ? " sg-full-screen" : "") + (phoneUi ? " is-phone" : "")}
+      className={"sg-editor" + (readOnlyDoc ? " is-readonly" : "") + (mode === "window" ? " sg-fill-window" : "") + (mode === "screen" ? " sg-full-screen" : "") + (phoneUi ? " is-phone" : "")}
       data-mode={mode}
     >
+      {insertMark && (
+        <span
+          className="sg-insert-mark"
+          role="status"
+          style={{ top: insertMark.top, left: insertMark.left, height: insertMark.height }}
+        >
+          <span className="sg-insert-mark-label">Inserts here</span>
+        </span>
+      )}
       <div className="sg-bar" role="toolbar" aria-label="Document tools">
         <div className="sg-views" role="group" aria-label="Editor view">
           <button type="button" className={"sg-view-btn" + (view === "doc" ? " is-on" : "")} aria-pressed={view === "doc"} onClick={() => switchView("doc")}>
@@ -1776,6 +1986,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         <span className="sg-sep" aria-hidden="true" />
         {formatToolBtn("• List", "Bullet list", () => exec("insertUnorderedList"))}
         {formatToolBtn("1. List", "Numbered list", () => exec("insertOrderedList"))}
+        <button type="button" className="sg-tool sg-tool-text" title="Decrease indent" aria-label="Decrease indent" disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => indentParagraph(-1)}>Outdent</button>
+        <button type="button" className="sg-tool sg-tool-text" title="Increase indent. Works for the paragraph of a selected block too, including Multiline." aria-label="Increase indent" disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => indentParagraph(1)}>Indent</button>
         <span className="sg-sep" aria-hidden="true" />
         <span className="sg-pop-wrap">
           <button
@@ -1931,10 +2143,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
             </span>
           )}
         </span>
-        <button type="button" className="sg-tool sg-tool-text" disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => fileRef.current?.click()}>
+        <button type="button" className={"sg-tool sg-tool-text" + (showAi && !insertCursorOk ? " is-insert-blocked" : "")} disabled={view !== "doc"} title={showAi && !insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { rememberSelection(); if (showAi) prepareInsertPoint(); fileRef.current?.click(); }}>
           Add file
         </button>
-        <button type="button" className="sg-tool sg-tool-text" disabled={view !== "doc" || !businessId} onMouseDown={(e) => e.preventDefault()} onClick={() => picRef.current?.click()}>
+        <button type="button" className={"sg-tool sg-tool-text" + (!insertCursorOk ? " is-insert-blocked" : "")} disabled={view !== "doc" || !businessId} aria-disabled={!insertCursorOk || undefined} title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!prepareInsertPoint()) return; picRef.current?.click(); }}>
           Add picture
         </button>
         <input ref={picRef} type="file" hidden accept="image/jpeg,image/png,image/gif" onChange={(e) => {
@@ -1949,24 +2161,94 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         }} />
         <span className="sg-sep" aria-hidden="true" />
         <span className="sg-pop-wrap">
-          <button type="button" className="sg-tool sg-tool-text" aria-expanded={tableOpen} disabled={view !== "doc"} onMouseDown={(e) => e.preventDefault()} onClick={() => { setTableOpen((v) => !v); setInsertOpen(false); setCreateOpen(false); }}>
+          <button type="button" className={"sg-tool sg-tool-text" + (!insertCursorOk ? " is-insert-blocked" : "")} aria-expanded={tableOpen} disabled={view !== "doc"} aria-disabled={!insertCursorOk || undefined} title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { setTableOpen((v) => { const next = !v; if (next) { if (!prepareInsertPoint()) return false; } else hideInsertMark(); return next; }); setInsertOpen(false); setCreateOpen(false); }}>
             Table
           </button>
           {tableOpen && (
-            <span className="sg-pop" role="group" aria-label="Insert a table">
-              {[[2, 2], [3, 3], [4, 3], [5, 4]].map(([r, c]) => (
-                <button key={r + "x" + c} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertTable(r, c)}>
-                  {r} rows, {c} columns
-                </button>
-              ))}
+            <span className="sg-pop sg-table-pop" role="group" aria-label="Insert a table">
+              <span className="sg-table-size" aria-live="polite">
+                {(tableHover.cols || tableCols) + "x" + (tableHover.rows || tableRows) + " Table"}
+              </span>
+              <div
+                ref={tableGridRef}
+                className="sg-table-grid"
+                role="grid"
+                tabIndex={0}
+                aria-label="Choose table size"
+                onMouseDown={(e) => e.preventDefault()}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight") { e.preventDefault(); setTableHover((h) => ({ rows: h.rows || 1, cols: Math.min(8, (h.cols || 1) + 1) })); }
+                  else if (e.key === "ArrowLeft") { e.preventDefault(); setTableHover((h) => ({ rows: h.rows || 1, cols: Math.max(1, (h.cols || 1) - 1) })); }
+                  else if (e.key === "ArrowDown") { e.preventDefault(); setTableHover((h) => ({ rows: Math.min(8, (h.rows || 1) + 1), cols: h.cols || 1 })); }
+                  else if (e.key === "ArrowUp") { e.preventDefault(); setTableHover((h) => ({ rows: Math.max(1, (h.rows || 1) - 1), cols: h.cols || 1 })); }
+                  else if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    insertTable(tableHover.rows || 1, tableHover.cols || 1);
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    setTableOpen(false);
+                    hideInsertMark();
+                  }
+                }}
+              >
+                {Array.from({ length: 8 }, (_, ri) => (
+                  <div key={ri} className="sg-table-grid-row" role="row">
+                    {Array.from({ length: 8 }, (_, ci) => {
+                      const on = ri < (tableHover.rows || 0) && ci < (tableHover.cols || 0);
+                      return (
+                        <button
+                          key={ci}
+                          type="button"
+                          role="gridcell"
+                          tabIndex={-1}
+                          className={"sg-table-cell" + (on ? " is-on" : "")}
+                          aria-label={(ri + 1) + " rows, " + (ci + 1) + " columns"}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onMouseEnter={() => setTableHover({ rows: ri + 1, cols: ci + 1 })}
+                          onPointerEnter={() => setTableHover({ rows: ri + 1, cols: ci + 1 })}
+                          onPointerDown={(e) => { e.preventDefault(); setTableHover({ rows: ri + 1, cols: ci + 1 }); }}
+                          onPointerUp={(e) => { e.preventDefault(); insertTable(ri + 1, ci + 1); }}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+              <form
+                className="sg-table-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const rows = Math.min(20, Math.max(1, Math.round(tableRows) || 1));
+                  const cols = Math.min(10, Math.max(1, Math.round(tableCols) || 1));
+                  insertTable(rows, cols);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setTableOpen(false);
+                    hideInsertMark();
+                  }
+                }}
+              >
+                <label>Rows
+                  <input type="number" min={1} max={20} value={tableRows} onChange={(e) => setTableRows(Number(e.target.value))} />
+                </label>
+                <label>Columns
+                  <input type="number" min={1} max={10} value={tableCols} onChange={(e) => setTableCols(Number(e.target.value))} />
+                </label>
+                <button type="submit" className="sg-tool sg-tool-text sg-save">Insert</button>
+              </form>
             </span>
           )}
         </span>
         <span className="sg-pop-wrap">
           <button
             type="button"
-            className="sg-tool sg-tool-text sg-tool-insert"
+            className={"sg-tool sg-tool-text sg-tool-insert" + (!insertCursorOk ? " is-insert-blocked" : "")}
             aria-expanded={insertOpen}
+            aria-disabled={!insertCursorOk || undefined}
+            title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : undefined}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               rememberSelection();
@@ -1977,8 +2259,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 if (!next) {
                   setCreateOpen(false);
                   setCreateError("");
+                  hideInsertMark();
                   return false;
                 }
+                if (!prepareInsertPoint()) return false;
                 if (fields.length === 0 && onAddField) {
                   setNewBlockType("short");
                   setNewBlockParty("client");
@@ -2018,7 +2302,20 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                     <select
                       aria-label="Block type"
                       value={newBlockType}
-                      onChange={(e) => setNewBlockType(e.target.value)}
+                      onChange={(e) => {
+                        const t = e.target.value;
+                        setNewBlockType(t);
+                        setNewBlockDraft({
+                          id: "draft",
+                          type: t,
+                          label: "",
+                          party: newBlockParty,
+                          maxLength: 80,
+                          safeForAutoSign: t !== "multiline",
+                          ...(t === "phone" ? { phoneFormat: "international" as const } : {}),
+                          ...(t === "dropdown" || t === "radio" ? { options: ["Yes", "No"] } : {}),
+                        });
+                      }}
                     >
                       {FIELD_TYPES.map(([id, label]) => (
                         <option key={id} value={id}>{label}</option>
@@ -2055,6 +2352,50 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                       }}
                     />
                   </label>
+                  {newBlockDraft && newBlockType !== "signature" && newBlockType !== "initials" && (
+                    <div className="sg-create-options">
+                      <FieldTypeOptions
+                        field={newBlockDraft}
+                        idPrefix="sg-new-block"
+                        onChange={(next) => setNewBlockDraft(next)}
+                      />
+                      {newBlockType !== "dropdown" && newBlockType !== "radio" && (
+                        <label className="sg-create-label">
+                          Max length
+                          <input
+                            type="number"
+                            min={0}
+                            aria-label="Max length"
+                            placeholder="No limit"
+                            value={newBlockDraft.maxLength ? newBlockDraft.maxLength : ""}
+                            onChange={(e) => setNewBlockDraft({ ...newBlockDraft, maxLength: e.target.value === "" ? 0 : Number(e.target.value) })}
+                          />
+                        </label>
+                      )}
+                      {newBlockType === "phone" && (
+                        <label className="sg-create-label">
+                          Phone format in the agreement
+                          <select
+                            aria-label="Phone format in the agreement"
+                            value={newBlockDraft.phoneFormat || ""}
+                            onChange={(e) => setNewBlockDraft({ ...newBlockDraft, phoneFormat: e.target.value as "" | "international" | "local" })}
+                          >
+                            <option value="">As entered</option>
+                            <option value="international">International (+27 82 111 2222)</option>
+                            <option value="local">Local (082 111 2222)</option>
+                          </select>
+                        </label>
+                      )}
+                      <label className="sg-create-check">
+                        <input
+                          type="checkbox"
+                          checked={newBlockDraft.safeForAutoSign}
+                          onChange={(e) => setNewBlockDraft({ ...newBlockDraft, safeForAutoSign: e.target.checked })}
+                        />
+                        Safe for Auto-Sign
+                      </label>
+                    </div>
+                  )}
                   {createError && <p className="sg-create-error" role="alert">{createError}</p>}
                   <button type="submit" className="sg-tool sg-tool-text sg-create-submit">
                     Add block
@@ -2067,7 +2408,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                       Create a new block
                     </button>
                   )}
-                  <button type="button" className="sg-tool sg-tool-text" title="Page break" aria-label="Page break" onMouseDown={(e) => e.preventDefault()} onClick={() => { setInsertOpen(false); insertPageBreak(); }}>
+                  <button type="button" className={"sg-tool sg-tool-text" + (!insertCursorOk ? " is-insert-blocked" : "")} title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : "Page break"} aria-label="Page break" aria-disabled={!insertCursorOk || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { setInsertOpen(false); insertPageBreak(); }}>
                     Page break
                   </button>
                   {fields.length === 0 && <span className="sg-pop-empty">This template has no blocks yet. Create one here.</span>}
@@ -2075,7 +2416,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                     <button key={f.id} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
                       <span className="sg-chip sg-chip-sample" data-sg-party={partyTone(f.party)}>
                         <span className="sg-chip-label">{f.label || f.type}</span>
-                        <span className="sg-chip-party">{f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount)}</span>
+                        <span className="sg-chip-party">{editorPartyTypeTag(f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount), f.type, f.autoFillSigningDate)}</span>
                       </span>
                       <span className="sg-pop-id">{f.id}</span>
                     </button>
@@ -2091,7 +2432,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           <button
             ref={windowBtnRef}
             type="button"
-            className={"sg-tool sg-tool-text" + (fillTip ? " sg-fill-highlight" : "")}
+            className={"sg-tool sg-tool-text sg-edit-entry" + (fillTip ? " sg-fill-highlight" : "")}
             aria-describedby={fillTip ? "sg-fill-tip" : undefined}
             onClick={() => {
               if (fillTip) {
@@ -2116,7 +2457,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           </span>
         )}
         {!expanded && canFull && (
-          <button ref={screenBtnRef} type="button" className="sg-tool sg-tool-text" onClick={enterScreen}>
+          <button ref={screenBtnRef} type="button" className="sg-tool sg-tool-text sg-edit-entry" onClick={enterScreen}>
             Full screen
           </button>
         )}
@@ -2125,7 +2466,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
             <button type="button" className="sg-tool sg-tool-text sg-exit" onClick={exitExpanded}>
               {mode === "screen" ? "Exit full screen" : "Exit full window"}
             </button>
-            <button type="button" className="sg-tool sg-tool-text sg-save" disabled={saving} aria-busy={saving} onClick={onSave}>
+            <button type="button" className={"sg-tool sg-tool-text sg-save" + (unsaved ? " is-unsaved" : " is-saved")} disabled={saving || !unsaved} aria-busy={saving} onClick={onSave}>
               {saving ? "Saving…" : "Save template"}
             </button>
           </>
@@ -2137,7 +2478,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       </p>
       <p className="sg-hint">
         {view === "doc"
-          ? "Click a page and type. Highlight text before using formatting."
+          ? (readOnlyDoc ? "This is a read-only view. Press Fill the window or Full screen to edit." : "Click a page and type. Highlight text before using formatting.")
           : "You are editing the HTML code. Choose Document to go back to the page view."}
         {expanded ? " Press Esc or the exit button to go back." : ""}
       </p>
@@ -2234,7 +2575,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 <div
                   ref={i === 0 ? (el) => { partRefs.current.headerHtml = el; } : undefined}
                   className="sg-editable sp-prose-like"
-                  contentEditable
+                  contentEditable={!readOnlyDoc}
                   suppressContentEditableWarning
                   role="textbox"
                   aria-multiline="true"
@@ -2308,7 +2649,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 <div
                   ref={i === 0 ? (el) => { partRefs.current.footerHtml = el; } : undefined}
                   className="sg-editable sp-prose-like"
-                  contentEditable
+                  contentEditable={!readOnlyDoc}
                   suppressContentEditableWarning
                   role="textbox"
                   aria-multiline="true"
@@ -2388,7 +2729,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 partRefs.current.bodyHtml = el;
               }}
               className="sg-editable sp-prose-like"
-              contentEditable
+              contentEditable={!readOnlyDoc}
               suppressContentEditableWarning
               role="textbox"
               aria-multiline="true"
@@ -2435,6 +2776,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
               onDrop={(e) => {
                 e.preventDefault();
                 setFileDropPart(null);
+                if (readOnlyDoc) return;
                 const droppedFile = e.dataTransfer.files?.[0];
                 if (droppedFile && businessId) {
                   void importFileToEditor(droppedFile);
@@ -2497,6 +2839,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 htmlRefs.current[p.key] = el;
               }}
               className="sg-html-area"
+              readOnly={readOnlyDoc}
               rows={p.key === "bodyHtml" ? 18 : 3}
               value={value[p.key]}
               spellCheck={false}
@@ -2538,20 +2881,24 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           maxLength: f.maxLength ?? 80,
           safeForAutoSign: Boolean(f.safeForAutoSign),
           phoneFormat: f.phoneFormat,
+          options: f.options,
+          autoFillSigningDate: Boolean(f.autoFillSigningDate),
         };
         return createPortal(
           <div className="sg-block-settings" role="region" aria-label="Selected block settings">
             <div className="sg-block-settings-head">
-              <p className="sg-block-settings-title">Selected block settings</p>
-              <button type="button" className="sg-tool sg-tool-text sg-block-settings-close" aria-label="Close block settings" onClick={() => clearPickedChip()}>Close</button>
+              <p className="sg-block-settings-title">{f.label || fieldTypeLabel(f.type) || f.id}</p>
+              <button type="button" className="sg-block-settings-close" aria-label="Close" title="Close" onClick={() => clearPickedChip()}>×</button>
             </div>
             <FieldBlockSettings
+              plain
+              readOnly={readOnlyDoc}
               field={field}
               clientCount={clientCount}
               clientRoles={clientRoles}
               idPrefix="sg-selected-block"
               onChange={(next) => onPatchField(id, next)}
-              onRemove={onRemoveField ? () => {
+              onRemove={onRemoveField && !readOnlyDoc ? () => {
                 onRemoveField(id);
                 clearPickedChip();
               } : undefined}
@@ -2560,7 +2907,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           settingsHost,
         );
       })()}
-      <div className={"sg-side" + (pickedChip && onPatchField && !settingsHost ? " has-block" : "") + (showAi && businessId ? " has-ai" : "")} hidden={!(pickedChip && onPatchField && !settingsHost) && !(showAi && businessId)}>
+      <div className={"sg-side" + (pickedChip && onPatchField && !settingsHost ? " has-block" : "") + (showAi && businessId ? " has-ai" : "")} hidden={!(pickedChip && onPatchField && !settingsHost) && !(showAi && businessId) && !(expanded && !phoneUi && !pickedChip)}>
+      {expanded && !phoneUi && !pickedChip && <div id="sg-template-options-slot" className="sg-template-options" />}
       {!settingsHost && pickedChip && onPatchField && (() => {
         const id = fieldIdOfChip(pickedChip);
         const f = fields.find((x) => x.id === id);
@@ -2573,20 +2921,24 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           maxLength: f.maxLength ?? 80,
           safeForAutoSign: Boolean(f.safeForAutoSign),
           phoneFormat: f.phoneFormat,
+          options: f.options,
+          autoFillSigningDate: Boolean(f.autoFillSigningDate),
         };
         return (
           <div className="sg-block-settings" role="region" aria-label="Selected block settings">
             <div className="sg-block-settings-head">
-              <p className="sg-block-settings-title">Selected block settings</p>
-              <button type="button" className="sg-tool sg-tool-text sg-block-settings-close" aria-label="Close block settings" onClick={() => clearPickedChip()}>Close</button>
+              <p className="sg-block-settings-title">{f.label || fieldTypeLabel(f.type) || f.id}</p>
+              <button type="button" className="sg-block-settings-close" aria-label="Close" title="Close" onClick={() => clearPickedChip()}>×</button>
             </div>
             <FieldBlockSettings
+              plain
+              readOnly={readOnlyDoc}
               field={field}
               clientCount={clientCount}
               clientRoles={clientRoles}
               idPrefix="sg-selected-block"
               onChange={(next) => onPatchField(id, next)}
-              onRemove={onRemoveField ? () => {
+              onRemove={onRemoveField && !readOnlyDoc ? () => {
                 onRemoveField(id);
                 clearPickedChip();
               } : undefined}
@@ -2610,9 +2962,9 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       </div>
       </div>
 
-      {expanded && (savedMsg || error) && (
+      {expanded && error && (
         <div className={"sg-status " + (error ? "is-error" : "is-ok")} role={error ? "alert" : "status"}>
-          {error || savedMsg}
+          {error}
         </div>
       )}
     </div>

@@ -389,6 +389,10 @@ func hasPageBreakBefore(n *html.Node) bool {
 
 func (r *htmlRenderer) renderBlockElement(n *html.Node, base textStyle, listDepth int, x, width float64, inheritedAlign string) error {
 	align := nodeAlignment(n, inheritedAlign)
+	if ind := nodeIndentMM(n); ind > 0 && ind < width-10 {
+		x += ind
+		width -= ind
+	}
 	tag := strings.ToLower(n.Data)
 	if hasPageBreakBefore(n) {
 		r.doc.AddPage()
@@ -1869,4 +1873,16 @@ func (r *htmlRenderer) leadingMarkInNextBlock(nodes []*html.Node, curIdx int) st
 		return ""
 	}
 	return ""
+}
+
+func nodeIndentMM(n *html.Node) float64 {
+	if n == nil {
+		return 0
+	}
+	for _, a := range n.Attr {
+		if strings.EqualFold(strings.TrimSpace(a.Key), "style") {
+			return parseSafeStyle(a.Val, true).IndentPx * 0.2646
+		}
+	}
+	return 0
 }

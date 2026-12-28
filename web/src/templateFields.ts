@@ -83,3 +83,26 @@ export function fieldCodeInDocument(
 ): boolean {
   return fieldCodeInHtml(doc.headerHtml, id) || fieldCodeInHtml(doc.bodyHtml, id) || fieldCodeInHtml(doc.footerHtml, id);
 }
+
+const SHORT_TYPE_NAMES: Record<string, string> = {
+  short: "Text",
+  multiline: "Multiline",
+  fullname: "Name",
+  location: "Location",
+  date: "Date",
+  idpassport: "ID",
+  phone: "Phone",
+  email: "Email",
+  number: "Number",
+  dropdown: "Dropdown",
+  radio: "Radio",
+  checkbox: "Checkbox",
+  initials: "Initials",
+  signature: "Signature",
+};
+
+/** Editor-only chip tag, for example Client/Text or Business/Signing day. */
+export function editorPartyTypeTag(partyLabel: string, type: string, signingDay?: boolean): string {
+  const t = type === "date" && signingDay ? "Signing day" : SHORT_TYPE_NAMES[type] || type;
+  return partyLabel + "/" + t;
+}

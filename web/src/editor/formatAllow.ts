@@ -141,10 +141,11 @@ export type SafeStyle = {
   bgColor: string;
   lineHeight: string;
   pageBreak: string;
+  indent: string;
 };
 
 export function parseSafeStyle(styleVal: string, alignable: boolean): SafeStyle {
-  const out: SafeStyle = { align: "", font: "", size: "", color: "", bgColor: "", lineHeight: "", pageBreak: "" };
+  const out: SafeStyle = { align: "", font: "", size: "", color: "", bgColor: "", lineHeight: "", pageBreak: "", indent: "" };
   for (const decl of styleVal.split(";")) {
     const i = decl.indexOf(":");
     if (i < 0) continue;
@@ -157,6 +158,7 @@ export function parseSafeStyle(styleVal: string, alignable: boolean): SafeStyle 
     if (prop === "background-color") out.bgColor = safeColor(val);
     if (prop === "line-height" && alignable) out.lineHeight = safeLineHeight(val);
     if (prop === "page-break-before" || prop === "break-before") out.pageBreak = safePageBreak(val);
+    if (prop === "margin-left" && alignable) out.indent = safeIndent(val);
   }
   return out;
 }
@@ -170,6 +172,7 @@ export function safeStyleCss(st: SafeStyle): string {
   if (st.bgColor) parts.push("background-color: " + st.bgColor);
   if (st.lineHeight) parts.push("line-height: " + st.lineHeight);
   if (st.pageBreak) parts.push("page-break-before: " + st.pageBreak);
+  if (st.indent) parts.push("margin-left: " + st.indent);
   return parts.join("; ");
 }
 
@@ -177,4 +180,12 @@ export function cssFontStack(canonical: string): string {
   if (canonical === "Liberation Serif") return '"Liberation Serif", "Times New Roman", Times, serif';
   if (canonical === "Liberation Mono") return '"Liberation Mono", "Courier New", Courier, monospace';
   return '"Liberation Sans", Arial, Helvetica, sans-serif';
+}
+
+export function safeIndent(val: string): string {
+  const m = /^(\d+(?:\.\d+)?)px$/i.exec(val.trim());
+  if (!m) return "";
+  const n = Math.round(Number(m[1]));
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return Math.min(120, n) + "px";
 }

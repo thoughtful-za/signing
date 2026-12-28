@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "../editor/importFile";
@@ -92,6 +93,35 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [query, setQuery] = useState("");
   const [previewOn, setPreviewOn] = useState<Record<string, boolean>>({});
   const [current, setCurrent] = useState<Template>(defaultTemplate);
+  const fieldUndo = useRef<Field[][]>([]);
+  const fieldRedo = useRef<Field[][]>([]);
+  const fieldsNow = useRef<Field[]>([]);
+  fieldsNow.current = current.fields;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || t.closest("[contenteditable=true]") || t.closest("input, textarea"))) return;
+      if (e.shiftKey) {
+        const next = fieldRedo.current.pop();
+        if (!next) return;
+        e.preventDefault();
+        fieldUndo.current.push(fieldsNow.current.map((f) => ({ ...f })));
+        setCurrent((c) => ({ ...c, fields: next }));
+        return;
+      }
+      const prev = fieldUndo.current.pop();
+      if (!prev) return;
+      e.preventDefault();
+      fieldRedo.current.push(fieldsNow.current.map((f) => ({ ...f })));
+      setCurrent((c) => ({ ...c, fields: prev }));
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+
   const [baseline, setBaseline] = useState<string>(() => snapshot(defaultTemplate()));
   const [notFound, setNotFound] = useState(false);
   const [panel, setPanel] = useState(true);
@@ -286,7 +316,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       const saved = normalizeTemplate(res.template);
       setCurrent(saved);
       setBaseline(snapshot(saved));
-      setSavedMsg("Template saved.");
       if (saved.id && templateParam !== saved.id) {
         loadedFor.current = saved.id;
         lastParam.current = saved.id;
@@ -609,79 +638,21 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     );
   }
 
+  const [settingsPortalTarget, setSettingsPortalTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const find = () => {
+      const slot = document.getElementById("sg-template-options-slot");
+      setSettingsPortalTarget((cur) => (cur === slot ? cur : slot));
+    };
+    find();
+    const mo = new MutationObserver(find);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
+
   const archivedNow = isArchived(current);
 
-  return (
-    <>
-      <div className="tpl-detail-bar">
-        <button type="button" className="sa-btn sa-btn-secondary sa-btn-sm" onClick={backToList}>
-          ← Back to templates
-        </button>
-        <h2 className="tpl-detail-title" ref={headingRef}>
-          {templateParam === "new" && !current.id ? "New template" : current.name || "Template"}
-          {archivedNow && <span className="sa-pill tpl-pill-muted">Archived</span>}
-          {dirty && <span className="tpl-unsaved">Unsaved changes</span>}
-        </h2>
-      </div>
-
-      {notFound ? (
-        <section className="sa-card">
-          <h3 className="sa-card-title">Template not found</h3>
-          <p className="sa-card-sub" style={{ marginBottom: 0 }}>
-            This template may have been removed, or the link is wrong. Go back to templates to pick another one.
-          </p>
-        </section>
-      ) : (
-        <>
-      {!panel && (
-        <div className="sa-tpl-show-settings">
-          <button
-            ref={showSettingsRef}
-            className="sa-btn sa-btn-ghost sa-btn-sm"
-            type="button"
-            aria-expanded={false}
-            aria-controls="template-settings-panel"
-            onClick={toggleSettings}
-          >
-            Show settings
-          </button>
-        </div>
-      )}
-
-      <div className={panel ? "sg-m3-supporting-pane" : ""}>
-        <div data-sg-control="tpl.editor"><Suspense fallback={<div className="sa-paper" aria-busy="true">Loading the document editor…</div>}>
-          <TemplateEditor
-            value={{ headerHtml: current.headerHtml, bodyHtml: current.bodyHtml, footerHtml: current.footerHtml }}
-            fields={current.fields.map((f) => ({
-                    ...f,
-                    partyLabel: partyBadgeText(f.party, currentClientRoles, currentClientCount),
-                  }))}
-            docKey={editorKey}
-            businessId={businessId}
-            canUseHelper={canManage}
-            onAddField={addFieldFromEditor}
-            onRemoveField={removeFieldFromEditor}
-            onChange={(v) =>
-              setCurrent((c) => ({ ...c, headerHtml: v.headerHtml, bodyHtml: v.bodyHtml, footerHtml: v.footerHtml }))
-            }
-            onSave={save}
-            saving={saving}
-            savedMsg={savedMsg}
-            error={error}
-            selectedFieldId={selectedFieldId}
-            onSelectField={setSelectedFieldId}
-            clientCount={currentClientCount}
-            clientRoles={currentClientRoles}
-            onPatchField={(id, next) => {
-              setCurrent((c) => ({
-                ...c,
-                fields: c.fields.map((f) => (f.id === id ? { ...f, ...next, id: f.id } : f)),
-              }));
-              setOrphanBlockMsg(null);
-            }}
-          />
-        </Suspense></div>
-
+  const templateSettingsAside = (
         <aside className="sa-card sg-m3-pane-sticky" id="template-settings-panel" hidden={!panel}>
             <div id="tpl-selected-block-slot" />
             <div className="sa-tpl-settings-head">
@@ -1003,16 +974,97 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             {error && limitHit && <LimitPrompt businessId={businessId} limit={limitHit} message={error} />}
 
             <button
-              className="sa-btn sa-btn-primary"
+              className={"sa-btn sa-btn-primary tpl-save-btn" + ((!current.id || snapshot(current) !== baseline) ? " is-unsaved" : " is-saved")}
               type="button"
               style={{ width: "100%" }}
-              disabled={saving}
+              disabled={saving || !(!current.id || snapshot(current) !== baseline)}
               aria-busy={saving}
               data-sg-control={current.id ? "tpl.save_existing" : "tpl.save"} data-sg-serious={current.id ? "true" : undefined} onClick={save}
             >
               {saving ? "Saving template…" : "Save template"}
             </button>
         </aside>
+  );
+
+  return (
+    <>
+      <div className="tpl-detail-bar">
+        <button type="button" className="sa-btn sa-btn-secondary sa-btn-sm" onClick={backToList}>
+          ← Back to templates
+        </button>
+        <h2 className="tpl-detail-title" ref={headingRef}>
+          {templateParam === "new" && !current.id ? "New template" : current.name || "Template"}
+          {archivedNow && <span className="sa-pill tpl-pill-muted">Archived</span>}
+          {dirty && <span className="tpl-unsaved">Unsaved changes</span>}
+        </h2>
+      </div>
+
+      {notFound ? (
+        <section className="sa-card">
+          <h3 className="sa-card-title">Template not found</h3>
+          <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+            This template may have been removed, or the link is wrong. Go back to templates to pick another one.
+          </p>
+        </section>
+      ) : (
+        <>
+      {!panel && (
+        <div className="sa-tpl-show-settings">
+          <button
+            ref={showSettingsRef}
+            className="sa-btn sa-btn-ghost sa-btn-sm"
+            type="button"
+            aria-expanded={false}
+            aria-controls="template-settings-panel"
+            onClick={toggleSettings}
+          >
+            Show settings
+          </button>
+        </div>
+      )}
+
+      <div className={panel ? "sg-m3-supporting-pane" : ""}>
+        <div data-sg-control="tpl.editor"><Suspense fallback={<div className="sa-paper" aria-busy="true">Loading the document editor…</div>}>
+          <TemplateEditor
+            value={{ headerHtml: current.headerHtml, bodyHtml: current.bodyHtml, footerHtml: current.footerHtml }}
+            fields={current.fields.map((f) => ({
+                    ...f,
+                    partyLabel: partyBadgeText(f.party, currentClientRoles, currentClientCount),
+                  }))}
+            docKey={editorKey}
+            startEditing={templateParam === "new"}
+            businessId={businessId}
+            canUseHelper={canManage}
+            onAddField={addFieldFromEditor}
+            onRemoveField={removeFieldFromEditor}
+            onChange={(v) =>
+              setCurrent((c) => ({ ...c, headerHtml: v.headerHtml, bodyHtml: v.bodyHtml, footerHtml: v.footerHtml }))
+            }
+            onSave={save}
+            saving={saving}
+            savedMsg={savedMsg}
+            unsaved={!current.id || snapshot(current) !== baseline}
+            error={error}
+            selectedFieldId={selectedFieldId}
+            onSelectField={setSelectedFieldId}
+            clientCount={currentClientCount}
+            clientRoles={currentClientRoles}
+            onPatchField={(id, next) => {
+              setCurrent((c) => {
+                fieldUndo.current.push(c.fields.map((f) => ({ ...f })));
+                if (fieldUndo.current.length > 40) fieldUndo.current.shift();
+                fieldRedo.current = [];
+                return {
+                  ...c,
+                  fields: c.fields.map((f) => (f.id === id ? { ...f, ...next, id: f.id } : f)),
+                };
+              });
+              setOrphanBlockMsg(null);
+            }}
+          />
+        </Suspense></div>
+
+        {settingsPortalTarget ? createPortal(templateSettingsAside, settingsPortalTarget) : templateSettingsAside}
       </div>
 
       <section className="sa-card tpl-detail-extra">
