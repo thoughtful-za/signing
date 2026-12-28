@@ -150,13 +150,14 @@ In the list, a green tick with Auto-sign means the business signs that template 
 4. Under Add fillable input blocks, choose who the new block is for in Assign new blocks to, then press the block type, for example + Short Text, + Signature or + Initials. Choose Client or Business. Yellow blocks on the page show that tag. A newly added Business block is named with Business in front, for example Business Signature. Blocks already saved keep their names.
    For a Phone block, Phone format in the agreement chooses how the number is shown: As entered, International (+27 82 111 2222) or Local (082 111 2222). Numbers from other countries always show in international format. Existing templates keep As entered, so a number typed straight into a package stays as typed. A newly added Phone block starts on International. Because saved clients are stored as +27, choose Local if a block should show 082 111 2222. The format is applied when the agreement copy is made, and later changes to a client record do not change agreements already made.
 5. Click where the block should go, then choose Insert block and pick the block.
-6. Set Viewable by job title(s) and Signing job title(s). Tick Business Auto-Sign if the business signature should be added automatically once the client signs.
-7. If more than one client signs, set How many clients sign? (1 to 10) and optionally name each role under Client role names (optional).
-8. Press Save template.
+6. Click a yellow block in the document to select it and open its settings. You can then change the label, who fills it in, and the other block settings. On a keyboard, Tab to the yellow block and press Enter.
+7. Set Viewable by job title(s) and Signing job title(s). Tick Business Auto-Sign if the business signature should be added automatically once the client signs.
+8. If more than one client signs, set How many clients sign? (1 to 10) and optionally name each role under Client role names (optional).
+9. Press Save template.
 
 On a computer or tablet, the Fill the window button is highlighted the first time, with a Helper tip suggesting you use Fill the window to edit. Tap elsewhere, press the button, or press Esc to close the tip. It is not shown again in that browser.
 
-Fill the window opens the editor like a word processor: the toolbar runs across the top, and a Pages list on the left shows a small preview of each page of the document. Choose a page to jump to it. The page you are on is highlighted.
+Fill the window opens the editor like a word processor: the toolbar runs across the top, and a Pages list on the left shows a small preview of each page of the document. Choose a page to jump to it. The page you are on is highlighted. Click a yellow block to select it. Its settings open in the editor so you can edit that block without leaving Fill the window.
 
 On a computer or tablet, the template editor also shows Get the answers now, with the line or ask AI do it for you. That is the Helper. You can keep talking to it about the open template. It can scroll to a clause and point at it. If it suggests a change, reply yes to apply it, or no to leave the page as it is. In Fill the window the Helper is on the right of the page. In the normal editor it is under the page. The change is shown slowly on the page so you can see where it happened. Undo still works. The change is not saved until you press Save template. The Helper is not shown on a phone, because the screen is too small.
 

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EditorModel, FieldInfo, chipifyNewTokens, loadSource, rootIsUnchanged, serializeRoot } from "./sourceHtml";
+import { chipFromTarget, fieldIdOfChip, markChipSelected, prepareChipForSelect } from "./chipSelect";
+import { FieldBlockSettings } from "../pages/FieldBlockSettings";
+import { Field } from "../types";
 import { cleanPastedHtml, plainTextToHtml } from "./pasteClean";
 import { missingBlockCodeWarnings } from "./blockCodes";
 import TemplateAiPanel from "./TemplateAiPanel";
@@ -43,6 +46,11 @@ type Props = {
   saving: boolean;
   savedMsg: string;
   error: string;
+  selectedFieldId?: string | null;
+  onSelectField?: (id: string | null) => void;
+  onPatchField?: (id: string, next: Field) => void;
+  clientCount?: number;
+  clientRoles?: string[];
 };
 
 type Mode = "normal" | "window" | "screen";
@@ -57,7 +65,7 @@ function fullscreenSupported(): boolean {
 
 const FILL_TIP_KEY = "signing_fill_window_tip_dismissed";
 
-export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, saving, savedMsg, error }: Props) {
+export default function TemplateEditor({ value, fields, docKey, businessId, canUseHelper = true, onChange, onSave, saving, savedMsg, error, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [] }: Props) {
   const [view, setView] = useState<"doc" | "html">("doc");
   const viewRef = useRef<"doc" | "html">("doc");
   const pointTimer = useRef<number | null>(null);
@@ -84,6 +92,9 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [pageTops, setPageTops] = useState<number[]>([0]);
   const [phoneUi, setPhoneUi] = useState(() => isPhoneEditor());
   const [aiPoint, setAiPoint] = useState(false);
+  const [pickedChip, setPickedChip] = useState<HTMLElement | null>(null);
+  const pickedChipRef = useRef<HTMLElement | null>(null);
+  pickedChipRef.current = pickedChip;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const partRefs = useRef<Record<Part, HTMLDivElement | null>>({ headerHtml: null, bodyHtml: null, footerHtml: null });
@@ -333,6 +344,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           chip.setAttribute("data-sg-party", pLow === "company" ? "company" : pLow.startsWith("client:") ? "c" + pLow.slice(7) : "c1");
           partyEl.textContent = f.partyLabel || (pLow === "company" ? "Business" : "Client");
         }
+        prepareChipForSelect(chip);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -373,6 +385,56 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     return () => document.removeEventListener("selectionchange", rememberSelection);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, view]);
+
+  const clearPickedChip = (notify = true) => {
+    const root = rootRef.current;
+    if (root) markChipSelected(root, null);
+    setPickedChip(null);
+    if (notify) onSelectField?.(null);
+  };
+
+  const selectChip = (chip: HTMLElement, openSettings: boolean) => {
+    const root = rootRef.current;
+    if (root) markChipSelected(root, chip);
+    setPickedChip(chip);
+    setPickedPic(null);
+    const id = fieldIdOfChip(chip);
+    onSelectField?.(id || null);
+    if (!openSettings || !id) return;
+    requestAnimationFrame(() => {
+      const input = document.getElementById(mode !== "normal" ? "sg-selected-block-label" : "tpl-field-" + id + "-label");
+      (input as HTMLInputElement | null)?.focus();
+    });
+  };
+
+  useEffect(() => {
+    clearPickedChip(false);
+    onSelectField?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docKey, view]);
+
+  useEffect(() => {
+    if (!selectedFieldId) {
+      const root = rootRef.current;
+      if (root) markChipSelected(root, null);
+      setPickedChip(null);
+      return;
+    }
+    const root = rootRef.current;
+    if (!root) return;
+    const current = pickedChipRef.current;
+    if (current && root.contains(current) && fieldIdOfChip(current) === selectedFieldId) {
+      markChipSelected(root, current);
+      return;
+    }
+    const match = Array.from(root.querySelectorAll<HTMLElement>(".sg-editable .sg-chip")).find(
+      (chip) => fieldIdOfChip(chip) === selectedFieldId,
+    );
+    if (match) {
+      markChipSelected(root, match);
+      setPickedChip(match);
+    }
+  }, [selectedFieldId, view, docKey]);
 
   const markEdited = (part: Part) => {
     edited.current[part] = true;
@@ -730,6 +792,11 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           setFormatOpen(false);
           setTableOpen(false);
           setInsertOpen(false);
+          return;
+        }
+        if (pickedChipRef.current) {
+          e.stopPropagation();
+          clearPickedChip();
           return;
         }
         if (mode === "window") {
@@ -1423,6 +1490,32 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           <LimitPrompt businessId={businessId} limit="pictures" message={picLimitMsg} />
         </div>
       )}
+      {pickedChip && onPatchField && mode !== "normal" && (() => {
+        const id = fieldIdOfChip(pickedChip);
+        const f = fields.find((x) => x.id === id);
+        if (!f) return null;
+        const field: Field = {
+          id: f.id,
+          type: f.type,
+          label: f.label,
+          party: f.party,
+          maxLength: f.maxLength ?? 80,
+          safeForAutoSign: Boolean(f.safeForAutoSign),
+          phoneFormat: f.phoneFormat,
+        };
+        return (
+          <div className="sg-block-settings" role="region" aria-label="Selected block settings">
+            <p className="sg-block-settings-title">Selected block settings</p>
+            <FieldBlockSettings
+              field={field}
+              clientCount={clientCount}
+              clientRoles={clientRoles}
+              idPrefix="sg-selected-block"
+              onChange={(next) => onPatchField(id, next)}
+            />
+          </div>
+        );
+      })()}
       {pickedPic && (
         <div className="sg-pic-tools" role="group" aria-label="Picture size and alignment">
           <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => changePickedPic("smaller")}>Smaller</button>
@@ -1506,10 +1599,24 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 aria-label={p.label + " of the document"}
                 data-placeholder={p.key === "bodyHtml" ? "Click here and start typing your document." : "Optional. Click here to type."}
                 spellCheck
-                onFocus={() => setActive(p.key)}
+                onFocus={(e) => {
+                  setActive(p.key);
+                  const chip = chipFromTarget(e.target);
+                  if (chip) selectChip(chip, false);
+                }}
+                onMouseDown={(e) => {
+                  if (chipFromTarget(e.target)) e.preventDefault();
+                }}
                 onClick={(e) => {
+                  const chip = chipFromTarget(e.target);
+                  if (chip) {
+                    e.preventDefault();
+                    selectChip(chip, true);
+                    return;
+                  }
                   const t = e.target as HTMLElement;
                   setPickedPic(t && t.tagName === "IMG" ? (t as HTMLImageElement) : null);
+                  if (pickedChipRef.current) clearPickedChip();
                 }}
                 onInput={() => markEdited(p.key)}
                 onPaste={onPaste(p.key)}
@@ -1537,6 +1644,17 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                   }
                 }}
                 onKeyDown={(e) => {
+                  const chip = chipFromTarget(e.target);
+                  if (chip && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    selectChip(chip, true);
+                    return;
+                  }
+                  if (chip && e.key === "Escape") {
+                    e.preventDefault();
+                    clearPickedChip();
+                    return;
+                  }
                   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
                     e.preventDefault();
                     emitFromDoc();

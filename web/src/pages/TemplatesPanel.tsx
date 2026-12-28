@@ -18,6 +18,7 @@ import {
   partyClientIndex,
 } from "../clientParty";
 import { TemplateSharePreview } from "./TemplateSharePreview";
+import { FieldBlockSettings } from "./FieldBlockSettings";
 import "./TemplatesPanel.css";
 
 // The document editor (with its HTML parser) loads only when a template is opened.
@@ -93,6 +94,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [baseline, setBaseline] = useState<string>(() => snapshot(defaultTemplate()));
   const [notFound, setNotFound] = useState(false);
   const [panel, setPanel] = useState(true);
+  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const hideSettingsRef = useRef<HTMLButtonElement>(null);
   const showSettingsRef = useRef<HTMLButtonElement>(null);
   const settingsTogglePending = useRef(false);
@@ -112,6 +114,18 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     const target = panel ? hideSettingsRef.current : showSettingsRef.current;
     target?.focus({ preventScroll: true });
   }, [panel]);
+
+  // Clicking a yellow block opens that block's settings so it can be edited.
+  useEffect(() => {
+    if (!selectedFieldId) return;
+    setPanel(true);
+    if (document.querySelector(".sg-fill-window, .sg-full-screen, .sg-editor:fullscreen")) return;
+    const t = window.setTimeout(() => {
+      const card = document.getElementById("tpl-field-" + selectedFieldId);
+      card?.scrollIntoView({ block: "nearest" });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [selectedFieldId]);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const [error, setError] = useState("");
@@ -125,6 +139,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   function bumpEditorKey(id: string) {
     editorSeq.current += 1;
     setEditorKey((id || "new") + "-" + editorSeq.current);
+    setSelectedFieldId(null);
   }
 
   const dirty = loadedFor.current !== null && !notFound && snapshot(current) !== baseline;
@@ -657,6 +672,17 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             saving={saving}
             savedMsg={savedMsg}
             error={error}
+            selectedFieldId={selectedFieldId}
+            onSelectField={setSelectedFieldId}
+            clientCount={currentClientCount}
+            clientRoles={currentClientRoles}
+            onPatchField={(id, next) => {
+              setCurrent((c) => ({
+                ...c,
+                fields: c.fields.map((f) => (f.id === id ? { ...f, ...next, id: f.id } : f)),
+              }));
+              setOrphanBlockMsg(null);
+            }}
           />
         </Suspense></div>
 
@@ -945,122 +971,26 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             </div>
 
             {current.fields.map((f, i) => (
-              <div
+              <FieldBlockSettings
                 key={f.id}
-                className="sa-card sa-card-elevated"
-                style={{ padding: 14, marginBottom: 10 }}
-              >
-                <div className="sa-between" style={{ marginBottom: 8, gap: 8 }}>
-                  <strong style={{ fontSize: 13.5 }}>{f.label || f.type}</strong>
-                  <div className="sa-row" style={{ gap: 6 }}>
-                    <span className="sa-pill" style={{ fontSize: 11.5 }}>
-                      {partyBadgeText(f.party, currentClientRoles, currentClientCount)}
-                    </span>
-                    <button
-                      type="button"
-                      className="sa-btn sa-btn-ghost sa-btn-sm"
-                      aria-label={`Remove block ${f.label || f.id}`}
-                      onClick={() => {
-                        const next = current.fields.filter((_, idx) => idx !== i);
-                        setCurrent({ ...current, fields: next });
-                        setOrphanBlockMsg(null);
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </div>
-                <div className="sa-field" style={{ marginBottom: 8 }}>
-                  <label className="sa-label" style={{ fontSize: 12.5 }}>
-                    Label
-                    <input
-                      className="sa-input"
-                      value={f.label}
-                      onChange={(e) => {
-                        const fields = [...current.fields];
-                        fields[i] = { ...f, label: e.target.value };
-                        setCurrent({ ...current, fields });
-                      }}
-                    />
-                  </label>
-                </div>
-                <div className="sa-field" style={{ marginBottom: 8 }}>
-                  <label className="sa-label" style={{ fontSize: 12.5 }}>
-                    Who fills this in?
-                    <select
-                      className="sa-input"
-                      value={f.party || "client"}
-                      onChange={(e) => {
-                        const fields = [...current.fields];
-                        fields[i] = { ...f, party: e.target.value };
-                        setCurrent({ ...current, fields });
-                        setOrphanBlockMsg(null);
-                      }}
-                    >
-                      {Array.from({ length: currentClientCount }, (_, idx) => idx + 1).map((n) => (
-                        <option key={n} value={clientPartyValue(n)}>
-                          {clientRoleLabel(n, currentClientRoles, currentClientCount)}
-                        </option>
-                      ))}
-                      <option value="company">Business</option>
-                    </select>
-                  </label>
-                </div>
-                {f.type !== "signature" && f.type !== "initials" && (
-                  <>
-                    <div className="sa-field" style={{ marginBottom: 8 }}>
-                      <label className="sa-label" style={{ fontSize: 12.5 }}>
-                        Max length
-                        <input
-                          className="sa-input"
-                          type="number"
-                          value={f.maxLength}
-                          onChange={(e) => {
-                            const fields = [...current.fields];
-                            fields[i] = { ...f, maxLength: Number(e.target.value) };
-                            setCurrent({ ...current, fields });
-                          }}
-                        />
-                      </label>
-                    </div>
-                    {f.type === "phone" && (
-                      <div className="sa-field" style={{ marginBottom: 8 }}>
-                        <label className="sa-label" style={{ fontSize: 12.5 }}>
-                          Phone format in the agreement
-                          <select
-                            className="sa-input"
-                            value={f.phoneFormat || ""}
-                            onChange={(e) => {
-                              const fields = [...current.fields];
-                              fields[i] = { ...f, phoneFormat: e.target.value as "" | "international" | "local" };
-                              setCurrent({ ...current, fields });
-                            }}
-                          >
-                            <option value="">As entered</option>
-                            <option value="international">International (+27 82 111 2222)</option>
-                            <option value="local">Local (082 111 2222)</option>
-                          </select>
-                        </label>
-                        <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>
-                          As entered keeps what was typed or copied. Numbers from other countries always show in international format.
-                        </p>
-                      </div>
-                    )}
-                    <label className="sa-checkbox-row" style={{ marginBottom: 0 }}>
-                      <input
-                        type="checkbox"
-                        checked={f.safeForAutoSign}
-                        onChange={(e) => {
-                          const fields = [...current.fields];
-                          fields[i] = { ...f, safeForAutoSign: e.target.checked };
-                          setCurrent({ ...current, fields });
-                        }}
-                      />
-                      <span className="sa-checkbox-text">Safe for Auto-Sign</span>
-                    </label>
-                  </>
-                )}
-              </div>
+                field={f}
+                clientCount={currentClientCount}
+                clientRoles={currentClientRoles}
+                idPrefix={"tpl-field-" + f.id}
+                selected={selectedFieldId === f.id}
+                onChange={(next) => {
+                  const fields = [...current.fields];
+                  fields[i] = next;
+                  setCurrent({ ...current, fields });
+                  setOrphanBlockMsg(null);
+                }}
+                onRemove={() => {
+                  const next = current.fields.filter((_, idx) => idx !== i);
+                  setCurrent({ ...current, fields: next });
+                  setOrphanBlockMsg(null);
+                  if (selectedFieldId === f.id) setSelectedFieldId(null);
+                }}
+              />
             ))}
 
             {savedMsg && (
