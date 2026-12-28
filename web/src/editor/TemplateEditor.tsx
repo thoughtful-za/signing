@@ -2742,7 +2742,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
           </button>
         )}
         {expanded && (
-          <>
+          <span className="sg-bar-actions">
             <button type="button" className="sg-tool sg-tool-text sg-exit" onClick={exitExpanded}>
               {mode === "screen" ? "Exit full screen" : "Exit full window"}
             </button>
@@ -2761,7 +2761,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
                 {busyAction === "unpublish" ? "Unpublishing…" : "Unpublish"}
               </button>
             )}
-          </>
+          </span>
         )}
       </div>
       {note && <p className="sg-note" role="status">{note}</p>}

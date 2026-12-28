@@ -1889,3 +1889,49 @@ p:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))),
 div:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))) {
   min-height: 1.2em;
 }
+
+/* Exit, Save and Publish (or Unpublish) stay together as one group on the
+   right of the toolbar, also when the toolbar has to wrap. */
+.sg-bar-actions {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* Fill the window and Full screen: tighter toolbar spacing so the tools and
+   the action group fit on one row from 1400px wide. */
+.sg-fill-window .sg-bar,
+.sg-full-screen .sg-bar,
+.sg-editor:fullscreen .sg-bar {
+  gap: 1px;
+}
+.sg-fill-window .sg-bar .sg-tool,
+.sg-full-screen .sg-bar .sg-tool,
+.sg-editor:fullscreen .sg-bar .sg-tool,
+.sg-fill-window .sg-bar .sg-view-btn,
+.sg-full-screen .sg-bar .sg-view-btn,
+.sg-editor:fullscreen .sg-bar .sg-view-btn {
+  padding-left: 5px;
+  padding-right: 5px;
+}
+.sg-fill-window .sg-bar .sg-tool:not(.sg-tool-text),
+.sg-full-screen .sg-bar .sg-tool:not(.sg-tool-text),
+.sg-editor:fullscreen .sg-bar .sg-tool:not(.sg-tool-text) {
+  min-width: 32px;
+  padding-left: 3px;
+  padding-right: 3px;
+}
+.sg-fill-window .sg-bar .sg-sep,
+.sg-full-screen .sg-bar .sg-sep,
+.sg-editor:fullscreen .sg-bar .sg-sep {
+  margin: 0 1px;
+}
+.sg-fill-window .sg-bar .sg-heading select,
+.sg-full-screen .sg-bar .sg-heading select,
+.sg-editor:fullscreen .sg-bar .sg-heading select {
+  padding-left: 3px;
+  padding-right: 2px;
+}
