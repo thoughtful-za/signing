@@ -1657,7 +1657,7 @@ button.sg-block-settings-close:focus-visible {
 }
 .sg-editor.is-readonly .sg-bar .sg-views,
 .sg-editor.is-readonly .sg-bar .sg-sep,
-.sg-editor.is-readonly .sg-bar .sg-tool:not(.sg-exit):not(.sg-edit-entry),
+.sg-editor.is-readonly .sg-bar .sg-tool:not(.sg-exit):not(.sg-edit-entry):not(.sg-published-lock .sg-publish),
 .sg-editor.is-readonly .sg-bar .sg-heading,
 .sg-editor.is-readonly .sg-bar .sg-pop-wrap,
 .sg-editor.is-readonly .sg-bar label {
@@ -1934,4 +1934,92 @@ div:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))) {
 .sg-editor:fullscreen .sg-bar .sg-heading select {
   padding-left: 3px;
   padding-right: 2px;
+}
+
+/* Published templates: the notice and Unpublish share the top toolbar row
+   with the exit or expand buttons. */
+.sg-editor .sg-bar .sg-published-lock {
+  flex: 1 1 320px;
+  min-width: 0;
+  max-width: 100%;
+  gap: 6px 10px;
+}
+.sg-editor .sg-bar .sg-published-lock .sg-note,
+.sg-editor .sg-bar .sg-published-lock .sg-hint {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.sg-editor .sg-bar .sg-published-lock .sg-hint {
+  margin-left: 6px;
+}
+.sg-editor.is-published .sg-bar {
+  row-gap: 6px;
+  column-gap: 8px;
+}
+.sg-editor.is-published .sg-bar .sg-grow {
+  display: none;
+}
+.sg-editor.is-published .sg-bar .sg-fill-wrap {
+  margin-left: auto;
+}
+
+.sg-publish-problems {
+  position: relative;
+  padding-right: 48px;
+}
+.sg-publish-problems-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #78350f;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sg-publish-problems-close:hover {
+  background: rgba(120, 53, 15, 0.12);
+}
+.sg-publish-problems-close:focus-visible {
+  outline: 2px solid #78350f;
+  outline-offset: 1px;
+}
+
+/* Normal view: wrap the notice text so Unpublish stays beside it. */
+.sg-editor.is-published:not(.sg-fill-window):not(.sg-full-screen):not(:fullscreen) .sg-bar .sg-published-lock {
+  flex-wrap: nowrap;
+  flex: 1 1 340px;
+}
+.sg-editor.is-published:not(.sg-fill-window):not(.sg-full-screen):not(:fullscreen) .sg-bar .sg-published-lock .sg-note {
+  flex: 0 1 auto;
+}
+.sg-editor .sg-bar .sg-published-lock button {
+  flex: none;
+}
+@media (max-width: 599px) {
+  .sg-editor.is-published:not(.sg-fill-window):not(.sg-full-screen):not(:fullscreen) .sg-bar .sg-published-lock {
+    flex-wrap: wrap;
+    flex-basis: 100%;
+  }
+}
+@media (min-width: 600px) {
+  .sg-editor.is-published:not(.sg-fill-window):not(.sg-full-screen):not(:fullscreen) .sg-bar {
+    column-gap: 6px;
+  }
+  .sg-editor.is-published:not(.sg-fill-window):not(.sg-full-screen):not(:fullscreen) .sg-bar .sg-published-lock {
+    column-gap: 8px;
+  }
+  .sg-editor.is-published:not(.sg-fill-window):not(.sg-full-screen):not(:fullscreen) .sg-bar .sg-tool-text {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
 }

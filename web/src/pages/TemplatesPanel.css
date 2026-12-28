@@ -214,17 +214,6 @@
   border-top: 1px solid var(--signing-border, rgba(255, 255, 255, 0.12));
 }
 
-@media (min-width: 840px) {
-  .sg-m3-supporting-pane.sg-editor-split-layout {
-    grid-template-columns: minmax(0, 1fr) 12px var(--sg-editor-side-width, 360px);
-    column-gap: 8px;
-  }
-  .sg-editor-split-layout > #template-settings-panel {
-    width: 100%;
-    max-width: none;
-  }
-}
-
 @media (max-width: 599px) {
   .tpl-list-head {
     flex-direction: column;

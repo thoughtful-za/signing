@@ -18,8 +18,6 @@ import {
   partyClientIndex,
 } from "../clientParty";
 import { TemplateSharePreview } from "./TemplateSharePreview";
-import { EditorSplit, editorSplitStyle, useEditorExpandedFlag, useEditorSideSplit, useSideBySideSplit } from "../editor/EditorSplit";
-import { EDITOR_SIDE_DEFAULT_NORMAL } from "../editor/editorSplit";
 import "./TemplatesPanel.css";
 
 // The document editor (with its HTML parser) loads only when a template is opened.
@@ -149,11 +147,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [baseline, setBaseline] = useState<string>(() => snapshot(defaultTemplate()));
   const [notFound, setNotFound] = useState(false);
   const [panel, setPanel] = useState(true);
-  const layoutRef = useRef<HTMLDivElement>(null);
-  const editorExpanded = useEditorExpandedFlag();
-  const splitWide = useSideBySideSplit(840);
-  const splitOn = inDetail && panel && !editorExpanded && splitWide;
-  const split = useEditorSideSplit(layoutRef, splitOn, EDITOR_SIDE_DEFAULT_NORMAL);
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const hideSettingsRef = useRef<HTMLButtonElement>(null);
   const showSettingsRef = useRef<HTMLButtonElement>(null);
@@ -1126,11 +1119,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
         </div>
       )}
 
-      <div
-        ref={layoutRef}
-        className={(panel ? "sg-m3-supporting-pane" : "") + (splitOn ? " sg-editor-split-layout" : "")}
-        style={splitOn ? editorSplitStyle(split.width) : undefined}
-      >
+      <div className={panel ? "sg-m3-supporting-pane" : ""}>
         <div data-sg-control="tpl.editor"><Suspense fallback={<div className="sa-paper" aria-busy="true">Loading the document editor…</div>}>
           <TemplateEditor
             value={{ headerHtml: current.headerHtml, bodyHtml: current.bodyHtml, footerHtml: current.footerHtml }}
@@ -1155,6 +1144,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             saving={saving}
             busyAction={busyAction}
             publishProblems={publishProblems}
+            onDismissPublishProblems={() => setPublishProblems([])}
             savedMsg={savedMsg}
             unsaved={!current.id || snapshot(current) !== baseline}
             error={error}
@@ -1198,17 +1188,6 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
           />
         </Suspense></div>
 
-        {splitOn && (
-          <EditorSplit
-            width={split.width}
-            min={split.min}
-            max={split.max}
-            onPointerDrag={split.setFromPointer}
-            onNudge={split.nudge}
-            onSet={split.setTo}
-            onReset={split.reset}
-          />
-        )}
         {settingsPortalTarget ? createPortal(templateSettingsAside, settingsPortalTarget) : templateSettingsAside}
       </div>
 

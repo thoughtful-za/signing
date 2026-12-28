@@ -76,6 +76,7 @@ type Props = {
   saving: boolean;
   busyAction?: "" | "save" | "publish" | "unpublish";
   publishProblems?: string[];
+  onDismissPublishProblems?: () => void;
   savedMsg: string;
   unsaved?: boolean;
   error: string;
@@ -99,7 +100,7 @@ function fullscreenSupported(): boolean {
 
 const FILL_TIP_KEY = "signing_fill_window_tip_dismissed";
 
-export default function TemplateEditor({ value, fields, docKey, businessId, templateId = "", canUseHelper = true, onChange, onSave, onPublish, onUnpublish, publishedLock = false, saving, busyAction = "", publishProblems = [], error, unsaved = true, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField, startEditing = false, autoSignPreview, requireInitialsEveryPage = false, onRequireInitialsEveryPage }: Props) {
+export default function TemplateEditor({ value, fields, docKey, businessId, templateId = "", canUseHelper = true, onChange, onSave, onPublish, onUnpublish, publishedLock = false, saving, busyAction = "", publishProblems = [], onDismissPublishProblems, error, unsaved = true, selectedFieldId = null, onSelectField, onPatchField, clientCount = 1, clientRoles = [], onAddField, onRemoveField, startEditing = false, autoSignPreview, requireInitialsEveryPage = false, onRequireInitialsEveryPage }: Props) {
   const [view, setView] = useState<"doc" | "html">("doc");
   const viewRef = useRef<"doc" | "html">("doc");
   const pointTimer = useRef<number | null>(null);
@@ -2185,6 +2186,17 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
         </span>
       )}
       <div className="sg-bar" role="toolbar" aria-label="Document tools">
+        {publishedLock && (
+          <div className="sg-published-lock" role="status">
+            <p className="sg-note">This template is published and cannot be edited. Unpublish it to make changes.</p>
+            {onUnpublish && (
+              <button type="button" className="sg-tool sg-tool-text sg-publish" disabled={saving} aria-busy={busyAction === "unpublish"} onClick={onUnpublish}>
+                {busyAction === "unpublish" ? "Unpublishing…" : "Unpublish"}
+              </button>
+            )}
+            {expanded && view === "doc" && <span className="sg-hint">Press Esc or the exit button to go back.</span>}
+          </div>
+        )}
         <div className="sg-views" role="group" aria-label="Editor view">
           <button type="button" className={"sg-view-btn" + (view === "doc" ? " is-on" : "")} aria-pressed={view === "doc"} onClick={() => switchView("doc")}>
             Document
@@ -2756,31 +2768,21 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
                 {busyAction === "publish" ? "Publishing…" : "Publish"}
               </button>
             )}
-            {publishedLock && onUnpublish && (
-              <button type="button" className="sg-tool sg-tool-text sg-publish" disabled={saving} aria-busy={busyAction === "unpublish"} onClick={onUnpublish}>
-                {busyAction === "unpublish" ? "Unpublishing…" : "Unpublish"}
-              </button>
-            )}
           </span>
         )}
       </div>
       {note && <p className="sg-note" role="status">{note}</p>}
       {publishProblems.length > 0 && (
-        <div className="sg-code-warning" role="alert" id="tpl-publish-problems">
+        <div className="sg-code-warning sg-publish-problems" role="alert" id="tpl-publish-problems">
+          {onDismissPublishProblems && (
+            <button type="button" className="sg-publish-problems-close" aria-label="Close" title="Close" onClick={onDismissPublishProblems}>
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
           <p><strong>This template is not ready to publish.</strong></p>
           {publishProblems.map((p) => (
             <p key={p}>{p}</p>
           ))}
-        </div>
-      )}
-      {publishedLock && (
-        <div className="sg-published-lock" role="status">
-          <p className="sg-note">This template is published and cannot be edited. Unpublish it to make changes.</p>
-          {onUnpublish && (
-            <button type="button" className="sg-tool sg-tool-text sg-publish" disabled={saving} aria-busy={busyAction === "unpublish"} onClick={onUnpublish}>
-              {busyAction === "unpublish" ? "Unpublishing…" : "Unpublish"}
-            </button>
-          )}
         </div>
       )}
       <p className="sg-phone-note">
@@ -2792,12 +2794,12 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
           <span>To edit this template, use Fill the window or Full screen.</span>
         </p>
       )}
-      <p className="sg-hint">
+      {!(publishedLock && view === "doc") && <p className="sg-hint">
         {view === "doc"
           ? (readOnlyDoc ? "" : "Click a page and type. Highlight text before using formatting.")
           : "You are editing the HTML code. Choose Document to go back to the page view."}
         {expanded ? " Press Esc or the exit button to go back." : ""}
-      </p>
+      </p>}
       {picLimitMsg && businessId && (
         <div style={{ marginBottom: 8 }}>
           <LimitPrompt businessId={businessId} limit="pictures" message={picLimitMsg} />
