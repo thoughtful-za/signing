@@ -48,6 +48,7 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 	if strings.EqualFold(t.Kind, "pdf") || strings.TrimSpace(t.PDFKey) != "" {
 		return store.Template{}, fmt.Errorf("uploaded PDF templates cannot be sent yet; create an HTML template instead")
 	}
+	t.HeaderHTML, t.BodyHTML, t.FooterHTML, t.Fields = pdf.ApplyFieldPlacement(t.HeaderHTML, t.BodyHTML, t.FooterHTML, t.Fields)
 	if err := pdf.ValidateTemplateHTML(t.Name, t.HeaderHTML, t.BodyHTML, t.FooterHTML); err != nil {
 		return store.Template{}, err
 	}
@@ -117,6 +118,11 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 				return store.Template{}, fmt.Errorf("phone format must be international or local")
 			}
 		}
+		if f.Type != store.FieldSignature && f.Type != store.FieldInitials {
+			f.Placed = false
+			f.PlaceDx = 0
+			f.PlaceDy = 0
+		}
 	}
 	if len(orphaned) > 0 {
 		return store.Template{}, fmt.Errorf("cannot lower clients to %d while these blocks still belong to removed clients: %s; reassign or delete them first", t.ClientCount, strings.Join(orphaned, ", "))
@@ -152,6 +158,12 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 	t.UpdatedAt = now
 	if t.InitialsCorner == "" {
 		t.InitialsCorner = "bottom-right"
+	}
+	t.CompanySignerID = strings.TrimSpace(t.CompanySignerID)
+	if t.CompanySignerID != "" {
+		if _, err := s.Store.GetMember(ctx, actor.BusinessID, t.CompanySignerID); err != nil {
+			return store.Template{}, fmt.Errorf("the chosen business signer is not a member of this business")
+		}
 	}
 	lim := limits.ForBusiness(biz)
 	if t.ID == "" {

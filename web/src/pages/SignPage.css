@@ -682,8 +682,49 @@
 }
 
 .sp-mark-box.is-initials {
-  max-width: 280px;
-  min-height: 76px;
+  max-width: 152px;
+  min-width: 152px;
+  min-height: 68px;
+}
+
+.sp-mark-box:not(.is-initials) {
+  max-width: 272px;
+  min-width: 272px;
+  min-height: 106px;
+}
+
+.sp-portal-slot[data-placed="1"] {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  z-index: 3;
+}
+
+.sp-portal-slot[data-placed="1"] .sp-mark-field,
+.sp-portal-slot[data-placed="1"] .sp-field {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+@media (max-width: 599px) {
+  .sp-portal-slot[data-placed="1"] {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+  }
+  .sp-portal-slot[data-placed="1"] .sp-mark-field,
+  .sp-portal-slot[data-placed="1"] .sp-field {
+    position: static;
+  }
+  .sp-mark-box:not(.is-initials),
+  .sp-mark-box.is-initials {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 .sp-mark-box.has-mark {

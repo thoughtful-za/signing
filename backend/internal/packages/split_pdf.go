@@ -334,6 +334,7 @@ func (s *Service) WaitingCopyDocumentPDF(ctx context.Context, p store.Package, d
 		ClientName:           clientName(p),
 		Documents:            s.fillDocPictures(ctx, snap, []pdf.DocumentInput{renderDocFromSnapshot(d)}),
 		DrawPictures:         pdf.PicturesFor(snap.RendererVersion),
+		MarkLayout:           pdf.MarkLayoutFor(snap.RendererVersion),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:               p.Fields,
 		Marks:                markAssets,

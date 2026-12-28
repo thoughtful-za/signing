@@ -175,6 +175,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/packages", s.handleDraftPackage)
 	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}", s.handleGetPackage)
 	m.HandleFunc("PATCH /v1/businesses/{id}/packages/{pid}", s.handleUpdateDraftPackage)
+	m.HandleFunc("PATCH /v1/businesses/{id}/packages/{pid}/fields", s.handleUpdateDraftFields)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/send", s.handleSendPackage)
 	m.HandleFunc("GET /v1/businesses/{id}/packages/{pid}/duplicate", s.handleDuplicatePreview)
 	m.HandleFunc("POST /v1/businesses/{id}/packages/{pid}/duplicate", s.handleDuplicatePackage)
@@ -2154,6 +2155,29 @@ func (s *Server) handleUpdateDraftPackage(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, 200, map[string]any{"package": p})
+}
+
+func (s *Server) handleUpdateDraftFields(w http.ResponseWriter, r *http.Request) {
+	_, m, _, ok := s.memberOf(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var in struct {
+		Fields map[string]packages.DraftFieldInput `json:"fields"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	if in.Fields == nil {
+		in.Fields = map[string]packages.DraftFieldInput{}
+	}
+	p, auto, err := s.Packages.UpdateDraftFields(r.Context(), m, r.PathValue("pid"), in.Fields)
+	if err != nil {
+		writeOpErr(w, 400, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"package": p, "autoSign": auto})
 }
 
 func (s *Server) handleGetPackage(w http.ResponseWriter, r *http.Request) {

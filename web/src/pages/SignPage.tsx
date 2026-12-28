@@ -16,7 +16,7 @@ import {
   isCompanyParty,
   validateSignField,
 } from "../signing/fieldValidation";
-import { PreparedSlot, prepareDocumentHtml, renderStaticDocumentHtml, renderScreenFooterHtml } from "../signing/sanitizeHtml";
+import { PreparedSlot, prepareDocumentHtml, renderStaticDocumentHtml } from "../signing/sanitizeHtml";
 import { fillSharedBodyCodes, sharedBlocksFor } from "../signing/sharedBlocks";
 import {
   LinkFailureKind,
@@ -2325,9 +2325,9 @@ function DocumentPaper({
     () => renderStaticDocumentHtml(doc.headerHtml, headerFooterIds, values, marks),
     [doc.headerHtml, headerFooterIds, values, marks],
   );
-  const cleanFooter = useMemo(
-    () => renderScreenFooterHtml(doc.footerHtml, headerFooterIds, values, marks),
-    [doc.footerHtml, headerFooterIds, values, marks],
+  const preparedFooter = useMemo(
+    () => prepareDocumentHtml(doc.footerHtml, headerFooterIds),
+    [doc.footerHtml, headerFooterIds],
   );
 
   // Body HTML: sanitised and tokenized ONCE per document/fields definition.
@@ -2338,31 +2338,38 @@ function DocumentPaper({
   );
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const footerRef = useRef<HTMLElement | null>(null);
   const [portalSlots, setPortalSlots] = useState<MountedPortalSlot[]>([]);
 
   useLayoutEffect(() => {
-    const container = bodyRef.current;
-    if (!container) return;
-    container.innerHTML = preparedBody.html;
-
-    const slotById = new Map<string, PreparedSlot>();
-    for (const s of preparedBody.slots) slotById.set(s.slotId, s);
-
     const mounted: MountedPortalSlot[] = [];
-    const nodes = container.querySelectorAll<HTMLElement>("[data-sp-slot]");
-    for (const el of Array.from(nodes)) {
-      const sid = el.getAttribute("data-sp-slot") || "";
-      const meta = slotById.get(sid);
-      if (meta) {
-        mounted.push({ ...meta, el });
+    const mount = (container: HTMLElement | null, prepared: { html: string; slots: PreparedSlot[] }) => {
+      if (!container) return;
+      container.innerHTML = prepared.html;
+      const slotById = new Map<string, PreparedSlot>();
+      for (const s of prepared.slots) slotById.set(s.slotId, s);
+      const nodes = container.querySelectorAll<HTMLElement>("[data-sp-slot]");
+      for (const el of Array.from(nodes)) {
+        const sid = el.getAttribute("data-sp-slot") || "";
+        const meta = slotById.get(sid);
+        if (meta) {
+          if (meta.placed) {
+            el.setAttribute("data-placed", "1");
+            el.style.left = (meta.placeDx || 0) + "mm";
+            el.style.top = (meta.placeDy || 0) + "mm";
+          }
+          mounted.push({ ...meta, el });
+        }
       }
-    }
+    };
+    mount(bodyRef.current, preparedBody);
+    mount(footerRef.current, preparedFooter);
     setPortalSlots(mounted);
-  }, [preparedBody]);
+  }, [preparedBody, preparedFooter]);
 
   const unplacedFields = useMemo(
-    () => doc.fields.filter((f) => !preparedBody.placedFieldIds.has(f.id)),
-    [doc.fields, preparedBody.placedFieldIds],
+    () => doc.fields.filter((f) => !preparedBody.placedFieldIds.has(f.id) && !preparedFooter.placedFieldIds.has(f.id)),
+    [doc.fields, preparedBody.placedFieldIds, preparedFooter.placedFieldIds],
   );
 
   return (
@@ -2459,10 +2466,10 @@ function DocumentPaper({
         </section>
       )}
 
-      {cleanFooter && (
+      {preparedFooter.html && (
         <footer
+          ref={footerRef}
           className="sp-paper-footer sp-prose"
-          dangerouslySetInnerHTML={{ __html: cleanFooter }}
         />
       )}
     </article>

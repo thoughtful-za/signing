@@ -129,6 +129,16 @@ function cleanNode(n: Node, doc: Document): Node[] {
       const v = (el.getAttribute(k) || "").trim();
       if (/^[A-Za-z0-9_.-]{1,64}$/.test(v)) out.setAttribute(k, v);
     }
+    if (el.getAttribute("data-placed") === "1" || el.getAttribute("data-placed") === "true") {
+      out.setAttribute("data-placed", "1");
+      const clamp = (raw: string) => {
+        const n = Number.parseFloat(raw);
+        if (!Number.isFinite(n)) return "0.00";
+        return Math.max(-200, Math.min(200, Math.round(n * 100) / 100)).toFixed(2);
+      };
+      out.setAttribute("data-dx", clamp(el.getAttribute("data-dx") || "0"));
+      out.setAttribute("data-dy", clamp(el.getAttribute("data-dy") || "0"));
+    }
   }
   for (const k of kids) out.appendChild(k);
 

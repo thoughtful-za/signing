@@ -254,6 +254,50 @@ func evaluateAutoSignDocs(docs []autoSignDoc, values map[string]store.FieldValue
 // Business Auto-Sign per agreement while the package itself is auto-sign. Every
 // snapshot written since snapshots were introduced records it, so this only
 // guards against an unexpected older snapshot, which keeps its old behaviour.
+func (s *Service) fillCompanySignerNames(ctx context.Context, bizID string, tmpls []store.Template, fields map[string]store.FieldValue) {
+	if fields == nil {
+		return
+	}
+	members, err := s.Store.ListMembers(ctx, bizID)
+	if err != nil {
+		return
+	}
+	byID := map[string]store.Member{}
+	for _, m := range members {
+		byID[m.UserID] = m
+	}
+	for _, t := range tmpls {
+		if !t.AutoSign {
+			continue
+		}
+		signerID := strings.TrimSpace(t.CompanySignerID)
+		if signerID == "" {
+			var match []store.Member
+			for _, m := range members {
+				if m.Status != store.MemberActive || !m.SpecimenEnabled {
+					continue
+				}
+				if memberQualifiesForEveryCompanyAgreement(m, []autoSignDoc{{Name: t.Name, AutoSign: t.AutoSign, SigningTitles: t.SigningTitles, CompanySignerID: t.CompanySignerID, Fields: t.Fields}}) {
+					match = append(match, m)
+				}
+			}
+			if len(match) == 1 {
+				signerID = match[0].UserID
+			}
+		}
+		m, ok := byID[signerID]
+		if !ok || strings.TrimSpace(m.Name) == "" {
+			continue
+		}
+		for _, f := range t.Fields {
+			if f.Type != "fullname" || !isCompanyParty(f.Party) {
+				continue
+			}
+			fields[f.ID] = store.FieldValue{Value: m.Name, Locked: true, FilledBy: "team"}
+		}
+	}
+}
+
 func snapshotLacksPerDocAutoSign(snap store.PackageSnapshot) bool {
 	for _, d := range snap.Documents {
 		if d.AutoSign {
@@ -439,6 +483,7 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 		UpdatedAt:       now,
 	}
 	applyPhoneFormats(tmpls, p.Fields)
+	s.fillCompanySignerNames(ctx, actor.BusinessID, tmpls, p.Fields)
 	p.SyncLegacyClientFields()
 	if p.Name == "" {
 		p.Name = tmpls[0].Name
@@ -764,6 +809,7 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 		}
 	}
 	applyPhoneFormats(tmpls, p.Fields)
+	s.fillCompanySignerNames(ctx, actor.BusinessID, tmpls, p.Fields)
 	auto := EvaluateAutoSign(tmpls, p.Fields)
 
 	now := time.Now().UTC()
@@ -822,6 +868,7 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 		ClientRoles:               snap.ClientRoles,
 		Documents:                 s.fillDocPictures(ctx, snap, renderDocsFromSnapshot(snap)),
 		DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
+		MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:                    snap.PrefilledFields,
 
@@ -915,6 +962,7 @@ func (s *Service) SendClient(ctx context.Context, actor store.Member, biz store.
 				CellBlocksOnNewLines:      pdf.CellBlocksOnNewLinesFor(snap.RendererVersion),
 				CellListMarkers:           pdf.CellListMarkersFor(snap.RendererVersion),
 				DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
+				MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
 			})
 			if err != nil {
 				return store.Package{}, err
@@ -1843,15 +1891,24 @@ func (s *Service) autoSignAndSeal(ctx context.Context, p store.Package, snap sto
 			explicitID = d.CompanySignerID
 		}
 	}
-	if legacy {
+	if explicitID != "" {
+		// A chosen business signer is the only person Auto-Sign may use.
+		// If that person can no longer sign, the package waits for review.
+		for i := range members {
+			m := members[i]
+			if m.UserID != explicitID {
+				continue
+			}
+			if m.Status == store.MemberActive && m.SpecimenEnabled {
+				signer = &m
+			}
+			break
+		}
+	} else if legacy {
 		for i := range members {
 			m := members[i]
 			if m.Status != store.MemberActive || !m.SpecimenEnabled {
 				continue
-			}
-			if explicitID != "" && m.UserID == explicitID {
-				signer = &m
-				break
 			}
 			for _, title := range titles {
 				if m.Title == title {
@@ -2300,6 +2357,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 				Values:                    p.Fields,
 				Marks:                     markAssets,
 				DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
+				MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
 				PageInitials:              pageInitials,
 				CompanySign:               docComp,
 				SigningDate:               now,
@@ -2345,6 +2403,7 @@ func (s *Service) seal(ctx context.Context, p store.Package, snap store.PackageS
 		ClientRoles:               snap.ClientRoles,
 		Documents:                 s.fillDocPictures(ctx, snap, docsForSeal(snap, docAssets)),
 		DrawPictures:              pdf.PicturesFor(snap.RendererVersion),
+		MarkLayout:                pdf.MarkLayoutFor(snap.RendererVersion),
 		PackageHeaderFooterFields: packageHeaderFooterFields(snap),
 		Values:                    p.Fields,
 		Marks:                     markAssets,

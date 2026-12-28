@@ -1,0 +1,98 @@
+/** Drag signature and initials blocks freely, anchored to nearby text. */
+
+import { clampBoxToPage, clampPlace, isMarkType } from "../markPlace";
+
+const DRAG_THRESHOLD_PX = 4;
+
+export type DragSession = {
+  chip: HTMLElement;
+  startX: number;
+  startY: number;
+  origDx: number;
+  origDy: number;
+  moved: boolean;
+};
+
+export function chipIsMark(chip: HTMLElement, typeOf: (id: string) => string): boolean {
+  const id = (chip.getAttribute("data-sg-chip") || "").trim();
+  return isMarkType(typeOf(id) || chip.getAttribute("data-sg-type") || "");
+}
+
+export function readChipPlace(chip: HTMLElement): { dx: number; dy: number; placed: boolean } {
+  return {
+    placed: chip.getAttribute("data-placed") === "1",
+    dx: Number.parseFloat(chip.getAttribute("data-dx") || "0") || 0,
+    dy: Number.parseFloat(chip.getAttribute("data-dy") || "0") || 0,
+  };
+}
+
+export function writeChipPlace(chip: HTMLElement, dx: number, dy: number) {
+  const x = clampPlace(dx);
+  const y = clampPlace(dy);
+  chip.classList.add("sg-chip-placed");
+  chip.setAttribute("data-placed", "1");
+  chip.setAttribute("data-dx", x.toFixed(2));
+  chip.setAttribute("data-dy", y.toFixed(2));
+  chip.style.position = "relative";
+  chip.style.left = x + "mm";
+  chip.style.top = y + "mm";
+  chip.style.zIndex = "4";
+}
+
+export function pageBoxForChip(chip: HTMLElement): { left: number; top: number; right: number; bottom: number } | null {
+  const sheet = chip.closest(".sg-sheet") as HTMLElement | null;
+  if (sheet) {
+    const r = sheet.getBoundingClientRect();
+    return { left: r.left + 8, top: r.top + 8, right: r.right - 8, bottom: r.bottom - 8 };
+  }
+  const desk = chip.closest(".sg-desk") || chip.ownerDocument;
+  const box = chip.getBoundingClientRect();
+  const midY = (box.top + box.bottom) / 2;
+  const sheets = Array.from(desk.querySelectorAll<HTMLElement>(".sg-sheet"));
+  let best: HTMLElement | null = null;
+  let bestDist = Infinity;
+  for (const s of sheets) {
+    const r = s.getBoundingClientRect();
+    if (midY >= r.top && midY <= r.bottom) {
+      best = s;
+      break;
+    }
+    const dist = midY < r.top ? r.top - midY : midY - r.bottom;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = s;
+    }
+  }
+  if (!best) return null;
+  const r = best.getBoundingClientRect();
+  return { left: r.left + 8, top: r.top + 8, right: r.right - 8, bottom: r.bottom - 8 };
+}
+
+export function clampChipToPage(chip: HTMLElement, dx: number, dy: number): { dx: number; dy: number } {
+  writeChipPlace(chip, dx, dy);
+  const page = pageBoxForChip(chip);
+  if (!page) return { dx: clampPlace(dx), dy: clampPlace(dy) };
+  const box = chip.getBoundingClientRect();
+  const next = clampBoxToPage(box.left, box.top, box.width, box.height, page);
+  const adjX = ((next.x - box.left) * 25.4) / 96;
+  const adjY = ((next.y - box.top) * 25.4) / 96;
+  const out = { dx: clampPlace(dx + adjX), dy: clampPlace(dy + adjY) };
+  writeChipPlace(chip, out.dx, out.dy);
+  return out;
+}
+
+export function beginMarkDrag(chip: HTMLElement, clientX: number, clientY: number): DragSession {
+  const cur = readChipPlace(chip);
+  return { chip, startX: clientX, startY: clientY, origDx: cur.dx, origDy: cur.dy, moved: false };
+}
+
+export function moveMarkDrag(session: DragSession, clientX: number, clientY: number): boolean {
+  const dist = Math.hypot(clientX - session.startX, clientY - session.startY);
+  if (!session.moved && dist < DRAG_THRESHOLD_PX) return false;
+  session.moved = true;
+  session.chip.setAttribute("data-sg-dragged", "1");
+  const dxMm = ((clientX - session.startX) * 25.4) / 96;
+  const dyMm = ((clientY - session.startY) * 25.4) / 96;
+  clampChipToPage(session.chip, session.origDx + dxMm, session.origDy + dyMm);
+  return true;
+}

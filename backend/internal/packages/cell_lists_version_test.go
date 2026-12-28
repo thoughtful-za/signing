@@ -105,7 +105,7 @@ func TestNewPackageDrawsCellListMarkersEverywhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.RendererVersion != pdf.CurrentRendererVersion || pdf.CurrentRendererVersion != 4 {
+	if snap.RendererVersion != pdf.CurrentRendererVersion || pdf.CurrentRendererVersion != 5 {
 		t.Fatalf("snapshot renderer version = %d", snap.RendererVersion)
 	}
 	frozen, _ := st.GetBlob(ctx, pkg.PDFKey)

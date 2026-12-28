@@ -75,6 +75,7 @@ function PreviewBlock({ field, display }: { field: PreviewField; display: "inlin
         "tp-block" +
         (display === "inline" ? " tp-block-inline" : " tp-block-block") +
         (mark ? " tp-block-mark" : "") +
+        (field.type === "signature" ? " tp-block-signature" : "") +
         (company ? " tp-block-company" : "")
       }
       role="note"
@@ -197,7 +198,7 @@ function PreviewPaper({ doc }: { doc: PreviewDoc }) {
           as="footer"
         />
       )}
-      {doc.requireInitialsEveryPage && (
+      {doc.requireInitialsEveryPage && !doc.fields.some((f) => f.type === "initials" && (f.party || "").toLowerCase() !== "company" && (doc.footerHtml || "").includes(f.id)) && (
         <p className="tp-initials-note">
           When this document is signed, the signer adds their initials in the {cornerWords(doc.initialsCorner)} corner of
           every page{doc.excludeFinalSignaturePage ? ", except the final signature page" : ""}.

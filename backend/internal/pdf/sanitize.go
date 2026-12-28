@@ -270,6 +270,12 @@ func filterSanitizedAttrs(tag string, attrs []html.Attribute) []html.Attribute {
 			if (key == "data-field" || key == "data-field-id") && safeFieldIDRe.MatchString(strings.TrimSpace(a.Val)) {
 				kept = append(kept, html.Attribute{Key: key, Val: strings.TrimSpace(a.Val)})
 			}
+			if key == "data-placed" && (strings.TrimSpace(a.Val) == "1" || strings.EqualFold(strings.TrimSpace(a.Val), "true")) {
+				kept = append(kept, html.Attribute{Key: "data-placed", Val: "1"})
+			}
+			if key == "data-dx" || key == "data-dy" {
+				kept = append(kept, html.Attribute{Key: key, Val: strconv.FormatFloat(parsePlaceNumber(a.Val), 'f', 2, 64)})
+			}
 		}
 	}
 	if tag == "img" && imgWidth >= 10 && imgWidth <= 100 {

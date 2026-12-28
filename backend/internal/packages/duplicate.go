@@ -612,7 +612,7 @@ func teamValues(p store.Package, docs []store.DocumentSnapshot) (map[string]stor
 	idx := fieldIndex(docs)
 	out := map[string]store.FieldValue{}
 	for id, v := range p.Fields {
-		if v.FilledBy == "client" || v.FilledBy == "system" {
+		if filledByClient(v.FilledBy) || v.FilledBy == "system" {
 			continue
 		}
 		if strings.TrimSpace(v.Value) == "" && !v.Locked {
@@ -1070,7 +1070,7 @@ func (s *Service) checkView(ctx context.Context, np store.Package) (DuplicateChe
 			if !ok || isMarkType(f.Type) {
 				continue
 			}
-			if fv.FilledBy == "client" || fv.FilledBy == "system" {
+			if filledByClient(fv.FilledBy) || fv.FilledBy == "system" {
 				continue
 			}
 			if fv.Value == "" && !fv.Locked {
@@ -1131,6 +1131,14 @@ func (s *Service) ConfirmDuplicateCheck(ctx context.Context, actor store.Member,
 				return false, dupErr(400, "too_long", fmt.Sprintf("%s is limited to %d characters", fieldDisplayLabel(fp.field), fp.field.MaxLength))
 			}
 			locked := cur.Fields[id].Locked
+			if v.Locked {
+				locked = true
+			} else if !v.Locked && cur.Fields[id].Locked && strings.TrimSpace(v.Value) != "" {
+				locked = v.Locked
+			}
+			if locked && fp.field.Required && strings.TrimSpace(v.Value) == "" && !(fp.field.Type == "date" && fp.field.AutoFillSigningDate) {
+				return false, dupErr(400, "empty_lock", "cannot lock "+fieldDisplayLabel(fp.field)+" while it is empty")
+			}
 			cur.Fields[id] = store.FieldValue{Value: v.Value, Locked: locked, FilledBy: "team"}
 		}
 		if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
@@ -1245,6 +1253,15 @@ func (s *Service) ConfirmDuplicateCheck(ctx context.Context, actor store.Member,
 				return false, dupErr(400, "pin_needed", "The original package used a PIN. Choose a new PIN for this client before confirming.")
 			}
 			cur.DuplicateNeedsCheck = false
+		}
+		if docs, derr := s.duplicateDocs(ctx, *cur); derr == nil {
+			tmpls := make([]store.Template, 0, len(docs))
+			for _, d := range docs {
+				tmpls = append(tmpls, store.Template{Name: d.Name, AutoSign: d.AutoSign, SigningTitles: d.SigningTitles, CompanySignerID: d.CompanySignerID, Fields: d.Fields})
+			}
+			auto := EvaluateAutoSign(tmpls, cur.Fields)
+			cur.AutoSign = auto.Enabled
+			cur.AutoSignWarning = auto.Warning
 		}
 		cur.UpdatedAt = time.Now().UTC()
 		return true, nil

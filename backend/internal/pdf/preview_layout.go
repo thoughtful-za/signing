@@ -106,6 +106,7 @@ func renderPackageRecorded(in RenderInput, rec *breakRecorder, pics *[]drawnPict
 		CellBlocksOnNewLines: true,
 		CellListMarkers:      true,
 		DrawPictures:         true,
+		MarkLayout:           true,
 	})
 	return b, err
 }

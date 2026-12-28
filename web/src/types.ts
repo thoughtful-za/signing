@@ -44,6 +44,9 @@ export type Field = {
   safeForAutoSign: boolean;
   phoneFormat?: "" | "international" | "local";
   autoFillSigningDate?: boolean;
+  placed?: boolean;
+  placeDx?: number;
+  placeDy?: number;
 };
 
 export type Template = {
@@ -57,6 +60,7 @@ export type Template = {
   clientRoles?: string[];
   viewableByTitles: string[];
   signingTitles: string[];
+  companySignerId?: string;
   autoSign: boolean;
   expiryDays: number;
   requireInitialsEveryPage: boolean;
@@ -116,6 +120,8 @@ export type SpecimenVersion = {
 };
 
 export const FIELD_TYPES: [string, string][] = [
+  ["signature", "Signature"],
+  ["initials", "Initials"],
   ["multiline", "Multi-line Text"],
   ["short", "Short Text"],
   ["fullname", "Full Name"],
@@ -128,8 +134,6 @@ export const FIELD_TYPES: [string, string][] = [
   ["dropdown", "Dropdown / Select"],
   ["radio", "Single-choice Radio"],
   ["checkbox", "Tick / Checkbox"],
-  ["initials", "Initials"],
-  ["signature", "Signature"],
 ];
 
 // Short line shown under each role picker. Keep in step with /help/roles.

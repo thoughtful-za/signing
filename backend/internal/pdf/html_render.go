@@ -57,6 +57,8 @@ type textRun struct {
 type inlineItem struct {
 	run     textRun
 	fieldID string // non-empty when this item is a known field token
+	placed  bool
+	dx, dy  float64
 }
 
 type htmlRenderer struct {
@@ -67,7 +69,9 @@ type htmlRenderer struct {
 	fieldValues           map[string]string
 	renderedInline        map[string]bool
 	drawInlineMark        func(fieldID string)
+	drawPlacedMark        func(fieldID string, x, y float64)
 	estimateMarkBoxHeight func(fieldID string) float64
+	markLayout            bool
 	drawCellMark          func(fieldID string, x, y, w, h float64)
 	leftMargin            float64
 	rightMargin           float64
@@ -627,7 +631,16 @@ func (r *htmlRenderer) renderInlineItems(items []inlineItem, x, width, lineH, tr
 				}
 			}
 			flushProse(true)
-			if r.drawInlineMark != nil {
+			if r.markLayout && (it.placed || f.Placed) {
+				dx, dy := it.dx, it.dy
+				if !it.placed && f.Placed {
+					dx, dy = f.PlaceDx, f.PlaceDy
+				}
+				ax, ay := r.doc.GetX(), r.doc.GetY()
+				if r.drawPlacedMark != nil {
+					r.drawPlacedMark(f.ID, ax+dx, ay+dy)
+				}
+			} else if r.drawInlineMark != nil {
 				r.drawInlineMark(f.ID)
 			}
 			drewAnything = true
@@ -1131,8 +1144,15 @@ func (r *htmlRenderer) collectCellItems(n *html.Node, style textStyle) []inlineI
 				k := strings.ToLower(a.Key)
 				if k == "data-field" || k == "data-field-id" {
 					fid := strings.TrimSpace(a.Val)
-					if _, ok := r.fieldsByID[fid]; ok {
-						out = append(out, inlineItem{fieldID: fid, run: textRun{style: style, listIndent: indent}})
+					if f, ok := r.fieldsByID[fid]; ok {
+						item := inlineItem{fieldID: fid, run: textRun{style: style, listIndent: indent}}
+						pl := placeFromAttrs(attrMap(n))
+						if pl.Placed {
+							item.placed, item.dx, item.dy = true, pl.Dx, pl.Dy
+						} else if f.Placed {
+							item.placed, item.dx, item.dy = true, f.PlaceDx, f.PlaceDy
+						}
+						out = append(out, item)
 						return
 					}
 				}
@@ -1257,8 +1277,15 @@ func (r *htmlRenderer) collectNodeItems(n *html.Node, style textStyle, preserveW
 			k := strings.ToLower(a.Key)
 			if k == "data-field" || k == "data-field-id" {
 				fid := strings.TrimSpace(a.Val)
-				if _, ok := r.fieldsByID[fid]; ok {
-					return []inlineItem{{fieldID: fid, run: textRun{style: style}}}
+				if f, ok := r.fieldsByID[fid]; ok {
+					item := inlineItem{fieldID: fid, run: textRun{style: style}}
+					pl := placeFromAttrs(attrMap(n))
+					if pl.Placed {
+						item.placed, item.dx, item.dy = true, pl.Dx, pl.Dy
+					} else if f.Placed {
+						item.placed, item.dx, item.dy = true, f.PlaceDx, f.PlaceDy
+					}
+					return []inlineItem{item}
 				}
 			}
 		}
@@ -1311,8 +1338,12 @@ func (r *htmlRenderer) expandPlaceholdersToItems(s string, style textStyle) []in
 		} else if m[4] >= 0 && m[5] >= 0 {
 			fid = s[m[4]:m[5]]
 		}
-		if _, known := r.fieldsByID[fid]; known {
-			out = append(out, inlineItem{fieldID: fid, run: textRun{style: style}})
+		if f, known := r.fieldsByID[fid]; known {
+			item := inlineItem{fieldID: fid, run: textRun{style: style}}
+			if f.Placed {
+				item.placed, item.dx, item.dy = true, f.PlaceDx, f.PlaceDy
+			}
+			out = append(out, item)
 		} else {
 			out = append(out, inlineItem{run: textRun{text: s[m[0]:m[1]], style: style}})
 		}

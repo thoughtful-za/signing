@@ -7,8 +7,9 @@ import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState, RoleIllustration } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
-import { FIELD_TYPES, Field, Template } from "../types";
+import { FIELD_TYPES, Field, Member, Template } from "../types";
 import { makeTemplateField } from "../templateFields";
+import { applyPlacementToFields } from "../markPlace";
 import {
   MAX_CLIENT_COUNT,
   clientPartyValue,
@@ -128,6 +129,8 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [newFieldParty, setNewFieldParty] = useState("client");
   const [orphanBlockMsg, setOrphanBlockMsg] = useState<{ targetCount: number; blocks: Array<{ id: string; label: string; party: string }> } | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [ownSpecimen, setOwnSpecimen] = useState<{ signaturePng: string; initialsPng: string; userId: string } | null>(null);
   // Bumped when a different template is opened or a new one started.
   const [editorKey, setEditorKey] = useState("new-0");
   const editorSeq = useRef(0);
@@ -176,6 +179,12 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     api<{ business: { defaultExpiryDays: number } }>(`/api/v1/businesses/${businessId}`)
       .then((r) => setBusinessExpiry(r.business.defaultExpiryDays || 30))
       .catch(() => setBusinessExpiry(0));
+    api<{ members: Member[] }>(`/api/v1/businesses/${businessId}/members`)
+      .then((r) => setMembers(r.members || []))
+      .catch(() => setMembers([]));
+    api<{ signaturePng: string; initialsPng: string; userId: string }>(`/api/v1/businesses/${businessId}/specimen`)
+      .then((r) => setOwnSpecimen({ signaturePng: r.signaturePng || "", initialsPng: r.initialsPng || "", userId: r.userId || "" }))
+      .catch(() => setOwnSpecimen(null));
   }, [businessId]);
 
   // Preview link status for the list (read only, one GET per saved template).
@@ -279,9 +288,10 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       const path = current.id
         ? `/api/v1/businesses/${businessId}/templates/${current.id}`
         : `/api/v1/businesses/${businessId}/templates`;
+      const placedFields = applyPlacementToFields(current.fields, [current.headerHtml, current.bodyHtml, current.footerHtml]);
       const res = await api<{ template: Template }>(path, {
         method: current.id ? "PUT" : "POST",
-        body: JSON.stringify(current),
+        body: JSON.stringify({ ...current, fields: placedFields }),
       });
       const saved = normalizeTemplate(res.template);
       setCurrent(saved);
@@ -672,6 +682,17 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             onSelectField={setSelectedFieldId}
             clientCount={currentClientCount}
             clientRoles={currentClientRoles}
+            autoSignPreview={(() => {
+              if (!current.autoSign || !ownSpecimen) return undefined;
+              const ready = members.filter((m) => (m.status === "active" || !m.status) && m.specimenEnabled && m.specimenSignatureSaved);
+              const chosen = current.companySignerId || (ready.length === 1 ? ready[0].userId : "");
+              if (!chosen || chosen !== ownSpecimen.userId) return undefined;
+              return {
+                signerName: members.find((m) => m.userId === chosen)?.name,
+                signaturePng: ownSpecimen.signaturePng,
+                initialsPng: ownSpecimen.initialsPng,
+              };
+            })()}
             onPatchField={(id, next) => {
               setCurrent((c) => ({
                 ...c,
@@ -769,6 +790,39 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                 </span>
               </span>
             </label>
+            {current.autoSign && (
+              <div className="sa-field">
+                <label className="sa-label" htmlFor="tpl-auto-signer">
+                  Who signs for the business
+                </label>
+                <span className="sa-hint">
+                  Choose one person. Auto-Sign uses only that person's Specimen. If they can no longer sign, the package waits for review.
+                </span>
+                <select
+                  id="tpl-auto-signer"
+                  className="sa-input"
+                  value={current.companySignerId || ""}
+                  onChange={(e) => setCurrent({ ...current, companySignerId: e.target.value })}
+                >
+                  <option value="">Choose a person</option>
+                  {members.filter((m) => m.status === "active" || !m.status).map((m) => {
+                    const ready = Boolean(m.specimenEnabled && m.specimenSignatureSaved && m.twoFactorEnabled !== false);
+                    let reason = "";
+                    if (!m.specimenSignatureSaved) reason = "no Specimen saved";
+                    else if (!m.specimenEnabled) reason = "Specimen not enabled";
+                    else if (m.twoFactorEnabled === false) reason = "2FA is off";
+                    return (
+                      <option key={m.userId} value={m.userId} disabled={!ready}>
+                        {m.name} ({m.title || "no title"}){reason ? ": " + reason : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+                {!current.companySignerId && (
+                  <p className="sa-hint">If this is left empty, Auto-Sign still uses signing titles, as older templates do. If more than one person qualifies, pick one here.</p>
+                )}
+              </div>
+            )}
 
             <label className="sa-checkbox-row">
               <input

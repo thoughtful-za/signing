@@ -60,6 +60,9 @@ export type PreparedSlot = {
   fieldId: string;
   occurrence: number;
   display: SlotDisplay;
+  placed?: boolean;
+  placeDx?: number;
+  placeDy?: number;
 };
 
 export type PreparedDocumentHtml = {
@@ -186,6 +189,18 @@ function sanitizeElementTree(node: Node, doc: Document): Node | null {
     const df = (el.getAttribute("data-field-id") || el.getAttribute("data-field") || "").trim();
     if (df && SAFE_FIELD_ID_RE.test(df)) {
       out.setAttribute("data-field-id", df);
+      const placed = el.getAttribute("data-placed");
+      if (placed === "1" || placed === "true") {
+        out.setAttribute("data-placed", "1");
+        const dx = Number.parseFloat(el.getAttribute("data-dx") || "0");
+        const dy = Number.parseFloat(el.getAttribute("data-dy") || "0");
+        const clamp = (n: number) => {
+          if (!Number.isFinite(n)) return 0;
+          return Math.max(-200, Math.min(200, Math.round(n * 100) / 100));
+        };
+        out.setAttribute("data-dx", clamp(dx).toFixed(2));
+        out.setAttribute("data-dy", clamp(dy).toFixed(2));
+      }
     }
   }
 
@@ -328,6 +343,17 @@ function prepareDocumentHtmlDom(
         const df = el.getAttribute("data-field-id") || el.getAttribute("data-field");
         if (df && knownFieldIds.has(df)) {
           const ph = makePlaceholder(df);
+          if (el.getAttribute("data-placed") === "1") {
+            ph.setAttribute("data-placed", "1");
+            ph.setAttribute("data-dx", el.getAttribute("data-dx") || "0");
+            ph.setAttribute("data-dy", el.getAttribute("data-dy") || "0");
+            const slot = slots[slots.length - 1];
+            if (slot) {
+              slot.placed = true;
+              slot.placeDx = Number.parseFloat(el.getAttribute("data-dx") || "0");
+              slot.placeDy = Number.parseFloat(el.getAttribute("data-dy") || "0");
+            }
+          }
           el.replaceWith(ph);
           return;
         }

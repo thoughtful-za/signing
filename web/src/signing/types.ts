@@ -9,7 +9,11 @@ export type SignField = {
   maxLength?: number;
   options?: string[];
   required?: boolean;
+  safeForAutoSign?: boolean;
   autoFillSigningDate?: boolean;
+  placed?: boolean;
+  placeDx?: number;
+  placeDy?: number;
   page?: number;
 };
 
@@ -128,7 +132,11 @@ function normalizeField(raw: unknown): SignField {
     maxLength: typeof r.maxLength === "number" ? r.maxLength : 0,
     options: Array.isArray(r.options) ? r.options.filter((x): x is string => typeof x === "string") : undefined,
     required: typeof r.required === "boolean" ? r.required : true,
+    safeForAutoSign: Boolean(r.safeForAutoSign),
     autoFillSigningDate: Boolean(r.autoFillSigningDate),
+    placed: Boolean(r.placed),
+    placeDx: typeof r.placeDx === "number" ? r.placeDx : undefined,
+    placeDy: typeof r.placeDy === "number" ? r.placeDy : undefined,
     page: typeof r.page === "number" ? r.page : undefined,
   };
 }

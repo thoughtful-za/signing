@@ -195,13 +195,19 @@ type Field struct {
 	// PhoneFormat is the display format for a phone block in the agreement:
 	// empty keeps the value as entered (default), "international" shows
 	// +27 82 111 2222, "local" shows 082 111 2222 for South African numbers.
-	PhoneFormat string  `json:"phoneFormat,omitempty"`
-	Page        int     `json:"page"`
-	X           float64 `json:"x"`
-	Y           float64 `json:"y"`
-	W           float64 `json:"w"`
-	H           float64 `json:"h"`
-	Required    bool    `json:"required"`
+	PhoneFormat string `json:"phoneFormat,omitempty"`
+	// Placed is true when a signature or initials block floats in front of the
+	// text. PlaceDx and PlaceDy are millimetre offsets from the inline anchor.
+	// Unplaced blocks keep the original inline position.
+	Placed  bool    `json:"placed,omitempty"`
+	PlaceDx float64 `json:"placeDx,omitempty"`
+	PlaceDy float64 `json:"placeDy,omitempty"`
+	Page                int      `json:"page"`
+	X                   float64  `json:"x"`
+	Y                   float64  `json:"y"`
+	W                   float64  `json:"w"`
+	H                   float64  `json:"h"`
+	Required            bool     `json:"required"`
 }
 
 type Template struct {
