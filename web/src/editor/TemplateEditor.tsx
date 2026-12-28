@@ -331,7 +331,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         if (partyEl && f) {
           const pLow = (f.party || "").trim().toLowerCase();
           chip.setAttribute("data-sg-party", pLow === "company" ? "company" : pLow.startsWith("client:") ? "c" + pLow.slice(7) : "c1");
-          partyEl.textContent = f.partyLabel || (pLow === "company" ? "Company" : "Client");
+          partyEl.textContent = f.partyLabel || (pLow === "company" ? "Business" : "Client");
         }
       }
     }
@@ -1353,7 +1353,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                   <button key={f.id} type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
                     <span className="sg-chip sg-chip-sample" data-sg-party={tone}>
                       <span className="sg-chip-label">{f.label || f.type}</span>
-                      <span className="sg-chip-party">{f.partyLabel || (pLow === "company" ? "Company" : "Client")}</span>
+                      <span className="sg-chip-party">{f.partyLabel || (pLow === "company" ? "Business" : "Client")}</span>
                     </span>
                     <span className="sg-pop-id">{f.id}</span>
                   </button>

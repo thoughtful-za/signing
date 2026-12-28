@@ -56,7 +56,7 @@ export function clientRoleLabel(index: number, roles?: string[], totalClients = 
 }
 
 export function partyBadgeText(party?: string, roles?: string[], totalClients = 1): string {
-  if (isCompanyParty(party)) return "Company";
+  if (isCompanyParty(party)) return "Business";
   return clientRoleLabel(partyClientIndex(party), roles, totalClients);
 }
 

@@ -27,7 +27,7 @@ describe("clientParty helpers", () => {
     expect(clientRoleLabel(1, undefined, 1)).toBe("Client");
     expect(clientRoleLabel(1, ["Tenant"], 1)).toBe("Client (Tenant)");
     expect(clientRoleLabel(2, ["Tenant", "Guarantor"], 2)).toBe("Client 2 (Guarantor)");
-    expect(partyBadgeText("company", ["Tenant"], 2)).toBe("Company");
+    expect(partyBadgeText("company", ["Tenant"], 2)).toBe("Business");
     expect(partyBadgeText("client:2", ["Tenant", "Guarantor"], 2)).toBe("Client 2 (Guarantor)");
   });
 

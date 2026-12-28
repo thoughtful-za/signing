@@ -335,7 +335,7 @@ export function TemplatePreviewPage() {
             <span className="tp-key-swatch" aria-hidden="true" />
             <span>
               Yellow blocks are filled in later: blocks marked <strong>Client</strong> by the person who receives the
-              document to sign, and blocks marked <strong>Company</strong> by {doc.businessName}.
+              document to sign, and blocks marked <strong>Business</strong> by {doc.businessName}.
             </span>
           </p>
         )}

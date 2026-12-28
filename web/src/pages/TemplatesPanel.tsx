@@ -374,7 +374,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   function addField(type: string, label: string) {
     const party = partyClientIndex(newFieldParty) > currentClientCount ? "client" : newFieldParty;
     const whoPrefix = party === "company"
-      ? "Company "
+      ? "Business "
       : currentClientCount > 1
         ? `${clientRoleLabel(partyClientIndex(party), currentClientRoles, currentClientCount)} `
         : "";
@@ -928,7 +928,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                     {clientRoleLabel(n, currentClientRoles, currentClientCount)}
                   </option>
                 ))}
-                <option value="company">Company</option>
+                <option value="company">Business</option>
               </select>
             </div>
             <div className="sa-row" style={{ marginBottom: 14 }}>
@@ -1002,7 +1002,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                           {clientRoleLabel(n, currentClientRoles, currentClientCount)}
                         </option>
                       ))}
-                      <option value="company">Company</option>
+                      <option value="company">Business</option>
                     </select>
                   </label>
                 </div>

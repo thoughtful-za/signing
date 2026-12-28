@@ -15,9 +15,9 @@ describe("template preview labels", () => {
     expect(previewFieldLabel({ label: "  ", type: "signature" })).toBe("Signature");
     expect(previewFieldLabel({ type: "unknown" })).toBe("Field");
   });
-  it("names the party in words, so client and company do not rely on colour", () => {
-    expect(previewPartyWords("company")).toBe("Company");
-    expect(previewPartyWords("Company")).toBe("Company");
+  it("names the party in words, so client and business do not rely on colour", () => {
+    expect(previewPartyWords("company")).toBe("Business");
+    expect(previewPartyWords("Company")).toBe("Business");
     expect(previewPartyWords("client")).toBe("Client");
     expect(previewPartyWords("")).toBe("Client");
   });
@@ -52,6 +52,8 @@ describe("preview page and share control wiring", () => {
     expect(page).toContain('credentials: "omit"');
     expect(page).toContain("This preview is no longer available");
     expect(page).toContain("prepareDocumentHtml");
+    expect(page).toContain("blocks marked <strong>Business</strong>");
+    expect(page).not.toContain("blocks marked <strong>Company</strong>");
   });
   it("has no editable controls inside the preview paper", () => {
     const page = read("./TemplatePreviewPage.tsx");

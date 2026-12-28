@@ -640,7 +640,7 @@ export function HomePage({ user, signedInHint = false }: { user: { id: string; f
                         <h3 className="s3-paper-title">MASTER SERVICE AGREEMENT</h3>
                         <p className="s3-paper-clause">
                           This Agreement is entered into between{" "}
-                          <span className="s3-smart-chip">Party A · Company</span> and{" "}
+                          <span className="s3-smart-chip">Party A · Business</span> and{" "}
                           <span className="s3-smart-chip is-accent">Party B · Full Name</span>{" "}
                           for a contract term starting on{" "}
                           <span className="s3-smart-chip">Effective Date</span>.

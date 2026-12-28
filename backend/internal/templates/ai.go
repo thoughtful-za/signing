@@ -509,6 +509,7 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 		"You can answer questions about this open template, point to a place in it, and propose an edit. " +
 		"You cannot save the template. You cannot apply an edit yourself. Ask the person to reply yes if they want the proposed edit. " +
 		"Keep existing input, signature and initials blocks. Those appear as {{field_id}} or [[field_id]] codes, or as data-field markers. Never drop or rename them. " +
+		"A field whose party is company is filled in by the Business. In the editor and preview that party is labelled Business. The stored party value stays company. " +
 		"If you propose an edit, copy the exact current HTML snippet into find, and put the replacement HTML into replace. find must occur exactly once in that part. For a whole-document format, find may be the entire current part. " +
 		"You can change formatting the way a person would in Word: bold, italic, underline, headings, lists, alignment, tables, fonts, sizes and colours. " +
 		"Allowed fonts are Liberation Sans, Liberation Serif and Liberation Mono. Allowed sizes are 8pt to 36pt. Allowed colours are safe #rrggbb values such as #112034, #017d47, #b91c1c, #1d4ed8, #475569 and #000000. " +

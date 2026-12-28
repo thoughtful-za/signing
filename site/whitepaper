@@ -678,7 +678,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 </tr>
 </tbody>
 </table></div>
-<p>The character limit (or option rules for choice types) keeps text inside the box and stops anyone smuggling clauses into a routine field. Each field is assigned to <strong>Client</strong> or <strong>Company</strong>, and a Manager can mark routine identity/metadata blocks (Signer Name, Location, auto Date, ID, Phone) as <strong>"Safe for Auto-Sign"</strong>.</p>
+<p>The character limit (or option rules for choice types) keeps text inside the box and stops anyone smuggling clauses into a routine field. Each field is assigned to <strong>Client</strong> or <strong>Business</strong>, and a Manager can mark routine identity/metadata blocks (Signer Name, Location, auto Date, ID, Phone) as <strong>"Safe for Auto-Sign"</strong>.</p>
 <p><strong>Company Auto-Sign: three states.</strong></p>
 <div class="tw"><table>
 <thead>

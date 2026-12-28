@@ -275,7 +275,7 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
     chip.setAttribute("data-sg-party", pLow === "company" ? "company" : pLow.startsWith("client:") ? "c" + pLow.slice(7) : "c1");
     const party = doc.createElement("span");
     party.className = "sg-chip-party";
-    party.textContent = f.partyLabel || (pLow === "company" ? "Company" : "Client");
+    party.textContent = f.partyLabel || (pLow === "company" ? "Business" : "Client");
     chip.appendChild(party);
   }
   return chip;
