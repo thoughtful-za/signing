@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useParams } from "react-router-dom";
+import { useFitFloatingBlocks } from "../signing/fitFloatingBlocks";
 import { readSignedInHint } from "../signedInHint";
 import { ApiError, api, resolveApiUrl } from "../api";
 import { AgreementDownloads } from "../components/AgreementDownloads";
@@ -2345,6 +2346,8 @@ function DocumentPaper({
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const footerRef = useRef<HTMLElement | null>(null);
   const [portalSlots, setPortalSlots] = useState<MountedPortalSlot[]>([]);
+  const paperRef = useRef<HTMLElement | null>(null);
+  useFitFloatingBlocks(paperRef, [portalSlots, preparedBody, preparedFooter]);
 
   useLayoutEffect(() => {
     const mounted: MountedPortalSlot[] = [];
@@ -2380,7 +2383,7 @@ function DocumentPaper({
   );
 
   return (
-    <article className="sp-paper" aria-label={doc.name}>
+    <article ref={paperRef} className="sp-paper" aria-label={doc.name}>
       {totalDocs > 1 && !scopePerAgreement && (
         <div className="sp-paper-doc-tag">
           Document {docNumber} of {totalDocs}: {doc.name}

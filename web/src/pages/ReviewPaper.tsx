@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { useFitFloatingBlocks } from "../signing/fitFloatingBlocks";
 import { prepareDocumentHtml, renderStaticDocumentHtml } from "../signing/sanitizeHtml";
 import { SignAppliedMark, SignField, SignFieldValue } from "../signing/types";
 import { fillSharedBodyCodes, sharedBlocksFor } from "../signing/sharedBlocks";
@@ -189,9 +190,11 @@ export function ReviewPaper({
   );
   const unplaced = fields.filter((f) => !prepared.placedFieldIds.has(f.id) && !preparedFooter.placedFieldIds.has(f.id));
   const pageInitials = marksByField.get("page-initials");
+  const paperRef = useRef<HTMLElement | null>(null);
+  useFitFloatingBlocks(paperRef, [body, footer, header]);
 
   return (
-    <article className="sp-paper cs-paper" aria-label={doc.name}>
+    <article ref={paperRef} className="sp-paper cs-paper" aria-label={doc.name}>
       {totalDocs > 1 && !hideDocTag && (
         <div className="sp-paper-doc-tag">
           Document {docNumber} of {totalDocs}: {doc.name}

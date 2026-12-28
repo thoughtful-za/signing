@@ -401,7 +401,9 @@ function prepareDocumentHtmlDom(
   const slotEls = root.querySelectorAll("[data-sp-slot]");
   for (let i = 0; i < slotEls.length; i++) {
     const el = slotEls[i];
-    const display = determineSlotDisplayInDom(el, root);
+    // A placed signature or initials block always uses the compact floating button,
+    // even when it is the only thing in its paragraph.
+    const display = el.getAttribute("data-placed") === "1" ? "inline" : determineSlotDisplayInDom(el, root);
     el.setAttribute("data-sp-display", display);
     el.className = display === "block" ? "sp-portal-slot sp-portal-slot-block" : "sp-portal-slot sp-portal-slot-inline";
     if (slots[i]) {

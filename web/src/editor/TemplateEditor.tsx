@@ -132,6 +132,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [aiPoint, setAiPoint] = useState(false);
   const [initialsAsk, setInitialsAsk] = useState<{ field: FieldInfo; created?: Field } | null>(null);
   const dragRef = useRef<DragSession | null>(null);
+  const dragBefore = useRef<{ part: Part; html: string } | null>(null);
   const [pickedChip, setPickedChip] = useState<HTMLElement | null>(null);
   const pickedChipRef = useRef<HTMLElement | null>(null);
   pickedChipRef.current = pickedChip;
@@ -165,8 +166,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   });
   const createdFields = useRef<Field[]>([]);
   const undoneCreated = useRef<Field[]>([]);
-  const insertUndo = useRef<Array<{ part: Part; before: string; after: string; created?: Field }>>([]);
-  const insertRedo = useRef<Array<{ part: Part; before: string; after: string; created?: Field }>>([]);
+  const insertUndo = useRef<Array<{ part: Part; before: string; after: string; created?: Field; removedDefault?: Field; drag?: boolean; removedField?: Field }>>([]);
+  const insertRedo = useRef<Array<{ part: Part; before: string; after: string; created?: Field; removedDefault?: Field; drag?: boolean; removedField?: Field }>>([]);
   const newBlockNameRef = useRef<HTMLInputElement>(null);
   const onAddFieldRef = useRef(onAddField);
   onAddFieldRef.current = onAddField;
@@ -615,12 +616,23 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     const root = rootRef.current;
     if (!root || view !== "doc") return;
     const typeOf = (id: string) => fieldsRef.current.find((f) => f.id === id)?.type || "";
+    const partOfChip = (chip: HTMLElement): Part => {
+      let partEl = chip.closest("[data-sg-part]") as HTMLElement | null;
+      const lift = chip.getAttribute("data-sg-lift");
+      if (!partEl && lift) {
+        const scope = chip.closest(".sg-sheet") || root;
+        const anchor = scope.querySelector<HTMLElement>('.sg-placed-anchor[data-sg-lift="' + lift + '"]');
+        partEl = (anchor?.closest("[data-sg-part]") as HTMLElement | null) || null;
+      }
+      return (partEl?.getAttribute("data-sg-part") || "bodyHtml") as Part;
+    };
     const onDown = (e: PointerEvent) => {
       const chip = chipFromTarget(e.target);
       if (!chip || !chipIsMark(chip, typeOf)) return;
       const host = chip.closest("[data-sg-part]");
       if (host && host.getAttribute("contenteditable") === "false") return;
       dragRef.current = beginMarkDrag(chip, e.clientX, e.clientY);
+      dragBefore.current = { part: partOfChip(chip), html: readPart(partOfChip(chip)) };
     };
     const onMove = (e: PointerEvent) => {
       const session = dragRef.current;
@@ -632,11 +644,21 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     const onUp = () => {
       const session = dragRef.current;
       dragRef.current = null;
+      // A lifted header or footer block can be moved in the DOM between mousedown
+      // and mouseup, so no click event reaches it. Select it here instead.
+      if (session && !session.moved && session.chip.hasAttribute("data-sg-lift") && session.chip.isConnected) {
+        selectChip(session.chip, true);
+      }
       if (!session || !session.moved) return;
-      const partEl = session.chip.closest("[data-sg-part]") as HTMLElement | null;
-      const part = (partEl?.getAttribute("data-sg-part") || "bodyHtml") as Part;
+      const part = partOfChip(session.chip);
       edited.current[part] = true;
       emitFromDoc();
+      const before = dragBefore.current;
+      dragBefore.current = null;
+      if (before && before.part === part) {
+        insertUndo.current.push({ part, before: before.html, after: readPart(part), drag: true });
+        insertRedo.current = [];
+      }
       const id = session.chip.getAttribute("data-sg-chip") || "";
       onPatchField?.(id, {
         ...(fieldsRef.current.find((f) => f.id === id) as Field),
@@ -676,7 +698,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       markChipSelected(root, current);
       return;
     }
-    const match = Array.from(root.querySelectorAll<HTMLElement>(".sg-editable .sg-chip")).find(
+    const match = Array.from(root.querySelectorAll<HTMLElement>(".sg-editable .sg-chip, .sg-chip[data-sg-lift]")).find(
       (chip) => fieldIdOfChip(chip) === selectedFieldId,
     );
     if (match) {
@@ -974,6 +996,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     insertRedo.current.push(top);
     applyPartHtml(top.part, top.before);
     if (top.created) dropCreatedField(top.created);
+    if (top.removedDefault) restoreCreatedField(top.removedDefault);
+    if (top.removedField) restoreCreatedField(top.removedField);
     return true;
   };
 
@@ -984,9 +1008,29 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     insertRedo.current.pop();
     insertUndo.current.push(top);
     if (top.created) restoreCreatedField(top.created);
+    if (top.removedDefault) dropCreatedField(top.removedDefault);
+    if (top.removedField) dropCreatedField(top.removedField);
     applyPartHtml(top.part, top.after);
     return true;
   };
+
+  useEffect(() => {
+    // A header or footer block sits on the page sheet, outside the editable bands,
+    // so Ctrl+Z there never reaches a band. Handle undo and redo for it here.
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || viewRef.current !== "doc") return;
+      const t = e.target as HTMLElement | null;
+      if (!t || !(t instanceof HTMLElement) || !t.closest(".sg-chip[data-sg-lift]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        if (tryUndoInsert()) e.preventDefault();
+      } else if (k === "y" || (k === "z" && e.shiftKey)) {
+        if (tryRedoInsert()) e.preventDefault();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   const exec = (cmd: string, arg?: string) => {
     if (view !== "doc") return;
@@ -1252,22 +1296,18 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     const mark = isMarkType(f.type || created?.type);
     const insertedType = f.type || created?.type || "";
     const insertedParty = f.party || created?.party || "";
+    let removedDefault: Field | undefined;
     if (mark && (insertedParty === "client" || insertedParty === "")) {
       const defaultId = insertedType === "initials" ? "ini" : "sig";
       if (f.id !== defaultId) {
         const def = fieldsRef.current.find((item) => item.id === defaultId);
-        if (def && def.placed && isMarkType(def.type) && def.type === insertedType) {
+        // The default sig/ini is not in the document, so it would show again in the
+        // signing section and duplicate the block the user is inserting. A default
+        // that is in the document (placed by the user) stays where it is.
+        if (def && isMarkType(def.type) && def.type === insertedType && !documentHasField(defaultId)) {
+          removedDefault = { ...def, maxLength: def.maxLength ?? 0, safeForAutoSign: def.safeForAutoSign ?? false };
           fieldsRef.current = fieldsRef.current.filter((item) => item.id !== defaultId);
           onRemoveFieldRef.current?.(defaultId);
-          for (const partName of ["bodyHtml", "headerHtml", "footerHtml"] as Part[]) {
-            const root = partRefs.current[partName];
-            if (!root) continue;
-            root.querySelectorAll('[data-sg-chip="' + defaultId + '"]').forEach((node) => {
-              const anchor = node.parentElement;
-              node.remove();
-              if (anchor && anchor.classList.contains("sg-placed-anchor")) anchor.remove();
-            });
-          }
         }
       }
     }
@@ -1295,7 +1335,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       const next = ta.value.slice(0, a) + token + ta.value.slice(b);
       lastEmitted.current = { ...valueRef.current, [part]: next };
       onChange(lastEmitted.current);
-      insertUndo.current.push({ part, before, after: next, created });
+      insertUndo.current.push({ part, before, after: next, created, removedDefault });
       insertRedo.current = [];
       requestAnimationFrame(() => {
         ta.focus();
@@ -1331,7 +1371,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     }
     edited.current[part] = true;
     emitFromDoc();
-    insertUndo.current.push({ part, before, after: readPart(part), created });
+    insertUndo.current.push({ part, before, after: readPart(part), created, removedDefault });
     insertRedo.current = [];
     keepInsertedInView();
   };
@@ -1401,6 +1441,46 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       }
     }
     undoneCreated.current = restored;
+  };
+
+  /** Remove every copy of a block from the document, including lifted header and footer copies. */
+  const removeBlockFromDocument = (id: string, field?: Field) => {
+    const desk = pageRef.current;
+    if (desk) restoreBandMarks(desk);
+    const parts: Part[] = ["headerHtml", "bodyHtml", "footerHtml"];
+    const serializeNow = (part: Part): string => {
+      const el = partRefs.current[part];
+      const model = models.current[part];
+      if (!el || !model) return valueRef.current[part];
+      return edited.current[part] && !rootIsUnchanged(el, model) ? serializeRoot(el, model) : model.source;
+    };
+    const before = parts.map((part) => ({ part, html: serializeNow(part) }));
+    let changed = false;
+    for (const part of parts) {
+      const root = partRefs.current[part];
+      if (!root) continue;
+      const chips = Array.from(root.querySelectorAll<HTMLElement>('[data-sg-chip="' + CSS.escape(id) + '"]'));
+      for (const node of chips) {
+        const holder = node.parentElement;
+        node.remove();
+        if (holder && holder.classList.contains("sg-placed-anchor") && !holder.querySelector(".sg-chip")) holder.remove();
+        changed = true;
+        edited.current[part] = true;
+      }
+    }
+    if (!changed) {
+      if (desk) liftBandMarks(desk);
+      return;
+    }
+    const afters = parts.map((part) => ({ part, html: serializeNow(part) }));
+    syncBandsFromMaster();
+    if (desk) liftBandMarks(desk);
+    emitFromDoc();
+    for (const b of before) {
+      const after = (afters.find((a) => a.part === b.part) || b).html;
+      if (after !== b.html) insertUndo.current.push({ part: b.part, before: b.html, after, removedField: field });
+    }
+    insertRedo.current = [];
   };
 
   const closeInsertMenu = () => {
@@ -2759,6 +2839,17 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
               }}
               style={{ top: i * (pageMetrics().pageH + pageMetrics().gap) }}
               aria-label={"Page " + (i + 1) + " of " + pageCount}
+              onClick={(e) => {
+                const chip = chipFromTarget(e.target);
+                if (!chip || !chip.hasAttribute("data-sg-lift")) return;
+                e.preventDefault();
+                if (chip.getAttribute("data-sg-dragged") === "1") {
+                  chip.removeAttribute("data-sg-dragged");
+                  selectChip(chip, false);
+                  return;
+                }
+                selectChip(chip, true);
+              }}
             >
               <span className="sg-margin-mark sg-margin-tl" aria-hidden="true" />
               <span className="sg-margin-mark sg-margin-tr" aria-hidden="true" />
@@ -3108,6 +3199,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
               idPrefix="sg-selected-block"
               onChange={(next) => onPatchField(id, next)}
               onRemove={onRemoveField && !readOnlyDoc ? () => {
+                removeBlockFromDocument(id, (() => { const f = fields.find((x) => x.id === id); return f ? { ...f, maxLength: f.maxLength ?? 0, safeForAutoSign: f.safeForAutoSign ?? false } : undefined; })());
                 onRemoveField(id);
                 clearPickedChip();
               } : undefined}
@@ -3148,6 +3240,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
               idPrefix="sg-selected-block"
               onChange={(next) => onPatchField(id, next)}
               onRemove={onRemoveField && !readOnlyDoc ? () => {
+                removeBlockFromDocument(id, (() => { const f = fields.find((x) => x.id === id); return f ? { ...f, maxLength: f.maxLength ?? 0, safeForAutoSign: f.safeForAutoSign ?? false } : undefined; })());
                 onRemoveField(id);
                 clearPickedChip();
               } : undefined}

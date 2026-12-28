@@ -7,7 +7,8 @@ export function chipFromTarget(target: EventTarget | null): HTMLElement | null {
   const chip = target.closest(".sg-chip");
   if (!(chip instanceof HTMLElement)) return null;
   if (chip.classList.contains("sg-chip-sample")) return null;
-  if (!chip.closest(".sg-editable")) return null;
+  // Header and footer blocks are lifted onto the page sheet, outside their band.
+  if (!chip.closest(".sg-editable") && !chip.hasAttribute("data-sg-lift")) return null;
   return chip;
 }
 

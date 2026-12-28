@@ -34,7 +34,7 @@ function defaultTemplate(): Template {
     name: "New template",
     kind: "html",
     headerHtml: "",
-    bodyHtml: 'Agreement between the parties.<p><span data-field="sig" data-placed="1" data-dx="0" data-dy="0">{{sig}}</span></p><p><span data-field="ini" data-placed="1" data-dx="0" data-dy="0">{{ini}}</span></p>',
+    bodyHtml: "Agreement between the parties.",
     footerHtml: "Page X of Y",
     clientCount: 1,
     clientRoles: [],
@@ -46,8 +46,8 @@ function defaultTemplate(): Template {
     initialsCorner: "bottom-right",
     excludeFinalSignaturePage: true,
     fields: [
-      { id: "sig", type: "signature", label: "Signature", party: "client", maxLength: 0, safeForAutoSign: false, placed: true, placeDx: 0, placeDy: 0 },
-      { id: "ini", type: "initials", label: "Initials", party: "client", maxLength: 0, safeForAutoSign: false, placed: true, placeDx: 0, placeDy: 0 },
+      { id: "sig", type: "signature", label: "Signature", party: "client", maxLength: 0, safeForAutoSign: false },
+      { id: "ini", type: "initials", label: "Initials", party: "client", maxLength: 0, safeForAutoSign: false },
     ],
   };
 }
