@@ -28,7 +28,8 @@ describe("Insert block can create a new block", () => {
     expect(editor).not.toContain('pLow === "company" ? "Company"');
     expect(source).toContain("partyBadgeText");
     expect(source).not.toContain('pLow === "company" ? "Company"');
-    expect(panel).toContain('partyBadgeText("company")');
+    expect(panel).toContain('partyBadgeText');
+    expect(panel).toContain('<option value="company">Business</option>');
   });
 
   it("keeps user-facing create text free of em dashes", () => {
