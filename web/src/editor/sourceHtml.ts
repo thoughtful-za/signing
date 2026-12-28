@@ -305,6 +305,8 @@ function makeChip(doc: Document, fieldId: string, fields: FieldInfo[], block: bo
       const size = markSizePx(f.type);
       chip.style.minWidth = size.w + "px";
       chip.style.minHeight = size.h + "px";
+      chip.style.width = size.w + "px";
+      chip.style.height = size.h + "px";
       if (f.previewImage) {
         const img = doc.createElement("img");
         img.className = "sg-chip-specimen";

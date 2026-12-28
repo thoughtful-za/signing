@@ -2361,6 +2361,7 @@ function DocumentPaper({
           const field = fieldsById.get(meta.fieldId);
           if (meta.placed && field && isMarkType(field.type)) {
             el.setAttribute("data-placed", "1");
+            el.setAttribute("data-mark", field.type === "initials" ? "initials" : "signature");
             el.style.left = (meta.placeDx || 0) + "mm";
             el.style.top = (meta.placeDy || 0) + "mm";
           }

@@ -135,3 +135,45 @@
   border-top: none;
   padding-top: 0;
 }
+
+.cs-fld-mark.cs-fld-signature {
+  width: 72mm;
+  height: 28mm;
+  min-width: 72mm;
+  min-height: 28mm;
+  box-sizing: border-box;
+}
+.cs-fld-mark.cs-fld-initials {
+  width: 40mm;
+  height: 18mm;
+  min-width: 40mm;
+  min-height: 18mm;
+  box-sizing: border-box;
+}
+.cs-placed-slot {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  vertical-align: baseline;
+  z-index: 3;
+}
+.cs-placed-slot > .cs-fld {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.cs-placed-slot[data-placed="1"] {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+}
+.cs-placed-slot:has(.cs-fld-signature) {
+  width: 72mm;
+  height: 28mm;
+}
+.cs-placed-slot:has(.cs-fld-initials) {
+  width: 40mm;
+  height: 18mm;
+}

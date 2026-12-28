@@ -40,7 +40,7 @@ import { editorPartyTypeTag, fieldCodeInDocument, fieldTypeLabel, makeTemplateFi
 import { A4, deskHeightPx, footerPageLabel, isPageGap, mmToPx, pageBodyHeightPx } from "./pageLayout";
 import { clearPageGaps, paginateBody } from "./paginateDom";
 import { isMarkType, isSignerIdentityField, placedTokenHtml, signerIdentityPlaceholder } from "../markPlace";
-import { beginMarkDrag, chipIsMark, moveMarkDrag, type DragSession } from "./markDrag";
+import { beginMarkDrag, chipIsMark, clampPlacedMarksInView, moveMarkDrag, type DragSession } from "./markDrag";
 import "./TemplateEditor.css";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
@@ -328,6 +328,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       if (prev.length === tops.length && prev.every((v, i) => v === tops[i])) return prev;
       return tops;
     });
+    clampPlacedMarksInView(desk);
   };
 
   // Paginate the body into A4 pages after the document is shown or edited.
@@ -2585,7 +2586,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           >
             Fill the window
           </button>
-          {fillTip && (
+          {fillTip && !readOnlyDoc && (
             <span className="sg-fill-tip" id="sg-fill-tip" role="status">
               <img src="/ask/helper-avatar.png" alt="" width={40} height={40} />
               <span>For easier editing, press Fill the window. The toolbar stays at the top and the pages are listed on the left.</span>

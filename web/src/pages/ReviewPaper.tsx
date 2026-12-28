@@ -47,11 +47,12 @@ export function reviewFieldHtml(
   const cls = "cs-fld cs-fld-" + display + (isCompany(field) ? " cs-fld-company" : "");
   if (field.type === "signature" || field.type === "initials") {
     const kindWord = field.type === "initials" ? "Initials" : "Signature";
+    const sizeCls = field.type === "signature" ? " cs-fld-signature" : " cs-fld-initials";
     if (isCompany(field)) {
       const img = field.type === "initials" ? company.initialsPng || company.signaturePng : company.signaturePng;
       if (company.signed && img) {
         return (
-          '<span class="' + cls + ' cs-fld-mark is-done"><span class="cs-fld-label">' + label +
+          '<span class="' + cls + sizeCls + ' cs-fld-mark is-done"><span class="cs-fld-label">' + label +
           ' (business)</span><img class="cs-mark-img" alt="Business ' + kindWord.toLowerCase() + '" src="' +
           escapeHtml(img) + '" />' +
           (company.signerName ? '<span class="cs-fld-by">' + escapeHtml(company.signerName) + "</span>" : "") +
@@ -59,25 +60,25 @@ export function reviewFieldHtml(
         );
       }
       return (
-        '<span class="' + cls + ' cs-fld-mark is-company-open"><span class="cs-fld-label">' + label +
+        '<span class="' + cls + sizeCls + ' cs-fld-mark is-company-open"><span class="cs-fld-label">' + label +
         ' (business)</span><span class="cs-fld-empty">Business ' + kindWord.toLowerCase() + " goes here</span></span>"
       );
     }
     if (mark && mark.imagePng) {
       return (
-        '<span class="' + cls + ' cs-fld-mark is-done"><span class="cs-fld-label">' + label +
+        '<span class="' + cls + sizeCls + ' cs-fld-mark is-done"><span class="cs-fld-label">' + label +
         '</span><img class="cs-mark-img" alt="Client ' + kindWord.toLowerCase() + '" src="' +
         escapeHtml(mark.imagePng) + '" /></span>'
       );
     }
     if (mark) {
       return (
-        '<span class="' + cls + ' cs-fld-mark is-done"><span class="cs-fld-label">' + label +
+        '<span class="' + cls + sizeCls + ' cs-fld-mark is-done"><span class="cs-fld-label">' + label +
         '</span><span class="cs-fld-empty">' + (field.type === "initials" ? "Initialled" : "Signed") + "</span></span>"
       );
     }
     return (
-      '<span class="' + cls + ' cs-fld-mark is-missing"><span class="cs-fld-label">' + label +
+      '<span class="' + cls + sizeCls + ' cs-fld-mark is-missing"><span class="cs-fld-label">' + label +
       '</span><span class="cs-fld-empty">Not ' + (field.type === "initials" ? "initialled" : "signed") + " yet</span></span>"
     );
   }
@@ -114,7 +115,17 @@ function fillSlots(
     }
     const tpl = doc.createElement("template");
     tpl.innerHTML = reviewFieldHtml(field, values[fid], marks.get(fid), display, company);
-    el.replaceWith(tpl.content);
+    if (el.getAttribute("data-placed") === "1" && (field.type === "signature" || field.type === "initials")) {
+      const wrap = doc.createElement("span");
+      wrap.className = "cs-placed-slot";
+      wrap.setAttribute("data-placed", "1");
+      wrap.style.left = (el.getAttribute("data-dx") || "0") + "mm";
+      wrap.style.top = (el.getAttribute("data-dy") || "0") + "mm";
+      wrap.appendChild(tpl.content);
+      el.replaceWith(wrap);
+    } else {
+      el.replaceWith(tpl.content);
+    }
   }
   return root.innerHTML;
 }

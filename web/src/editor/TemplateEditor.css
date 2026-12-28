@@ -471,13 +471,13 @@
   top: 6mm;
   height: 16mm;
   border-bottom: 1px solid #e2e8f0;
-  overflow: hidden;
+  overflow: visible;
 }
 .sg-band-footer {
   bottom: 6mm;
   height: 18mm;
   border-top: 1px solid #e2e8f0;
-  overflow: hidden;
+  overflow: visible;
   font-size: 8.5pt;
   color: #475569;
 }
@@ -762,12 +762,6 @@ li.sg-page-gap {
   max-height: 48px;
 }
 
-.sg-part-footer .sg-chip-initials,
-.sg-band-footer .sg-chip-initials {
-  min-width: 121px !important;
-  min-height: 45px !important;
-  padding: 4px 8px;
-}
 
 .sg-footer-ask {
   position: fixed;
@@ -1748,4 +1742,24 @@ button.sg-block-settings-close:focus-visible {
 body[data-sg-template-readonly="1"] .sga-launch,
 body[data-sg-template-readonly="1"] .sga-panel {
   display: none !important;
+}
+
+/* A dragged signature or initials block can extend out of the header or footer.
+   Keep the band above the body so the block stays in front of the text. */
+.sg-band:has(.sg-chip-placed) {
+  z-index: 8;
+}
+.sg-chip-mark {
+  width: auto;
+}
+.sg-chip-mark .sg-chip-party {
+  align-self: flex-start;
+  width: max-content;
+  max-width: 100%;
+}
+#template-settings-panel:has(#tpl-selected-block-slot:not(:empty)) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
 }

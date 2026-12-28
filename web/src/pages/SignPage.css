@@ -1892,3 +1892,76 @@
 /* Explicit template page breaks and highlights */
 .sp-doc-body hr[style*="page-break-before"] { border: 0; border-top: 1px dashed #cbd5e1; margin: 18px 0; page-break-before: always; break-before: page; }
 .sp-doc-body mark { background: #fef08a; color: inherit; padding: 0 2px; border-radius: 2px; }
+
+/* Placed signature and initials blocks match the PDF sizes: 72x28 mm and 40x18 mm. */
+.sp-portal-slot[data-placed="1"][data-mark="signature"] > .sp-inline-wrap,
+.sp-portal-slot[data-placed="1"][data-mark="signature"] > .sp-inline-company {
+  width: 72mm;
+  height: 28mm;
+  box-sizing: border-box;
+}
+.sp-portal-slot[data-placed="1"][data-mark="initials"] > .sp-inline-wrap,
+.sp-portal-slot[data-placed="1"][data-mark="initials"] > .sp-inline-company {
+  width: 40mm;
+  height: 18mm;
+  box-sizing: border-box;
+}
+.sp-portal-slot[data-placed="1"][data-mark] .sp-inline-mark-btn {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.sp-portal-slot[data-placed="1"][data-mark] > .sp-inline-company {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed #017d47;
+  border-radius: 6px;
+  background: #f0fdf4;
+  white-space: normal;
+  text-align: center;
+  padding: 4px 8px;
+}
+.sp-portal-slot[data-placed="1"][data-mark] .sp-inline-mark-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.sp-portal-slot[data-placed="1"][data-mark="signature"] .sp-inline-mark-btn {
+  width: 72mm;
+  height: 28mm;
+}
+.sp-portal-slot[data-placed="1"][data-mark="initials"] .sp-inline-mark-btn {
+  width: 40mm;
+  height: 18mm;
+}
+.sp-portal-slot[data-placed="1"][data-mark] > .sp-inline-wrap {
+  display: block;
+}
+.sp-portal-slot[data-placed="1"][data-mark] > .sp-inline-wrap {
+  max-width: none;
+  margin: 0;
+}
+.sp-portal-slot[data-placed="1"][data-mark="signature"] > .sp-inline-wrap {
+  width: 72mm;
+}
+.sp-portal-slot[data-placed="1"][data-mark="initials"] > .sp-inline-wrap {
+  width: 40mm;
+}
+.sp-portal-slot[data-placed="1"][data-mark] .sp-inline-mark-btn {
+  max-width: none;
+}
+.sp-portal-slot[data-placed="1"][data-mark="signature"] {
+  display: inline-block;
+  width: 72mm;
+  height: 28mm;
+  vertical-align: top;
+}
+.sp-portal-slot[data-placed="1"][data-mark="initials"] {
+  display: inline-block;
+  width: 40mm;
+  height: 18mm;
+  vertical-align: top;
+}

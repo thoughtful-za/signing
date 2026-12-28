@@ -3,7 +3,6 @@ package templates
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -40,64 +39,6 @@ func templateNeedsCompany(t store.Template) bool {
 		}
 	}
 	return false
-}
-
-func htmlHasFieldToken(html, id string) bool {
-	return strings.Contains(html, "{{"+id+"}}") || strings.Contains(html, "[["+id+"]]")
-}
-
-// ensureSignerIdentityFields adds a Business signer name and title when the
-// template needs a business signature and those automatic blocks are missing.
-// An existing Business Full Name block already stands for the signer name, so
-// it is left as it is. Company short-text blocks, such as a typed company
-// name, are not changed.
-func ensureSignerIdentityFields(t *store.Template) {
-	if t == nil || !templateNeedsCompany(*t) {
-		return
-	}
-	hasName := false
-	hasTitle := false
-	ids := map[string]bool{}
-	for _, f := range t.Fields {
-		ids[f.ID] = true
-		if !store.IsCompanyParty(f.Party) {
-			continue
-		}
-		if f.Type == "fullname" || f.Type == store.FieldSignerName {
-			hasName = true
-		}
-		if f.Type == store.FieldSignerTitle {
-			hasTitle = true
-		}
-	}
-	add := func(id, typ, label string) {
-		if suffix, err := crypto.RandomHex(4); err == nil {
-			id = id + "_" + suffix
-		}
-		base := id
-		n := 2
-		for ids[id] {
-			id = base + "_" + strconv.Itoa(n)
-			n++
-		}
-		t.Fields = append(t.Fields, store.Field{
-			ID: id, Type: typ, Label: label, Party: "company", SafeForAutoSign: true,
-		})
-		token := "{{" + id + "}}"
-		if !htmlHasFieldToken(t.HeaderHTML, id) && !htmlHasFieldToken(t.BodyHTML, id) && !htmlHasFieldToken(t.FooterHTML, id) {
-			if strings.TrimSpace(t.BodyHTML) == "" {
-				t.BodyHTML = "<p>" + token + "</p>"
-			} else {
-				t.BodyHTML += "<p>" + token + "</p>"
-			}
-		}
-	}
-	if !hasName {
-		add("signer_name", store.FieldSignerName, "Signer's name")
-	}
-	if !hasTitle {
-		add("signer_title", store.FieldSignerTitle, "Signer's title")
-	}
 }
 
 type Service struct {

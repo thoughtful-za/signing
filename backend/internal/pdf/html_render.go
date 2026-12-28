@@ -636,18 +636,44 @@ func (r *htmlRenderer) renderInlineItems(items []inlineItem, x, width, lineH, tr
 					r.doc.AddPage()
 				}
 			}
-			flushProse(true)
 			if r.markLayout && (it.placed || f.Placed) {
 				dx, dy := it.dx, it.dy
 				if !it.placed && f.Placed {
 					dx, dy = f.PlaceDx, f.PlaceDy
 				}
-				ax, ay := r.doc.GetX(), r.doc.GetY()
+				runsBefore := trimRuns(proseBuf)
+				ax, ay := x, r.doc.GetY()
+				if len(runsBefore) > 0 {
+					lines := r.wrapRuns(runsBefore, width)
+					flushProse(false)
+					ay = r.doc.GetY() - lineH
+					if len(lines) > 0 {
+						end := x
+						for _, run := range lines[len(lines)-1] {
+							end += r.runWidth(run.text, run.style)
+						}
+						ax = end
+					}
+				} else {
+					flushProse(false)
+					ax, ay = r.doc.GetX(), r.doc.GetY()
+				}
 				if r.drawPlacedMark != nil {
 					r.drawPlacedMark(f.ID, ax+dx, ay+dy)
 				}
-			} else if r.drawInlineMark != nil {
-				r.drawInlineMark(f.ID)
+				markH := 28.0
+				if f.Type == store.FieldInitials {
+					markH = 18.0
+				}
+				if markH < lineH {
+					markH = lineH
+				}
+				r.doc.SetXY(x, ay+markH)
+			} else {
+				flushProse(true)
+				if r.drawInlineMark != nil {
+					r.drawInlineMark(f.ID)
+				}
 			}
 			drewAnything = true
 			continue

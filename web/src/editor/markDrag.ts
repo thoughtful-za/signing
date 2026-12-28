@@ -111,3 +111,26 @@ export function moveMarkDrag(session: DragSession, clientX: number, clientY: num
   clampChipToPage(session.chip, session.origDx + dxMm, session.origDy + dyMm);
   return true;
 }
+
+/** Keep a placed signature or initials block fully on its page, without changing saved offsets. */
+export function clampPlacedMarksInView(root: ParentNode) {
+  const chips = Array.from(root.querySelectorAll<HTMLElement>('.sg-chip-placed[data-placed="1"]'));
+  for (const chip of chips) {
+    const dx = Number.parseFloat(chip.getAttribute("data-dx") || "0") || 0;
+    const dy = Number.parseFloat(chip.getAttribute("data-dy") || "0") || 0;
+    chip.style.position = "relative";
+    chip.style.left = dx + "mm";
+    chip.style.top = dy + "mm";
+    const page = pageBoxForChip(chip);
+    if (!page) continue;
+    const box = chip.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    const next = clampBoxToPage(box.left, box.top, box.width, box.height, page);
+    const scale = visualScaleOf(chip);
+    const adjX = screenPxToMm(next.x - box.left, scale);
+    const adjY = screenPxToMm(next.y - box.top, scale);
+    if (Math.abs(adjX) < 0.05 && Math.abs(adjY) < 0.05) continue;
+    chip.style.left = (dx + adjX) + "mm";
+    chip.style.top = (dy + adjY) + "mm";
+  }
+}
