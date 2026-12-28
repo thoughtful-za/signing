@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -527,10 +528,14 @@ func (s *Service) raise(ctx context.Context, biz store.Business, p store.Package
 				}
 			}
 		}
+		surrounding := fillPlaceholders(f.Surrounding, fields)
+		if strings.TrimSpace(surrounding) == "" || strings.Contains(surrounding, "{{") {
+			surrounding = ""
+		}
 		findings = append(findings, store.SecurityFinding{
 			Block: clipRunes(oneLine(f.Block), 80), Value: clipRunes(maskValue(f.Block, f.Block, f.Value), 120),
 			Usual: clipRunes(scrubText(f.Usual), 120), Why: clipRunes(oneLine(f.Why), 200),
-			EnteredBy: entered, EnteredByName: enteredName, Surrounding: clipRunes(scrubText(f.Surrounding), 400),
+			EnteredBy: entered, EnteredByName: enteredName, Surrounding: clipRunes(scrubText(surrounding), 400),
 		})
 	}
 	summary := oneLine(result.Summary)
@@ -746,4 +751,25 @@ func (s *Service) OpenSnippet(ctx context.Context, rawToken string) (store.Blob,
 		}
 	}
 	return s.Store.GetBlob(ctx, t.BlobKey)
+}
+
+var placeholderRe = regexp.MustCompile(`\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}`)
+
+// fillPlaceholders puts the masked entered values into template placeholders
+// such as {{duration}} so an alert shows the wording as it was sent.
+func fillPlaceholders(text string, fields []fieldView) string {
+	if !strings.Contains(text, "{{") {
+		return text
+	}
+	byID := map[string]string{}
+	for _, v := range fields {
+		byID[v.ID] = v.Value
+	}
+	return placeholderRe.ReplaceAllStringFunc(text, func(m string) string {
+		id := placeholderRe.FindStringSubmatch(m)[1]
+		if val, ok := byID[id]; ok && strings.TrimSpace(val) != "" {
+			return val
+		}
+		return m
+	})
 }
