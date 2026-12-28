@@ -19,6 +19,18 @@ import {
   waitMs,
 } from "./templateAi";
 import { safeColor, safeFontFamily, safeFontSize, safeLineHeight, TOOLBAR_COLORS, TOOLBAR_FONTS, TOOLBAR_HIGHLIGHTS, TOOLBAR_LINE_HEIGHTS, TOOLBAR_SIZES } from "./formatAllow";
+import {
+  HIGHLIGHT_FIRST,
+  cloneHighlightRange,
+  formatControlCopy,
+  highlightStillActive,
+  rangeFromTextOffsets,
+  rangeInsideParts,
+  restoreRange,
+  savedHighlightIsUsable,
+  selectionHasHighlight,
+  textOffsetIn,
+} from "./textSelection";
 import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "./importFile";
 import { attachEditorPictureSrc, countPictures, MAX_TEMPLATE_PICTURES, pictureHtml, uploadTemplatePicture } from "./pictures";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
@@ -88,6 +100,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const [formatOpen, setFormatOpen] = useState(false);
   const [fileDropPart, setFileDropPart] = useState<Part | null>(null);
   const [selFmt, setSelFmt] = useState({ font: "", size: "", color: "", bgColor: "", align: "", lineHeight: "", strike: false });
+  const [hasHighlight, setHasHighlight] = useState(false);
   const undoFallback = useRef<Array<{ part: Part; html: string }>>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const picRef = useRef<HTMLInputElement>(null);
@@ -112,6 +125,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
   const edited = useRef<Record<Part, boolean>>({ headerHtml: false, bodyHtml: false, footerHtml: false });
   const lastEmitted = useRef<EditorValue>(value);
   const savedRange = useRef<Range | null>(null);
+  const savedHighlight = useRef<Range | null>(null);
+  const holdHighlight = useRef(false);
+  const formatOpenRef = useRef(false);
+  formatOpenRef.current = formatOpen;
   const htmlRefs = useRef<Record<Part, HTMLTextAreaElement | null>>({ headerHtml: null, bodyHtml: null, footerHtml: null });
   const fieldsRef = useRef(fields);
   fieldsRef.current = fields;
@@ -390,6 +407,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     onChange(next);
   };
 
+  const partNodes = () => PARTS.map((p) => partRefs.current[p.key]);
+
   const rememberSelection = () => {
     const sel = document.getSelection();
     if (!sel || sel.rangeCount === 0) return;
@@ -398,15 +417,44 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     if (el && el.contains(r.commonAncestorContainer)) savedRange.current = r.cloneRange();
     for (const p of PARTS) {
       const pe = partRefs.current[p.key];
-      if (pe && pe.contains(r.commonAncestorContainer) && p.key !== active) setActive(p.key);
+      if (pe && pe.contains(r.commonAncestorContainer)) {
+        savedRange.current = r.cloneRange();
+        if (p.key !== active) setActive(p.key);
+      }
     }
   };
 
+  const syncHighlight = () => {
+    rememberSelection();
+    const sel = document.getSelection();
+    const parts = partNodes();
+    const live = cloneHighlightRange(sel, parts);
+    if (live) {
+      savedHighlight.current = live;
+      holdHighlight.current = false;
+      setHasHighlight(true);
+      return;
+    }
+    const savedUsable = savedHighlightIsUsable(savedHighlight.current, parts);
+    const holding = holdHighlight.current || formatOpenRef.current;
+    const activeNow = highlightStillActive({ liveHighlight: false, savedUsable, holdingMenus: holding });
+    if (!activeNow) savedHighlight.current = null;
+    setHasHighlight(activeNow);
+  };
+
   useEffect(() => {
-    document.addEventListener("selectionchange", rememberSelection);
-    return () => document.removeEventListener("selectionchange", rememberSelection);
+    document.addEventListener("selectionchange", syncHighlight);
+    return () => document.removeEventListener("selectionchange", syncHighlight);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, view]);
+  }, [active, view, formatOpen]);
+
+  const holdFormatSelection = () => {
+    holdHighlight.current = true;
+    rememberSelection();
+    const live = cloneHighlightRange(document.getSelection(), partNodes());
+    if (live) savedHighlight.current = live;
+    if (savedHighlightIsUsable(savedHighlight.current, partNodes())) setHasHighlight(true);
+  };
 
   const clearPickedChip = (notify = true) => {
     const root = rootRef.current;
@@ -474,6 +522,65 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       sel?.addRange(r);
     }
   };
+
+  const restoreHighlight = () => {
+    const range = savedHighlight.current;
+    const parts = partNodes();
+    if (!savedHighlightIsUsable(range, parts) || !range) {
+      restoreSelection();
+      return false;
+    }
+    const hit = PARTS.find((p) => {
+      const pe = partRefs.current[p.key];
+      return Boolean(pe && pe.contains(range.commonAncestorContainer));
+    });
+    if (hit && hit.key !== active) setActive(hit.key);
+    const el = hit ? partRefs.current[hit.key] : partRefs.current[active];
+    el?.focus({ preventScroll: true });
+    return restoreRange(range);
+  };
+
+  const withKeptHighlight = (run: () => void) => {
+    restoreHighlight();
+    const sel = document.getSelection();
+    const parts = partNodes();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !rangeInsideParts(sel.getRangeAt(0), parts)) {
+      run();
+      syncHighlight();
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const partEl = PARTS.map((p) => partRefs.current[p.key]).find((el) => el && el.contains(range.commonAncestorContainer));
+    if (!partEl) {
+      run();
+      syncHighlight();
+      return;
+    }
+    const startOff = textOffsetIn(partEl, range.startContainer, range.startOffset);
+    const endOff = textOffsetIn(partEl, range.endContainer, range.endOffset);
+    try {
+      run();
+    } finally {
+      try {
+        partEl.focus({ preventScroll: true });
+        const next = rangeFromTextOffsets(partEl, startOff, endOff);
+        if (next && !next.collapsed) {
+          restoreRange(next);
+          savedHighlight.current = next.cloneRange();
+          savedRange.current = next.cloneRange();
+          setHasHighlight(true);
+        }
+      } catch {
+        /* keep whatever selection the browser left */
+      }
+      const kept = savedHighlight.current;
+      if (savedHighlightIsUsable(kept, partNodes())) restoreRange(kept);
+      syncHighlight();
+    }
+  };
+
+  const canFormatSelection = () =>
+    selectionHasHighlight(document.getSelection(), partNodes()) || savedHighlightIsUsable(savedHighlight.current, partNodes());
 
   const readSelectionFormat = () => {
     const sel = document.getSelection();
@@ -563,25 +670,35 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       syncCreatedFieldsAfterHistory();
       return;
     }
-    restoreSelection();
-    try {
-      document.execCommand("styleWithCSS", false, "false");
-    } catch {
-      /* older browsers */
+    if (cmd === "undo" || cmd === "redo") {
+      restoreSelection();
+      document.execCommand(cmd, false, arg);
+      markEdited(active);
+      rememberSelection();
+      readSelectionFormat();
+      syncHighlight();
+      return;
     }
-    document.execCommand(cmd, false, arg);
+    if (!canFormatSelection()) return;
+    withKeptHighlight(() => {
+      try {
+        document.execCommand("styleWithCSS", false, "false");
+      } catch {
+        /* older browsers */
+      }
+      document.execCommand(cmd, false, arg);
+    });
     markEdited(active);
-    rememberSelection();
     readSelectionFormat();
     if (cmd === "undo" || cmd === "redo") syncCreatedFieldsAfterHistory();
   };
 
   const applyInlineStyle = (prop: string, value: string) => {
     if (view !== "doc") return;
-    restoreSelection();
+    restoreHighlight();
     const sel = document.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
-      setNote("Select the words you want to change first.");
+      setNote("Highlight some text first.");
       return;
     }
     const range = sel.getRangeAt(0);
@@ -592,22 +709,27 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     const html = value
       ? '<span style="' + prop + ": " + value + '">' + inner + "</span>"
       : inner.replace(new RegExp(prop + "\\s*:[^;\"]+;?", "gi"), "");
-    document.execCommand("insertHTML", false, html);
+    withKeptHighlight(() => {
+      document.execCommand("insertHTML", false, html);
+    });
     markEdited(active);
-    rememberSelection();
     readSelectionFormat();
   };
 
   const applyBlockLineHeight = (lh: string) => {
     if (view !== "doc") return;
-    restoreSelection();
+    if (!canFormatSelection()) {
+      setNote(HIGHLIGHT_FIRST + ".");
+      return;
+    }
+    restoreHighlight();
     const sel = document.getSelection();
     const node = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).startContainer : null;
     const el = node ? (node.nodeType === 1 ? (node as HTMLElement) : node.parentElement) : null;
     const partEl = partRefs.current[active];
     const block = el?.closest("p,h1,h2,h3,h4,h5,h6,li,blockquote,td,th") as HTMLElement | null;
     if (!block || !partEl || !partEl.contains(block)) {
-      setNote("Click inside a paragraph first to change line spacing.");
+      setNote("Highlight some text in a paragraph first to change line spacing.");
       return;
     }
     undoFallback.current.push({ part: active, html: readPart(active) });
@@ -615,6 +737,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     if (lh) block.style.lineHeight = lh;
     else block.style.removeProperty("line-height");
     markEdited(active);
+    restoreHighlight();
+    syncHighlight();
     readSelectionFormat();
   };
 
@@ -626,21 +750,24 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
 
   const clearSelectionFormatting = () => {
     if (view !== "doc") return;
-    restoreSelection();
-    document.execCommand("removeFormat");
-    const sel = document.getSelection();
-    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
-      const range = sel.getRangeAt(0);
-      const holder = document.createElement("div");
-      holder.appendChild(range.cloneContents());
-      holder.querySelectorAll("span[style], mark").forEach((n) => {
-        if ((n as HTMLElement).classList.contains("sg-chip")) return;
-        const parent = n.parentNode;
-        while (n.firstChild) parent?.insertBefore(n.firstChild, n);
-        parent?.removeChild(n);
-      });
-      document.execCommand("insertHTML", false, holder.innerHTML);
-    }
+    if (!canFormatSelection()) return;
+    restoreHighlight();
+    withKeptHighlight(() => {
+      document.execCommand("removeFormat");
+      const sel = document.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+        const range = sel.getRangeAt(0);
+        const holder = document.createElement("div");
+        holder.appendChild(range.cloneContents());
+        holder.querySelectorAll("span[style], mark").forEach((n) => {
+          if ((n as HTMLElement).classList.contains("sg-chip")) return;
+          const parent = n.parentNode;
+          while (n.firstChild) parent?.insertBefore(n.firstChild, n);
+          parent?.removeChild(n);
+        });
+        document.execCommand("insertHTML", false, holder.innerHTML);
+      }
+    });
     setFormatOpen(false);
     markEdited(active);
     readSelectionFormat();
@@ -965,6 +1092,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         if (formatOpen || tableOpen || insertOpen) {
           e.stopPropagation();
           setFormatOpen(false);
+          holdHighlight.current = false;
           setTableOpen(false);
           setInsertOpen(false);
           setCreateOpen(false);
@@ -997,6 +1125,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       const t = e.target as Node | null;
       if (t && rootRef.current?.querySelector(".sg-bar")?.contains(t)) return;
       setFormatOpen(false);
+      holdHighlight.current = false;
       setTableOpen(false);
       setInsertOpen(false);
       setCreateOpen(false);
@@ -1005,6 +1134,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setFormatOpen(false);
+        holdHighlight.current = false;
         setTableOpen(false);
         setInsertOpen(false);
         setCreateOpen(false);
@@ -1076,6 +1206,33 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       {label}
     </button>
   );
+
+  const waitForHighlight = view === "doc" && !hasHighlight;
+  const formatCopy = (title: string) => formatControlCopy(title, !waitForHighlight && view === "doc");
+
+  const formatToolBtn = (label: React.ReactNode, title: string, action: () => void, extra = "") => {
+    const copy = formatCopy(title);
+    return (
+      <button
+        type="button"
+        className={"sg-tool " + extra}
+        title={copy.title}
+        aria-label={copy.ariaLabel}
+        aria-disabled={waitForHighlight || undefined}
+        disabled={view !== "doc"}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          if (!waitForHighlight) holdFormatSelection();
+        }}
+        onClick={() => {
+          if (waitForHighlight) return;
+          action();
+        }}
+      >
+        {label}
+      </button>
+    );
+  };
 
   const expanded = mode !== "normal";
   const codeWarnings = missingBlockCodeWarnings(value, fields.map((f) => f.id));
@@ -1415,20 +1572,43 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
         {toolBtn(<span aria-hidden="true">↶</span>, "Undo", () => exec("undo"))}
         {toolBtn(<span aria-hidden="true">↷</span>, "Redo", () => exec("redo"))}
         <span className="sg-sep" aria-hidden="true" />
-        {toolBtn(<b>B</b>, "Bold", () => exec("bold"))}
-        {toolBtn(<i>I</i>, "Italic", () => exec("italic"))}
-        {toolBtn(<u>U</u>, "Underline", () => exec("underline"))}
-        <label className="sg-heading">
+        {formatToolBtn(<b>B</b>, "Bold", () => exec("bold"))}
+        {formatToolBtn(<i>I</i>, "Italic", () => exec("italic"))}
+        {formatToolBtn(<u>U</u>, "Underline", () => exec("underline"))}
+        <label
+          className={"sg-heading" + (waitForHighlight ? " is-wait" : "")}
+          title={waitForHighlight ? HIGHLIGHT_FIRST : "Text style"}
+        >
           <span className="sg-sr">Text style</span>
           <select
-            aria-label="Text style"
+            aria-label={waitForHighlight ? "Text style. " + HIGHLIGHT_FIRST : "Text style"}
+            aria-disabled={waitForHighlight || undefined}
             defaultValue=""
             disabled={view !== "doc"}
-            onMouseDown={() => rememberSelection()}
+            onMouseDown={(e) => {
+              if (waitForHighlight) {
+                e.preventDefault();
+                return;
+              }
+              holdFormatSelection();
+            }}
+            onFocus={() => {
+              if (!waitForHighlight) holdFormatSelection();
+            }}
+            onBlur={() => {
+              holdHighlight.current = false;
+              window.setTimeout(() => syncHighlight(), 0);
+            }}
+            onKeyDown={(e) => {
+              if (waitForHighlight && (e.key === " " || e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
+                e.preventDefault();
+              }
+            }}
             onChange={(e) => {
               const v = e.target.value;
-              if (v) exec("formatBlock", v);
+              if (v && !waitForHighlight) exec("formatBlock", v);
               e.target.value = "";
+              holdHighlight.current = false;
             }}
           >
             <option value="" disabled>
@@ -1441,18 +1621,23 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
           </select>
         </label>
         <span className="sg-sep" aria-hidden="true" />
-        {toolBtn("• List", "Bullet list", () => exec("insertUnorderedList"))}
-        {toolBtn("1. List", "Numbered list", () => exec("insertOrderedList"))}
+        {formatToolBtn("• List", "Bullet list", () => exec("insertUnorderedList"))}
+        {formatToolBtn("1. List", "Numbered list", () => exec("insertOrderedList"))}
         <span className="sg-sep" aria-hidden="true" />
         <span className="sg-pop-wrap">
           <button
             type="button"
             className="sg-tool sg-tool-text"
             aria-expanded={formatOpen}
+            aria-label="Format"
+            title="Format"
             disabled={view !== "doc"}
-            onMouseDown={(e) => e.preventDefault()}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              holdFormatSelection();
+            }}
             onClick={() => {
-              rememberSelection();
+              holdFormatSelection();
               readSelectionFormat();
               setFormatOpen((v) => !v);
               setTableOpen(false);
@@ -1463,25 +1648,36 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
             Format
           </button>
           {formatOpen && (
-            <span className="sg-pop sg-format-pop" role="group" aria-label="Text and paragraph formatting">
+            <span
+              className="sg-pop sg-format-pop"
+              role="group"
+              aria-label="Text and paragraph formatting"
+              onMouseDown={() => holdFormatSelection()}
+            >
               <div className="sg-fmt-grid">
-                <label>
+                <label title={waitForHighlight ? HIGHLIGHT_FIRST : "Font"}>
                   Font
                   <select
-                    aria-label="Font"
+                    aria-label={waitForHighlight ? "Font. " + HIGHLIGHT_FIRST : "Font"}
+                    aria-disabled={waitForHighlight || undefined}
+                    disabled={waitForHighlight}
                     value={selFmt.font || "Liberation Sans"}
-                    onMouseDown={() => rememberSelection()}
+                    onMouseDown={() => holdFormatSelection()}
+                    onFocus={() => holdFormatSelection()}
                     onChange={(e) => applyInlineStyle("font-family", e.target.value)}
                   >
                     {TOOLBAR_FONTS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
                   </select>
                 </label>
-                <label>
+                <label title={waitForHighlight ? HIGHLIGHT_FIRST : "Font size"}>
                   Size
                   <select
-                    aria-label="Font size"
+                    aria-label={waitForHighlight ? "Font size. " + HIGHLIGHT_FIRST : "Font size"}
+                    aria-disabled={waitForHighlight || undefined}
+                    disabled={waitForHighlight}
                     value={selFmt.size}
-                    onMouseDown={() => rememberSelection()}
+                    onMouseDown={() => holdFormatSelection()}
+                    onFocus={() => holdFormatSelection()}
                     onChange={(e) => { if (e.target.value) applyInlineStyle("font-size", e.target.value); }}
                   >
                     <option value="">Default</option>
@@ -1498,11 +1694,12 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                       type="button"
                       className={"sg-swatch" + (selFmt.color === c.value ? " is-on" : "")}
                       style={{ background: c.value }}
-                      title={c.label}
-                      aria-label={"Text colour " + c.label}
+                      title={waitForHighlight ? HIGHLIGHT_FIRST : c.label}
+                      aria-label={waitForHighlight ? "Text colour " + c.label + ". " + HIGHLIGHT_FIRST : "Text colour " + c.label}
                       aria-pressed={selFmt.color === c.value}
+                      aria-disabled={waitForHighlight || undefined}
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => applyInlineStyle("color", c.value)}
+                      onClick={() => { if (!waitForHighlight) applyInlineStyle("color", c.value); }}
                     />
                   ))}
                 </div>
@@ -1513,11 +1710,12 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                   <button
                     type="button"
                     className={"sg-swatch sg-swatch-none" + (!selFmt.bgColor ? " is-on" : "")}
-                    title="No highlight"
-                    aria-label="No highlight"
+                    title={waitForHighlight ? HIGHLIGHT_FIRST : "No highlight"}
+                    aria-label={waitForHighlight ? "No highlight. " + HIGHLIGHT_FIRST : "No highlight"}
                     aria-pressed={!selFmt.bgColor}
+                    aria-disabled={waitForHighlight || undefined}
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => applyInlineStyle("background-color", "")}
+                    onClick={() => { if (!waitForHighlight) applyInlineStyle("background-color", ""); }}
                   >
                     ×
                   </button>
@@ -1527,11 +1725,12 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                       type="button"
                       className={"sg-swatch" + (selFmt.bgColor === c.value ? " is-on" : "")}
                       style={{ background: c.value }}
-                      title={c.label}
-                      aria-label={"Highlight " + c.label}
+                      title={waitForHighlight ? HIGHLIGHT_FIRST : c.label}
+                      aria-label={waitForHighlight ? "Highlight " + c.label + ". " + HIGHLIGHT_FIRST : "Highlight " + c.label}
                       aria-pressed={selFmt.bgColor === c.value}
+                      aria-disabled={waitForHighlight || undefined}
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => applyInlineStyle("background-color", c.value)}
+                      onClick={() => { if (!waitForHighlight) applyInlineStyle("background-color", c.value); }}
                     />
                   ))}
                 </div>
@@ -1539,19 +1738,22 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
               <div className="sg-fmt-group">
                 <span className="sg-fmt-label">Align and strike</span>
                 <div className="sg-fmt-row">
-                  <button type="button" className={"sg-tool" + (selFmt.strike ? " is-on" : "")} title="Strikethrough" aria-label="Strikethrough" aria-pressed={selFmt.strike} onMouseDown={(e) => e.preventDefault()} onClick={() => exec("strikeThrough")}><s>S</s></button>
-                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "left" ? " is-on" : "")} title="Align left" aria-label="Align left" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("justifyLeft")}>Left</button>
-                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "center" ? " is-on" : "")} title="Align centre" aria-label="Align centre" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("justifyCenter")}>Centre</button>
-                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "right" ? " is-on" : "")} title="Align right" aria-label="Align right" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("justifyRight")}>Right</button>
-                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "justify" ? " is-on" : "")} title="Justify" aria-label="Justify" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("justifyFull")}>Justify</button>
+                  <button type="button" className={"sg-tool" + (selFmt.strike ? " is-on" : "")} title={waitForHighlight ? HIGHLIGHT_FIRST : "Strikethrough"} aria-label={waitForHighlight ? "Strikethrough. " + HIGHLIGHT_FIRST : "Strikethrough"} aria-pressed={selFmt.strike} aria-disabled={waitForHighlight || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!waitForHighlight) exec("strikeThrough"); }}><s>S</s></button>
+                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "left" ? " is-on" : "")} title={waitForHighlight ? HIGHLIGHT_FIRST : "Align left"} aria-label={waitForHighlight ? "Align left. " + HIGHLIGHT_FIRST : "Align left"} aria-disabled={waitForHighlight || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!waitForHighlight) exec("justifyLeft"); }}>Left</button>
+                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "center" ? " is-on" : "")} title={waitForHighlight ? HIGHLIGHT_FIRST : "Align centre"} aria-label={waitForHighlight ? "Align centre. " + HIGHLIGHT_FIRST : "Align centre"} aria-disabled={waitForHighlight || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!waitForHighlight) exec("justifyCenter"); }}>Centre</button>
+                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "right" ? " is-on" : "")} title={waitForHighlight ? HIGHLIGHT_FIRST : "Align right"} aria-label={waitForHighlight ? "Align right. " + HIGHLIGHT_FIRST : "Align right"} aria-disabled={waitForHighlight || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!waitForHighlight) exec("justifyRight"); }}>Right</button>
+                  <button type="button" className={"sg-tool sg-tool-text" + (selFmt.align === "justify" ? " is-on" : "")} title={waitForHighlight ? HIGHLIGHT_FIRST : "Justify"} aria-label={waitForHighlight ? "Justify. " + HIGHLIGHT_FIRST : "Justify"} aria-disabled={waitForHighlight || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!waitForHighlight) exec("justifyFull"); }}>Justify</button>
                 </div>
               </div>
-              <label>
+              <label title={waitForHighlight ? HIGHLIGHT_FIRST : "Line spacing"}>
                 Line spacing
                 <select
-                  aria-label="Line spacing"
+                  aria-label={waitForHighlight ? "Line spacing. " + HIGHLIGHT_FIRST : "Line spacing"}
+                  aria-disabled={waitForHighlight || undefined}
+                  disabled={waitForHighlight}
                   value={selFmt.lineHeight}
-                  onMouseDown={() => rememberSelection()}
+                  onMouseDown={() => holdFormatSelection()}
+                  onFocus={() => holdFormatSelection()}
                   onChange={(e) => applyBlockLineHeight(e.target.value)}
                 >
                   <option value="">Default</option>
@@ -1559,10 +1761,18 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 </select>
               </label>
               <div className="sg-fmt-actions">
-                <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={insertPageBreak}>
+                <button type="button" className="sg-tool sg-tool-text" title="Page break" aria-label="Page break" onMouseDown={(e) => e.preventDefault()} onClick={insertPageBreak}>
                   Page break
                 </button>
-                <button type="button" className="sg-tool sg-tool-text" onMouseDown={(e) => e.preventDefault()} onClick={clearSelectionFormatting}>
+                <button
+                  type="button"
+                  className="sg-tool sg-tool-text"
+                  title={waitForHighlight ? HIGHLIGHT_FIRST : "Clear formatting"}
+                  aria-label={waitForHighlight ? "Clear formatting. " + HIGHLIGHT_FIRST : "Clear formatting"}
+                  aria-disabled={waitForHighlight || undefined}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { if (!waitForHighlight) clearSelectionFormatting(); }}
+                >
                   Clear formatting
                 </button>
               </div>
@@ -1772,7 +1982,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
       </p>
       <p className="sg-hint">
         {view === "doc"
-          ? "Click into the white page and type. Yellow blocks are inputs, signatures and initials. Choose HTML code to see the code."
+          ? "Click into the white page and type. Highlight some text first to use bold, italic, lists, Style and the text tools in Format. Page break stays available. Yellow blocks are inputs, signatures and initials. Choose HTML code to see the code."
           : "You are editing the HTML code. Choose Document to go back to the page view."}
         {expanded ? " Press Esc or the exit button to go back." : ""}
       </p>
@@ -1891,6 +2101,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 data-placeholder={p.key === "bodyHtml" ? "Click here and start typing your document." : "Optional. Click here to type."}
                 spellCheck
                 onFocus={(e) => {
+                  holdHighlight.current = false;
                   setActive(p.key);
                   const chip = chipFromTarget(e.target);
                   if (chip) selectChip(chip, false);
@@ -1898,6 +2109,11 @@ export default function TemplateEditor({ value, fields, docKey, businessId, canU
                 onMouseDown={(e) => {
                   if (chipFromTarget(e.target)) e.preventDefault();
                 }}
+                onMouseUp={() => {
+                  holdHighlight.current = false;
+                  syncHighlight();
+                }}
+                onKeyUp={() => syncHighlight()}
                 onClick={(e) => {
                   const chip = chipFromTarget(e.target);
                   if (chip) {
