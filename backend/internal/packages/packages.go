@@ -266,6 +266,9 @@ func (s *Service) Draft(ctx context.Context, actor store.Member, biz store.Busin
 	if actor.Role != store.RoleAdmin && actor.Role != store.RoleManager && actor.Role != store.RoleFiler && actor.Role != store.RoleClerk {
 		return store.Package{}, AutoSignResult{}, fmt.Errorf("you cannot create packages")
 	}
+	if err := guardSecurityEdit(ctx, s.Store, actor, in.TemplateIDs); err != nil {
+		return store.Package{}, AutoSignResult{}, err
+	}
 	if len(in.TemplateIDs) == 0 {
 		return store.Package{}, AutoSignResult{}, fmt.Errorf("pick at least one template")
 	}
@@ -466,6 +469,9 @@ func (s *Service) UpdateDraftClients(ctx context.Context, actor store.Member, pk
 	}
 	if p.Status != store.PkgDraft {
 		return store.Package{}, fmt.Errorf("client details can only be changed while a package is a draft")
+	}
+	if err := guardSecurityEdit(ctx, s.Store, actor, p.TemplateIDs); err != nil {
+		return store.Package{}, err
 	}
 	var tmpls []store.Template
 	reqClients := 1
@@ -1051,6 +1057,9 @@ func (s *Service) openPublicPackageForClientOpt(ctx context.Context, code, pin s
 		if pinHash == "" || pin == "" || !crypto.EqualHash(crypto.SHA256Hex(pin), pinHash) {
 			return store.Package{}, store.PackageClient{}, 0, fmt.Errorf("enter the PIN to open this document")
 		}
+	}
+	if p.SecurityHold {
+		return store.Package{}, store.PackageClient{}, 0, fmt.Errorf("this document is on hold while the business checks it")
 	}
 	if requireEditable {
 		if p.Status == store.PkgDeclined {
@@ -1709,6 +1718,9 @@ func (s *Service) CompleteClient(ctx context.Context, code, pin, ip, ua string) 
 				}
 			}
 		}
+	}
+	if p.SecurityHold {
+		p.AutoSign = false
 	}
 	if p.AutoSign {
 		return s.autoSignAndSeal(ctx, p, snap, legacy)

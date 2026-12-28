@@ -98,6 +98,15 @@ func MaskClientForResponse(c store.Client) store.Client {
 // ScrubForAI strips anything resembling SA ID numbers, bank account numbers,
 // tax numbers, or passport numbers from free text before sending to Gemini.
 func ScrubForAI(text string) string {
+	s := ScrubForAIKeepLen(text)
+	if len(s) > 160 {
+		s = s[:160]
+	}
+	return s
+}
+
+// ScrubForAIKeepLen strips the same identifiers as ScrubForAI without clipping.
+func ScrubForAIKeepLen(text string) string {
 	s := strings.TrimSpace(text)
 	if s == "" {
 		return ""
@@ -106,9 +115,6 @@ func ScrubForAI(text string) string {
 	s = longDigitsRe.ReplaceAllString(s, "[REDACTED]")
 	s = passportValueRe.ReplaceAllString(s, "[REDACTED]")
 	s = taxValueRe.ReplaceAllString(s, "[REDACTED]")
-	if len(s) > 160 {
-		s = s[:160]
-	}
 	return s
 }
 

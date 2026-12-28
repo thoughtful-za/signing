@@ -1,16 +1,18 @@
 package main
 
 import (
-	"time"
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/aws/retry"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
@@ -30,13 +32,42 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	handler, err := build(cfg)
+	srv, handler, err := build(cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
 	if os.Getenv("AWS_LAMBDA_RUNTIME_API") != "" {
 		adapter := httpadapter.NewV2(withSPAFallback(handler))
-		lambda.Start(func(ctx context.Context, req events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
+		lambda.Start(func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var probe struct {
+				Records []struct {
+					EventSource string `json:"eventSource"`
+				} `json:"Records"`
+			}
+			if json.Unmarshal(raw, &probe) == nil && len(probe.Records) > 0 && probe.Records[0].EventSource == "aws:sqs" {
+				var ev events.SQSEvent
+				if err := json.Unmarshal(raw, &ev); err != nil {
+					return nil, err
+				}
+				for _, rec := range ev.Records {
+					var job struct {
+						BusinessID string `json:"businessId"`
+						PackageID  string `json:"packageId"`
+						ActorID    string `json:"actorId"`
+					}
+					if err := json.Unmarshal([]byte(rec.Body), &job); err != nil {
+						return nil, err
+					}
+					if err := srv.RunSecurityCheck(ctx, job.BusinessID, job.PackageID, job.ActorID); err != nil {
+						return nil, err
+					}
+				}
+				return map[string]string{"ok": "true"}, nil
+			}
+			var req events.APIGatewayV2HTTPRequest
+			if err := json.Unmarshal(raw, &req); err != nil {
+				return nil, err
+			}
 			return adapter.ProxyWithContext(ctx, req)
 		})
 		return
@@ -45,22 +76,17 @@ func main() {
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, withSPAFallback(handler)))
 }
 
-func build(cfg appconfig.Config) (http.Handler, error) {
+func build(cfg appconfig.Config) (*httpapi.Server, http.Handler, error) {
 	var st store.Store
 	var n notify.Notifier
 	var signer signing.HashSigner
+	var sqsClient *sqs.Client
 
 	if cfg.Store == "dynamodb" {
 		awsCfg, err := config.LoadDefaultConfig(context.Background(), config.WithRegion(cfg.AWSRegion))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		// Retry throttled DynamoDB calls with exponential backoff and full
-		// jitter. Throttling retries start from a 1 s base, so each wait is at
-		// most 1 s here: five attempts wait at most about 4 s per call, and a
-		// request makes several calls. The request context ends with the
-		// Lambda's 29 s limit, which stops retries early. A call that still
-		// fails is answered with 503 and Retry-After.
 		dyn := store.NewDynamo(dynamodb.NewFromConfig(awsCfg, func(o *dynamodb.Options) {
 			o.Retryer = retry.NewStandard(func(so *retry.StandardOptions) {
 				so.MaxAttempts = 5
@@ -103,9 +129,10 @@ func build(cfg appconfig.Config) (http.Handler, error) {
 			SES: ses.NewFromConfig(awsCfg), From: cfg.SESFrom,
 			RespondToken: cfg.RespondToken, RespondChannelID: cfg.RespondChannelID, RespondTemplate: cfg.RespondTemplate,
 		}
+		sqsClient = sqs.NewFromConfig(awsCfg)
 		if cfg.SignerMode == "sqs" {
 			signer = &signing.SQSBridgeSigner{
-				Client: sqs.NewFromConfig(awsCfg), RequestsURL: cfg.HashRequestsURL, ResponsesURL: cfg.HashResponsesURL,
+				Client: sqsClient, RequestsURL: cfg.HashRequestsURL, ResponsesURL: cfg.HashResponsesURL,
 			}
 		}
 	} else {
@@ -115,9 +142,19 @@ func build(cfg appconfig.Config) (http.Handler, error) {
 	if signer == nil {
 		local, err := signing.NewLocalSigner()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		signer = local
 	}
-	return httpapi.New(cfg, st, n, signer).Handler(), nil
+	srv := httpapi.New(cfg, st, n, signer)
+	if sqsClient != nil && cfg.SecurityQueueURL != "" {
+		queue := cfg.SecurityQueueURL
+		client := sqsClient
+		srv.SecurityQueue = func(ctx context.Context, businessID, packageID, actorID string) error {
+			body, _ := json.Marshal(map[string]string{"businessId": businessID, "packageId": packageID, "actorId": actorID})
+			_, err := client.SendMessage(ctx, &sqs.SendMessageInput{QueueUrl: aws.String(queue), MessageBody: aws.String(string(body))})
+			return err
+		}
+	}
+	return srv, srv.Handler(), nil
 }

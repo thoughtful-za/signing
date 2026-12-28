@@ -32,6 +32,7 @@ LIVE today:
 - REST API at https://s.thought.bz and API keys, including renaming a key. Webhook addresses can be saved, but webhooks are not delivered yet.
 - The embeddable signing widget embed.js.
 - Help guides: https://signing.co.za/help/enable-2fa and https://signing.co.za/help/roles
+- Security: off until an Admin or Manager turns it on. It checks a package when it is sent and alerts Admins and Managers if something looks out of line.
 
 NOT BUILT YET:
 - Get paid: invoices, EFT and PayShap payment collection, and payment reports. On the site this section is called Get paid, and it is marked To be released. Page: https://signing.co.za/features
@@ -40,7 +41,7 @@ NOT BUILT YET:
 - Browser Drop & Seal.
 - The Windows and Mac desktop folder watcher app.
 - Multi-language SDKs.
-- AI writing of contracts or templates, and AI risk checks. The answers box only explains how to use Signing.co.za.
+- AI writing of contracts or templates. The answers box only explains how to use Signing.co.za. Security risk checks are live and separate from the answers box.
 - Webhook delivery. Webhook addresses can be saved, but Signing.co.za does not send webhook calls yet. To check if a document is signed, look at the package in the app or use the API to read its status.
 - Reminders for packages that have stalled.
 
@@ -316,6 +317,17 @@ Status: LIVE, except webhook delivery. Page: https://signing.co.za/docs
 - Any client can decline to sign from their link, which stops the package for everyone and records who declined.
 - If a client's link expires before they sign, you can resend just that client's link from the Clients card on the package page without affecting clients who already signed.
 - Business Auto-Sign waits until the last client finishes signing, and only runs if every agreement needing the business is set to Business Auto-Sign, all content boxes for every client are locked or marked Safe for Auto-Sign, and one business signer qualifies for all of them.
+
+## Security
+Status: LIVE. Pages: Settings tab of the business, and https://signing.co.za/app/alerts/{alertId}
+- Security is off by default. An Admin or Manager turns it on for the business on the Settings tab, and can add several named checks. A check can watch every template or only chosen templates.
+- Watch rules are written in plain English. Security also compares the package with this business's own recent signed documents from the same template. It never compares across businesses.
+- When a package is sent, including a package sent through the API, Security reads the document and the values staff entered. A normal result is silent. An out-of-line result creates an alert that names the block or value, why it stood out, and who entered it.
+- Each check can alert only (the default), hold the package and pause Business Auto-Sign until an Admin or Manager clears it, pause editing on that template or by that member, or temporarily pause that member's business access. The last Admin cannot be paused. Every alert, action and release is written to the audit trail.
+- If AI is unavailable or over budget, sending still works and the skip is recorded. Each business may run 40 Security checks a day. Security shares the daily Gemini budget and does not use the half reserved for the answers box.
+- ID, passport, tax and bank numbers are masked before AI sees them. Signatures, initials, PINs, codes and IP addresses are never sent.
+- Open alerts show in the workspace. Admins and Managers open https://signing.co.za/app/alerts/{alertId} to see the details, the highlighted snippet, and Clear alert.
+- WhatsApp pings for Security stay off until they are switched on. When they are on, Signing.co.za uses the WhatsApp template security_unusual_document_alert in English (UK), language code en_GB. Setup of Security is on the website, not through an API key.
 
 ## The answers box
 - "Get the answers now" is an AI assistant called Guide. It explains how to use Signing.co.za and can guide you step by step on the page (either showing you each step, or filling safe steps for you while always stopping so you press serious buttons like Send, Sign, Invite, Create API key, or Delete yourself). The corner box cannot see your documents, your account or anyone else's account, and it cannot change anything. In the template editor, on a computer or tablet, the same Helper heading is used for a chat that can read the open template and suggest edits.

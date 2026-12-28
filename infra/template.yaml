@@ -204,6 +204,22 @@ Resources:
     Properties:
       QueueName: signing-webhooks-dlq
 
+  SecurityChecksQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: signing-security-checks
+      VisibilityTimeout: 60
+      MessageRetentionPeriod: 1209600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt SecurityChecksDLQ.Arn
+        maxReceiveCount: 5
+
+  SecurityChecksDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: signing-security-checks-dlq
+      MessageRetentionPeriod: 1209600
+
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -231,6 +247,9 @@ Resources:
           HASH_REQUESTS_QUEUE_URL: !Ref HashRequestsQueue
           HASH_RESPONSES_QUEUE_URL: !Ref HashResponsesQueue
           SIGNER_MODE: sqs
+          SECURITY_WHATSAPP: "false"
+          SECURITY_ALERT_IMAGE_URL: https://signing.co.za/whatsapp/security-alert.jpg
+          SECURITY_CHECK_QUEUE_URL: !Ref SecurityChecksQueue
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref MainTable
@@ -240,6 +259,10 @@ Resources:
             QueueName: !GetAtt HashRequestsQueue.QueueName
         - SQSPollerPolicy:
             QueueName: !GetAtt HashResponsesQueue.QueueName
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt SecurityChecksQueue.QueueName
+        - SQSPollerPolicy:
+            QueueName: !GetAtt SecurityChecksQueue.QueueName
         - Statement:
             - Effect: Allow
               Action:
@@ -277,6 +300,11 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /v1/{proxy+}
             Method: ANY
+        SecurityChecks:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt SecurityChecksQueue.Arn
+            BatchSize: 1
 
   HttpApi:
     Type: AWS::Serverless::HttpApi

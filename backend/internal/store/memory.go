@@ -59,6 +59,13 @@ type Memory struct {
 	blobs         map[string]Blob
 	featureReqs   map[string]FeatureRequest
 	importUploads map[string]ImportUpload
+
+	securitySettings map[string]SecuritySettings
+	securityChecks   map[string]SecurityCheck
+	securityAlerts   map[string]SecurityAlert
+	securityPauses   map[string]SecurityPause
+	securityPings    map[string]SecurityPing
+	securitySnippets map[string]SecuritySnippetToken
 }
 
 func NewMemory() *Memory {
@@ -91,6 +98,12 @@ func NewMemory() *Memory {
 		featureReqs:      map[string]FeatureRequest{},
 		importUploads:    map[string]ImportUpload{},
 		clientsAI:        map[string]ClientsAIConsent{},
+		securitySettings: map[string]SecuritySettings{},
+		securityChecks:   map[string]SecurityCheck{},
+		securityAlerts:   map[string]SecurityAlert{},
+		securityPauses:   map[string]SecurityPause{},
+		securityPings:    map[string]SecurityPing{},
+		securitySnippets: map[string]SecuritySnippetToken{},
 	}
 }
 
