@@ -66,6 +66,8 @@ type Memory struct {
 	securityPauses   map[string]SecurityPause
 	securityPings    map[string]SecurityPing
 	securitySnippets map[string]SecuritySnippetToken
+	whatsappInbox    map[string]WhatsAppMessage
+	whatsappMissed   map[string]WhatsAppMissed
 }
 
 func NewMemory() *Memory {

@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 
@@ -56,6 +55,8 @@ func (s *Server) securityRoutes() {
 	m.HandleFunc("POST /v1/alerts/{aid}/clear", s.handleClearSecurityAlert)
 	m.HandleFunc("GET /v1/security/snippets/{token}", s.handleSecuritySnippet)
 	m.HandleFunc("POST /v1/hooks/respond", s.handleRespondWebhook)
+	m.HandleFunc("GET /v1/internal/whatsapp-inbox", s.handleListWhatsAppInbox)
+	m.HandleFunc("POST /v1/internal/whatsapp-inbox/import", s.handleImportWhatsAppInbox)
 }
 
 func (s *Server) requireSecurityManager(w http.ResponseWriter, r *http.Request) (store.User, store.Member, store.Business, bool) {
@@ -238,52 +239,6 @@ func (s *Server) handleSecuritySnippet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, max-age=60")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_, _ = w.Write(blob.Bytes)
-}
-
-func (s *Server) handleRespondWebhook(w http.ResponseWriter, r *http.Request) {
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	if err != nil {
-		writeErr(w, 400, "invalid request")
-		return
-	}
-	if !s.verifyRespondSignature(raw, r.Header.Get("X-Webhook-Signature")) {
-		writeErr(w, 401, "invalid signature")
-		return
-	}
-	var payload struct {
-		EventType string `json:"event_type"`
-		Contact   struct {
-			Phone string `json:"phone"`
-		} `json:"contact"`
-		Message struct {
-			ChannelID int `json:"channelId"`
-			Message   struct {
-				Type string `json:"type"`
-				Text string `json:"text"`
-			} `json:"message"`
-		} `json:"message"`
-		Channel struct {
-			ID int `json:"id"`
-		} `json:"channel"`
-	}
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		writeJSON(w, 200, map[string]string{"ok": "ignored"})
-		return
-	}
-	channel := payload.Channel.ID
-	if channel == 0 {
-		channel = payload.Message.ChannelID
-	}
-	if channel != 590854 {
-		writeJSON(w, 200, map[string]string{"ok": "ignored"})
-		return
-	}
-	if payload.EventType != "" && payload.EventType != "message.received" {
-		writeJSON(w, 200, map[string]string{"ok": "ignored"})
-		return
-	}
-	_ = s.securityService().HandleIncomingWhatsApp(r.Context(), payload.Contact.Phone, payload.Message.Message.Text)
-	writeJSON(w, 200, map[string]string{"ok": "true"})
 }
 
 func (s *Server) verifyRespondSignature(raw []byte, got string) bool {

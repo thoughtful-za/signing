@@ -234,7 +234,7 @@ func (s *Server) withSecurity(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
-			if !strings.HasPrefix(r.URL.Path, "/v1/sign/") && r.URL.Path != "/v1/hooks/respond" && r.Header.Get("Authorization") == "" {
+			if !strings.HasPrefix(r.URL.Path, "/v1/sign/") && r.URL.Path != "/v1/hooks/respond" && r.URL.Path != "/v1/internal/whatsapp-inbox/import" && r.Header.Get("Authorization") == "" {
 				if err := s.checkCSRF(r); err != nil {
 					writeErr(w, 403, err.Error())
 					return
