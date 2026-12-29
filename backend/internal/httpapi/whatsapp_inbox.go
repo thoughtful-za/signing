@@ -89,10 +89,8 @@ func forwardSecret() string {
 // Respond.io signature remains supported only when its own secret is set.
 func (s *Server) verifyWhatsAppRequest(r *http.Request, raw []byte) (bool, string) {
 	if values, present := r.Header[http.CanonicalHeaderKey("X-Res-Signature")]; present {
-		if len(values) != 1 {
-			return false, ""
-		}
-		ok := checkTimedSignature(values[0], forwardSecret(), func(ts string) []byte {
+		// API Gateway's adapter splits comma-separated headers into several values.
+		ok := checkTimedSignature(strings.Join(values, ","), forwardSecret(), func(ts string) []byte {
 			return append([]byte(ts+"."), raw...)
 		})
 		return ok, "relay"
@@ -430,7 +428,7 @@ func (s *Server) handleRespondWebhook(w http.ResponseWriter, r *http.Request) {
 // Business admins and ordinary API keys are never allowed to read it.
 func (s *Server) authenticateWhatsAppInbox(w http.ResponseWriter, r *http.Request, body []byte) bool {
 	w.Header().Set("Cache-Control", "no-store")
-	header := r.Header.Get("X-Signing-Inbox-Signature")
+	header := strings.Join(r.Header.Values("X-Signing-Inbox-Signature"), ",")
 	path := r.URL.Path
 	if strings.HasPrefix(path, "/api/") {
 		path = strings.TrimPrefix(path, "/api")
