@@ -374,6 +374,22 @@ func (s *Server) handleRespondWebhook(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Forward in parallel with the existing security handling. Lambda can freeze
+	// after the response, so wait for the bounded request before returning.
+	var routineDone chan struct{}
+	if stored != nil && created && storeErr == nil {
+		if strings.TrimSpace(os.Getenv("ROUTINE_FORWARD_SECRET")) != "" {
+			routineDone = make(chan struct{})
+			msg := *stored
+			go func() {
+				defer close(routineDone)
+				sendRoutineForward(r.Context(), msg, false, start.Add(1800*time.Millisecond))
+			}()
+		} else {
+			log.Printf("whatsapp routine forward skipped: ROUTINE_FORWARD_SECRET is not set")
+		}
+	}
+
 	// Preserve the existing security-alert reply handling and its exact parsing.
 	var payload struct {
 		EventType string `json:"event_type"`
@@ -404,6 +420,9 @@ func (s *Server) handleRespondWebhook(w http.ResponseWriter, r *http.Request) {
 		secCtx, secCancel := context.WithDeadline(context.WithoutCancel(r.Context()), start.Add(1750*time.Millisecond))
 		_ = s.securityService().HandleIncomingWhatsApp(secCtx, payload.Contact.Phone, payload.Message.Message.Text)
 		secCancel()
+	}
+	if routineDone != nil {
+		<-routineDone
 	}
 	if storeErr != nil {
 		// A non-2xx makes the relay flag this as a missed forward, so a later
@@ -569,18 +588,22 @@ func (s *Server) handleImportWhatsAppInbox(w http.ResponseWriter, r *http.Reques
 		msgs = append(msgs, m)
 	}
 	created, duplicates := 0, 0
+	var recovered []store.WhatsAppMessage
 	for _, m := range msgs {
 		c, err := inbox.PutWhatsAppMessage(r.Context(), m)
 		if err != nil {
+			forwardRecoveredWhatsApp(r.Context(), recovered)
 			writeStorageErr(w, err)
 			return
 		}
 		if c {
 			created++
+			recovered = append(recovered, m)
 		} else {
 			duplicates++
 		}
 	}
+	forwardRecoveredWhatsApp(r.Context(), recovered)
 	if len(in.Resolve) > 0 {
 		missed, err := inbox.ListWhatsAppMissed(r.Context())
 		if err != nil {

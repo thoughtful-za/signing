@@ -58,6 +58,7 @@ func (s *Server) securityRoutes() {
 	m.HandleFunc("GET /v1/internal/whatsapp-inbox", s.handleListWhatsAppInbox)
 	m.HandleFunc("POST /v1/internal/whatsapp-inbox/import", s.handleImportWhatsAppInbox)
 	m.HandleFunc("POST /v1/internal/whatsapp-inbox/names", s.handleWhatsAppContactNames)
+	m.HandleFunc("POST /v1/internal/whatsapp-inbox/routine-test", s.handleWhatsAppRoutineTest)
 }
 
 func (s *Server) requireSecurityManager(w http.ResponseWriter, r *http.Request) (store.User, store.Member, store.Business, bool) {
