@@ -166,6 +166,12 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
     }
   }, [editorExpanded, panel]);
 
+  useEffect(() => {
+    const show = () => setPanel(true);
+    window.addEventListener("sg-editor-open-insert", show);
+    return () => window.removeEventListener("sg-editor-open-insert", show);
+  }, []);
+
   function toggleSettings() {
     if (!editorExpanded) return;
     settingsTogglePending.current = true;

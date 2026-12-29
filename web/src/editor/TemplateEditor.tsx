@@ -109,6 +109,12 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
   const [canFull, setCanFull] = useState(false);
   const [active, setActive] = useState<Part>("bodyHtml");
   const [insertOpen, setInsertOpen] = useState(false);
+  const [insertParty, setInsertParty] = useState("client");
+  const [insertShowAll, setInsertShowAll] = useState(false);
+  const insertDrag = useRef<(() => void) | null>(null);
+  const pendingDrop = useRef<{ action: () => void; part: Part } | null>(null);
+  const insertedSelect = useRef<{ id: string; before: Set<HTMLElement> } | null>(null);
+  const [insertedSeq, setInsertedSeq] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [newBlockType, setNewBlockType] = useState("short");
   const [newBlockParty, setNewBlockParty] = useState("client");
@@ -612,6 +618,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
 
   const selectChip = (chip: HTMLElement, openSettings: boolean) => {
     const root = rootRef.current;
+    setInsertOpen(false);
+    setCreateOpen(false);
     if (root) markChipSelected(root, chip);
     setPickedChip(chip);
     setPickedPic(null);
@@ -738,7 +746,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
   };
 
 
-  const [insertMark, setInsertMark] = useState<{ top: number; left: number; height: number } | null>(null);
+  const [insertMark, setInsertMark] = useState<{ top: number; left: number; height: number; hidden?: boolean; flip?: boolean; below?: boolean } | null>(null);
   const insertMarkOn = useRef(false);
 
   const rangeConnected = (r: Range | null) => {
@@ -785,14 +793,42 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
 
 
 
-  const showInsertMark = (r: Range) => {
+  const insertMarkPosition = (r: Range) => {
     const rect = caretRect(r);
+    const height = Math.max(18, rect.height || 18);
+    const box = visibleInsertBox();
+    let leftLimit = box.left;
+    let rightLimit = box.right;
+    let topLimit = box.top;
+    let bottomLimit = box.bottom;
+    const hit = partFromNode(r.startContainer);
+    const paper = hit?.el.closest<HTMLElement>(".sg-sheet, .sg-paper");
+    if (paper) {
+      const pr = paper.getBoundingClientRect();
+      leftLimit = Math.max(leftLimit, pr.left + 4);
+      rightLimit = Math.min(rightLimit, pr.right - 4);
+    }
+    const side = rootRef.current?.querySelector<HTMLElement>(".sg-side");
+    if (side && !side.hidden) {
+      const sr = side.getBoundingClientRect();
+      if (sr.width > 0 && sr.height > 0) {
+        if (sr.left > rect.left + 2 && sr.left >= (scrollRef.current?.getBoundingClientRect().left ?? 0)) {
+          rightLimit = Math.min(rightLimit, sr.left - 8);
+        } else if (sr.top > 0 && sr.left <= rect.left && sr.right >= rect.left && sr.top < rect.bottom + 40 && getComputedStyle(side).position === "fixed") {
+          bottomLimit = Math.min(bottomLimit, sr.top - 8);
+        }
+      }
+    }
+    const labelWidth = 88;
+    const flip = rect.left + 8 + labelWidth > rightLimit;
+    const below = rect.top - 24 < topLimit;
+    const hidden = !caretVisible(rect) || rect.left < leftLimit - 8 || rect.left > rightLimit + 8 || rect.top + height / 2 > bottomLimit;
+    return { top: rect.top, left: rect.left, height, hidden, flip, below };
+  };
+
+  const showInsertMark = (r: Range) => {
     insertMarkOn.current = true;
-    setInsertMark({
-      top: rect.top,
-      left: rect.left,
-      height: Math.max(18, rect.height || 18),
-    });
+    setInsertMark(insertMarkPosition(r));
   };
 
   const hideInsertMark = () => {
@@ -862,9 +898,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     let frame = 0;
     const refresh = () => {
       if (!insertMarkOn.current || !rangeConnected(savedRange.current) || !savedRange.current) return;
-      const rect = caretRect(savedRange.current);
-      const next = { top: rect.top, left: rect.left, height: Math.max(18, rect.height || 18) };
-      setInsertMark((prev) => prev && prev.top === next.top && prev.left === next.left && prev.height === next.height ? prev : next);
+      const next = insertMarkPosition(savedRange.current);
+      setInsertMark((prev) => prev && prev.top === next.top && prev.left === next.left && prev.height === next.height && prev.hidden === next.hidden && prev.flip === next.flip && prev.below === next.below ? prev : next);
     };
     const schedule = () => {
       if (frame) return;
@@ -902,6 +937,16 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [insertMarkVisible]);
+
+  useEffect(() => {
+    if (!insertOpen) return;
+    if (publishedLock || (mode === "normal" && !phoneUi)) {
+      setInsertOpen(false);
+      setCreateOpen(false);
+      hideInsertMark();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, phoneUi, publishedLock]);
 
   const insertWasOpen = useRef(false);
   useEffect(() => {
@@ -1334,7 +1379,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     }
   };
 
-  const insertFieldNow = (f: FieldInfo, created?: Field, part: Part = active) => {
+  const insertFieldNow = (f: FieldInfo, created?: Field, requestedPart: Part = active) => {
+    const part = view === "doc" && savedRange.current && partFromNode(savedRange.current.startContainer) ? partFromNode(savedRange.current.startContainer)!.part : requestedPart;
     setInsertOpen(false);
     setCreateOpen(false);
     setCreateError("");
@@ -1344,6 +1390,9 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     const mark = isMarkType(f.type || created?.type);
     const insertedType = f.type || created?.type || "";
     const insertedParty = (f.party || created?.party || "").toLowerCase();
+    const beforeChips = new Set(Array.from(rootRef.current?.querySelectorAll<HTMLElement>(".sg-editable .sg-chip") || []).filter(
+      (chip) => fieldIdOfChip(chip) === f.id,
+    ));
     let removedDefault: Field | undefined;
     if (mark) {
       let defaultId = "";
@@ -1424,6 +1473,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     insertUndo.current.push({ part, before, after: readPart(part), created, removedDefault });
     insertRedo.current = [];
     keepInsertedInView();
+    insertedSelect.current = { id: f.id, before: beforeChips };
+    setInsertedSeq((n) => n + 1);
   };
 
   const insertField = (f: FieldInfo, created?: Field) => {
@@ -1541,10 +1592,11 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
 
   const openCreateBlock = () => {
     rememberSelection();
+    const party = (partyClientIndex(insertParty) > Math.max(1, clientCount) ? "client" : insertParty);
     setNewBlockType("short");
-    setNewBlockParty("client");
+    setNewBlockParty(party);
     setNewBlockName("");
-    setNewBlockDraft({ id: "draft", type: "short", label: "", party: "client", maxLength: 80, safeForAutoSign: true });
+    setNewBlockDraft({ id: "draft", type: "short", label: "", party, maxLength: 80, safeForAutoSign: true });
     setCreateError("");
     setCreateOpen(true);
   };
@@ -1584,6 +1636,152 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     closeInsertMenu();
     insertField(info, field);
   };
+
+  const insertCommonBlock = (type: "signature" | "initials" | "short" | "date") => {
+    if (readOnlyForInsert()) return;
+    if (view !== "doc" || !guardInsertCursor()) return;
+    const party = (partyClientIndex(insertParty) > Math.max(1, clientCount) ? "client" : insertParty);
+    const same = fieldsRef.current.filter((f) => f.type === type && partyClientIndex(f.party) === partyClientIndex(party));
+    if (type === "signature" || type === "initials") {
+      if (same[0]) {
+        insertField(same[0]);
+        return;
+      }
+    }
+    if (!onAddFieldRef.current) return;
+    const field = makeTemplateField({
+      type,
+      party,
+      existingCount: fieldsRef.current.length,
+      clientCount: clientCountRef.current,
+      clientRoles: clientRolesRef.current,
+    });
+    while (fieldsRef.current.some((f) => f.id === field.id)) field.id += "-1";
+    const info: FieldInfo = {
+      ...field,
+      partyLabel: partyBadgeText(field.party, clientRolesRef.current, clientCountRef.current),
+    };
+    onAddFieldRef.current(field);
+    fieldsRef.current = [...fieldsRef.current, info];
+    createdFields.current.push(field);
+    undoneCreated.current = undoneCreated.current.filter((f) => f.id !== field.id);
+    closeInsertMenu();
+    insertField(info, field);
+  };
+
+  const readOnlyForInsert = () => publishedLock || (mode === "normal" && !phoneUi);
+
+  const startInsertDrag = (e: React.DragEvent, action: () => void) => {
+    insertDrag.current = action;
+    e.dataTransfer.effectAllowed = "copy";
+    e.dataTransfer.setData("application/x-signing-block", "block");
+  };
+  const endInsertDrag = () => {
+    insertDrag.current = null;
+  };
+
+  useEffect(() => {
+    if (!insertOpen) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const dropRange = (e: DragEvent): { range: Range; part: Part } | null => {
+      const t = e.target as Node | null;
+      const el = t && (t.nodeType === 1 ? (t as Element) : t.parentElement);
+      const editable = el?.closest<HTMLElement>(".sg-editable");
+      if (!editable || !root.contains(editable) || editable.getAttribute("contenteditable") !== "true") return null;
+      if (el?.closest(".sg-chip")) return null;
+      const d = document as Document & {
+        caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+        caretRangeFromPoint?: (x: number, y: number) => Range | null;
+      };
+      let range: Range | null = null;
+      if (d.caretRangeFromPoint) {
+        range = d.caretRangeFromPoint(e.clientX, e.clientY);
+      } else if (d.caretPositionFromPoint) {
+        const pos = d.caretPositionFromPoint(e.clientX, e.clientY);
+        if (pos) {
+          range = document.createRange();
+          range.setStart(pos.offsetNode, pos.offset);
+          range.collapse(true);
+        }
+      }
+      if (!range || !editable.contains(range.startContainer)) return null;
+      const hit = partFromNode(range.startContainer);
+      if (!hit) return null;
+      range.collapse(true);
+      return { range, part: hit.part };
+    };
+    const over = (e: DragEvent) => {
+      if (!insertDrag.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const hit = dropRange(e);
+      e.dataTransfer!.dropEffect = hit ? "copy" : "none";
+      if (hit) {
+        savedRange.current = hit.range;
+        if (hit.part !== active) setActive(hit.part);
+        showInsertMark(hit.range);
+      }
+    };
+    const drop = (e: DragEvent) => {
+      const action = insertDrag.current;
+      if (!action) return;
+      e.preventDefault();
+      e.stopPropagation();
+      insertDrag.current = null;
+      const hit = dropRange(e);
+      if (!hit || readOnlyForInsert()) return;
+      savedRange.current = hit.range;
+      const sel = document.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(hit.range);
+      showInsertMark(hit.range);
+      if (hit.part !== active) {
+        // Let the editor switch to this part before inserting.
+        setActive(hit.part);
+        pendingDrop.current = { action, part: hit.part };
+        return;
+      }
+      action();
+    };
+    root.addEventListener("dragover", over, true);
+    root.addEventListener("drop", drop, true);
+    return () => {
+      root.removeEventListener("dragover", over, true);
+      root.removeEventListener("drop", drop, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+
+  useEffect(() => {
+    const pending = pendingDrop.current;
+    if (pending && pending.part === active) {
+      pendingDrop.current = null;
+      pending.action();
+    }
+  }, [active]);
+
+  useEffect(() => {
+    if (!insertOpen || !phoneUi) return;
+    const id = window.requestAnimationFrame(() => {
+      const r = savedRange.current;
+      const sheet = rootRef.current?.querySelector<HTMLElement>(".sg-side.has-insert");
+      if (!r || !sheet || !rangeConnected(r)) return;
+      const rect = caretRect(r);
+      const top = sheet.getBoundingClientRect().top;
+      const bottom = sheet.getBoundingClientRect().bottom;
+      if (rect.bottom > top - 12 && rect.top < bottom) {
+        const delta = rect.bottom - (top - 24);
+        const sc = scrollRef.current;
+        const before = sc?.scrollTop ?? 0;
+        if (sc) sc.scrollTop += delta;
+        if (!sc || sc.scrollTop === before) window.scrollBy({ top: delta, behavior: "auto" });
+      }
+      showInsertMark(r);
+    });
+    return () => window.cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [insertOpen, phoneUi]);
 
   const confirmCreateBlock = () => {
     if (!onAddFieldRef.current) return;
@@ -1757,6 +1955,16 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
       if (t && rootRef.current?.querySelector(".sg-bar")?.contains(t)) return;
       // Resizing the columns keeps the open menu and moves its insertion marker.
       if (t instanceof Element && t.closest(".sg-split")) return;
+      if (insertOpen && !formatOpen && !tableOpen) {
+        // The insert list stays in the side panel until X, Esc or an insertion.
+        // Choosing a block in the document switches to that block's settings.
+        if (chipFromTarget(t)) {
+          setInsertOpen(false);
+          setCreateOpen(false);
+          setCreateError("");
+        }
+        return;
+      }
       setFormatOpen(false);
       holdHighlight.current = false;
       setTableOpen(false);
@@ -1880,6 +2088,38 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
   };
 
   useEffect(() => {
+    const pending = insertedSelect.current;
+    if (!pending) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const find = () => {
+      const chips = Array.from(root.querySelectorAll<HTMLElement>(".sg-editable .sg-chip, .sg-chip[data-sg-lift]")).filter(
+        (chip) => fieldIdOfChip(chip) === pending.id && !chip.classList.contains("sg-chip-sample"),
+      );
+      const fresh = chips.filter((chip) => !pending.before.has(chip));
+      return fresh[fresh.length - 1] || chips[chips.length - 1];
+    };
+    const show = () => {
+      const chip = find();
+      if (chip) {
+        markChipSelected(root, chip);
+        setPickedChip(chip);
+        setPickedPic(null);
+        onSelectField?.(pending.id);
+      }
+      return !!chip;
+    };
+    show();
+    const timer = window.setTimeout(() => {
+      if (insertedSelect.current !== pending) return;
+      show();
+      insertedSelect.current = null;
+    }, 150);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [insertedSeq]);
+
+  useEffect(() => {
     if (!pickedChip || !phoneUi) return;
     const id = window.requestAnimationFrame(() => {
       const sheet = document.querySelector<HTMLElement>(".sg-side.has-block");
@@ -1914,6 +2154,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
   const showAi = Boolean(businessId) && canUseHelper && !phoneUi && !readOnlyDoc;
   const splitWide = useSideBySideSplit(600);
   const sideShown = Boolean(
+    (insertOpen && !readOnlyDoc) ||
     (pickedChip && onPatchField && !settingsHost) ||
     (showAi && businessId) ||
     (expanded && !phoneUi && !pickedChip),
@@ -1937,49 +2178,6 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     setCreateError("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey]);
-
-  useLayoutEffect(() => {
-    if (!insertOpen) return;
-    const pop = rootRef.current?.querySelector<HTMLElement>(".sg-pop-fields");
-    if (!pop) return;
-    const place = () => {
-      pop.style.translate = "";
-      const r = pop.getBoundingClientRect();
-      const margin = 12;
-      const vw = document.documentElement.clientWidth;
-      let dx = 0;
-      if (r.left < margin) dx = margin - r.left;
-      else if (r.right > vw - margin) dx = vw - margin - r.right;
-      if (dx) pop.style.translate = dx + "px 0";
-    };
-    place();
-    let frame = 0;
-    const schedule = () => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(() => {
-        frame = 0;
-        place();
-      });
-    };
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", schedule, true);
-    window.addEventListener("sg-editor-side-width", schedule);
-    document.addEventListener("pointermove", schedule, true);
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
-    if (ro) {
-      ro.observe(pop);
-      if (pop.parentElement) ro.observe(pop.parentElement);
-      if (rootRef.current) ro.observe(rootRef.current);
-    }
-    return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", schedule, true);
-      window.removeEventListener("sg-editor-side-width", schedule);
-      document.removeEventListener("pointermove", schedule, true);
-      ro?.disconnect();
-    };
-  }, [insertOpen, createOpen, fields, mode]);
 
   useLayoutEffect(() => {
     if (!insertOpen || !createOpen) return;
@@ -2295,9 +2493,9 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     >
       {insertMark && (
         <span
-          className="sg-insert-mark"
+          className={"sg-insert-mark" + (insertMark.flip ? " is-flipped" : "") + (insertMark.below ? " is-below" : "")}
           role="status"
-          style={{ top: insertMark.top, left: insertMark.left, height: insertMark.height }}
+          style={{ top: insertMark.top, left: insertMark.left, height: insertMark.height, visibility: insertMark.hidden ? "hidden" : undefined }}
         >
           <span className="sg-insert-mark-label">Inserts here</span>
         </span>
@@ -2636,8 +2834,9 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
         <span className="sg-pop-wrap">
           <button
             type="button"
-            className={"sg-tool sg-tool-text sg-tool-insert" + (!insertCursorOk ? " is-insert-blocked" : "")}
+            className={"sg-tool sg-tool-text sg-tool-insert" + (!insertCursorOk ? " is-insert-blocked" : "") + (insertOpen ? " is-on" : "")}
             aria-expanded={insertOpen}
+            aria-controls="sg-insert-panel"
             aria-disabled={!insertCursorOk || undefined}
             title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : undefined}
             onMouseDown={(e) => e.preventDefault()}
@@ -2654,6 +2853,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
                   return false;
                 }
                 if (!prepareInsertPoint()) return false;
+                const chosen = pickedChipRef.current ? fieldsRef.current.find((f) => f.id === fieldIdOfChip(pickedChipRef.current!)) : undefined;
+                setInsertParty(chosen ? (partyClientIndex(chosen.party) === 0 ? "company" : clientPartyValue(partyClientIndex(chosen.party))) : "client");
+                setInsertShowAll(false);
+                window.dispatchEvent(new Event("sg-editor-open-insert"));
                 if (fields.length === 0 && onAddField) {
                   setNewBlockType("short");
                   setNewBlockParty("client");
@@ -2669,180 +2872,6 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
           >
             Insert block
           </button>
-          {insertOpen && (
-            <span className={"sg-pop sg-pop-fields" + (createOpen ? " sg-pop-create" : "")} role="group" aria-label="Insert an input, signature or initials block">
-              {createOpen && onAddField ? (
-                <form
-                  className="sg-create-block"
-                  aria-label="Create a new block"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    confirmCreateBlock();
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      closeInsertMenu();
-                    }
-                  }}
-                >
-                  <p className="sg-pop-empty">Pick the type and who fills it in, then give it a name. Enter adds it at the cursor. Escape cancels.</p>
-                  <label className="sg-create-label">
-                    Block type
-                    <select
-                      aria-label="Block type"
-                      value={newBlockType}
-                      onChange={(e) => {
-                        const t = e.target.value;
-                        setNewBlockType(t);
-                        setNewBlockDraft({
-                          id: "draft",
-                          type: t,
-                          label: "",
-                          party: newBlockParty,
-                          maxLength: 80,
-                          safeForAutoSign: t !== "multiline",
-                          ...(t === "phone" ? { phoneFormat: "international" as const } : {}),
-                          ...(t === "dropdown" || t === "radio" ? { options: ["Yes", "No"] } : {}),
-                        });
-                      }}
-                    >
-                      <optgroup label="Signing">
-                        {SIGNING_FIELD_TYPES.map(([id, label]) => (
-                          <option key={id} value={id}>{label}</option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Input blocks">
-                        {INPUT_FIELD_TYPES.map(([id, label]) => (
-                          <option key={id} value={id}>{label}</option>
-                        ))}
-                      </optgroup>
-                    </select>
-                  </label>
-                  <label className="sg-create-label">
-                    Who fills this in?
-                    <select
-                      aria-label="Who fills this in?"
-                      value={newBlockParty}
-                      onChange={(e) => setNewBlockParty(e.target.value)}
-                    >
-                      {Array.from({ length: Math.max(1, clientCount) }, (_, idx) => idx + 1).map((n) => (
-                        <option key={n} value={clientPartyValue(n)}>
-                          {partyBadgeText(clientPartyValue(n), clientRoles, clientCount)}
-                        </option>
-                      ))}
-                      <option value="company">{partyBadgeText("company", clientRoles, clientCount)}</option>
-                    </select>
-                  </label>
-                  <label className="sg-create-label">
-                    Name
-                    <input
-                      ref={newBlockNameRef}
-                      aria-label="Name"
-                      value={newBlockName}
-                      placeholder={fieldTypeLabel(newBlockType)}
-                      autoComplete="off"
-                      autoFocus
-                      onChange={(e) => {
-                        setNewBlockName(e.target.value);
-                        if (createError) setCreateError("");
-                      }}
-                    />
-                  </label>
-                  {newBlockDraft && newBlockType !== "signature" && newBlockType !== "initials" && (
-                    <div className="sg-create-options">
-                      <FieldTypeOptions
-                        field={newBlockDraft}
-                        idPrefix="sg-new-block"
-                        onChange={(next) => setNewBlockDraft(next)}
-                      />
-                      {newBlockType !== "dropdown" && newBlockType !== "radio" && (
-                        <label className="sg-create-label">
-                          Max length
-                          <input
-                            type="number"
-                            min={0}
-                            aria-label="Max length"
-                            placeholder="No limit"
-                            value={newBlockDraft.maxLength ? newBlockDraft.maxLength : ""}
-                            onChange={(e) => setNewBlockDraft({ ...newBlockDraft, maxLength: e.target.value === "" ? 0 : Number(e.target.value) })}
-                          />
-                        </label>
-                      )}
-                      {newBlockType === "phone" && (
-                        <label className="sg-create-label">
-                          Phone format in the agreement
-                          <select
-                            aria-label="Phone format in the agreement"
-                            value={newBlockDraft.phoneFormat || ""}
-                            onChange={(e) => setNewBlockDraft({ ...newBlockDraft, phoneFormat: e.target.value as "" | "international" | "local" })}
-                          >
-                            <option value="">As entered</option>
-                            <option value="international">International (+27 82 111 2222)</option>
-                            <option value="local">Local (082 111 2222)</option>
-                          </select>
-                        </label>
-                      )}
-                      <label className="sg-create-check">
-                        <input
-                          type="checkbox"
-                          checked={newBlockDraft.safeForAutoSign}
-                          onChange={(e) => setNewBlockDraft({ ...newBlockDraft, safeForAutoSign: e.target.checked })}
-                        />
-                        Safe for Auto-Sign
-                      </label>
-                    </div>
-                  )}
-                  {createError && <p className="sg-create-error" role="alert">{createError}</p>}
-                  <button type="submit" className="sg-tool sg-tool-text sg-create-submit">
-                    Add block
-                  </button>
-                </form>
-              ) : (
-                <>
-                  {onAddField && (
-                    <button type="button" className="sg-tool sg-tool-text sg-create-start" onClick={openCreateBlock}>
-                      Create a new block
-                    </button>
-                  )}
-                  <button type="button" className={"sg-tool sg-tool-text" + (!insertCursorOk ? " is-insert-blocked" : "")} title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : "Page break"} aria-label="Page break" aria-disabled={!insertCursorOk || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { setInsertOpen(false); insertPageBreak(); }}>
-                    Page break
-                  </button>
-                  {fields.length === 0 && <span className="sg-pop-empty">This template has no blocks yet. Create one here.</span>}
-                  {(missingInitials.length > 0 || fields.some((f) => isMarkType(f.type) || f.type === "signername" || f.type === "signertitle")) && <span className="sg-pop-group">Signing</span>}
-                  {fields.filter((f) => isMarkType(f.type) || f.type === "signername" || f.type === "signertitle").map((f) => (
-                    <button key={f.id} type="button" className="sg-tool sg-tool-text sg-pop-field" title={(f.label || f.type) + " (" + f.id + ")"} onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
-                      <span className={"sg-chip sg-chip-sample sg-chip-mark" + (f.type === "initials" ? " sg-chip-initials" : " sg-chip-signature")} data-sg-party={partyTone(f.party)} data-sg-type={f.type}>
-                        <span className="sg-chip-label">{f.label || f.type}</span>
-                        <span className="sg-chip-party">{f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount)}</span>
-                      </span>
-                      <span className="sg-pop-id" title={f.id}>{f.id}</span>
-                    </button>
-                  ))}
-                  {missingInitials.map((item) => (
-                    <button key={"new-initials-" + item.party} type="button" className="sg-tool sg-tool-text sg-pop-field" onMouseDown={(e) => e.preventDefault()} onClick={() => createInitials(item.party, item.label)}>
-                      <span className="sg-chip sg-chip-sample sg-chip-mark sg-chip-initials" data-sg-party={partyTone(item.party)} data-sg-type="initials">
-                        <span className="sg-chip-label">{item.label}</span>
-                        <span className="sg-chip-party">{editorPartyTypeTag(partyBadgeText(item.party, clientRoles, clientCount), "initials")}</span>
-                      </span>
-                      <span className="sg-pop-id">New</span>
-                    </button>
-                  ))}
-                  {fields.some((f) => !isMarkType(f.type) && f.type !== "signername" && f.type !== "signertitle") && <span className="sg-pop-group">Input blocks</span>}
-                  {fields.filter((f) => !isMarkType(f.type) && f.type !== "signername" && f.type !== "signertitle").map((f) => (
-                    <button key={f.id} type="button" className="sg-tool sg-tool-text sg-pop-field" title={(f.label || f.type) + " (" + f.id + ")"} onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}>
-                      <span className="sg-chip sg-chip-sample" data-sg-party={partyTone(f.party)} data-sg-type={f.type}>
-                        <span className="sg-chip-label">{f.label || f.type}</span>
-                        <span className="sg-chip-party">{editorPartyTypeTag(f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount), f.type, f.autoFillSigningDate)}</span>
-                      </span>
-                      <span className="sg-pop-id" title={f.id}>{f.id}</span>
-                    </button>
-                  ))}
-                </>
-              )}
-            </span>
-          )}
         </span>
         <span className="sg-grow" />
         {!expanded && (
@@ -3420,9 +3449,264 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
           onReset={editorSplit.reset}
         />
       )}
-      <div className={"sg-side" + (pickedChip && onPatchField && !settingsHost ? " has-block" : "") + (showAi && businessId ? " has-ai" : "")} hidden={!(pickedChip && onPatchField && !settingsHost) && !(showAi && businessId) && !(expanded && !phoneUi && !pickedChip)}>
-      {expanded && !phoneUi && !pickedChip && <div id="sg-template-options-slot" className="sg-template-options" />}
-      {!settingsHost && pickedChip && onPatchField && (() => {
+      <div className={"sg-side" + (insertOpen && !readOnlyDoc ? " has-insert" : "") + (pickedChip && onPatchField && !settingsHost ? " has-block" : "") + (showAi && businessId ? " has-ai" : "")} hidden={!(insertOpen && !readOnlyDoc) && !(pickedChip && onPatchField && !settingsHost) && !(showAi && businessId) && !(expanded && !phoneUi && !pickedChip)}>
+      {insertOpen && !readOnlyDoc && (
+        <div id="sg-insert-panel" className={"sg-insert-panel sg-pop-fields" + (createOpen ? " sg-pop-create" : "")} role="region" aria-label="Insert an input, signature or initials block">
+          <div className="sg-block-settings-head">
+            <p className="sg-block-settings-title">Insert block</p>
+            <button type="button" className="sg-block-settings-close" aria-label="Close" title="Close"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                closeInsertMenu();
+                hideInsertMark();
+                rootRef.current?.querySelector<HTMLButtonElement>(".sg-tool-insert")?.focus({ preventScroll: true });
+              }}>×</button>
+          </div>
+          <div className="sg-insert-body">
+              {createOpen && onAddField ? (
+                <form
+                  className="sg-create-block"
+                  aria-label="Create a new block"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    confirmCreateBlock();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      closeInsertMenu();
+                    }
+                  }}
+                >
+                  <p className="sg-pop-empty">Pick the type and who fills it in, then give it a name. Enter adds it at the cursor. Escape cancels.</p>
+                  <label className="sg-create-label">
+                    Block type
+                    <select
+                      aria-label="Block type"
+                      value={newBlockType}
+                      onChange={(e) => {
+                        const t = e.target.value;
+                        setNewBlockType(t);
+                        setNewBlockDraft({
+                          id: "draft",
+                          type: t,
+                          label: "",
+                          party: newBlockParty,
+                          maxLength: 80,
+                          safeForAutoSign: t !== "multiline",
+                          ...(t === "phone" ? { phoneFormat: "international" as const } : {}),
+                          ...(t === "dropdown" || t === "radio" ? { options: ["Yes", "No"] } : {}),
+                        });
+                      }}
+                    >
+                      <optgroup label="Signing">
+                        {SIGNING_FIELD_TYPES.map(([id, label]) => (
+                          <option key={id} value={id}>{label}</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Input blocks">
+                        {INPUT_FIELD_TYPES.map(([id, label]) => (
+                          <option key={id} value={id}>{label}</option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </label>
+                  <label className="sg-create-label">
+                    Who fills this in?
+                    <select
+                      aria-label="Who fills this in?"
+                      value={newBlockParty}
+                      onChange={(e) => setNewBlockParty(e.target.value)}
+                    >
+                      {Array.from({ length: Math.max(1, clientCount) }, (_, idx) => idx + 1).map((n) => (
+                        <option key={n} value={clientPartyValue(n)}>
+                          {partyBadgeText(clientPartyValue(n), clientRoles, clientCount)}
+                        </option>
+                      ))}
+                      <option value="company">{partyBadgeText("company", clientRoles, clientCount)}</option>
+                    </select>
+                  </label>
+                  <label className="sg-create-label">
+                    Name
+                    <input
+                      ref={newBlockNameRef}
+                      aria-label="Name"
+                      value={newBlockName}
+                      placeholder={fieldTypeLabel(newBlockType)}
+                      autoComplete="off"
+                      autoFocus
+                      onChange={(e) => {
+                        setNewBlockName(e.target.value);
+                        if (createError) setCreateError("");
+                      }}
+                    />
+                  </label>
+                  {newBlockDraft && newBlockType !== "signature" && newBlockType !== "initials" && (
+                    <div className="sg-create-options">
+                      <FieldTypeOptions
+                        field={newBlockDraft}
+                        idPrefix="sg-new-block"
+                        onChange={(next) => setNewBlockDraft(next)}
+                      />
+                      {newBlockType !== "dropdown" && newBlockType !== "radio" && (
+                        <label className="sg-create-label">
+                          Max length
+                          <input
+                            type="number"
+                            min={0}
+                            aria-label="Max length"
+                            placeholder="No limit"
+                            value={newBlockDraft.maxLength ? newBlockDraft.maxLength : ""}
+                            onChange={(e) => setNewBlockDraft({ ...newBlockDraft, maxLength: e.target.value === "" ? 0 : Number(e.target.value) })}
+                          />
+                        </label>
+                      )}
+                      {newBlockType === "phone" && (
+                        <label className="sg-create-label">
+                          Phone format in the agreement
+                          <select
+                            aria-label="Phone format in the agreement"
+                            value={newBlockDraft.phoneFormat || ""}
+                            onChange={(e) => setNewBlockDraft({ ...newBlockDraft, phoneFormat: e.target.value as "" | "international" | "local" })}
+                          >
+                            <option value="">As entered</option>
+                            <option value="international">International (+27 82 111 2222)</option>
+                            <option value="local">Local (082 111 2222)</option>
+                          </select>
+                        </label>
+                      )}
+                      <label className="sg-create-check">
+                        <input
+                          type="checkbox"
+                          checked={newBlockDraft.safeForAutoSign}
+                          onChange={(e) => setNewBlockDraft({ ...newBlockDraft, safeForAutoSign: e.target.checked })}
+                        />
+                        Safe for Auto-Sign
+                      </label>
+                    </div>
+                  )}
+                  {createError && <p className="sg-create-error" role="alert">{createError}</p>}
+                  <button type="submit" className="sg-tool sg-tool-text sg-create-submit">
+                    Add block
+                  </button>
+                </form>
+              ) : (
+                <div className="sg-insert-list" data-sg-party={partyTone(insertParty)}>
+                  <label className="sg-insert-party">
+                    <span className="sg-insert-avatar" aria-hidden="true">{insertParty === "company" ? "B" : String(partyClientIndex(insertParty))}</span>
+                    <span className="sg-insert-party-text">
+                      <span className="sg-insert-party-name">{partyBadgeText(insertParty, clientRoles, clientCount)}</span>
+                      <span className="sg-insert-party-sub">{insertParty === "company" ? "Filled in by the business" : "Filled in by the client"}</span>
+                    </span>
+                    <select aria-label="Who signs or fills in" value={insertParty} onChange={(e) => setInsertParty(e.target.value)}>
+                      <option value="company">Business</option>
+                      {Array.from({ length: Math.max(1, clientCount) }, (_, idx) => idx + 1).map((n) => (
+                        <option key={n} value={clientPartyValue(n)}>{partyBadgeText(clientPartyValue(n), clientRoles, clientCount)}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="sg-insert-hint">{insertCursorOk ? "Choose a block to add it at the orange marker." : "Click in the document where you want to insert. The cursor has to be visible."}</p>
+<button type="button" className={"sg-insert-card" + (!insertCursorOk ? " is-insert-blocked" : "")}
+  aria-disabled={!insertCursorOk || undefined}
+  title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : "Click to insert at the cursor, or drag into the document."}
+  draggable={insertCursorOk}
+  onDragStart={(e) => startInsertDrag(e, () => insertCommonBlock("signature"))}
+  onDragEnd={endInsertDrag}
+  onClick={() => insertCommonBlock("signature")}>
+  <svg className="sg-insert-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 17c3-1 4-8 6-8s-1 8 1 8 2-3 3-3 1 2 2 2"/><path d="M3 20h18"/></svg>
+  <span>Signature</span>
+  <svg className="sg-insert-grip" width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="1.2"/><circle cx="8" cy="4" r="1.2"/><circle cx="4" cy="9" r="1.2"/><circle cx="8" cy="9" r="1.2"/><circle cx="4" cy="14" r="1.2"/><circle cx="8" cy="14" r="1.2"/></svg>
+</button>
+<button type="button" className={"sg-insert-card" + (!insertCursorOk ? " is-insert-blocked" : "")}
+  aria-disabled={!insertCursorOk || undefined}
+  title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : "Click to insert at the cursor, or drag into the document."}
+  draggable={insertCursorOk}
+  onDragStart={(e) => startInsertDrag(e, () => insertCommonBlock("initials"))}
+  onDragEnd={endInsertDrag}
+  onClick={() => insertCommonBlock("initials")}>
+  <svg className="sg-insert-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 6v12M5 6h2M5 18h2M11 18l4-12 4 12M12.5 14h5"/></svg>
+  <span>Initials</span>
+  <svg className="sg-insert-grip" width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="1.2"/><circle cx="8" cy="4" r="1.2"/><circle cx="4" cy="9" r="1.2"/><circle cx="8" cy="9" r="1.2"/><circle cx="4" cy="14" r="1.2"/><circle cx="8" cy="14" r="1.2"/></svg>
+</button>
+<button type="button" className={"sg-insert-card" + (!insertCursorOk ? " is-insert-blocked" : "")}
+  aria-disabled={!insertCursorOk || undefined}
+  title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : "Click to insert at the cursor, or drag into the document."}
+  draggable={insertCursorOk}
+  onDragStart={(e) => startInsertDrag(e, () => insertCommonBlock("short"))}
+  onDragEnd={endInsertDrag}
+  onClick={() => insertCommonBlock("short")}>
+  <svg className="sg-insert-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M10 9v6M15 15h2"/></svg>
+  <span>Text field</span>
+  <svg className="sg-insert-grip" width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="1.2"/><circle cx="8" cy="4" r="1.2"/><circle cx="4" cy="9" r="1.2"/><circle cx="8" cy="9" r="1.2"/><circle cx="4" cy="14" r="1.2"/><circle cx="8" cy="14" r="1.2"/></svg>
+</button>
+<button type="button" className={"sg-insert-card" + (!insertCursorOk ? " is-insert-blocked" : "")}
+  aria-disabled={!insertCursorOk || undefined}
+  title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : "Click to insert at the cursor, or drag into the document."}
+  draggable={insertCursorOk}
+  onDragStart={(e) => startInsertDrag(e, () => insertCommonBlock("date"))}
+  onDragEnd={endInsertDrag}
+  onClick={() => insertCommonBlock("date")}>
+  <svg className="sg-insert-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+  <span>Date</span>
+  <svg className="sg-insert-grip" width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="1.2"/><circle cx="8" cy="4" r="1.2"/><circle cx="4" cy="9" r="1.2"/><circle cx="8" cy="9" r="1.2"/><circle cx="4" cy="14" r="1.2"/><circle cx="8" cy="14" r="1.2"/></svg>
+</button>
+                  <button type="button" className="sg-insert-show-all" aria-expanded={insertShowAll} aria-controls="sg-insert-all"
+                    onMouseDown={(e) => e.preventDefault()} onClick={() => setInsertShowAll((v) => !v)}>
+                    <span aria-hidden="true">{insertShowAll ? "⌃" : "⌄"}</span>
+                    {insertShowAll ? "Show less" : "Show all"}
+                  </button>
+                  {insertShowAll && (
+                    <div id="sg-insert-all" className="sg-insert-all">
+                  {onAddField && (
+                    <button type="button" className="sg-tool sg-tool-text sg-create-start" onClick={openCreateBlock}>
+                      Create a new block
+                    </button>
+                  )}
+                  <button type="button" className={"sg-tool sg-tool-text" + (!insertCursorOk ? " is-insert-blocked" : "")} title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : "Page break"} aria-label="Page break" aria-disabled={!insertCursorOk || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { setInsertOpen(false); insertPageBreak(); }}>
+                    Page break
+                  </button>
+                  {fields.length === 0 && <span className="sg-pop-empty">This template has no blocks yet. Create one here.</span>}
+                  {(missingInitials.length > 0 || fields.some((f) => isMarkType(f.type) || f.type === "signername" || f.type === "signertitle")) && <span className="sg-pop-group">Signing</span>}
+                  {fields.filter((f) => isMarkType(f.type) || f.type === "signername" || f.type === "signertitle").map((f) => (
+                    <button key={f.id} type="button" className="sg-tool sg-tool-text sg-pop-field" title={(f.label || f.type) + " (" + f.id + ")"} draggable={insertCursorOk} onDragStart={(e) => startInsertDrag(e, () => insertField(f))} onDragEnd={endInsertDrag} onClick={() => insertField(f)}>
+                      <span className={"sg-chip sg-chip-sample sg-chip-mark" + (f.type === "initials" ? " sg-chip-initials" : " sg-chip-signature")} data-sg-party={partyTone(f.party)} data-sg-type={f.type}>
+                        <span className="sg-chip-label">{f.label || f.type}</span>
+                        <span className="sg-chip-party">{f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount)}</span>
+                      </span>
+                      <span className="sg-pop-id" title={f.id}>{f.id}</span>
+                    </button>
+                  ))}
+                  {missingInitials.map((item) => (
+                    <button key={"new-initials-" + item.party} type="button" className="sg-tool sg-tool-text sg-pop-field" onMouseDown={(e) => e.preventDefault()} onClick={() => createInitials(item.party, item.label)}>
+                      <span className="sg-chip sg-chip-sample sg-chip-mark sg-chip-initials" data-sg-party={partyTone(item.party)} data-sg-type="initials">
+                        <span className="sg-chip-label">{item.label}</span>
+                        <span className="sg-chip-party">{editorPartyTypeTag(partyBadgeText(item.party, clientRoles, clientCount), "initials")}</span>
+                      </span>
+                      <span className="sg-pop-id">New</span>
+                    </button>
+                  ))}
+                  {fields.some((f) => !isMarkType(f.type) && f.type !== "signername" && f.type !== "signertitle") && <span className="sg-pop-group">Input blocks</span>}
+                  {fields.filter((f) => !isMarkType(f.type) && f.type !== "signername" && f.type !== "signertitle").map((f) => (
+                    <button key={f.id} type="button" className="sg-tool sg-tool-text sg-pop-field" title={(f.label || f.type) + " (" + f.id + ")"} draggable={insertCursorOk} onDragStart={(e) => startInsertDrag(e, () => insertField(f))} onDragEnd={endInsertDrag} onClick={() => insertField(f)}>
+                      <span className="sg-chip sg-chip-sample" data-sg-party={partyTone(f.party)} data-sg-type={f.type}>
+                        <span className="sg-chip-label">{f.label || f.type}</span>
+                        <span className="sg-chip-party">{editorPartyTypeTag(f.partyLabel || partyBadgeText(f.party, clientRoles, clientCount), f.type, f.autoFillSigningDate)}</span>
+                      </span>
+                      <span className="sg-pop-id" title={f.id}>{f.id}</span>
+                    </button>
+                  ))}
+
+                    </div>
+                  )}
+                </div>
+              )}
+
+          </div>
+        </div>
+      )}
+      {expanded && !phoneUi && !pickedChip && !insertOpen && <div id="sg-template-options-slot" className="sg-template-options" />}
+      {!settingsHost && pickedChip && onPatchField && !(insertOpen && !readOnlyDoc) && (() => {
         const id = fieldIdOfChip(pickedChip);
         const f = fields.find((x) => x.id === id);
         if (!f) return null;

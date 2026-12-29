@@ -2157,3 +2157,268 @@ div:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))) {
   flex-direction: column;
   align-items: flex-start;
 }
+
+/* Insert block lives in the right-hand panel, above the Helper. */
+.sg-editor .sg-side > .sg-insert-panel {
+  position: static;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: 0;
+  max-height: 68%;
+  margin: 0;
+  padding: 10px 12px 12px;
+  background: #112034;
+  color: #e2e8f0;
+  border: 1px solid #33507a;
+  border-radius: 12px;
+  box-shadow: none;
+  overflow: hidden;
+  translate: none;
+}
+.sg-editor .sg-side > .sg-insert-panel > .sg-block-settings-head {
+  flex: none;
+}
+.sg-editor .sg-insert-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sg-editor .sg-insert-list,
+.sg-editor .sg-insert-all {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.sg-editor .sg-insert-all {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid #33507a;
+}
+.sg-editor .sg-insert-list {
+  --sg-insert-bg: #fff3b0;
+  --sg-insert-accent: #a16207;
+  --sg-insert-solid: #ca8a04;
+}
+.sg-editor .sg-insert-list[data-sg-party="company"] {
+  --sg-insert-bg: #dbeafe;
+  --sg-insert-accent: #1d4ed8;
+  --sg-insert-solid: #2563eb;
+}
+.sg-editor .sg-insert-party {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 8px 36px 8px 8px;
+  border: 1px solid #33507a;
+  border-radius: 10px;
+  background: #16243a;
+  cursor: pointer;
+}
+.sg-editor .sg-insert-party::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid #cbd5e1;
+  border-bottom: 2px solid #cbd5e1;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.sg-editor .sg-insert-party:focus-within {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
+}
+.sg-editor .sg-insert-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--sg-insert-bg);
+  color: #112034;
+  font-size: 14px;
+  font-weight: 700;
+}
+.sg-editor .sg-insert-party-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sg-editor .sg-insert-party-name {
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.sg-editor .sg-insert-party-sub,
+.sg-editor .sg-insert-hint {
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+.sg-editor .sg-insert-party select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+.sg-editor .sg-insert-party select option {
+  background: #112034;
+  color: #f1f5f9;
+}
+.sg-editor .sg-insert-hint {
+  margin: 0;
+}
+.sg-editor .sg-insert-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--sg-insert-bg);
+  color: #112034;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.sg-editor .sg-insert-card[draggable="true"] {
+  cursor: grab;
+}
+.sg-editor .sg-insert-card:hover,
+.sg-editor .sg-insert-card:focus-visible {
+  border-color: var(--sg-insert-accent);
+  outline: 2px solid var(--sg-insert-solid);
+  outline-offset: 1px;
+}
+.sg-editor .sg-insert-card.is-insert-blocked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sg-editor .sg-insert-card-icon {
+  flex: none;
+  color: var(--sg-insert-accent);
+}
+.sg-editor .sg-insert-grip {
+  flex: none;
+  margin-left: auto;
+  color: #475569;
+}
+.sg-editor .sg-insert-show-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  flex: none;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.sg-editor .sg-insert-show-all:hover {
+  background: #1e3350;
+}
+.sg-editor .sg-insert-show-all:focus-visible {
+  outline: 2px solid #34d399;
+}
+.sg-editor .sg-insert-all > * {
+  flex-shrink: 0;
+}
+.sg-editor .sg-insert-all .sg-tool {
+  justify-content: flex-start;
+}
+.sg-editor .sg-insert-all .sg-pop-field {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  gap: 10px;
+}
+.sg-editor .sg-insert-panel .sg-chip-sample {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.sg-editor .sg-insert-panel .sg-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: wrap;
+}
+.sg-editor .sg-insert-panel .sg-chip-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.sg-editor .sg-insert-panel .sg-chip-party {
+  flex: none;
+}
+.sg-editor .sg-insert-panel .sg-pop-id {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sg-editor .sg-insert-panel .sg-chip-sample.sg-chip-mark {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.sg-editor .sg-insert-panel .sg-create-block {
+  max-height: none;
+  overflow: visible;
+}
+.sg-insert-mark.is-flipped .sg-insert-mark-label {
+  left: auto;
+  right: 8px;
+}
+.sg-insert-mark.is-below .sg-insert-mark-label {
+  top: calc(100% + 6px);
+}
+@media (max-width: 599px) {
+  .sg-editor .sg-side.has-insert {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 46vh;
+    z-index: 1200;
+    background: #0f1b2d;
+    border-radius: 14px;
+    box-shadow: 0 -8px 30px rgba(0,0,0,0.45);
+    padding: 6px;
+    box-sizing: border-box;
+  }
+  .sg-editor .sg-side.has-insert > .sg-insert-panel {
+    max-height: calc(46vh - 12px);
+    width: 100%;
+  }
+}
