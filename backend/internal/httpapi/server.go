@@ -234,7 +234,7 @@ func (s *Server) withSecurity(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
-			if !strings.HasPrefix(r.URL.Path, "/v1/sign/") && r.URL.Path != "/v1/hooks/respond" && r.URL.Path != "/v1/internal/whatsapp-inbox/import" && r.Header.Get("Authorization") == "" {
+			if !strings.HasPrefix(r.URL.Path, "/v1/sign/") && r.URL.Path != "/v1/hooks/respond" && r.URL.Path != "/v1/internal/whatsapp-inbox/import" && r.URL.Path != "/v1/internal/whatsapp-inbox/names" && r.Header.Get("Authorization") == "" {
 				if err := s.checkCSRF(r); err != nil {
 					writeErr(w, 403, err.Error())
 					return
@@ -926,7 +926,11 @@ func (s *Server) handleSendWhatsAppOTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Send first; only store a corrected number once WhatsApp accepted the code,
 	// so a failed delivery to a mistyped number does not replace the saved one.
-	if err := s.Auth.SendWhatsAppOTP(r.Context(), phone); err != nil {
+	otpCtx := r.Context()
+	if store.KnownContactName(u.FullName) != "" {
+		otpCtx = notify.WithContactName(otpCtx, phone, store.KnownContactName(u.FullName))
+	}
+	if err := s.Auth.SendWhatsAppOTP(otpCtx, phone); err != nil {
 		log.Printf("whatsapp otp resend failed for user %s: %v", u.ID, err)
 		writeJSON(w, 502, map[string]any{"error": notify.UserMessage(err), "whatsappSent": false, "phone": u.Phone})
 		return
@@ -964,6 +968,7 @@ func (s *Server) handleVerifyWhatsAppOTP(w http.ResponseWriter, r *http.Request)
 		writeErr(w, 500, err.Error())
 		return
 	}
+	s.syncWhatsAppContactName(r.Context(), u.Phone)
 	writeJSON(w, 200, map[string]any{"user": publicUser(u)})
 }
 
@@ -1368,6 +1373,7 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.syncWhatsAppContactName(r.Context(), fresh.Phone)
 	writeJSON(w, 200, map[string]any{"user": publicUser(fresh)})
 }
 

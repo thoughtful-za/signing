@@ -109,13 +109,14 @@ func (m *Memory) LastPhoneOTP(phone string) string {
 
 // Production sends email through Amazon SES and WhatsApp through Respond.io.
 type Production struct {
-	SES              *ses.Client
-	From             string
-	RespondToken     string
-	RespondChannelID string
-	RespondTemplate  string
-	HTTP             *http.Client
-	Fallback         *Memory
+	SES               *ses.Client
+	From              string
+	RespondToken      string
+	RespondChannelID  string
+	RespondTemplate   string
+	HTTP              *http.Client
+	Fallback          *Memory
+	LookupContactName func(ctx context.Context, phone string) (string, error)
 }
 
 func (p *Production) client() *http.Client {
@@ -384,12 +385,13 @@ func (p *Production) ensureRespondContact(ctx context.Context, phone string) (bo
 	if err != nil {
 		return false, err
 	}
-	status, body, err := p.respondRequest(ctx, http.MethodGet, getURL, nil)
+	status, body, err := p.getRespondContact(ctx, getURL)
 	if err != nil {
 		log.Printf("whatsapp contact lookup for %s failed before a response: %v", maskPhone(phone), err)
 		return false, &RespondError{Detail: err.Error(), Message: "We could not reach WhatsApp right now. Please try again in a moment."}
 	}
 	if status < 300 {
+		p.renameGenericRespondContact(ctx, phone, getURL, body)
 		return false, nil
 	}
 	if status != 404 {
@@ -398,7 +400,15 @@ func (p *Production) ensureRespondContact(ctx context.Context, phone string) (bo
 	}
 	ident := strings.TrimPrefix(getURL, "https://api.respond.io/v2/contact/")
 	// Respond.io rejects a new contact without a first name: 403 {"code":403,"message":"First Name: Cannot be empty"}.
-	createBody, _ := json.Marshal(map[string]any{"firstName": "Signing.co.za user", "phone": normalizeRespondPhone(phone)})
+	first, last := p.contactName(ctx, phone)
+	contact := map[string]any{"firstName": genericRespondName, "phone": normalizeRespondPhone(phone)}
+	if first != "" {
+		contact["firstName"] = first
+		if last != "" {
+			contact["lastName"] = last
+		}
+	}
+	createBody, _ := json.Marshal(contact)
 	status, body, err = p.respondRequest(ctx, http.MethodPost, "https://api.respond.io/v2/contact/create_or_update/"+ident, createBody)
 	if err != nil {
 		log.Printf("whatsapp contact create for %s failed before a response: %v", maskPhone(phone), err)

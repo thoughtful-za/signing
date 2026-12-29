@@ -146,6 +146,20 @@ func build(cfg appconfig.Config) (*httpapi.Server, http.Handler, error) {
 		}
 		signer = local
 	}
+	if p, ok := n.(*notify.Production); ok {
+		if names, ok := st.(store.ContactNameStore); ok {
+			p.LookupContactName = func(ctx context.Context, phone string) (string, error) {
+				found, err := names.ContactNames(ctx, []string{phone})
+				if err != nil {
+					return "", err
+				}
+				for _, name := range found {
+					return name, nil
+				}
+				return "", nil
+			}
+		}
+	}
 	srv := httpapi.New(cfg, st, n, signer)
 	if sqsClient != nil && cfg.SecurityQueueURL != "" {
 		queue := cfg.SecurityQueueURL
