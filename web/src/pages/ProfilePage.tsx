@@ -9,6 +9,7 @@ import { Business, Member, Template, User } from "../types";
 import { collapseSpace, validateFullName } from "../validate";
 import { EditTitleDialog } from "./WorkspacePanelsB";
 import "./ProfilePage.css";
+import Hint, { useHintState } from "../components/Hint";
 
 type MembershipRow = {
   member: Member;
@@ -38,13 +39,13 @@ export function ProfilePage({
   const [nameValue, setNameValue] = useState(user.fullName);
   const [nameSaving, setNameSaving] = useState(false);
   const [nameError, setNameError] = useState("");
-  const [nameSaved, setNameSaved] = useState("");
+  const [nameSaved, setNameSaved] = useHintState("");
   const nameInputRef = useRef<HTMLInputElement>(null);
   const editNameButtonRef = useRef<HTMLButtonElement>(null);
 
   const [editRow, setEditRow] = useState<MembershipRow | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [titleSaved, setTitleSaved] = useState("");
+  const [titleSaved, setTitleSaved] = useHintState("");
   const titleButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   async function loadRows() {
@@ -216,9 +217,9 @@ export function ProfilePage({
                   }
                 }}
               />
-              <span id="profile-name-help" className="sa-hint sa-hint-below" style={{ display: "block" }}>
+              <Hint as="span" fixed="pages-profilepage-bdc3209" id="profile-name-help" className="sa-hint sa-hint-below" style={{ display: "block" }}>
                 Use your first name and surname, for example Thandi Mokoena. Press Enter to save, or Esc to cancel.
-              </span>
+              </Hint>
             </div>
             {nameError && (
               <div id="profile-name-error" className="sa-notice sa-notice-error" role="alert">
@@ -238,15 +239,15 @@ export function ProfilePage({
 
         <div aria-live="polite">
           {nameSaved && !editingName && (
-            <div className="sa-notice sa-notice-ok profile-saved" role="status">
+            <Hint as="div" className="sa-notice sa-notice-ok profile-saved">
               <span>{nameSaved}</span>
-            </div>
+            </Hint>
           )}
         </div>
 
-        <p className="profile-note">
+        <Hint as="p" fixed="pages-profilepage-30e9a5f" className="profile-note">
           A new name shows on documents from then on. Documents already signed keep the name they were signed with.
-        </p>
+        </Hint>
       </section>
 
       <section className="sa-card" aria-labelledby="profile-contact-heading">
@@ -270,16 +271,16 @@ export function ProfilePage({
         <h2 id="profile-titles-heading" className="sa-card-title">
           Your job titles
         </h2>
-        <p className="sa-card-sub">
+        <Hint as="p" fixed="pages-profilepage-368bae2" className="sa-card-sub">
           Each business you belong to keeps its own job title for you. A job title decides which templates you can see
           and which agreements you can sign for that business.
-        </p>
+        </Hint>
 
         <div aria-live="polite">
           {titleSaved && (
-            <div className="sa-notice sa-notice-ok profile-saved" role="status">
+            <Hint as="div" className="sa-notice sa-notice-ok profile-saved">
               <span>{titleSaved}</span>
-            </div>
+            </Hint>
           )}
         </div>
 

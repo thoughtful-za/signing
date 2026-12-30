@@ -5,6 +5,7 @@ import { api, resetCSRF } from "../api";
 import { ConfirmDialog, EmptyState, GuideBanner } from "../components/AppUI";
 import { SessionInfo } from "../types";
 import "./SessionsPage.css";
+import Hint from "../components/Hint";
 
 type DeviceKind = "computer" | "mobile" | "tablet" | "app" | "unknown";
 
@@ -238,10 +239,10 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut?: () => void }) {
             <h2 className="sa-card-title" style={{ marginBottom: 4 }}>
               Signed-in devices
             </h2>
-            <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+            <Hint as="p" fixed="pages-sessionspage-e12b267" className="sa-card-sub" style={{ marginBottom: 0 }}>
               Sign-ins from the same browser are shown together as one device. Logging out a device
               ends every sign-in on it. Logging out all devices will also sign you out here.
-            </p>
+            </Hint>
           </div>
           <button
             className="sa-btn sa-btn-secondary sa-btn-sm"
@@ -323,10 +324,10 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut?: () => void }) {
           </ul>
         )}
         {anyGrouped && (
-          <p className="sa-card-sub sess-foot">
+          <Hint as="p" fixed="pages-sessionspage-d18d157" className="sa-card-sub sess-foot">
             Older sign-ins do not say which browser they came from, so sign-ins with the same system
             and network are grouped as likely the same device. Open the sign-in count to see each one.
-          </p>
+          </Hint>
         )}
       </section>
 

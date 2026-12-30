@@ -20,6 +20,7 @@ import {
   sortPackagesForList,
 } from "./PackageListBits";
 import { ClientPicker, ClientPickerValue } from "../components/ClientPicker";
+import Hint, { useHintState } from "../components/Hint";
 
 
 
@@ -55,7 +56,7 @@ export function PackagesPanel({
   const [loading, setLoading] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
   const [name, setName] = useState("");
-  const [warning, setWarning] = useState("");
+  const [warning, setWarning] = useHintState("");
   const [error, setError] = useState("");
   const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
   const [drafting, setDrafting] = useState(false);
@@ -239,9 +240,9 @@ export function PackagesPanel({
               <label className="sa-label" htmlFor="pkg-name">
                 Package name
               </label>
-              <span className="sa-hint">
+              <Hint as="span" fixed="pages-workspacepanelsa-9e3d598" className="sa-hint">
                 Helps you find this document later. Example: Lerato Dlamini Employment Contract 2027
-              </span>
+              </Hint>
               <input
                 ref={nameRef}
                 id="pkg-name" data-sg-control="pkg.name"
@@ -298,11 +299,11 @@ export function PackagesPanel({
               <label className="sa-label">
                 {requiredClientCount > 1 ? `Clients (${requiredClientCount})` : "Client details"}
               </label>
-              <span className="sa-hint">
+              <Hint as="span" fixed="pages-workspacepanelsa-7e42a75" className="sa-hint">
                 {requiredClientCount > 1
                   ? "Each client gets their own signing link and can sign in any order. You can save a draft now, and every client needs a name before you create the signing links."
                   : "You can save a draft now, and the client needs a name before you create the signing link. Email, phone and PIN are optional."}
-              </span>
+              </Hint>
               {clientDrafts.slice(0, requiredClientCount).map((c, idx) => {
                 const heading = clientRoleLabel(idx + 1, requiredClientRoles, requiredClientCount);
                 return (
@@ -403,11 +404,11 @@ export function PackagesPanel({
               <label className="sa-label" htmlFor="pkg-exp">
                 Signing links expire after
               </label>
-              <span className="sa-hint" id="pkg-exp-help">
+              <Hint as="span" fixed="pages-workspacepanelsa-888fc3c" className="sa-hint" id="pkg-exp-help">
                 {packageExpiry > 0
                   ? "This package uses its own number for its new signing link. Choose 1 to 90 days."
                   : packageExpiryHint(templates, picked, businessExpiry)}
-              </span>
+              </Hint>
               <label className="sa-checkbox-row">
                 <input
                   type="checkbox"
@@ -448,9 +449,9 @@ export function PackagesPanel({
         )}
 
         {warning && (
-          <div className="sa-notice sa-notice-warn" role="status" style={{ marginTop: 14 }}>
+          <Hint as="div" className="sa-notice sa-notice-warn" style={{ marginTop: 14 }}>
             <span>{warning}</span>
-          </div>
+          </Hint>
         )}
         {error && !limitHit && (
           <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 14 }}>

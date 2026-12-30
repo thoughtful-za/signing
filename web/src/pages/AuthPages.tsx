@@ -11,6 +11,7 @@ import "./AuthPages.css";
 import { PageBackdrop } from "../components/PageBackdrop";
 import { AccountDisabledBanner, DisabledAccountNotice, ReenableRequestLink } from "../components/ReenableAccountPage";
 import { accountRequest } from "../components/accountApi";
+import Hint, { useHintState } from "../components/Hint";
 
 type VerifyRowProps = {
   initialEmail: string;
@@ -53,7 +54,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailCooldown, setEmailCooldown] = useState(0);
   const [emailErr, setEmailErr] = useState(props.initialEmailError || "");
-  const [emailInfo, setEmailInfo] = useState(
+  const [emailInfo, setEmailInfo] = useHintState(
     props.initialEmailError
       ? ""
       : props.initialEmailVerified
@@ -76,7 +77,7 @@ function InlineVerificationRows(props: VerifyRowProps) {
   const [waBusy, setWaBusy] = useState(false);
   const [waCooldown, setWaCooldown] = useState(0);
   const [waErr, setWaErr] = useState(props.initialWhatsappError || "");
-  const [waInfo, setWaInfo] = useState(
+  const [waInfo, setWaInfo] = useHintState(
     props.initialWhatsappError
       ? ""
       : props.initialPhoneVerified
@@ -411,9 +412,9 @@ function InlineVerificationRows(props: VerifyRowProps) {
           </div>
         )}
         {!emailErr && emailInfo && (
-          <div className={"sh-vrow-msg " + (emailVerified ? "is-ok" : "is-info")}>
+          <Hint as="div" className={"sh-vrow-msg " + (emailVerified ? "is-ok" : "is-info")}>
             {emailInfo}
-          </div>
+          </Hint>
         )}
       </div>
 
@@ -534,9 +535,9 @@ function InlineVerificationRows(props: VerifyRowProps) {
           </div>
         )}
         {!waErr && waInfo && (
-          <div className={"sh-vrow-msg " + (waVerified ? "is-ok" : "is-info")}>
+          <Hint as="div" className={"sh-vrow-msg " + (waVerified ? "is-ok" : "is-info")}>
             {waInfo}
-          </div>
+          </Hint>
         )}
       </div>
 
@@ -690,7 +691,7 @@ export function SignupPage() {
             <form className="sh-form" onSubmit={gate} ref={gateRef}>
               <div className="sh-field">
                 <label className="sh-label" htmlFor="invite">Invitation code</label>
-                <p className="sh-hint">Enter your early-access invitation code to continue.</p>
+                <Hint as="p" fixed="pages-authpages-f44e7e8" className="sh-hint">Enter your early-access invitation code to continue.</Hint>
                 <input
                   id="invite" data-sg-control="signup.invite"
                   name="invite"
@@ -802,7 +803,7 @@ export function SignupPage() {
                     {showPw ? "Hide" : "Show"}
                   </button>
                 </div>
-                <p className="sh-hint">You can sign in with a password or an email magic link.</p>
+                <Hint as="p" fixed="pages-authpages-cdc08d7" className="sh-hint">You can sign in with a password or an email magic link.</Hint>
               </div>
 
               {error && <div className="sh-alert sh-alert-error" role="alert" id="signup-error">{error}</div>}
@@ -1087,9 +1088,9 @@ export function LoginPage({ onSignedIn }: { onSignedIn?: () => Promise<void> } =
               </div>
 
               {magicSent && (
-                <div className="sh-alert sh-alert-ok" role="status">
+                <Hint as="div" className="sh-alert sh-alert-ok">
                   If <strong>{email}</strong> is registered, a 5-minute sign-in link is on its way from noreply@signing.co.za.
-                </div>
+                </Hint>
               )}
               {error && <div className="sh-alert sh-alert-error" role="alert" id="login-error">{error}</div>}
 

@@ -20,6 +20,7 @@ import {
   ClientsOrganizeResult,
 } from "../types";
 import "./ClientsPanel.css";
+import Hint, { useHintState } from "../components/Hint";
 
 function statusTone(
   status: string,
@@ -116,13 +117,13 @@ export function ClientsPanel({
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useHintState("");
 
   // Search & filters (one search box that takes plain words)
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [kindFilter, setKindFilter] = useState("");
-  const [aiNote, setAiNote] = useState("");
+  const [aiNote, setAiNote] = useHintState("");
   const [aiLimitHit, setAiLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
   const [searchingAI, setSearchingAI] = useState(false);
 
@@ -134,7 +135,7 @@ export function ClientsPanel({
   const [suggestions, setSuggestions] = useState<ClientSuggestion[]>([]);
   const [ignoredSugs, setIgnoredSugs] = useState<string[]>([]);
   const [loadingSugs, setLoadingSugs] = useState(false);
-  const [sugAINote, setSugAINote] = useState("");
+  const [sugAINote, setSugAINote] = useHintState("");
 
   // Add client form
   const [showAdd, setShowAdd] = useState(false);
@@ -862,13 +863,12 @@ export function ClientsPanel({
       </div>
 
       {notice && (
-        <div
+        <Hint as="div"
           className="sa-notice sa-notice-info"
-          role="status"
           style={{ marginBottom: 14 }}
         >
           <span>{notice}</span>
-        </div>
+        </Hint>
       )}
       {error && (
         <div
@@ -1390,11 +1390,11 @@ export function ClientsPanel({
       aria-label="Client details"
     >
       <h2 className="sa-card-title">Select a client</h2>
-      <p className="sa-card-sub" style={{ marginBottom: 0 }}>
+      <Hint as="p" fixed="pages-clientspanel-1b2154e" className="sa-card-sub" style={{ marginBottom: 0 }}>
         Pick any client on the left to inspect their details, linked agreements,
         history and AI suggestions, or click <strong>Add client</strong> to
         create a new record.
-      </p>
+      </Hint>
     </section>
   );
 
@@ -1645,7 +1645,7 @@ export function ClientsPanel({
             )}
           </div>
 
-          <div className="cli-privacy-note">
+          <Hint as="div" fixed="pages-clientspanel-e99ae74" className="cli-privacy-note">
             Details here are gathered automatically from your signing packages
             once a client submits their part, or added by your team. Signatures,
             initials, PINs and IP addresses are never stored here. ID, passport,
@@ -1660,7 +1660,7 @@ export function ClientsPanel({
               Google Gemini API Terms
             </a>
             ).
-          </div>
+          </Hint>
 
           {syncing && syncText && (
             <div
@@ -1672,13 +1672,12 @@ export function ClientsPanel({
             </div>
           )}
           {notice && (
-            <div
+            <Hint as="div"
               className="sa-notice sa-notice-info"
-              role="status"
               style={{ marginBottom: 14 }}
             >
               <span>{notice}</span>
-            </div>
+            </Hint>
           )}
           {error && (
             <div
@@ -1833,9 +1832,9 @@ export function ClientsPanel({
                 </button>
               </div>
               {sugAINote && (
-                <p className="sa-card-sub" style={{ marginBottom: 8 }}>
+                <Hint as="p" className="sa-card-sub" style={{ marginBottom: 8 }}>
                   {sugAINote}
-                </p>
+                </Hint>
               )}
               {visibleSuggestions.slice(0, 6).map((s) => (
                 <div className="cli-suggestion-item" key={s.id}>
@@ -1929,13 +1928,12 @@ export function ClientsPanel({
           </form>
 
           {aiNote && !aiLimitHit && (
-            <div
+            <Hint as="div"
               className="sa-notice sa-notice-info"
-              role="status"
               style={{ marginBottom: 12 }}
             >
               <span>{aiNote}</span>
-            </div>
+            </Hint>
           )}
           {aiLimitHit && (aiNote || sugAINote) && (
             <div style={{ marginBottom: 12 }}>

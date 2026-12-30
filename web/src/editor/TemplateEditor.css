@@ -2460,3 +2460,53 @@ div:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))) {
   margin-bottom: 16px;
   font-size: 14px;
 }
+
+/* Draggable Inserts here marker */
+.sg-insert-mark,
+.sg-insert-preview {
+  z-index: 1900;
+}
+
+.sg-insert-mark-label {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sg-insert-mark.is-dragging {
+  opacity: 0.8;
+}
+
+.sg-insert-mark.is-dragging .sg-insert-mark-label {
+  cursor: grabbing;
+}
+
+.sg-insert-mark.is-invalid-drop {
+  opacity: 0.55;
+}
+
+.sg-insert-mark.is-invalid-drop .sg-insert-mark-label {
+  cursor: not-allowed;
+}
+
+.sg-insert-preview {
+  position: fixed;
+  width: 3px;
+  margin-left: -1px;
+  background: #ea580c;
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.35);
+  pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  /* Make the touch target larger without changing the label's size. */
+  .sg-insert-mark-label::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}

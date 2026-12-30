@@ -1,4 +1,5 @@
 import { ROLE_DESCRIPTIONS } from "../types";
+import Hint from "./Hint";
 
 export const ROLES_HELP_PATH = "/help/roles";
 
@@ -10,7 +11,7 @@ export const ROLES_HELP_PATH = "/help/roles";
 export function RoleHelp({ role, id }: { role: string; id: string }) {
   const text = ROLE_DESCRIPTIONS[role] || "";
   return (
-    <p className="sa-hint sa-hint-below sa-role-help" id={id}>
+    <Hint as="p" fixed="components-rolehelp-e4f9b9c" className="sa-hint sa-hint-below sa-role-help" id={id}>
       <span className="sa-role-help-text" aria-live="polite">
         {text}
       </span>{" "}
@@ -18,6 +19,6 @@ export function RoleHelp({ role, id }: { role: string; id: string }) {
         What can each role do?
         <span className="sr-only"> (opens in a new tab)</span>
       </a>
-    </p>
+    </Hint>
   );
 }

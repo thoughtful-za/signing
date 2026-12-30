@@ -20,6 +20,7 @@ import {
 } from "../clientParty";
 import { TemplateSharePreview } from "./TemplateSharePreview";
 import "./TemplatesPanel.css";
+import Hint, { useHintState } from "../components/Hint";
 
 // The document editor (with its HTML parser) loads only when a template is opened.
 const TemplateEditor = lazy(() => import("../editor/TemplateEditor"));
@@ -112,7 +113,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [listLoaded, setListLoaded] = useState(false);
   const [listError, setListError] = useState("");
   const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
-  const [listStatus, setListStatus] = useState("");
+  const [listStatus, setListStatus] = useHintState("");
   const [query, setQuery] = useState("");
   const [previewOn, setPreviewOn] = useState<Record<string, boolean>>({});
   const [current, setCurrent] = useState<Template>(defaultTemplate);
@@ -193,7 +194,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   }, [selectedFieldId]);
   const [saving, setSaving] = useState(false);
   const [busyAction, setBusyAction] = useState<"" | "save" | "publish" | "unpublish">("");
-  const [savedMsg, setSavedMsg] = useState("");
+  const [savedMsg, setSavedMsg] = useHintState("");
   const [error, setError] = useState("");
   const [publishProblems, setPublishProblems] = useState<string[]>([]);
   const [settingsPortalTarget, setSettingsPortalTarget] = useState<HTMLElement | null>(null);
@@ -683,9 +684,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
           </div>
 
           {listStatus && (
-            <div className="sa-notice sa-notice-ok" role="status">
+            <Hint as="div" className="sa-notice sa-notice-ok">
               <span>{listStatus}</span>
-            </div>
+            </Hint>
           )}
 
           {listError && !limitHit && (
@@ -728,7 +729,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                 {archived.length > 0 && (
                   <div className="tpl-archived">
                     <h3 className="tpl-archived-title">Archived ({archived.length})</h3>
-                    <p className="sa-hint">Archived templates are kept for your records and are not offered for new packages.</p>
+                    <Hint as="p" fixed="pages-templatespanel-8c87da1" className="sa-hint">Archived templates are kept for your records and are not offered for new packages.</Hint>
                     <ul className="tpl-list">{archived.map(row)}</ul>
                   </div>
                 )}
@@ -853,9 +854,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                 <label className="sa-label" htmlFor="tpl-auto-signer">
                   Who signs for the business
                 </label>
-                <span className="sa-hint">
+                <Hint as="span" fixed="pages-templatespanel-e9f3742" className="sa-hint">
                   Choose one person. Auto-Sign uses only that person's Specimen. If they can no longer sign, the package waits for review.
-                </span>
+                </Hint>
                 <select
                   id="tpl-auto-signer"
                   className="sa-input"
@@ -877,7 +878,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                   })}
                 </select>
                 {!current.companySignerId && (
-                  <p className="sa-hint">If this is left empty, Auto-Sign still uses signing titles, as older templates do. If more than one person qualifies, pick one here.</p>
+                  <Hint as="p" fixed="pages-templatespanel-02b033b" className="sa-hint">If this is left empty, Auto-Sign still uses signing titles, as older templates do. If more than one person qualifies, pick one here.</Hint>
                 )}
               </div>
             )}
@@ -974,9 +975,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               <label className="sa-label" htmlFor="tpl-client-count">
                 How many clients sign?
               </label>
-              <span className="sa-hint">
+              <Hint as="span" fixed="pages-templatespanel-93046c4" className="sa-hint">
                 Each client gets their own signing link and fills in only the blocks assigned to them.
-              </span>
+              </Hint>
               <select
                 id="tpl-client-count"
                 className="sa-input"
@@ -1025,9 +1026,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             {currentClientCount > 1 && (
               <div className="sa-field" style={{ marginBottom: 14 }}>
                 <span className="sa-label">Client role names (optional)</span>
-                <span className="sa-hint">
+                <Hint as="span" fixed="pages-templatespanel-58111a7" className="sa-hint">
                   Example: Tenant, Co-Tenant, Guarantor. Leave blank to show Client 1, Client 2.
-                </span>
+                </Hint>
                 <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
                   {Array.from({ length: currentClientCount }, (_, idx) => (
                     <input
@@ -1050,9 +1051,9 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             </fieldset>
 
             {savedMsg && (
-              <div className="sa-notice sa-notice-ok" role="status">
+              <Hint as="div" className="sa-notice sa-notice-ok">
                 <span>{savedMsg}</span>
-              </div>
+              </Hint>
             )}
             {error && !limitHit && (
               <div className="sa-notice sa-notice-error" role="alert">

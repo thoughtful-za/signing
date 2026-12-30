@@ -56,6 +56,7 @@ import {
 } from "../signing/dateSave";
 import "../components/AppShell.css";
 import "./SignPage.css";
+import Hint from "../components/Hint";
 
 function detectEmbedMode(): boolean {
   if (typeof window === "undefined") return false;
@@ -1521,10 +1522,10 @@ export function SignPage() {
           {payload.package.message && (
             <p className="sp-sender-note">{payload.package.message}</p>
           )}
-          <div className="sp-steps-hint">
+          <Hint as="div" fixed="pages-signpage-ed9e552" className="sp-steps-hint">
             Follow three quick steps: read the agreement below, complete your highlighted boxes,
             and confirm at the bottom to submit.
-          </div>
+          </Hint>
         </div>
         <div className="sp-intro-side">
           <button
@@ -1965,11 +1966,11 @@ export function SignPage() {
               {currentClientName ? " for " + currentClientName : ""}
             </p>
             {payload.package.message && <p className="sp-sender-note">{payload.package.message}</p>}
-            <div className="sp-steps-hint">
+            <Hint as="div" fixed="pages-signpage-0aff673" className="sp-steps-hint">
               {payload.business.name} sent you {n} separate agreements to sign. Open each one from the list
               below, read it, and complete your highlighted boxes. Your answers are saved as you go. When every
               agreement is done, finish once at the bottom.
-            </div>
+            </Hint>
           </div>
           <div className="sp-intro-side">
             <button
@@ -2164,11 +2165,11 @@ export function SignPage() {
           Sent by <strong>{payload.business.name}</strong>
           {currentClientName ? " for " + currentClientName : ""}
         </p>
-        <div className="sp-steps-hint">
+        <Hint as="div" fixed="pages-signpage-3d6350e" className="sp-steps-hint">
           {curItems.length === 0
             ? "Read this agreement. There is nothing to fill in here. Then go on to the next agreement, or back to the list."
             : "Read this agreement and complete your highlighted boxes. Your answers are saved as you go. Then go on to the next agreement, or back to the list."}
-        </div>
+        </Hint>
       </section>
 
       {guideBar}

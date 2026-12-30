@@ -20,6 +20,7 @@ import {
 import "../components/AppShell.css";
 import "./SignPage.css";
 import "./PackageDetail.css";
+import Hint, { useHintState } from "../components/Hint";
 
 type ReviewPackage = {
   id: string;
@@ -138,7 +139,7 @@ export function PackageDetailPage() {
   const [declining, setDeclining] = useState(false);
   const [copiedClientLink, setCopiedClientLink] = useState<string | null>(null);
   const [resendingClient, setResendingClient] = useState<number | null>(null);
-  const [clientActionMsg, setClientActionMsg] = useState("");
+  const [clientActionMsg, setClientActionMsg] = useHintState("");
   const [clientActionErr, setClientActionErr] = useState("");
   const [draftClients, setDraftClients] = useState<Array<{ name: string; email: string; phone: string; role?: string }>>([]);
   const [sendingDraft, setSendingDraft] = useState(false);
@@ -895,9 +896,9 @@ export function PackageDetailPage() {
                   </p>
                 )}
                 {clientActionMsg && (
-                  <p className="sa-hint" role="status" style={{ marginBottom: 8 }}>
+                  <Hint as="p" className="sa-hint" style={{ marginBottom: 8 }}>
                     {clientActionMsg}
-                  </p>
+                  </Hint>
                 )}
                 <button
                   className="sa-btn sa-btn-primary cs-full"
@@ -981,9 +982,9 @@ export function PackageDetailPage() {
                   </p>
                 )}
                 {clientActionMsg && (
-                  <p className="sa-hint" role="status" style={{ marginTop: 8 }}>
+                  <Hint as="p" className="sa-hint" style={{ marginTop: 8 }}>
                     {clientActionMsg}
-                  </p>
+                  </Hint>
                 )}
               </div>
             )}
@@ -1299,7 +1300,7 @@ function TeamAgreementList({
       <h3 className="cs-agree-list-title" ref={headingRef} tabIndex={-1}>
         {n} agreements in this package
       </h3>
-      <p className="sa-hint cs-agree-list-hint">Open one agreement at a time to read it.</p>
+      <Hint as="p" fixed="pages-packagedetailpage-266561b" className="sa-hint cs-agree-list-hint">Open one agreement at a time to read it.</Hint>
       <ol className="sp-agree-list">
         {documents.map((d, i) => {
           const items = checklistForFields(d.fields, values, marks, i, true);

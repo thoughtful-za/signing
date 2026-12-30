@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
+import Hint, { useHintState } from "./Hint";
 
 type Check = {
   id: string;
@@ -28,7 +29,7 @@ export function SecuritySettings({ businessId, actorRole }: { businessId: string
   const [rules, setRules] = useState("");
   const [response, setResponse] = useState("alert");
   const [picked, setPicked] = useState<string[]>([]);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useHintState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -102,9 +103,9 @@ export function SecuritySettings({ businessId, actorRole }: { businessId: string
   return (
     <section className="sa-card">
       <h2 className="sa-card-title">Security</h2>
-      <p className="sa-card-sub">
+      <Hint as="p" fixed="components-securitysettings-6d59f2c" className="sa-card-sub">
         Security is off until you turn it on. It reads a package when it is sent and tells Admins and Managers if something looks out of line. A normal result is silent.
-      </p>
+      </Hint>
       <button className="sa-btn sa-btn-primary" type="button" disabled={busy} onClick={() => void toggle()}>
         {enabled ? "Turn Security off" : "Turn Security on"}
       </button>
@@ -142,7 +143,7 @@ export function SecuritySettings({ businessId, actorRole }: { businessId: string
               <label className="sa-label" htmlFor="sec-rules">
                 Watch rules
               </label>
-              <span className="sa-hint">For example: flag unusual contract durations, odd quantities, or missing required details.</span>
+              <Hint as="span" fixed="components-securitysettings-23d3ab5" className="sa-hint">For example: flag unusual contract durations, odd quantities, or missing required details.</Hint>
               <textarea id="sec-rules" className="sa-input" rows={4} value={rules} onChange={(e) => setRules(e.target.value)} />
             </div>
             <div className="sa-field">
@@ -160,7 +161,7 @@ export function SecuritySettings({ businessId, actorRole }: { businessId: string
             {templates.length > 0 && (
               <div className="sa-field">
                 <span className="sa-label">Templates to watch</span>
-                <span className="sa-hint">Leave all unticked to watch every template.</span>
+                <Hint as="span" fixed="components-securitysettings-56c6ea7" className="sa-hint">Leave all unticked to watch every template.</Hint>
                 {templates.map((t) => (
                   <label key={t.id} className="sa-checkbox-row">
                     <input
@@ -180,9 +181,9 @@ export function SecuritySettings({ businessId, actorRole }: { businessId: string
         </>
       )}
       {msg && (
-        <div className="sa-notice sa-notice-ok" role="status">
+        <Hint as="div" className="sa-notice sa-notice-ok">
           {msg}
-        </div>
+        </Hint>
       )}
       {error && (
         <div className="sa-notice sa-notice-error" role="alert">

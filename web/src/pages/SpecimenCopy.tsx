@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { EnlargeButton } from "./SpecimenEnlarge";
+import Hint, { useHintState } from "../components/Hint";
 
 export type CopyPart = "signature" | "initials";
 
@@ -67,7 +68,7 @@ export function CopyFromOtherBusiness({
   const other = part === "signature" ? "initials were" : "signature was";
   const [open, setOpen] = useState(false);
   const [copying, setCopying] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useHintState("");
   const [error, setError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -158,9 +159,9 @@ export function CopyFromOtherBusiness({
       )}
       <div aria-live="polite">
         {notice && (
-          <div className="sa-notice sa-notice-ok sp-msg" role="status">
+          <Hint as="div" className="sa-notice sa-notice-ok sp-msg">
             <span>{notice}</span>
-          </div>
+          </Hint>
         )}
       </div>
 
@@ -186,10 +187,10 @@ export function CopyFromOtherBusiness({
                 Close
               </button>
             </div>
-            <p className="sp-copy-help">
+            <Hint as="p" fixed="pages-specimencopy-68918ee" className="sp-copy-help">
               Choose a business below to copy its {label} into this business. It is saved as a new version, and your{" "}
               {other} not changed. Click a picture to see it larger.
-            </p>
+            </Hint>
             <div ref={listRef} className="sp-copy-list" tabIndex={-1}>
               {(sources || []).map((s) => (
                 <div className="sp-copy-row" key={s.businessId}>

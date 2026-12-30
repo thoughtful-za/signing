@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { api } from "../api";
 import { SignField, SignFieldValue } from "../signing/types";
 import { isCompanyParty } from "../clientParty";
+import Hint from "../components/Hint";
 
 type Doc = { name: string; fields: SignField[] };
 
@@ -136,9 +137,9 @@ export function DraftFieldsPanel({
   return (
     <section className="sa-card" aria-labelledby="draft-fields-heading">
       <h2 id="draft-fields-heading" className="sa-card-title">Fill in blocks before sending</h2>
-      <p className="sa-card-sub">
+      <Hint as="p" fixed="pages-draftfieldspanel-7f9c90b" className="sa-card-sub">
         If a client block is not marked Safe for Auto-Sign, automatic signing still happens when your own staff fill it in and lock it before sending. If it is left open for the client and is not locked, the agreement waits for the business to review it instead of being signed automatically. Empty required Business blocks also turn Auto-Sign off.
-      </p>
+      </Hint>
       <p className="sa-hint" role="status">
         {liveAuto ? "Business Auto-Sign will be on for this package." : liveWarn || "Automatic signing is off until your own staff fill in and lock the highlighted blocks before sending."}
       </p>

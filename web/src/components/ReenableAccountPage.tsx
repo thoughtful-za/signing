@@ -5,6 +5,7 @@ import { BrandFooter } from "./BrandFooter";
 import { accountRequest, cleanAccountCode } from "./accountApi";
 import "./DisableAccount.css";
 import { PageBackdrop } from "./PageBackdrop";
+import Hint from "./Hint";
 
 /**
  * Screen for turning a disabled account back on.
@@ -83,7 +84,7 @@ export function ReenableAccountPage({ onSignedIn }: { onSignedIn?: () => Promise
 
           {!checking && done && (
             <>
-              <p className="da-notice da-notice-ok" role="status">Your account is on again and you are signed in.</p>
+              <Hint as="p" className="da-notice da-notice-ok">Your account is on again and you are signed in.</Hint>
               <p className="da-sub" style={{ marginTop: 12 }}>
                 Your documents are where you left them. API keys that were stopped stay stopped, so make new ones if you need them.
               </p>
@@ -223,7 +224,7 @@ export function ReenableRequestLink({ email }: { email: string }) {
           {busy ? "Sending…" : "Email me a link to turn it back on"}
         </button>
       ) : (
-        <span role="status">If that email belongs to a disabled account, we sent a link to turn it back on.</span>
+        <Hint as="span">If that email belongs to a disabled account, we sent a link to turn it back on.</Hint>
       )}
       {msg && <span role="alert"> {msg}</span>}
     </p>

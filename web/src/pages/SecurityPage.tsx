@@ -12,6 +12,7 @@ import { PasswordSection } from "../components/PasswordSection";
 import { DisableAccountPanel } from "../components/DisableAccountPanel";
 import { cleanOTP, focusSoon } from "../formFocus";
 import { User } from "../types";
+import Hint, { useHintState } from "../components/Hint";
 
 function safeNextPath(raw: string | null): string | null {
   if (!raw) return null;
@@ -49,7 +50,7 @@ export function SecurityPage({
   const [disableCode, setDisableCode] = useState("");
   const [confirmDisableOpen, setConfirmDisableOpen] = useState(false);
   const [disabling, setDisabling] = useState(false);
-  const [disableMsg, setDisableMsg] = useState("");
+  const [disableMsg, setDisableMsg] = useHintState("");
   const [disableUseRecovery, setDisableUseRecovery] = useState(false);
   const [disableRecovery, setDisableRecovery] = useState("");
   const disableRecoveryRef = useRef<HTMLInputElement>(null);
@@ -488,9 +489,9 @@ export function SecurityPage({
       />
 
       {disableMsg && (
-        <div className="sa-notice sa-notice-info" role="status">
+        <Hint as="div" className="sa-notice sa-notice-info">
           <span>{disableMsg}</span>
-        </div>
+        </Hint>
       )}
 
       {error && (
@@ -533,9 +534,9 @@ export function SecurityPage({
                     Google Authenticator
                   </h3>
                 </div>
-                <p className="sa-hint" style={{ marginBottom: 12 }}>
+                <Hint as="p" fixed="pages-securitypage-9b4ae63" className="sa-hint" style={{ marginBottom: 12 }}>
                   Free app from Google for 6-digit sign-in codes.
-                </p>
+                </Hint>
                 <div className="sa-row">
                   <a
                     className="sa-btn sa-btn-secondary sa-btn-sm"
@@ -574,9 +575,9 @@ export function SecurityPage({
                     Microsoft Authenticator
                   </h3>
                 </div>
-                <p className="sa-hint" style={{ marginBottom: 12 }}>
+                <Hint as="p" fixed="pages-securitypage-9a2e2a4" className="sa-hint" style={{ marginBottom: 12 }}>
                   Free app from Microsoft for 6-digit sign-in codes.
-                </p>
+                </Hint>
                 <div className="sa-row">
                   <a
                     className="sa-btn sa-btn-secondary sa-btn-sm"
@@ -672,9 +673,9 @@ export function SecurityPage({
                 <label className="sa-label" htmlFor="confirm-2fa">
                   6-digit authenticator code
                 </label>
-                <span className="sa-hint">
+                <Hint as="span" fixed="pages-securitypage-77e2c4e" className="sa-hint">
                   Numbers only. Spaces are ignored if you paste the code.
-                </span>
+                </Hint>
                 <input
                   ref={codeRef}
                   id="confirm-2fa" data-sg-control="sec.2fa_code" data-sg-sensitive="true"

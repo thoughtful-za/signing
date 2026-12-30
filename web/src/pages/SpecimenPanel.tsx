@@ -4,6 +4,7 @@ import { api } from "../api";
 import { processUploadedImageToTransparentPng } from "../signing/markRender";
 import { EnlargeButton, EnlargeProvider } from "./SpecimenEnlarge";
 import { CopyFromOtherBusiness, useCopySources, type CopySource } from "./SpecimenCopy";
+import Hint, { useHintState } from "../components/Hint";
 
 type Part = "signature" | "initials";
 
@@ -126,7 +127,7 @@ function SpecimenBlock({
   const [strokeCount, setStrokeCount] = useState(0);
   const [uploadPng, setUploadPng] = useState("");
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useHintState("");
   const [error, setError] = useState("");
 
   const redraw = useCallback(() => {
@@ -380,7 +381,7 @@ function SpecimenBlock({
         )}
       </div>
 
-      <p id={helpId} className="sp-help">
+      <Hint as="p" fixed="pages-specimenpanel-e16bc9e" id={helpId} className="sp-help">
         {part === "initials" ? (
           "Draw or upload your initials"
         ) : savedPng ? (
@@ -393,7 +394,7 @@ function SpecimenBlock({
             Draw your {label} on the white pad with a finger, pen or mouse, or upload an image. Then press Save {label}.
           </>
         )}
-      </p>
+      </Hint>
 
       <div className={"sp-pad-wrap sp-pad-" + part}>
         {uploadPng ? (
@@ -493,9 +494,9 @@ function SpecimenBlock({
       <div className="sp-msgs">
       <div aria-live="polite">
         {notice && (
-          <div className="sa-notice sa-notice-ok sp-msg" role="status">
+          <Hint as="div" className="sa-notice sa-notice-ok sp-msg">
             <span>{notice}</span>
-          </div>
+          </Hint>
         )}
       </div>
       {error && (
@@ -524,7 +525,7 @@ function NotEnabledNotice({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState("");
+  const [done, setDone] = useHintState("");
   const isAdmin = now.role === "Admin";
   const has2FA = now.totpEnabled !== false;
   const savedSomething = Boolean(now.signaturePng || now.initialsPng);
@@ -553,9 +554,9 @@ function NotEnabledNotice({
 
   if (done && now.specimenEnabled) {
     return (
-      <div className="sa-notice sa-notice-ok sp-enabled-notice" role="status">
+      <Hint as="div" className="sa-notice sa-notice-ok sp-enabled-notice">
         <span>{done}</span>
-      </div>
+      </Hint>
     );
   }
   if (now.specimenEnabled) return null;
@@ -613,7 +614,7 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [swapping, setSwapping] = useState<number | null>(null);
-  const [swapNotice, setSwapNotice] = useState("");
+  const [swapNotice, setSwapNotice] = useHintState("");
   const [swapError, setSwapError] = useState("");
   const [justEnabled, setJustEnabled] = useState(false);
   const [sourcesKey, setSourcesKey] = useState(0);
@@ -768,9 +769,9 @@ export function SpecimenPanel({ businessId }: { businessId: string }) {
         the one in use again.
       </p>
       {swapNotice && (
-        <div className="sa-notice sa-notice-ok" role="status">
+        <Hint as="div" className="sa-notice sa-notice-ok">
           <span>{swapNotice}</span>
-        </div>
+        </Hint>
       )}
       {swapError && (
         <div className="sa-notice sa-notice-error" role="alert">

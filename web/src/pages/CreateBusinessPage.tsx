@@ -11,6 +11,7 @@ import {
 import { focusField, focusSoon, isDesktopPointer } from "../formFocus";
 import { Business, User } from "../types";
 import { collapseSpace, validateTitle } from "../validate";
+import Hint from "../components/Hint";
 
 export function StructureGuideCard() {
   return (
@@ -23,9 +24,9 @@ export function StructureGuideCard() {
           <RoleIllustration role="concierge" size={52} />
         </div>
       </div>
-      <p className="sa-card-sub">
+      <Hint as="p" fixed="pages-createbusinesspage-eb39bbc" className="sa-card-sub">
         Pick the option that fits your team. You can always add more titles or businesses later.
-      </p>
+      </Hint>
       <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, color: "var(--signing-text-secondary)", fontSize: 14.5 }}>
         <li style={{ marginBottom: 10 }}>
           <strong style={{ color: "var(--signing-text-primary)" }}>Simple setup:</strong> one
@@ -182,18 +183,18 @@ export function CreateBusinessPage({
       <div className="sg-m3-supporting-pane">
         <section className="sa-card">
           <h2 className="sa-card-title">Business details</h2>
-          <p className="sa-card-sub">
+          <Hint as="p" fixed="pages-createbusinesspage-7ea3fc8" className="sa-card-sub">
             Your business name appears on signing pages and signed documents sent to clients.
-          </p>
+          </Hint>
 
           <form onSubmit={submit} noValidate>
             <div className="sa-field">
               <label className="sa-label" htmlFor="biz-name">
                 Business or organisation name
               </label>
-              <span className="sa-hint">
+              <Hint as="span" fixed="pages-createbusinesspage-f10cc73" className="sa-hint">
                 Example: Mokoena Logistics (Pty) Ltd or Bright Smile Dental
-              </span>
+              </Hint>
               <input
                 ref={nameRef}
                 id="biz-name" data-sg-control="biz.name"
@@ -213,10 +214,10 @@ export function CreateBusinessPage({
               <label className="sa-label" htmlFor="biz-title">
                 Your job title in this business
               </label>
-              <span className="sa-hint">
+              <Hint as="span" fixed="pages-createbusinesspage-bc92fa0" className="sa-hint">
                 Titles control which templates you can view or sign. Example: Director, HR Manager,
                 or Administrator.
-              </span>
+              </Hint>
               <input
                 ref={titleRef}
                 id="biz-title" data-sg-control="biz.title"

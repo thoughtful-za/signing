@@ -14,6 +14,7 @@ import { collapseSpace, validateTitle } from "../validate";
 import { normalizeTemplates } from "../lists";
 import { alertCase, alertHolders, joinNames, templateTitles, TitleAlertInfo } from "../titleAlerts";
 import { SPECIMEN_COLUMN_TEXT, SPECIMEN_READY_TEXT, specimenColumnState } from "../teamSpecimen";
+import Hint, { useHintState } from "../components/Hint";
 
 export { SpecimenPanel } from "./SpecimenPanel";
 
@@ -43,7 +44,7 @@ export function TeamPanel({
   const [title, setTitle] = useState("");
   const [role, setRole] = useState("Clerk");
   const [inviting, setInviting] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useHintState("");
   const [error, setError] = useState("");
   const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
   const [pauseTarget, setPauseTarget] = useState<Member | null>(null);
@@ -246,9 +247,9 @@ export function TeamPanel({
         </form>
 
         {notice && !notice.startsWith("Job title saved") && !notice.startsWith("Role saved") && (
-          <div className="sa-notice sa-notice-ok" role="status" style={{ marginTop: 14 }}>
+          <Hint as="div" className="sa-notice sa-notice-ok" style={{ marginTop: 14 }}>
             <span>{notice}</span>
-          </div>
+          </Hint>
         )}
         {error && !editTarget && !limitHit && (
           <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 14 }}>
@@ -265,9 +266,9 @@ export function TeamPanel({
       <section className="sa-card" data-sg-control="team.list">
         <h2 className="sa-card-title">Current team</h2>
         {(notice.startsWith("Job title saved") || notice.startsWith("Role saved")) && (
-          <div className="sa-notice sa-notice-ok" role="status" style={{ marginBottom: 14 }}>
+          <Hint as="div" className="sa-notice sa-notice-ok" style={{ marginBottom: 14 }}>
             <span>{notice}</span>
-          </div>
+          </Hint>
         )}
         {loading ? (
           <p className="sa-card-sub">Loading team members…</p>
@@ -602,7 +603,7 @@ export function SettingsPanel({
   const [expiry, setExpiry] = useState(business.defaultExpiryDays);
   const [retention, setRetention] = useState(business.retentionMonths);
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useHintState("");
   const [error, setError] = useState("");
   const [logoBusy, setLogoBusy] = useState(false);
   const [hasLogo, setHasLogo] = useState(Boolean(business.logoKey));
@@ -653,9 +654,9 @@ export function SettingsPanel({
 
         <div className="sa-field">
           <span className="sa-label">Business logo</span>
-          <span className="sa-hint">
+          <Hint as="span" fixed="pages-workspacepanelsb-1f49892" className="sa-hint">
             Clients see this logo on the signing page. It is not added to the PDF. You can still put the same logo in a template with Add picture.
-          </span>
+          </Hint>
           {hasLogo && (
             <p>
               <img
@@ -752,9 +753,9 @@ export function SettingsPanel({
             <label className="sa-label" htmlFor="biz-exp">
               Signing links expire after
             </label>
-            <span className="sa-hint" id="biz-exp-help">
+            <Hint as="span" fixed="pages-workspacepanelsb-06fec5e" className="sa-hint" id="biz-exp-help">
               This applies to new signing links only. The business itself does not expire. Choose 1 to 90 days. The default is 30.
-            </span>
+            </Hint>
             <div className="sa-row" style={{ alignItems: "center", gap: 8 }}>
               <input
                 id="biz-exp" data-sg-control="settings.expiry"
@@ -777,9 +778,9 @@ export function SettingsPanel({
             <label className="sa-label" htmlFor="ret">
               Deleted-document retention (months)
             </label>
-            <span className="sa-hint">
+            <Hint as="span" fixed="pages-workspacepanelsb-d79e5af" className="sa-hint">
               How many months unsigned packages in Trash stay recoverable (default 12). Once at least one person has finished signing, the package is kept forever and cannot be moved to Trash.
-            </span>
+            </Hint>
             <input
               id="ret" data-sg-control="settings.retention"
               className="sa-input"
@@ -791,9 +792,9 @@ export function SettingsPanel({
           </div>
 
           {msg && (
-            <div className="sa-notice sa-notice-ok" role="status">
+            <Hint as="div" className="sa-notice sa-notice-ok">
               <span>{msg}</span>
-            </div>
+            </Hint>
           )}
           {error && (
             <div className="sa-notice sa-notice-error" role="alert">
@@ -1042,10 +1043,10 @@ export function EditTitleDialog({
               ))}
             </datalist>
           )}
-          <span id="sa-edit-title-help" className="sa-hint sa-hint-below" style={{ display: "block" }}>
+          <Hint as="span" fixed="pages-workspacepanelsb-1dbca54" id="sa-edit-title-help" className="sa-hint sa-hint-below" style={{ display: "block" }}>
             Use 2 to 60 characters: letters, spaces and punctuation such as - / &amp; . , ( ).
             {suggestions.length > 0 ? " Start typing to pick a title your templates already use." : ""}
-          </span>
+          </Hint>
         </div>
         <p id="sa-edit-title-help2" className="sa-card-sub" style={{ fontSize: 13.5, marginBottom: 14 }}>
           A job title decides which templates this person can view and which agreements they can sign

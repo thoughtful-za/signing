@@ -1,0 +1,134 @@
+.sk-hint:not(.sg-fill-tip) {
+  position: relative;
+}
+
+.sk-hint {
+  box-sizing: border-box;
+  padding-right: 32px;
+  opacity: 1;
+  transition: opacity 350ms ease;
+}
+
+span.sa-hint.sk-hint,
+span.sk-hint:not(.sg-fill-tip):not(.sa-hint) {
+  display: block;
+}
+
+.sa-notice.sk-hint,
+.da-notice.sk-hint,
+.sh-alert.sk-hint {
+  padding-right: 44px;
+}
+
+.sk-hint.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sk-hint-content {
+  display: contents;
+}
+
+.sk-hint-close {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.78;
+  pointer-events: auto;
+}
+
+.sa-notice.sk-hint > .sk-hint-close,
+.da-notice.sk-hint > .sk-hint-close,
+.sh-alert.sk-hint > .sk-hint-close,
+.sg-phone-note.sk-hint > .sk-hint-close {
+  top: 8px;
+  right: 8px;
+  transform: none;
+}
+
+.sg-fill-tip.sk-hint {
+  pointer-events: auto;
+  padding-right: 34px;
+}
+
+.sg-fill-tip.sk-hint > .sk-hint-close {
+  right: 6px;
+}
+
+.sk-hint-close:hover {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.sk-hint-close:focus-visible {
+  opacity: 1;
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-hint {
+    transition: none;
+  }
+}
+
+.sk-hint.sk-hint-plain {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding-right: 0;
+}
+
+.sk-hint-plain > .sk-hint-content {
+  display: block;
+  min-width: 0;
+}
+
+.sk-hint-plain > .sk-hint-close {
+  position: static;
+  transform: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -1px;
+}
+
+.sg-start-edit.sk-hint-plain {
+  justify-content: flex-end;
+}
+
+.sg-start-edit.sk-hint-plain > .sk-hint-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Let the close button follow the end of plain help text. */
+.sk-hint.sk-hint-plain:not(.sg-start-edit) {
+  display: block;
+}
+.sk-hint.sk-hint-plain:not(.sg-start-edit) > .sk-hint-content {
+  display: inline;
+}
+.sk-hint.sk-hint-plain:not(.sg-start-edit) > .sk-hint-close {
+  display: inline-flex;
+  vertical-align: middle;
+  margin: -2px 0 -2px 4px;
+}

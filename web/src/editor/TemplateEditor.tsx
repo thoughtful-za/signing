@@ -45,6 +45,7 @@ import { beginMarkDrag, chipIsMark, clampPlacedMarksInView, moveMarkDrag, type D
 import { EditorSplit, editorSplitStyle, useEditorSideSplit, useSideBySideSplit } from "./EditorSplit";
 import { EDITOR_SIDE_DEFAULT } from "./editorSplit";
 import "./TemplateEditor.css";
+import Hint, { useHintState } from "../components/Hint";
 
 export type EditorValue = { headerHtml: string; bodyHtml: string; footerHtml: string };
 type Part = keyof EditorValue;
@@ -137,7 +138,17 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
   const [pickedPic, setPickedPic] = useState<HTMLImageElement | null>(null);
   const [picLimitMsg, setPicLimitMsg] = useState("");
   const [pendingInsert, setPendingInsert] = useState<string | null>(null);
-  const [note, setNote] = useState("");
+
+  const [note, setNoteValue] = useHintState("");
+  const [notePersistent, setNotePersistent] = useState(false);
+  const setLastingNote = (msg: string) => {
+    setNotePersistent(true);
+    setNoteValue(msg);
+  };
+  function setNote(msg: string) {
+    setNotePersistent(false);
+    setNoteValue(msg);
+  }
   const [insertCursorOk, setInsertCursorOk] = useState(false);
   const [fillTip, setFillTip] = useState(false);
   const [pagesOpen, setPagesOpen] = useState(true);
@@ -236,6 +247,14 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     }, 250);
     return () => window.clearTimeout(t);
   }, [docKey]);
+
+  useEffect(() => {
+    const restore = () => {
+      if (mode === "normal" && !publishedLock && window.matchMedia("(min-width: 768px)").matches) setFillTip(true);
+    };
+    window.addEventListener("signing:restore-hints", restore);
+    return () => window.removeEventListener("signing:restore-hints", restore);
+  }, [mode, publishedLock]);
 
   // On computers and tablets, point out "Fill the window" once, until dismissed.
   useEffect(() => {
@@ -781,6 +800,22 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
 
   const [insertMark, setInsertMark] = useState<{ top: number; left: number; height: number; hidden?: boolean; flip?: boolean; below?: boolean } | null>(null);
   const insertMarkOn = useRef(false);
+  const markDrag = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    dx: number;
+    dy: number;
+    moved: boolean;
+    range: Range | null;
+    cleanup: () => void;
+  } | null>(null);
+  const [markDragView, setMarkDragView] = useState<{
+    x: number;
+    y: number;
+    moved: boolean;
+    preview: { top: number; left: number; height: number } | null;
+  } | null>(null);
 
   const rangeConnected = (r: Range | null) => {
     if (!r) return false;
@@ -925,11 +960,241 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     return false;
   };
 
+  const insertRangeAtPoint = (x: number, y: number): Range | null => {
+    const root = rootRef.current;
+    const body = partRefs.current.bodyHtml;
+    const desk = pageRef.current;
+    if (!root || !body || !desk) return null;
+    const box = visibleInsertBox();
+    if (x < box.left - 4 || x > box.right + 4 || y < box.top - 4 || y > box.bottom + 4) return null;
+
+    const stack = document.elementsFromPoint(x, y).filter((el) => !el.closest(".sg-insert-mark, .sg-insert-preview"));
+    const top = stack[0];
+    if (!top || !desk.contains(top)) return null;
+    if (top.closest(".sg-chip, .sg-band, .sg-placed-anchor, [data-sg-lift]")) return null;
+
+    const sheet = Array.from(desk.querySelectorAll<HTMLElement>(".sg-sheet")).find((el) => {
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
+    if (!sheet) return null;
+    const header = sheet.querySelector<HTMLElement>(".sg-band-header")?.getBoundingClientRect();
+    const footer = sheet.querySelector<HTMLElement>(".sg-band-footer")?.getBoundingClientRect();
+    if ((header && y <= header.bottom) || (footer && y >= footer.top)) return null;
+    for (const chip of Array.from(root.querySelectorAll<HTMLElement>(".sg-chip"))) {
+      if (!desk.contains(chip)) continue;
+      const r = chip.getBoundingClientRect();
+      if ((chip.classList.contains("sg-chip-placed") || chip.hasAttribute("data-sg-lift")) &&
+          r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return null;
+    }
+
+    const br = body.getBoundingClientRect();
+    const cx = Math.min(Math.max(x, br.left + 1), br.right - 1);
+    const cy = Math.min(Math.max(y, br.top + 1), br.bottom - 1);
+    const d = document as Document & {
+      caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+      caretRangeFromPoint?: (x: number, y: number) => Range | null;
+    };
+    let range: Range | null = null;
+    if (d.caretPositionFromPoint) {
+      const pos = d.caretPositionFromPoint(cx, cy);
+      if (pos) {
+        range = document.createRange();
+        range.setStart(pos.offsetNode, pos.offset);
+      }
+    } else if (d.caretRangeFromPoint) {
+      range = d.caretRangeFromPoint(cx, cy);
+    }
+    if (range) {
+      range.collapse(true);
+      const n = range.startContainer;
+      const el = n.nodeType === Node.ELEMENT_NODE ? (n as Element) : n.parentElement;
+      const chip = el?.closest(".sg-chip");
+      if (chip && body.contains(chip)) {
+        range = document.createRange();
+        range.setStartAfter(chip);
+        range.collapse(true);
+      }
+      const target = range.startContainer;
+      const targetEl = target.nodeType === Node.ELEMENT_NODE ? (target as Element) : target.parentElement;
+      if (body.contains(target) && !targetEl?.closest(".sg-chip, .sg-page-gap") && body.getAttribute("contenteditable") === "true") {
+        return range;
+      }
+    }
+
+    // Fall back to the nearest text boundary in the page body.
+    let best: { distance: number; node: Node; offset: number } | null = null;
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    const consider = (node: Node, offset: number, rx: number, ry: number) => {
+      const distance = Math.abs(ry - y) * 4 + Math.abs(rx - x);
+      if (!best || distance < best.distance) best = { distance, node, offset };
+    };
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.parentElement?.closest(".sg-chip, .sg-page-gap")) continue;
+      const len = n.textContent?.length || 0;
+      for (let i = 0; i <= len; i++) {
+        const r = document.createRange();
+        r.setStart(n, i);
+        r.collapse(true);
+        const rect = Array.from(r.getClientRects())[0];
+        if (rect) consider(n, i, rect.left, rect.top + rect.height / 2);
+      }
+    }
+    const found = best as { distance: number; node: Node; offset: number } | null;
+    if (!found) {
+      if (body.getAttribute("contenteditable") !== "true") return null;
+      const empty = document.createRange();
+      empty.selectNodeContents(body);
+      empty.collapse(false);
+      return body.querySelector(".sg-chip") ? null : empty;
+    }
+    const nearest = document.createRange();
+    nearest.setStart(found.node, found.offset);
+    nearest.collapse(true);
+    return nearest;
+  };
+
+  const startMarkDrag = (e: React.PointerEvent<HTMLSpanElement>) => {
+    if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (publishedLock || (mode === "normal" && !phoneUi) || !insertMark) return;
+    e.preventDefault();
+    e.stopPropagation();
+    markDrag.current?.cleanup();
+    const pointerId = e.pointerId;
+    const label = e.currentTarget;
+    try {
+      label.setPointerCapture(pointerId);
+    } catch {
+      // Window listeners still receive the pointer.
+    }
+
+    const updateDrag = (x: number, y: number) => {
+      const drag = markDrag.current;
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) < 3) return;
+      drag.moved = true;
+      drag.range = insertRangeAtPoint(x, y);
+      let preview: { top: number; left: number; height: number } | null = null;
+      if (drag.range) {
+        const pos = insertMarkPosition(drag.range);
+        preview = { top: pos.top, left: pos.left, height: pos.height };
+      }
+      setMarkDragView({ x: x - drag.dx, y: y - drag.dy, moved: true, preview });
+    };
+
+    let lastX = e.clientX;
+    let lastY = e.clientY;
+    let scrollFrame = 0;
+    const autoScroll = () => {
+      scrollFrame = 0;
+      if (!markDrag.current) return;
+      const sc = scrollRef.current;
+      if (markDrag.current.moved && sc) {
+        const box = visibleInsertBox();
+        let delta = 0;
+        if (lastX >= box.left && lastX <= box.right) {
+          if (lastY >= box.top && lastY < box.top + 24) delta = -8;
+          else if (lastY <= box.bottom && lastY > box.bottom - 24) delta = 8;
+        }
+        if (delta) {
+          const before = sc.scrollTop;
+          sc.scrollTop += delta;
+          if (sc.scrollTop !== before) updateDrag(lastX, lastY);
+        }
+      }
+      scrollFrame = window.requestAnimationFrame(autoScroll);
+    };
+
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      ev.preventDefault();
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      updateDrag(lastX, lastY);
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", cancel, true);
+      window.removeEventListener("keydown", key, true);
+      if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
+      try {
+        if (label.hasPointerCapture(pointerId)) label.releasePointerCapture(pointerId);
+      } catch {
+        // The label may already be gone.
+      }
+    };
+    const end = (commit: boolean, x = lastX, y = lastY) => {
+      const drag = markDrag.current;
+      if (!drag) return;
+      cleanup();
+      markDrag.current = null;
+      setMarkDragView(null);
+      if (commit && drag.moved && !publishedLock) {
+        const range = insertRangeAtPoint(x, y);
+        const body = partRefs.current.bodyHtml;
+        if (range && body && body.contains(range.startContainer)) {
+          if (pickedChipRef.current) clearPickedChip();
+          savedRange.current = range.cloneRange();
+          savedHighlight.current = null;
+          holdHighlight.current = false;
+          setHasHighlight(false);
+          setActive("bodyHtml");
+          body.focus({ preventScroll: true });
+          const sel = document.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(range);
+          setInsertCursorOk(true);
+        }
+      }
+      if (insertMarkOn.current && rangeConnected(savedRange.current) && savedRange.current) {
+        setInsertMark(insertMarkPosition(savedRange.current));
+      }
+    };
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      end(true, ev.clientX, ev.clientY);
+    };
+    const cancel = (ev: PointerEvent) => {
+      if (ev.pointerId === pointerId) end(false);
+    };
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        end(false);
+      }
+    };
+    markDrag.current = {
+      pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      dx: e.clientX - insertMark.left,
+      dy: e.clientY - insertMark.top,
+      moved: false,
+      range: null,
+      cleanup: () => {
+        cleanup();
+        markDrag.current = null;
+      },
+    };
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", cancel, true);
+    window.addEventListener("keydown", key, true);
+    scrollFrame = window.requestAnimationFrame(autoScroll);
+  };
+
+  useEffect(() => () => markDrag.current?.cleanup(), []);
+
   const insertMarkVisible = insertMark !== null;
   useEffect(() => {
     if (!insertMarkVisible) return;
     let frame = 0;
     const refresh = () => {
+      if (markDrag.current?.moved) return;
       if (!insertMarkOn.current || !rangeConnected(savedRange.current) || !savedRange.current) return;
       const next = insertMarkPosition(savedRange.current);
       setInsertMark((prev) => prev && prev.top === next.top && prev.left === next.left && prev.height === next.height && prev.hidden === next.hidden && prev.flip === next.flip && prev.below === next.below ? prev : next);
@@ -1308,12 +1573,12 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
   const importFileToEditor = async (file: File) => {
     if (!businessId) return;
     if (file.size > MAX_UPLOAD_BYTES) {
-      setNote(IMPORT_SIZE_MESSAGE);
+      setLastingNote(IMPORT_SIZE_MESSAGE);
       return;
     }
-    setNote("Reading the file. Please wait.");
+    setLastingNote("Reading the file. Please wait.");
     try {
-      const res = await importTemplateFile(businessId, file, (msg) => setNote(msg));
+      const res = await importTemplateFile(businessId, file, (msg) => setLastingNote(msg));
       setPendingInsert(res.html);
       if (showAi) {
         setNote("The file is ready. Tell the Helper whether it should go at the cursor or at the end.");
@@ -1322,7 +1587,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
       }
       if (res.warnings?.length) setNote(res.warnings.join(" "));
     } catch (err) {
-      setNote((err as Error).message || "That file could not be added.");
+      setLastingNote((err as Error).message || "That file could not be added.");
     }
   };
 
@@ -1377,7 +1642,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
         setPicLimitMsg(msg);
         setNote("");
       } else {
-        setNote(msg);
+        setLastingNote(msg);
       }
     }
   };
@@ -2614,15 +2879,33 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
       className={"sg-editor" + (readOnlyDoc ? " is-readonly" : "") + (publishedLock ? " is-published" : "") + (mode === "window" ? " sg-fill-window" : "") + (mode === "screen" ? " sg-full-screen" : "") + (phoneUi ? " is-phone" : "")}
       data-mode={mode}
     >
-      {insertMark && (
-        <span
-          className={"sg-insert-mark" + (insertMark.flip ? " is-flipped" : "") + (insertMark.below ? " is-below" : "")}
-          role="status"
-          style={{ top: insertMark.top, left: insertMark.left, height: insertMark.height, visibility: insertMark.hidden ? "hidden" : undefined }}
-        >
-          <span className="sg-insert-mark-label">Inserts here</span>
-        </span>
-      )}
+      {insertMark && (() => {
+        const dragging = Boolean(markDragView?.moved);
+        const markerView = (
+          <>
+            {dragging && markDragView?.preview && (
+              <span
+                className="sg-insert-preview"
+                aria-hidden="true"
+                style={{ top: markDragView.preview.top, left: markDragView.preview.left, height: markDragView.preview.height }}
+              />
+            )}
+            <span
+              className={"sg-insert-mark" + (insertMark.flip ? " is-flipped" : "") + (insertMark.below ? " is-below" : "") + (dragging ? " is-dragging" : "") + (dragging && !markDragView?.preview ? " is-invalid-drop" : "")}
+              role="status"
+              style={dragging && markDragView
+                ? { top: markDragView.y, left: markDragView.x, height: insertMark.height }
+                : { top: insertMark.top, left: insertMark.left, height: insertMark.height, visibility: insertMark.hidden ? "hidden" : undefined }}
+            >
+              <span className="sg-insert-mark-label" onPointerDown={startMarkDrag} onMouseDown={(e) => e.preventDefault()}>Inserts here</span>
+            </span>
+          </>
+        );
+        const host = document.fullscreenElement || rootRef.current;
+        // Normal view: lift the marker out of the isolated page layers.
+        const target = document.fullscreenElement ? host : document.body;
+        return target ? createPortal(markerView, target) : markerView;
+      })()}
       <div className="sg-bar" role="toolbar" aria-label="Document tools">
         {publishedLock && (
           <div className="sg-published-lock" role="status">
@@ -3023,10 +3306,10 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
             Fill the window
           </button>
           {fillTip && !readOnlyDoc && (
-            <span className="sg-fill-tip" id="sg-fill-tip" role="status">
+            <Hint as="span" fixed="editor-templateeditor-cc37a45" onDismiss={() => setFillTip(false)} className="sg-fill-tip" id="sg-fill-tip">
               <img src="/ask/helper-avatar.png" alt="" width={40} height={40} />
               <span>For easier editing, press Fill the window. The toolbar stays at the top and the pages are listed on the left.</span>
-            </span>
+            </Hint>
           )}
           </span>
         {canFull && (
@@ -3054,7 +3337,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
           </span>
         )}
       </div>
-      {note && <p className="sg-note" role="status">{note}</p>}
+      {note && <Hint as="p" persistent={notePersistent} className="sg-note">{note}</Hint>}
       {publishProblems.length > 0 && (
         <div className="sg-code-warning sg-publish-problems" role="alert" id="tpl-publish-problems">
           {onDismissPublishProblems && (
@@ -3068,21 +3351,21 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
           ))}
         </div>
       )}
-      <p className="sg-phone-note">
+      <Hint as="p" fixed="editor-templateeditor-22a9132" className="sg-phone-note">
         Editing a template is easier on a computer or tablet. We suggest not using a phone for this. You can still edit here if you need to.
-      </p>
+      </Hint>
       {readOnlyDoc && !publishedLock && (
-        <p className="sg-start-edit" role="note">
+        <Hint as="p" fixed="editor-templateeditor-8e3ba94" className="sg-start-edit">
           <img src="/ask/helper-avatar.png" alt="" width={36} height={36} />
           <span>To edit this template, use Fill the window or Full screen.</span>
-        </p>
+        </Hint>
       )}
-      {!(publishedLock && view === "doc") && <p className="sg-hint">
+      {!(publishedLock && view === "doc") && (view !== "doc" || !readOnlyDoc || expanded) && <Hint as="p" fixed="editor-toolbar-help" className="sg-hint">
         {view === "doc"
           ? (readOnlyDoc ? "" : "Click a page and type. Highlight text before using formatting.")
           : "You are editing the HTML code. Choose Document to go back to the page view."}
         {expanded ? " Press Esc or the exit button to go back." : ""}
-      </p>}
+      </Hint>}
       {picLimitMsg && businessId && (
         <div style={{ marginBottom: 8 }}>
           <LimitPrompt businessId={businessId} limit="pictures" message={picLimitMsg} />
@@ -3725,7 +4008,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
                       ))}
                     </select>
                   </label>
-                  <p className="sg-insert-hint">{insertCursorOk ? "Choose a block to add it at the orange marker." : "Click in the document where you want to insert. The cursor has to be visible."}</p>
+                  <Hint as="p" fixed="editor-templateeditor-9ffc142" className="sg-insert-hint">{insertCursorOk ? "Choose a block to add it at the orange marker." : "Click in the document where you want to insert. The cursor has to be visible."}</Hint>
 <button type="button" className={"sg-insert-card" + (!insertCursorOk ? " is-insert-blocked" : "")}
   aria-disabled={!insertCursorOk || undefined}
   title={!insertCursorOk ? "Click in the document where you want to insert. The cursor has to be visible." : "Click to insert at the cursor, or drag into the document."}

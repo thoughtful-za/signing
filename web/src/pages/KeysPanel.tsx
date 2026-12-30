@@ -5,6 +5,7 @@ import { asList } from "../lists";
 import { cleanKeyName, KEY_NAME_MAX, validateKeyName } from "../keyName";
 import { RoleHelp } from "../components/RoleHelp";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
+import Hint, { useHintState } from "../components/Hint";
 
 type ApiKeyRow = {
   id: string;
@@ -161,9 +162,9 @@ function EditKeyNameDialog({
               }
             }}
           />
-          <span id="sa-edit-key-name-help" className="sa-hint sa-hint-below" style={{ display: "block" }}>
+          <Hint as="span" fixed="pages-keyspanel-617cad0" id="sa-edit-key-name-help" className="sa-hint sa-hint-below" style={{ display: "block" }}>
             Use up to 80 characters. Press Enter to save, or Esc to cancel.
-          </span>
+          </Hint>
         </div>
         {error && (
           <div id="sa-edit-key-name-error" className="sa-notice sa-notice-error" role="alert" style={{ marginBottom: 14 }}>
@@ -197,7 +198,7 @@ export function KeysPanel({ businessId }: { businessId: string }) {
   const [loadError, setLoadError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rowError, setRowError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useHintState("");
   const [deleteTarget, setDeleteTarget] = useState<ApiKeyRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -474,9 +475,9 @@ export function KeysPanel({ businessId }: { businessId: string }) {
         </p>
 
         {notice && (
-          <div className="sa-notice sa-notice-ok" role="status">
+          <Hint as="div" className="sa-notice sa-notice-ok">
             <span>{notice}</span>
-          </div>
+          </Hint>
         )}
         {rowError && !limitHit && (
           <div className="sa-notice sa-notice-error" role="alert">

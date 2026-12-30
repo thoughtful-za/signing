@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { focusSoon } from "../formFocus";
+import Hint, { useHintState } from "./Hint";
 
 // Matches backend validate.Password: counted in characters, not bytes.
 export const PASSWORD_MIN_LENGTH = 10;
@@ -44,7 +45,7 @@ export function PasswordSection({ email }: { email: string }) {
   const [busy, setBusy] = useState(false);
   const [fieldError, setFieldError] = useState<"current" | "code" | "password" | "confirm" | null>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [success, setSuccess] = useHintState("");
   const currentRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const pwRef = useRef<HTMLInputElement>(null);
@@ -212,9 +213,9 @@ export function PasswordSection({ email }: { email: string }) {
                   clearMessages();
                 }}
               />
-              <span className="sa-hint sa-hint-below">
+              <Hint as="span" fixed="components-passwordsection-166eab9" className="sa-hint sa-hint-below">
                 Forgot it? Sign out, sign in with the link we email you, and come back here within 15 minutes to set a new one.
-              </span>
+              </Hint>
             </div>
           )}
 
@@ -318,9 +319,9 @@ export function PasswordSection({ email }: { email: string }) {
           )}
 
           {success && (
-            <p className="sa-notice sa-notice-ok" role="status">
+            <Hint as="p" className="sa-notice sa-notice-ok">
               {success}
-            </p>
+            </Hint>
           )}
 
           <button className="sa-btn sa-btn-primary" type="submit" data-sg-control="pw.submit" data-sg-serious="true" disabled={busy} aria-busy={busy}>
@@ -335,9 +336,9 @@ export function PasswordSection({ email }: { email: string }) {
         </p>
       )}
       {success && blocked && (
-        <p className="sa-notice sa-notice-ok" role="status">
+        <Hint as="p" className="sa-notice sa-notice-ok">
           {success}
-        </p>
+        </Hint>
       )}
     </section>
   );

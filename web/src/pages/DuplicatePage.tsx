@@ -4,6 +4,7 @@ import { ApiError, api } from "../api";
 import { focusSoon } from "../formFocus";
 import "../components/AppShell.css";
 import "./DuplicatePage.css";
+import Hint from "../components/Hint";
 
 type ClientSlot = { index: number; role?: string; pinRequired: boolean };
 type Agreement = { templateId: string; name: string; status: string; changes?: string[] };
@@ -420,14 +421,14 @@ export function DuplicatePage() {
         <section className="sa-card">
           {backLink}
           <h1 className="sa-card-title dup-title">Duplicate for a different client</h1>
-          <p className="sa-card-sub">
+          <Hint as="p" fixed="pages-duplicatepage-3659e8c" className="sa-card-sub">
             This makes a new copy of <strong>{preview.packageName}</strong> with the same agreements and settings.
             The original package is not changed. Anything the first client filled in or signed is left out.
-          </p>
+          </Hint>
           {preview.inTrash && (
-            <div className="sa-notice sa-notice-info">
+            <Hint as="div" fixed="pages-duplicatepage-401d099" className="sa-notice sa-notice-info">
               <span>The original is in the Trash. The new copy is made outside the Trash, and the original stays where it is.</span>
-            </div>
+            </Hint>
           )}
           {!preview.canDuplicate ? (
             <div className="sa-notice sa-notice-warn" role="status">
@@ -529,9 +530,9 @@ export function DuplicatePage() {
                 <label className="sa-label" htmlFor="dup-pkg-name">
                   Package name <span className="sa-hint">(optional)</span>
                 </label>
-                <span className="sa-hint" id="dup-pkg-name-help">
+                <Hint as="span" fixed="pages-duplicatepage-df78098" className="sa-hint" id="dup-pkg-name-help">
                   Leave this empty to keep the original name. If the name contains the first client's name, it is swapped for the new client's name.
-                </span>
+                </Hint>
                 <input
                   id="dup-pkg-name"
                   className="sa-input"
@@ -577,7 +578,7 @@ export function DuplicatePage() {
                 )}
                 {w.choiceNeeded && (
                   <div className="dup-choice" role="radiogroup" aria-label="Which wording should the duplicate use?">
-                    <p className="sa-hint">Choose which wording the new client will see.</p>
+                    <Hint as="p" fixed="pages-duplicatepage-00ef601" className="sa-hint">Choose which wording the new client will see.</Hint>
                     <label className="sa-checkbox-row">
                       <input
                         id="dup-wording-original"
@@ -606,10 +607,10 @@ export function DuplicatePage() {
                   </div>
                 )}
                 {!w.choiceNeeded && w.sent && !w.latestAllowed && (
-                  <p className="sa-hint">The duplicate will use the wording saved when this package was sent.</p>
+                  <Hint as="p" fixed="pages-duplicatepage-92b6b7b" className="sa-hint">The duplicate will use the wording saved when this package was sent.</Hint>
                 )}
                 {!w.choiceNeeded && w.latestAllowed && w.sent && (
-                  <p className="sa-hint">Nothing changed, so the duplicate uses the same wording.</p>
+                  <Hint as="p" fixed="pages-duplicatepage-e37f288" className="sa-hint">Nothing changed, so the duplicate uses the same wording.</Hint>
                 )}
               </fieldset>
 
@@ -626,7 +627,7 @@ export function DuplicatePage() {
                   Cancel
                 </Link>
               </div>
-              <p className="sa-hint dup-after">Next you will check the details copied from the original. No signing link is made until you confirm.</p>
+              <Hint as="p" fixed="pages-duplicatepage-42b1de9" className="sa-hint dup-after">Next you will check the details copied from the original. No signing link is made until you confirm.</Hint>
             </form>
           )}
         </section>
@@ -709,7 +710,7 @@ export function DuplicatePage() {
           </div>
 
           <h2 className="dup-h2">Values your team filled in</h2>
-          <p className="sa-hint">If a client block is not marked Safe for Auto-Sign, automatic signing still happens when your own staff fill it in and lock it before sending. If it is left open for the client and is not locked, the agreement waits for the business to review it instead of being signed automatically.</p>
+          <Hint as="p" fixed="pages-duplicatepage-e53efae" className="sa-hint">If a client block is not marked Safe for Auto-Sign, automatic signing still happens when your own staff fill it in and lock it before sending. If it is left open for the client and is not locked, the agreement waits for the business to review it instead of being signed automatically.</Hint>
           {check.teamValues.length === 0 ? (
             <p className="sa-hint">Your team did not fill in any values in the original, so there is nothing to check here.</p>
           ) : (
@@ -723,7 +724,7 @@ export function DuplicatePage() {
                     ) : null}
                     {v.locked ? <span className="sa-hint"> · locked for the client</span> : null}
                   </label>
-                  {v.filledFromNewClient && <span className="sa-hint">Filled in from the new client's details.</span>}
+                  {v.filledFromNewClient && <Hint as="span" fixed="pages-duplicatepage-d66d9fb" className="sa-hint">Filled in from the new client's details.</Hint>}
                   {v.mentionsOldClient && (
                     <span className="dup-flag" id={"dup-flag-" + v.fieldId}>
                       This contains the first client's name, email or phone. Check it is right for the new client.
@@ -771,7 +772,7 @@ export function DuplicatePage() {
           )}
 
           {dropped.length > 0 && (
-            <div className="sa-notice sa-notice-warn" role="status">
+            <Hint as="div" className="sa-notice sa-notice-warn">
               <div>
                 <strong>Some copied values were not carried over</strong>, because the latest wording no longer has those boxes:
                 <ul>
@@ -782,7 +783,7 @@ export function DuplicatePage() {
                   ))}
                 </ul>
               </div>
-            </div>
+            </Hint>
           )}
 
           {!confirmed && check.pinNeeded && check.clients.length > 1 &&

@@ -7,6 +7,7 @@ import {
   renderTypedMarkPng,
 } from "./markRender";
 import { MarkKind, MarkMethod } from "./types";
+import Hint from "../components/Hint";
 
 type StrokePoint = { x: number; y: number };
 type Stroke = StrokePoint[];
@@ -363,9 +364,9 @@ export function MarkCaptureDialog({
         <div className="sp-modal-body">
           {method === "draw" && (
             <div className="sp-draw-panel">
-              <p className="sp-helper">
+              <Hint as="p" fixed="signing-markcapturedialog-a673d2a" className="sp-helper">
                 Use your finger, stylus or mouse to draw your {kindTitle} inside the white box.
-              </p>
+              </Hint>
               <div className="sp-pad-wrap">
                 <canvas
                   ref={canvasRef}
@@ -405,10 +406,10 @@ export function MarkCaptureDialog({
 
           {method === "upload" && (
             <div className="sp-upload-panel">
-              <p className="sp-helper">
+              <Hint as="p" fixed="signing-markcapturedialog-7edd8a7" className="sp-helper">
                 Upload a photo or scan of your {kindTitle} on plain paper (PNG, JPG or WebP, up to 5 MB).
                 We remove the white background so it sits cleanly on the document.
-              </p>
+              </Hint>
               <label className="sp-upload-drop" htmlFor="sp-mark-file-input">
                 <span className="sp-upload-drop-title">
                   {uploadPng ? "Choose a different image" : "Tap to choose an image"}

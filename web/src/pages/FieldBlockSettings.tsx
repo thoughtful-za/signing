@@ -3,6 +3,7 @@ import { Field } from "../types";
 import { clientPartyValue, clientRoleLabel, partyBadgeText } from "../clientParty";
 import { isMarkType, isSignerIdentityField } from "../markPlace";
 import { fieldTypeLabel } from "../templateFields";
+import Hint from "../components/Hint";
 
 
 const TEXT_TYPES = ["short", "multiline", "fullname", "location", "email", "phone", "number", "idpassport", "date"];
@@ -179,11 +180,11 @@ export function FieldBlockSettings({
       </div>
       <FieldTypeOptions field={field} idPrefix={idPrefix} onChange={onChange} />
       {signing || automatic ? (
-        <p className="sa-card-sub" style={{ marginTop: 0, marginBottom: 8 }}>
+        <Hint as="p" fixed="pages-fieldblocksettings-5c6e8a2" className="sa-card-sub" style={{ marginTop: 0, marginBottom: 8 }}>
           {automatic && !signing
             ? "This is filled in automatically from the person who signs for the Business. Nobody types it, and it stays in the line of text."
             : "This is a signing box. Drag it on the page to place it. It stays a " + (field.type === "initials" ? "initials" : "signature") + " block."}
-        </p>
+        </Hint>
       ) : (
         <>
           <div className="sa-field" style={{ marginBottom: 8 }}>
@@ -198,7 +199,7 @@ export function FieldBlockSettings({
                 onChange={(e) => patch({ ...field, maxLength: e.target.value === "" ? 0 : Number(e.target.value) })}
               />
             </label>
-            <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>Leave empty or 0 for no limit.</p>
+            <Hint as="p" fixed="pages-fieldblocksettings-f6fe981" className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>Leave empty or 0 for no limit.</Hint>
           </div>
           {field.type === "phone" && (
             <div className="sa-field" style={{ marginBottom: 8 }}>
@@ -214,9 +215,9 @@ export function FieldBlockSettings({
                   <option value="local">Local (082 111 2222)</option>
                 </select>
               </label>
-              <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>
+              <Hint as="p" fixed="pages-fieldblocksettings-121a5b1" className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>
                 As entered keeps what was typed or copied. Numbers from other countries always show in international format.
-              </p>
+              </Hint>
             </div>
           )}
           <div className="sa-checkbox-row tpl-autosign-row" style={{ marginBottom: 0 }}>
@@ -343,9 +344,9 @@ export function FieldTypeOptions({
             }}
           />
         </label>
-        <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>
+        <Hint as="p" fixed="pages-fieldblocksettings-ab39702" className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0 }}>
           The signer picks one of these. Leave it empty to offer Yes and No.
-        </p>
+        </Hint>
       </div>
     );
   }
@@ -360,9 +361,9 @@ export function FieldTypeOptions({
           />
           <span className="sa-checkbox-text">Signing day</span>
         </label>
-        <p className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0, width: "100%" }}>
+        <Hint as="p" fixed="pages-fieldblocksettings-0c04c9d" className="sa-card-sub" style={{ marginTop: 4, marginBottom: 0, width: "100%" }}>
           Fills in the day this block's own party signs, in South African time. The signer does not type it.
-        </p>
+        </Hint>
       </div>
     );
   }

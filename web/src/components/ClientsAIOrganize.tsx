@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { ClientsAIConsent } from "../types";
+import Hint, { useHintState } from "./Hint";
 
 export const CLIENTS_AI_CONFIRM =
   "Turning this on means you confirm you have permission from your clients for Signing.co.za to compare their records, fill missing details from this business's own records, and show a simple summary. This applies only to this business. You can change this later in Settings. ID, passport, tax and bank numbers are never sent to AI.";
@@ -96,7 +97,7 @@ export function ClientsAIOrganizeSetting({
   const [consent, setConsent] = useState<ClientsAIConsent | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useHintState("");
   const [confirmOn, setConfirmOn] = useState(false);
 
   async function reload() {
@@ -159,11 +160,11 @@ export function ClientsAIOrganizeSetting({
       data-guide="clients-ai-setting"
     >
       <h2 className={compact ? "cli-field-label" : "sa-card-title"}>AI organizing of client data</h2>
-      <p className={compact ? "sa-card-sub" : "sa-card-sub"}>
+      <Hint as="p" fixed="components-clientsaiorganize-f5c9a12" className={compact ? "sa-card-sub" : "sa-card-sub"}>
         This setting is for this business only. While it is off, Signing.co.za does not use AI on
         this business's client records. Manual client work, ordinary search, and collecting clients
         from packages keep working.
-      </p>
+      </Hint>
       <label className={`sa-checkbox-row${isAdmin ? "" : " cli-ai-disabled"}`}>
         <input
           type="checkbox"
@@ -196,9 +197,9 @@ export function ClientsAIOrganizeSetting({
         </p>
       )}
       {msg && (
-        <div className="sa-notice sa-notice-ok" role="status" style={{ marginTop: 12 }}>
+        <Hint as="div" className="sa-notice sa-notice-ok" style={{ marginTop: 12 }}>
           <span>{msg}</span>
-        </div>
+        </Hint>
       )}
       {error && (
         <div className="sa-notice sa-notice-error" role="alert" style={{ marginTop: 12 }}>

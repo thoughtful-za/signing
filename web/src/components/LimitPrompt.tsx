@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api } from "../api";
+import Hint, { useHintState } from "./Hint";
 
 export type LimitKind =
   | "pages"
@@ -34,7 +35,7 @@ export function LimitPrompt({
   message: string;
 }) {
   const [answer, setAnswer] = useState("");
-  const [thanks, setThanks] = useState("");
+  const [thanks, setThanks] = useHintState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -67,9 +68,9 @@ export function LimitPrompt({
         What limit would you want, and what monthly cost would be reasonable for you?
       </p>
       {thanks ? (
-        <p role="status" style={{ margin: "8px 0 0" }}>
+        <Hint as="p" style={{ margin: "8px 0 0" }}>
           {thanks}
-        </p>
+        </Hint>
       ) : (
         <form onSubmit={send} style={{ marginTop: 8 }}>
           <label className="sa-label" htmlFor={"limit-answer-" + limit}>

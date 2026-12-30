@@ -4,6 +4,7 @@ import { api, ApiError } from "../api";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { GuideBanner } from "../components/AppUI";
 import { cleanOTP, focusField, focusSoon, isDesktopPointer } from "../formFocus";
+import Hint, { useHintState } from "../components/Hint";
 
 export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> | void }) {
   const { token } = useParams();
@@ -12,7 +13,7 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [limitHit, setLimitHit] = useState<ReturnType<typeof limitKindFromError>>("");
-  const [sentNotice, setSentNotice] = useState("");
+  const [sentNotice, setSentNotice] = useHintState("");
   const [sending, setSending] = useState(false);
   const [joining, setJoining] = useState(false);
   const otpRef = useRef<HTMLInputElement>(null);
@@ -99,9 +100,9 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
       {error && limitHit && <LimitPrompt limit={limitHit} message={error} />}
 
       {sentNotice && (
-        <div className="sa-notice sa-notice-ok" role="status">
+        <Hint as="div" className="sa-notice sa-notice-ok">
           <span>{sentNotice}</span>
-        </div>
+        </Hint>
       )}
 
       <div className="sa-grid-2">
@@ -115,9 +116,9 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
               <label className="sa-label" htmlFor="inv-local">
                 WhatsApp number
               </label>
-              <span className="sa-hint">
+              <Hint as="span" fixed="pages-inviteacceptpage-ad343c5" className="sa-hint">
                 South Africa defaults to +27. Enter the rest of your number (example: 82 123 4567).
-              </span>
+              </Hint>
               <div className="phone">
                 <input
                   className="sa-input"
@@ -160,9 +161,9 @@ export function InviteAcceptPage({ onJoined }: { onJoined?: () => Promise<void> 
               <label className="sa-label" htmlFor="inv-otp">
                 WhatsApp 6-digit code
               </label>
-              <span className="sa-hint">
+              <Hint as="span" fixed="pages-inviteacceptpage-5e3a02a" className="sa-hint">
                 Leave blank only if your WhatsApp is already verified on this account.
-              </span>
+              </Hint>
               <input
                 ref={otpRef}
                 id="inv-otp"

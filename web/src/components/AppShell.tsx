@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BrandFooter } from "./BrandFooter";
+import { restoreHints } from "./Hint";
 import { TwoFARequiredBanner } from "./TwoFARequiredBanner";
 import { PageErrorBoundary } from "./PageErrorBoundary";
 import { api, resetCSRF } from "../api";
@@ -224,6 +225,17 @@ export function AppShell({
                       <Link role="menuitem" className="sa-dropdown-item" data-sg-control="nav.sessions" to="/app/sessions">
                         <span>Active sessions</span>
                       </Link>
+                      <button
+                        role="menuitem"
+                        className="sa-dropdown-item"
+                        type="button"
+                        onClick={() => {
+                          setAcctOpen(false);
+                          restoreHints();
+                        }}
+                      >
+                        <span>Show hints again</span>
+                      </button>
                       <div className="sa-dropdown-sep" />
                       <button
                         role="menuitem"

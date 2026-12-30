@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ClientRecord } from "../types";
+import Hint from "./Hint";
 
 export type ClientPickerValue = {
   clientId: string;
@@ -82,9 +83,9 @@ export function ClientPicker({
         <label className="sa-label" htmlFor="pkg-client-search">
           Pick an existing client (optional)
         </label>
-        <span className="sa-hint">
+        <Hint as="span" fixed="components-clientpicker-4b55e98" className="sa-hint">
           Search your saved clients by name, email or phone, or leave blank and type a new client below.
-        </span>
+        </Hint>
         <div className="cli-picker-search-wrap">
           <input
             id="pkg-client-search"

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { EmptyState, GuideBanner, StatusBadge } from "../components/AppUI";
 import { Business, User } from "../types";
+import Hint from "../components/Hint";
 
 type BizSummary = {
   activeMembers?: number;
@@ -385,9 +386,9 @@ export function DashboardPage({
               {completedCount} of {steps.length} done
             </StatusBadge>
           </div>
-          <p className="sa-card-sub">
+          <Hint as="p" fixed="pages-dashboardpage-cd23777" className="sa-card-sub">
             Follow these steps in order. Each step ticks off automatically once completed.
-          </p>
+          </Hint>
           <div
             className="sa-progress-track"
             role="progressbar"
