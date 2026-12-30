@@ -1,0 +1,188 @@
+.pd-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-page, #0b1623);
+  color: var(--text-primary, #f1f5f9);
+}
+
+.pd-main {
+  flex: 1;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+}
+
+.pd-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  margin-bottom: 20px;
+  border-radius: 14px;
+  background: rgba(20, 39, 61, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.pd-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #93c5fd;
+  margin: 0 0 6px;
+}
+
+.pd-eyebrow a {
+  color: #93c5fd;
+  text-decoration: none;
+}
+
+.pd-eyebrow a:hover {
+  text-decoration: underline;
+}
+
+.pd-title {
+  margin: 0 0 6px;
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.25;
+  color: #f8fafc;
+}
+
+.pd-sub {
+  margin: 0;
+  font-size: 14px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.pd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pd-biz-select {
+  background: #0f2136;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+
+.pd-copy-btn {
+  background: #f97316;
+  color: #0b1623;
+  font-weight: 600;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pd-copy-btn:hover:not(:disabled) {
+  background: #fb923c;
+}
+
+.pd-copy-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.pd-guide-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 13px;
+  color: #93c5fd;
+  text-decoration: none;
+}
+
+.pd-guide-link:hover {
+  text-decoration: underline;
+}
+
+.pd-error {
+  background: rgba(127, 29, 29, 0.45);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.pd-paper-wrap {
+  color-scheme: light;
+}
+
+.pd-profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.pd-profile-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: rgba(20, 39, 61, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.pd-profile-row:hover {
+  border-color: rgba(249, 115, 22, 0.55);
+  background: rgba(25, 48, 74, 0.95);
+}
+
+.pd-profile-row h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: #f8fafc;
+}
+
+.pd-profile-row p {
+  margin: 0;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.pd-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.15);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.pd-badge-official {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+
+.pd-card-empty {
+  padding: 32px 24px;
+  border-radius: 14px;
+  background: rgba(20, 39, 61, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  text-align: center;
+}

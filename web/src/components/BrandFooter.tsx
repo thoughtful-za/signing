@@ -39,6 +39,7 @@ export function BrandFooter() {
               <li><a href="/">Home</a></li>
               <li><a href="/pricing">Pricing</a></li>
               <li><a href="/features">Features</a></li>
+              <li><a href="/lib">Agreement Library</a></li>
               <li><a href="/help">User Guide</a></li>
               <li><a href="/login">Sign in</a></li>
               <li><a href="/signup">Create account</a></li>
@@ -60,6 +61,7 @@ export function BrandFooter() {
           <nav className="sf-footer-col" aria-label="For AI">
             <h2>For AI</h2>
             <ul>
+              <li><a href="/lib.md">Agreement Library (Markdown)</a></li>
               <li><a href="/help.md">User Guide (Markdown)</a></li>
               <li><a href="/docs.md">API Reference (Markdown)</a></li>
               <li><a href="/llms.txt">Agent Entry (llms.txt)</a></li>

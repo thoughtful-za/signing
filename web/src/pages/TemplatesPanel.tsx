@@ -19,6 +19,7 @@ import {
   partyClientIndex,
 } from "../clientParty";
 import { TemplateSharePreview } from "./TemplateSharePreview";
+import { TemplatePermalinkCard } from "./TemplatePermalinkCard";
 import "./TemplatesPanel.css";
 import Hint, { useHintState } from "../components/Hint";
 
@@ -85,6 +86,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const canManage = !actorRole || actorRole === "Admin" || actorRole === "Manager";
 
   const [businessExpiry, setBusinessExpiry] = useState(0);
+  const [businessHandle, setBusinessHandle] = useState("");
   const [teamTitles, setTeamTitles] = useState<string[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -258,9 +260,15 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       setListError((e as Error).message || "Could not load templates.");
       setListLoaded(true);
     });
-    api<{ business: { defaultExpiryDays: number } }>(`/api/v1/businesses/${businessId}`)
-      .then((r) => setBusinessExpiry(r.business.defaultExpiryDays || 30))
-      .catch(() => setBusinessExpiry(0));
+    api<{ business: { defaultExpiryDays: number; handle?: string } }>(`/api/v1/businesses/${businessId}`)
+      .then((r) => {
+        setBusinessExpiry(r.business.defaultExpiryDays || 30);
+        setBusinessHandle(r.business.handle || "");
+      })
+      .catch(() => {
+        setBusinessExpiry(0);
+        setBusinessHandle("");
+      });
     api<{ members: Member[] }>(`/api/v1/businesses/${businessId}/members`)
       .then((r) => setMembers(r.members || []))
       .catch(() => setMembers([]));
@@ -719,7 +727,12 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               <EmptyState
                 role="concierge"
                 title="No templates yet"
-                description="Make your first template, then reuse it every time you send a package."
+                description="Make your first template, or start from a free South African sample agreement."
+                action={
+                  <Link className="sa-btn sa-btn-secondary sa-btn-sm" to="/lib">
+                    Start from a free sample
+                  </Link>
+                }
               />
             ) : active.length === 0 && archived.length === 0 ? (
               <p className="sa-card-sub">No templates match "{query.trim()}". Try a shorter word.</p>
@@ -1214,12 +1227,22 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
 
       <section className="sa-card tpl-detail-extra">
         {current.id ? (
-          <TemplateSharePreview
+          <><TemplatePermalinkCard
+              businessId={businessId}
+              businessHandle={businessHandle}
+              template={current}
+              canManage={canManage}
+              onUpdated={(updated) => {
+                setCurrent((c) => ({ ...c, handle: updated.handle, publicId: updated.publicId, publicProfile: updated.publicProfile }));
+                setTemplates((list) => list.map((item) => (item.id === updated.id ? { ...item, handle: updated.handle, publicId: updated.publicId, publicProfile: updated.publicProfile } : item)));
+              }}
+            />
+            <TemplateSharePreview
             businessId={businessId}
             templates={templates.some((t) => t.id === current.id) ? templates : [...templates, current]}
             current={current}
             onlyTemplateId={current.id}
-          />
+          /></>
         ) : (
           <div className="tp-share">
             <h3 className="tp-share-title">Share a preview</h3>

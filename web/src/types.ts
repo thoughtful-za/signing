@@ -32,6 +32,8 @@ export type Business = {
   retentionMonths: number;
   brandColor: string;
   logoKey?: string;
+  handle?: string;
+  website?: string;
 };
 
 export type Field = {
@@ -69,6 +71,15 @@ export type Template = {
   fields: Field[];
   publishState?: string;
   saveAsDraft?: boolean;
+  publicId?: string;
+  handle?: string;
+  publicProfile?: boolean;
+  category?: string;
+  summary?: string;
+  sourceKind?: string;
+  sourceName?: string;
+  sourceUrl?: string;
+  license?: string;
 };
 
 export type PackageClient = {

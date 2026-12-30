@@ -4676,3 +4676,15 @@ Per-business client directory gathered automatically from packages (answers coll
 - `GET /v1/businesses/{id}/clients/{clientId}/export` - Export a client's data as JSON (Admin/Manager).
 - `DELETE /v1/businesses/{id}/clients/{clientId}` - Permanently remove a client record under POPIA (Admin/Manager). Scrubs personal details from the record, history, merge snapshots and merged targets without altering any signed agreements or PDFs.
 - `POST /v1/businesses/{id}/packages` also accepts optional `clientId` / `clientIds` to link a saved client and auto-fill blank client name, email and phone.
+
+
+## Business handles, template permalinks and public library
+
+- `PATCH /v1/businesses/{id}`: accepts optional `handle` (3 to 30 lowercase letters, numbers or single hyphens; Admin only). Renaming a handle keeps the old handle as a 301 redirect.
+- `GET /v1/businesses/{id}/handle-check?handle={handle}`: checks whether a business handle is valid and available (Admin only).
+- `PATCH /v1/businesses/{id}/templates/{tid}/permalink`: sets or clears `handle` (2 to 80 chars, unique per business) and toggles `publicProfile` ("List on public profile", requires both business handle and template handle; works on both draft and published templates).
+- `GET /v1/public/doc/{segment}`: public read-only endpoint. Resolves a business handle (listing published public templates), an old business handle (returns redirect), or a published template's private `publicId` (returns redirect when both handles exist, otherwise returns the read-only template).
+- `GET /v1/public/doc/{business}/{template}`: public read-only template preview by permalink.
+- `POST /v1/public/doc/copy`: authenticated endpoint. Copies a published template (never a package) into `businessId` as an unpublished draft, enforcing the business's active template limit (100).
+- `GET /v1/public/lib.md`: AI-readable Markdown catalogue of the Thought (Pty) Ltd free agreement library.
+- `POST /v1/public/lib/ask`: public Helper AI box endpoint on `/lib` (rate-limited per IP; suggests closest templates or logs a template request).

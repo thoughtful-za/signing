@@ -14,6 +14,7 @@ import (
 )
 
 var tagRE = regexp.MustCompile(`(?s)<[^>]*>`)
+var libraryNoticeRE = regexp.MustCompile(`(?is)<section[^>]*data-library-notice[^>]*>.*?</section>`)
 
 // PublishProblems lists why a template is not ready to publish.
 // An empty list means the template can be published.
@@ -86,7 +87,8 @@ func hasChoice(options []string) bool {
 }
 
 func documentIsEmpty(body string) bool {
-	text := tagRE.ReplaceAllString(body, " ")
+	cleaned := libraryNoticeRE.ReplaceAllString(body, " ")
+	text := tagRE.ReplaceAllString(cleaned, " ")
 	text = html.UnescapeString(text)
 	text = strings.ReplaceAll(text, "\u00a0", " ")
 	for _, r := range text {
@@ -157,6 +159,9 @@ func (s *Service) Publish(ctx context.Context, actor store.Member, biz store.Bus
 	problems := PublishProblems(t)
 	if len(problems) > 0 {
 		return t, problems, nil
+	}
+	if err := EnsurePublicID(ctx, s.Store, &t); err != nil {
+		return store.Template{}, nil, err
 	}
 	t.PublishState = "published"
 	t.SaveAsDraft = false

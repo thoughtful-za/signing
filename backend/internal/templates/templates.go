@@ -183,6 +183,9 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		wasArchived = existing.Archived
 		t.CreatedAt = existing.CreatedAt
 		t.CreatedBy = existing.CreatedBy
+		if t.PublicID == "" {
+			t.PublicID = existing.PublicID
+		}
 		if existing.IsPublished() {
 			// Restoring an archived published template is not a content edit.
 			// Keep the stored wording and settings, and only clear Archived.
@@ -240,6 +243,19 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		if err := limits.CheckActiveTemplates(ctx, s.Store, biz); err != nil {
 			return store.Template{}, err
 		}
+	}
+	if t.Handle != "" {
+		normH, err := s.validateTemplateHandle(ctx, actor.BusinessID, t.ID, t.Handle)
+		if err != nil {
+			return store.Template{}, err
+		}
+		t.Handle = normH
+	}
+	if t.PublicProfile && (strings.TrimSpace(biz.Handle) == "" || strings.TrimSpace(t.Handle) == "") {
+		t.PublicProfile = false
+	}
+	if err := EnsurePublicID(ctx, s.Store, &t); err != nil {
+		return store.Template{}, err
 	}
 	if err := s.Store.PutTemplate(ctx, t); err != nil {
 		return store.Template{}, err

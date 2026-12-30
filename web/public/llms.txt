@@ -4,6 +4,9 @@
 
 ## Documentation
 
+- [Free Agreement Library](https://signing.co.za/lib): free South African agreements (official government forms, open-licence standards and samples) that anyone can preview and copy into their business.
+- [Free Agreement Library (Markdown)](https://signing.co.za/lib.md): AI-readable catalogue of all library templates and /doc/thought/<template> permalinks.
+- [Thought (Pty) Ltd Public Templates](https://signing.co.za/doc/thought): clean read-only template profile.
 - [User Guide](https://signing.co.za/help): step-by-step guide for people, with screenshots of the live screens.
 - [User Guide (Markdown)](https://signing.co.za/help.md): the same User Guide for AI assistants, with the URL map, tab and button names, and common questions.
 - [API Reference (Markdown)](https://signing.co.za/docs.md): complete API Reference in Markdown, one entry per endpoint with auth, parameters, request and response examples, status codes, quickstart, webhooks and embed.js.

@@ -98,6 +98,13 @@ func stripAPIPrefix(next http.Handler) http.Handler {
 
 func (s *Server) routes() {
 	m := s.Mux
+	m.HandleFunc("GET /v1/public/library.md", s.handlePublicLibraryMarkdown)
+	m.HandleFunc("GET /v1/public/lib.md", s.handlePublicLibraryMarkdown)
+	m.HandleFunc("POST /v1/public/lib/ask", s.handlePublicLibAsk)
+	m.HandleFunc("GET /v1/public/doc/{segment}", s.handlePublicDocOne)
+	m.HandleFunc("GET /v1/public/doc/{business}/{template}", s.handlePublicDocTwo)
+	m.HandleFunc("POST /v1/public/doc/copy", s.handleCopyPublicDoc)
+	m.HandleFunc("POST /v1/internal/library/seed", s.handleInternalLibrarySeed)
 	m.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok"})
 	})
@@ -134,6 +141,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/businesses", s.handleListBusinesses)
 	m.HandleFunc("POST /v1/businesses", s.handleCreateBusiness)
 	m.HandleFunc("GET /v1/businesses/{id}", s.handleGetBusiness)
+	m.HandleFunc("GET /v1/businesses/{id}/handle-check", s.handleCheckBusinessHandle)
 	m.HandleFunc("GET /v1/businesses/{id}/summary", s.handleBusinessSummary)
 	m.HandleFunc("PATCH /v1/businesses/{id}", s.handlePatchBusiness)
 	m.HandleFunc("GET /v1/businesses/{id}/members", s.handleListMembers)
@@ -167,6 +175,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/archive", s.handleArchiveTemplate)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/publish", s.handlePublishTemplate)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/unpublish", s.handleUnpublishTemplate)
+	m.HandleFunc("PATCH /v1/businesses/{id}/templates/{tid}/permalink", s.handleUpdateTemplatePermalink)
 	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/preview", s.handlePreviewTemplate)
 	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/preview-link", s.handleGetTemplatePreviewLink)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/preview-link", s.handleCreateTemplatePreviewLink)
@@ -234,7 +243,7 @@ func (s *Server) withSecurity(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
-			if !strings.HasPrefix(r.URL.Path, "/v1/sign/") && r.URL.Path != "/v1/hooks/respond" && r.URL.Path != "/v1/internal/whatsapp-inbox/import" && r.URL.Path != "/v1/internal/whatsapp-inbox/names" && r.URL.Path != "/v1/internal/whatsapp-inbox/routine-test" && r.Header.Get("Authorization") == "" {
+			if !strings.HasPrefix(r.URL.Path, "/v1/sign/") && r.URL.Path != "/v1/hooks/respond" && r.URL.Path != "/v1/internal/library/seed" && r.URL.Path != "/v1/public/lib/ask" && r.URL.Path != "/v1/internal/whatsapp-inbox/import" && r.URL.Path != "/v1/internal/whatsapp-inbox/names" && r.URL.Path != "/v1/internal/whatsapp-inbox/routine-test" && r.Header.Get("Authorization") == "" {
 				if err := s.checkCSRF(r); err != nil {
 					writeErr(w, 403, err.Error())
 					return
@@ -1445,15 +1454,29 @@ func (s *Server) handlePatchBusiness(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var patch store.Business
-	if err := readJSON(r, &patch); err != nil {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
 		writeErr(w, 400, "invalid request")
 		return
 	}
+	var patch store.Business
+	if err := json.Unmarshal(raw, &patch); err != nil {
+		writeErr(w, 400, "invalid request")
+		return
+	}
+	var rawMap map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &rawMap)
 	out, err := s.Business.Update(r.Context(), m, b, patch)
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
+	}
+	if _, hasHandle := rawMap["handle"]; hasHandle {
+		out, err = s.Business.SetHandle(r.Context(), m, out, patch.Handle)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
 	}
 	writeJSON(w, 200, map[string]any{"business": out})
 }

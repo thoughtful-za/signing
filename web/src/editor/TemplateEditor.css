@@ -2510,3 +2510,32 @@ div:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))) {
     inset: -8px;
   }
 }
+
+/* Library notice block: one clearly marked section at the top of library templates, easy to delete in one go. */
+.sg-editable section[data-library-notice],
+.sg-sheet section[data-library-notice] {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #d9b85b;
+  border-left: 4px solid #b8962e;
+  border-radius: 6px;
+  background: #fffbeb;
+  color: #451a03;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sg-editable section[data-library-notice][data-notice-kind="official"],
+.sg-sheet section[data-library-notice][data-notice-kind="official"] {
+  border-color: #86efac;
+  border-left-color: #017d47;
+  background: #f0fdf4;
+  color: #14532d;
+}
+.sg-editable section[data-library-notice] p,
+.sg-sheet section[data-library-notice] p {
+  margin: 0 0 4px;
+}
+.sg-editable section[data-library-notice] p:last-child,
+.sg-sheet section[data-library-notice] p:last-child {
+  margin-bottom: 0;
+}

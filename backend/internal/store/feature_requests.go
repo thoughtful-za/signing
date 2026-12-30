@@ -282,3 +282,101 @@ func sortFeatureRequests(list []FeatureRequest) {
 		return list[i].ID < list[j].ID
 	})
 }
+
+
+// TemplateRequestStore records visitor template requests alongside feature requests.
+type TemplateRequestStore interface {
+	RecordFeatureRequestWithNote(ctx context.Context, surface, summary, note string, at time.Time) error
+}
+
+func (m *Memory) RecordFeatureRequestWithNote(ctx context.Context, surface, summary, note string, at time.Time) error {
+	summary = NormalizeFeatureSummary(summary)
+	surface = strings.TrimSpace(surface)
+	if summary == "" || surface == "" {
+		return nil
+	}
+	m.mu.Lock()
+	if m.featureReqs == nil {
+		m.featureReqs = map[string]FeatureRequest{}
+	}
+	id := FeatureID(surface, summary)
+	now := at.UTC().Format(time.RFC3339)
+	if old, ok := m.featureReqs[id]; ok {
+		old.Count++
+		old.LastSeen = now
+		if strings.TrimSpace(note) != "" {
+			old.Answer = strings.TrimSpace(note)
+		}
+		m.featureReqs[id] = old
+		m.mu.Unlock()
+		m.writeFeatureSnapshot(ctx, at)
+		return nil
+	}
+	if len(m.featureReqs) >= featureMaxItems {
+		m.mu.Unlock()
+		return nil
+	}
+	m.featureReqs[id] = FeatureRequest{
+		ID:        id,
+		Summary:   summary,
+		Surface:   surface,
+		Count:     1,
+		FirstSeen: now,
+		LastSeen:  now,
+		Answer:    strings.TrimSpace(note),
+	}
+	m.mu.Unlock()
+	m.writeFeatureSnapshot(ctx, at)
+	return nil
+}
+
+func (d *Dynamo) RecordFeatureRequestWithNote(ctx context.Context, surface, summary, note string, at time.Time) error {
+	summary = NormalizeFeatureSummary(summary)
+	surface = strings.TrimSpace(surface)
+	if summary == "" || surface == "" {
+		return nil
+	}
+	id := FeatureID(surface, summary)
+	now := at.UTC().Format(time.RFC3339)
+	var cur FeatureRequest
+	err := d.get(ctx, featurePK, "CAP#"+id, &cur)
+	if err == nil {
+		cur.Count++
+		cur.LastSeen = now
+		if strings.TrimSpace(note) != "" {
+			cur.Answer = strings.TrimSpace(note)
+		}
+	} else if errors.Is(err, ErrNotFound) {
+		n, rerr := d.IncrRate(ctx, "featnew:"+at.UTC().Format("2006-01-02"), 24*time.Hour, 1)
+		if rerr == nil && n > featureDailyNewCap {
+			return nil
+		}
+		items, qerr := d.queryPK(ctx, featurePK)
+		if qerr != nil {
+			return qerr
+		}
+		if len(items) >= featureMaxItems {
+			return nil
+		}
+		cur = FeatureRequest{
+			ID:        id,
+			Summary:   summary,
+			Surface:   surface,
+			Count:     1,
+			FirstSeen: now,
+			LastSeen:  now,
+			Answer:    strings.TrimSpace(note),
+		}
+	} else {
+		return err
+	}
+	data, err := encode(cur)
+	if err != nil {
+		return err
+	}
+	if err := d.put(ctx, item{PK: featurePK, SK: "CAP#" + id, Data: data, Type: "feature-request"}); err != nil {
+		return err
+	}
+	d.writeFeatureSnapshot(ctx, at)
+	return nil
+}

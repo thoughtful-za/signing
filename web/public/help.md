@@ -15,6 +15,10 @@ Screenshots use made-up sample data, such as Acme Trading (Pty) Ltd and Thabo Mo
 | --- | --- | --- |
 | Home | https://signing.co.za/ | Public home page |
 | Features | https://signing.co.za/features | What Signing.co.za does |
+| Agreement Library | https://signing.co.za/lib | Free South African agreement guides and templates by category |
+| Agreement Library (Markdown) | https://signing.co.za/lib.md | AI-readable catalogue of the library |
+| Public business templates | https://signing.co.za/doc/{business} | Published templates a business chose to list publicly |
+| Template permalink | https://signing.co.za/doc/{business}/{template} | Read-only template preview with Copy this template |
 | Create account | https://signing.co.za/signup | Invitation code, details, email and WhatsApp codes |
 | Sign in | https://signing.co.za/login | Password or email magic link |
 | Dashboard | https://signing.co.za/app | Your businesses |
@@ -306,3 +310,13 @@ It may not be enabled yet. An Admin enables it on the Specimen tab or the Team t
 The document contains a code such as {{client_name}} that does not match any block. Add the block with Insert block, or remove the code. Otherwise the code would print as plain text, so sending is blocked.
 
 Still stuck? Email sterling@thoughtful.co.za.
+
+
+## Free Agreement Library and template permalinks
+
+1. Open [Agreement Library](https://signing.co.za/lib) (or click **Start from a free sample** when your Templates list is empty).
+2. Browse by category (`/lib/<category>`) or search by keyword. Each entry opens a guide at `/lib/<category>/<doc>` explaining when to use it, South African legal context, and the original vs AI-converted comparison.
+3. Click **Copy this template** (or **Sign in to copy this template** if signed out) to copy the published template into your business as an unpublished draft and open it in the editor. Remove the top library notice block once you have checked the wording for your situation, then publish.
+4. Every published template in your business gets a private read-only link (`/doc/<id>`). Anyone with the link can view and copy a published template.
+5. An Admin can claim a **Business handle** in **Business settings** (`/doc/<business>`). Changing a handle automatically redirects the old handle.
+6. In **Template settings**, a Manager or Admin can set a **Template handle** to create a permalink (`/doc/<business>/<template>`), copy the link with **Copy link**, and turn **List on public profile** on or off once both handles are set.

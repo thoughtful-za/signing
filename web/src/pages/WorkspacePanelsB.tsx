@@ -602,6 +602,35 @@ export function SettingsPanel({
   const [require2fa, setRequire2fa] = useState(business.require2faAll);
   const [expiry, setExpiry] = useState(business.defaultExpiryDays);
   const [retention, setRetention] = useState(business.retentionMonths);
+  const [handle, setHandle] = useState(business.handle || "");
+  const [handleCheck, setHandleCheck] = useState<{ status: "idle" | "checking" | "ok" | "taken"; reason?: string }>({ status: "idle" });
+
+  useEffect(() => {
+    const trimmed = handle.trim().toLowerCase();
+    if (!trimmed || trimmed === (business.handle || "")) {
+      setHandleCheck({ status: "idle" });
+      return;
+    }
+    let cancelled = false;
+    setHandleCheck({ status: "checking" });
+    const t = window.setTimeout(() => {
+      api<{ available: boolean; reason?: string }>(
+        `/api/v1/businesses/${encodeURIComponent(business.id)}/handle-check?handle=${encodeURIComponent(trimmed)}`
+      )
+        .then((r) => {
+          if (!cancelled) {
+            setHandleCheck(r.available ? { status: "ok" } : { status: "taken", reason: r.reason || "Handle is not available." });
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setHandleCheck({ status: "idle" });
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [handle, business.id, business.handle]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useHintState("");
   const [error, setError] = useState("");
@@ -629,12 +658,14 @@ export function SettingsPanel({
           require2faAll: require2fa,
           defaultExpiryDays: days,
           retentionMonths: retention,
+          handle: handle.trim().toLowerCase(),
         }),
       });
       const saved = res.business;
       setExpiry(saved.defaultExpiryDays);
       setRequire2fa(saved.require2faAll);
       setRetention(saved.retentionMonths);
+      setHandle(saved.handle || "");
       onSaved?.(saved);
       setMsg(`Saved. New signing links expire after ${saved.defaultExpiryDays} ${saved.defaultExpiryDays === 1 ? "day" : "days"}.`);
     } catch (err) {
@@ -735,6 +766,26 @@ export function SettingsPanel({
         </div>
 
         <form onSubmit={save}>
+          <div className="sa-field">
+            <label className="sa-label" htmlFor="biz-handle">
+              Business handle (public profile URL)
+            </label>
+            <span className="sa-hint" id="biz-handle-help">
+              Optional. 3 to 30 lowercase letters, numbers or hyphens. Your public templates appear at https://signing.co.za/doc/{handle.trim() || "your-business"}. Changing a handle automatically redirects the old handle.
+            </span>
+            <input
+              id="biz-handle"
+              className="sa-input"
+              type="text"
+              placeholder="e.g. acme-trading"
+              aria-describedby="biz-handle-help"
+              value={handle}
+              onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+            />
+            {handleCheck.status === "checking" && <span className="sa-hint">Checking availability…</span>}
+            {handleCheck.status === "ok" && <span className="sa-hint" style={{ color: "#86efac" }}>Available: signing.co.za/doc/{handle.trim()}</span>}
+            {handleCheck.status === "taken" && <span className="sa-hint" style={{ color: "#fca5a5" }}>{handleCheck.reason}</span>}
+          </div>
           <label className="sa-checkbox-row">
             <input
               type="checkbox" data-sg-control="settings.require_2fa" data-sg-serious="true"

@@ -115,6 +115,7 @@ type RateBucket struct {
 type Business struct {
 	ID                string    `json:"id"`
 	Name              string    `json:"name"`
+	Handle            string    `json:"handle,omitempty"`
 	RegNumber         string    `json:"regNumber"`
 	VATNumber         string    `json:"vatNumber"`
 	Address           string    `json:"address"`
@@ -234,6 +235,17 @@ type Template struct {
 	ExcludeFinalSignaturePage bool     `json:"excludeFinalSignaturePage"`
 	ExpiryDays                int      `json:"expiryDays"`
 	Archived                  bool     `json:"archived"`
+	PublicID                  string   `json:"publicId,omitempty"`
+	Handle                    string   `json:"handle,omitempty"`
+	PublicProfile             bool     `json:"publicProfile,omitempty"`
+	Category                  string   `json:"category,omitempty"`
+	Summary                   string   `json:"summary,omitempty"`
+	SourceKind                string   `json:"sourceKind,omitempty"`
+	SourceName                string   `json:"sourceName,omitempty"`
+	SourceURL                 string   `json:"sourceUrl,omitempty"`
+	License                   string   `json:"license,omitempty"`
+	SourcePlainText           string   `json:"sourcePlainText,omitempty"`
+	AiNote                    string   `json:"aiNote,omitempty"`
 	// HTMLOmitted is set on list responses that leave out headerHtml, bodyHtml
 	// and footerHtml because the full list would be too large. Load the
 	// template with GET /v1/businesses/{id}/templates/{tid} to get its HTML.

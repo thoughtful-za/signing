@@ -18,6 +18,8 @@ import { SecurityAlertPage } from "./pages/SecurityAlertPage";
 import { SignPage } from "./pages/SignPage";
 import { SignedDocumentDetailPage, SignedDocumentsPage } from "./pages/SignedDocumentsPage";
 import { TemplatePreviewPage } from "./pages/TemplatePreviewPage";
+import { PublicDocPage } from "./pages/PublicDocPage";
+import { LibraryArticlePage, LibraryHomePage } from "./pages/LibraryPages";
 import { SessionsPage } from "./pages/SessionsPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 import { PackageDetailPage } from "./pages/PackageDetailPage";
@@ -163,6 +165,27 @@ export default function App() {
     return (
       <Routes>
         <Route path="/s/:code" element={<SignPage />} />
+      </Routes>
+    );
+  }
+
+  if (location.pathname === "/library" || location.pathname.startsWith("/library/")) {
+    return <Navigate to="/lib" replace />;
+  }
+  if (location.pathname === "/lib" || location.pathname.startsWith("/lib/")) {
+    return (
+      <Routes>
+        <Route path="/lib" element={<LibraryHomePage user={user} />} />
+        <Route path="/lib/:category" element={<LibraryHomePage user={user} />} />
+        <Route path="/lib/:category/:handle" element={<LibraryArticlePage user={user} businesses={businesses} />} />
+      </Routes>
+    );
+  }
+  if (location.pathname.startsWith("/doc/")) {
+    return (
+      <Routes>
+        <Route path="/doc/:segment" element={<PublicDocPage user={user} businesses={businesses} />} />
+        <Route path="/doc/:business/:template" element={<PublicDocPage user={user} businesses={businesses} />} />
       </Routes>
     );
   }

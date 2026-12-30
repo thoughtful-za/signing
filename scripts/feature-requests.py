@@ -112,8 +112,11 @@ def main():
         return
     print("Feature requests last seen since %s: %d (snapshot updated %s)" % (a.since, len(rows), sast(snap.get("updatedAt"))))
     for r in rows:
-        print("- [%s] %s | id %s | asked %s time(s) | first %s | last %s" % (
-            safe(r.get("surface"), 30), safe(r.get("summary"), 450), safe(r.get("id"), 28),
+        extra = ""
+        if r.get("surface") == "library-template-request" and r.get("answer"):
+            extra = " | details: " + safe(r.get("answer"), 260)
+        print("- [%s] %s%s | id %s | asked %s time(s) | first %s | last %s" % (
+            safe(r.get("surface"), 30), safe(r.get("summary"), 450), extra, safe(r.get("id"), 28),
             safe(r.get("count"), 8), sast(r.get("firstSeen")), sast(r.get("lastSeen"))))
 
 
