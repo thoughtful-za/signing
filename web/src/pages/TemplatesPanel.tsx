@@ -666,7 +666,13 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
                       const r = await importTemplateFile(businessId, file, (msg) => setListStatus(msg));
                       const next = defaultTemplate();
                       next.name = r.name || "Imported template";
-                      next.bodyHtml = r.html;
+                      // The editor asks the Helper to convert the file and waits
+                      // for yes before putting anything on the page.
+                      try {
+                        sessionStorage.setItem("signing-import-convert", JSON.stringify({ html: r.html, name: r.name || file.name }));
+                      } catch {
+                        next.bodyHtml = r.html;
+                      }
                       setListStatus("");
                       setSearchParams({ tab: "templates", template: "new" });
                       openTemplate(next, "new");

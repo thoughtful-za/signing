@@ -174,18 +174,22 @@ type ChatTurn struct {
 }
 
 type ChatRequest struct {
-	TemplateID string         `json:"templateId,omitempty"`
-	Message    string         `json:"message"`
-	History    []ChatTurn     `json:"history"`
-	HeaderHTML string         `json:"headerHtml"`
-	BodyHTML   string         `json:"bodyHtml"`
-	FooterHTML string         `json:"footerHtml"`
-	Fields     []FieldRef     `json:"fields"`
-	FileName   string         `json:"fileName,omitempty"`
-	FileBase64 string         `json:"fileBase64,omitempty"`
-	UploadID   string         `json:"uploadId,omitempty"`
-	AttachHTML string         `json:"-"`
-	AttachNote string         `json:"-"`
+	TemplateID string     `json:"templateId,omitempty"`
+	Message    string     `json:"message"`
+	History    []ChatTurn `json:"history"`
+	HeaderHTML string     `json:"headerHtml"`
+	BodyHTML   string     `json:"bodyHtml"`
+	FooterHTML string     `json:"footerHtml"`
+	Fields     []FieldRef `json:"fields"`
+	FileName   string     `json:"fileName,omitempty"`
+	FileBase64 string     `json:"fileBase64,omitempty"`
+	UploadID   string     `json:"uploadId,omitempty"`
+	AttachHTML string     `json:"-"`
+	AttachNote string     `json:"-"`
+	// Convert asks the Helper to turn the attached or pasted document into a signable template.
+	Convert bool `json:"convert,omitempty"`
+	// SourceHTML is a document the editor imported and wants converted. It is treated like an attached file.
+	SourceHTML string         `json:"sourceHtml,omitempty"`
 	Business   store.Business `json:"-"`
 }
 
@@ -209,6 +213,8 @@ type EditProposal struct {
 	// NewFields lists blocks the Helper adds that are not in the template yet,
 	// for example when turning an imported plain document into a signable one.
 	NewFields []store.Field `json:"newFields,omitempty"`
+	// RequireInitialsEveryPage asks the editor to turn on corner initials on every page.
+	RequireInitialsEveryPage bool `json:"requireInitialsEveryPage,omitempty"`
 }
 
 type ChatResult struct {
@@ -243,6 +249,7 @@ type geminiGenCfg struct {
 	Temperature      float64        `json:"temperature"`
 	MaxOutputTokens  int            `json:"maxOutputTokens"`
 	ResponseMimeType string         `json:"responseMimeType,omitempty"`
+	ResponseSchema   map[string]any `json:"responseSchema,omitempty"`
 	ThinkingConfig   map[string]any `json:"thinkingConfig,omitempty"`
 }
 
@@ -388,7 +395,8 @@ func (a *AIService) callJSON(ctx context.Context, systemPrompt, userPrompt strin
 		SystemInstruction: &geminiContent{Parts: []geminiPart{{Text: systemPrompt}}},
 		Contents:          []geminiContent{{Role: "user", Parts: []geminiPart{{Text: userPrompt}}}},
 		GenerationConfig: geminiGenCfg{
-			Temperature:      0.2,
+			Temperature:      0,
+			ResponseSchema:   helperResponseSchema(),
 			MaxOutputTokens:  aiMaxOutputTokens,
 			ResponseMimeType: "application/json",
 			ThinkingConfig:   map[string]any{"thinkingLevel": "minimal"},
@@ -532,6 +540,13 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 		"If a file was attached, its converted HTML is in the attached_file section. You may propose combining it with the open template. Ask in words whether it should go at the cursor or at the end if that is unclear. " +
 		"When you put an attached file or pasted document into the template, copy all of its text in full and in order. Never summarise, shorten or leave out sections, and keep headings, lists and tables. If the open template is empty, replace its empty paragraph with the full document. If the person pasted a document into the message, treat that pasted text as the document. " +
 		"If the person asks for a product capability Signing.co.za does not have, set unmet to true and unmetSummary to a short capability name with no personal data. Do not mark off-topic, abusive, unsafe or permission questions as unmet. " +
+		"Conversion rules, always follow them when you turn a document into a ready-to-sign template: " +
+		"(1) A witness line becomes a signature block labelled Witness signature, followed by a fullname block labelled Witness name. The editor has no witness party, so use party company for witnesses. " +
+		"(2) A line like Signed at ___ on this ___ day of ___ 20__ becomes one location block for the place plus ONE date block with autoFillSigningDate true for the date. Never make separate day, month and year blocks. " +
+		"(3) A date blank next to a signature, or labelled Date in a signature table, is the day that party signs: use type date with autoFillSigningDate true. " +
+		"(4) Where the document asks for initials, add an initials block for each party there. " +
+		"(5) A choice written as alternatives with Delete whichever does not apply, or a list of tick options where only one applies, becomes one radio block with an options list of the alternatives. " +
+		"(6) Every blank a party fills in gets a block. Keep parties consistent: the Business side is company, the first other party is client, further parties are client:2, client:3. " +
 		"Do not add images, scripts or forms. Do not give legal advice. " +
 		`Return ONLY valid JSON: {"reply":"plain language","focus":{"part":"bodyHtml","quote":"short visible text copied from the page, without HTML tags"} or null,"proposal":{"part":"bodyHtml","find":"exact current snippet","replace":"new snippet","summary":"what will change","newFields":[]} or null,"unmet":false,"unmetSummary":""}. ` +
 		"part is headerHtml, bodyHtml or footerHtml. Keep reply under 120 words. If you only need to point, set proposal to null and fill focus."
@@ -539,6 +554,9 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 	nonce := boundaryCode()
 	sec := func(name, content string) string {
 		return "=== " + name + " [" + nonce + "] ===\n" + content + "\n"
+	}
+	if strings.TrimSpace(in.AttachHTML) == "" && strings.TrimSpace(in.SourceHTML) != "" {
+		in.AttachHTML = in.SourceHTML
 	}
 	attach := strings.TrimSpace(in.AttachHTML)
 	if attach == "" && strings.TrimSpace(in.AttachNote) != "" {
@@ -568,26 +586,43 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 		return ChatResult{}, err
 	}
 
-	raw, err := a.callJSON(ctx, sysPrompt, userPrompt)
-	if err != nil {
-		return ChatResult{Status: "error", Message: "The Helper is temporarily unavailable. Please try again."}, err
-	}
-
-	var parsed struct {
-		Reply    string     `json:"reply"`
-		Focus    *FocusHint `json:"focus"`
-		Proposal *struct {
-			Part      string           `json:"part"`
-			Find      string           `json:"find"`
-			Replace   string           `json:"replace"`
-			Summary   string           `json:"summary"`
-			NewFields []helperNewField `json:"newFields"`
-		} `json:"proposal"`
-		Unmet        bool   `json:"unmet"`
-		UnmetSummary string `json:"unmetSummary"`
-	}
-	if err := json.Unmarshal([]byte(extractJSONBlock(raw)), &parsed); err != nil {
-		return ChatResult{Status: "ok", Reply: "I couldn't read that answer clearly. Please ask again in a short sentence.", DocStamp: DocStamp(in.HeaderHTML, in.BodyHTML, in.FooterHTML)}, nil
+	convert := in.Convert || looksLikeConversion(msg, attach)
+	var parsed helperParsed
+	problem := ""
+	promptNow := userPrompt
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			if dl, ok := ctx.Deadline(); ok && time.Until(dl) < 7*time.Second {
+				break
+			}
+		}
+		raw, err := a.callJSON(ctx, sysPrompt, promptNow)
+		if err != nil {
+			if attempt > 0 {
+				break
+			}
+			return ChatResult{Status: "error", Message: "The Helper is temporarily unavailable. Please try again."}, err
+		}
+		parsed = helperParsed{}
+		if err := json.Unmarshal([]byte(extractJSONBlock(raw)), &parsed); err != nil {
+			problem = "the answer was not valid JSON"
+			promptNow = userPrompt + "\nYour previous answer was not valid JSON. Return only the JSON object described in your instructions."
+			continue
+		}
+		if convert && (parsed.Proposal == nil || len(parsed.Proposal.NewFields) == 0 || len(tokenRe.FindAllString(parsed.Proposal.Replace, -1)) == 0 || conversionMissedBlanks(attach+"\n"+msg, parsed.Proposal.Replace, len(parsed.Proposal.NewFields))) {
+			problem = "the conversion proposal had no new blocks"
+			promptNow = userPrompt + "\nYour previous answer did not propose the converted template with new blocks. Propose the full document with every blank replaced by a new block listed in newFields."
+			continue
+		}
+		if parsed.Proposal != nil {
+			if why := proposalProblem(in, parsed); why != "" {
+				problem = why
+				promptNow = userPrompt + "\nYour previous proposal could not be used because " + why + ". Propose it again. find must be copied exactly from the current part and occur exactly once. Every new [[id]] in replace must be listed in newFields, and existing blocks must stay."
+				continue
+			}
+		}
+		problem = ""
+		break
 	}
 
 	reply := noEmDash(strings.TrimSpace(parsed.Reply))
@@ -612,10 +647,11 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 	if parsed.Proposal != nil {
 		p := parsed.Proposal
 		part := cleanPartName(p.Part)
-		find := pdf.RestorePicturesFromHelper(p.Find, partHTML(in, cleanPartName(p.Part)))
-		replace := pdf.SanitizeHTML(pdf.RestorePicturesFromHelper(p.Replace, partHTML(in, cleanPartName(p.Part))))
+		find := pdf.RestorePicturesFromHelper(p.Find, partHTML(in, part))
+		replace := pdf.SanitizeHTML(pdf.RestorePicturesFromHelper(p.Replace, partHTML(in, part)))
 		summary := clipRunes(noEmDash(strings.TrimSpace(p.Summary)), 240)
 		current := partHTML(in, part)
+		find, replace = repairFind(current, find, replace, attach)
 		accepted := false
 		if find != "" && utf8.RuneCountInString(find) <= aiMaxFindChars && utf8.RuneCountInString(replace) <= aiMaxReplaceChars && countOnce(current, find) == 1 {
 			nextPart := strings.Replace(current, find, replace, 1)
@@ -623,7 +659,14 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 			before := blockMultiset(in.HeaderHTML, in.BodyHTML, in.FooterHTML)
 			after := blockMultiset(next.HeaderHTML, next.BodyHTML, next.FooterHTML)
 			known := knownFieldIDs(in.Fields)
-			newFields, newOK := cleanHelperNewFields(parsed.Proposal.NewFields, known, before, after)
+			newFields, newOK := cleanHelperNewFields(p.NewFields, known, before, after)
+			corner := false
+			if convert && newOK && len(newFields) > 0 {
+				newFields, replace, corner = normalizeConversionFrom(replace, attach, newFields)
+				nextPart = strings.Replace(current, find, replace, 1)
+				next = withPart(in, part, nextPart)
+				after = blockMultiset(next.HeaderHTML, next.BodyHTML, next.FooterHTML)
+			}
 			for _, f := range newFields {
 				known[f.ID] = true
 			}
@@ -632,7 +675,7 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 					if summary == "" {
 						summary = "Change this part of the template."
 					}
-					out.Proposal = &EditProposal{Part: part, Find: find, Replace: replace, Summary: summary, NewFields: newFields}
+					out.Proposal = &EditProposal{Part: part, Find: find, Replace: replace, Summary: summary, NewFields: newFields, RequireInitialsEveryPage: corner}
 					accepted = true
 					if out.Focus == nil {
 						quote := clipRunes(stripTags(find), 240)
@@ -647,6 +690,20 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 			out.ProposalRejected = true
 			out.Reply = clipRunes(strings.TrimSpace(out.Reply+" I couldn't prepare that change safely, so I haven't suggested applying it. Ask me again in a short sentence if you still want it."), aiMaxReplyChars)
 		}
+	} else if problem != "" {
+		out.ProposalRejected = true
+	}
+	if convert && out.Proposal != nil && conversionMissedBlanks(attach+"\n"+msg, out.Proposal.Replace, len(out.Proposal.NewFields)) {
+		out.Proposal = nil
+		out.ProposalRejected = true
+		out.Reply = "I couldn't add blocks for most of the blanks in that document this time. Please ask me again."
+	}
+	if convert && out.Proposal != nil && len(out.Proposal.NewFields) == 0 && len(tokenRe.FindAllString(out.Proposal.Replace, -1)) == 0 {
+		// A conversion that came back without any blocks is not useful. Say so
+		// instead of offering text with the blanks removed.
+		out.Proposal = nil
+		out.ProposalRejected = true
+		out.Reply = "I couldn't add the blocks to that document this time. Please ask me again."
 	}
 	if parsed.Unmet {
 		sum := clipRunes(noEmDash(strings.TrimSpace(parsed.UnmetSummary)), 120)

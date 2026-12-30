@@ -138,6 +138,32 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
   const [pickedPic, setPickedPic] = useState<HTMLImageElement | null>(null);
   const [picLimitMsg, setPicLimitMsg] = useState("");
   const [pendingInsert, setPendingInsert] = useState<string | null>(null);
+  const [pendingConvert, setPendingConvert] = useState<{ html: string; name: string } | null>(null);
+  const convertFallbackHtml = useRef<string | null>(null);
+  useEffect(() => {
+    let raw: string | null = null;
+    try {
+      raw = sessionStorage.getItem("signing-import-convert");
+      if (raw) sessionStorage.removeItem("signing-import-convert");
+    } catch {
+      raw = null;
+    }
+    if (!raw) return;
+    try {
+      const got = JSON.parse(raw) as { html?: string; name?: string };
+      if (!got.html) return;
+      if (!businessId || !canUseHelper || isPhoneEditor()) {
+        // No Helper on this screen, so keep the imported text.
+        window.setTimeout(() => insertImportedHtml(got.html as string, "end"), 300);
+        return;
+      }
+      convertFallbackHtml.current = got.html;
+      setPendingConvert({ html: got.html, name: got.name || "the file" });
+    } catch {
+      // Ignore a broken hand-off.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docKey]);
 
   const [note, setNoteValue] = useHintState("");
   const [notePersistent, setNotePersistent] = useState(false);
@@ -1579,9 +1605,12 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     setLastingNote("Reading the file. Please wait.");
     try {
       const res = await importTemplateFile(businessId, file, (msg) => setLastingNote(msg));
-      setPendingInsert(res.html);
       if (showAi) {
-        setNote("The file is ready. Tell the Helper whether it should go at the cursor or at the end.");
+        // Ask the Helper to convert the file into a signable template. Nothing
+        // changes on the page until the person replies yes.
+        convertFallbackHtml.current = res.html;
+        setPendingConvert({ html: res.html, name: file.name });
+        setLastingNote("");
       } else {
         insertImportedHtml(res.html, "end");
       }
@@ -2727,6 +2756,9 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     const part = proposal.part;
     // Blocks the Helper adds (for example when turning an imported document
     // into a signable template) must exist before the new codes can show as chips.
+    if (proposal.requireInitialsEveryPage && !requireInitialsEveryPage) {
+      onRequireInitialsEveryPage?.(true);
+    }
     const addedByHelper: Field[] = [];
     for (const nf of proposal.newFields || []) {
       const id = String(nf.id || "").trim();
@@ -4170,6 +4202,13 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
           onFocus={onHelperFocus}
           onApply={onHelperApply}
           pendingInsert={pendingInsert}
+          pendingConvert={pendingConvert}
+          onConvertDone={() => setPendingConvert(null)}
+          onConvertFallback={() => {
+            const html = convertFallbackHtml.current;
+            convertFallbackHtml.current = null;
+            if (html) setPendingInsert(html);
+          }}
           onInsertChoice={(where) => {
             if (pendingInsert) insertImportedHtml(pendingInsert, where);
           }}

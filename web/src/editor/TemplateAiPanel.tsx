@@ -21,7 +21,7 @@ type HelperResponse = {
   reply?: string;
   message?: string;
   focus?: { part?: string; quote?: string } | null;
-  proposal?: { part?: string; find?: string; replace?: string; summary?: string; newFields?: HelperProposal["newFields"] } | null;
+  proposal?: { part?: string; find?: string; replace?: string; summary?: string; newFields?: HelperProposal["newFields"]; requireInitialsEveryPage?: boolean } | null;
   docStamp?: string;
 };
 
@@ -34,12 +34,17 @@ type Props = {
   onApply: (proposal: HelperProposal, stamp: string) => Promise<{ ok: boolean; reason?: string }>;
   pendingInsert?: string | null;
   onInsertChoice?: (where: "cursor" | "end") => void;
+  /** A file imported into the editor that should be converted into a signable template. */
+  pendingConvert?: { html: string; name: string } | null;
+  onConvertDone?: () => void;
+  /** Plain-text fallback when the AI conversion cannot propose blocks. */
+  onConvertFallback?: () => void;
 };
 
 const WELCOME =
   "I'm the Helper. I can read this template with you. Ask me to find a clause, or to suggest a change. I'll only change the page after you say yes. Nothing is saved until you press Save template.";
 
-export default function TemplateAiPanel({ businessId, templateId = "", fields, getDocument, onFocus, onApply, pendingInsert, onInsertChoice }: Props) {
+export default function TemplateAiPanel({ businessId, templateId = "", fields, getDocument, onFocus, onApply, pendingInsert, onInsertChoice, pendingConvert, onConvertDone, onConvertFallback }: Props) {
   const [turns, setTurns] = useState<HelperTurn[]>([{ role: "assistant", content: WELCOME }]);
   const [draft, setDraft] = useState("");
   const [waiting, setWaiting] = useState(false);
@@ -85,6 +90,59 @@ export default function TemplateAiPanel({ businessId, templateId = "", fields, g
     }
     focusInput();
   };
+
+  const convertSeq = useRef(0);
+  useEffect(() => {
+    if (!pendingConvert) return;
+    const seq = ++convertSeq.current;
+    void (async () => {
+      setPending(null);
+      push("assistant", "I'm reading " + (pendingConvert.name || "the file") + " and turning it into a ready-to-sign template. Please wait.");
+      setWaiting(true);
+      try {
+        const doc = getDocument();
+        const res = await api<HelperResponse>(`/v1/businesses/${businessId}/templates/helper`, {
+          method: "POST",
+          body: JSON.stringify({
+            message: "Turn this imported document into a ready-to-sign template. Copy all of its text in full, and add blocks for the parties, fill-in blanks, signatures, initials and signing dates.",
+            templateId: templateId || undefined,
+            headerHtml: doc.headerHtml,
+            bodyHtml: doc.bodyHtml,
+            footerHtml: doc.footerHtml,
+            fields: fields.map((f) => ({ id: f.id, label: f.label, type: f.type, party: f.party })),
+            sourceHtml: pendingConvert.html,
+            convert: true,
+          }),
+        });
+        if (seq !== convertSeq.current) return;
+        setWaiting(false);
+        if (res.status !== "ok" || !res.proposal?.find || !res.proposal.replace || !res.proposal.newFields?.length) {
+          push("assistant", (res.message || res.reply || "I couldn't turn that file into blocks.") + " I've kept the imported text so you can add blocks yourself. Nothing is saved until you press Save template.");
+          onConvertFallback?.();
+          onConvertDone?.();
+          return;
+        }
+        push("assistant", (res.reply || "I've prepared a ready-to-sign version of the imported document.").replace(/—/g, "-"));
+        const proposal: HelperProposal = {
+          part: cleanPart(res.proposal.part),
+          find: res.proposal.find,
+          replace: res.proposal.replace,
+          summary: (res.proposal.summary || "Add the imported document as a ready-to-sign template.").replace(/—/g, "-"),
+          newFields: res.proposal.newFields,
+          requireInitialsEveryPage: Boolean(res.proposal.requireInitialsEveryPage),
+        };
+        setPending({ proposal, stamp: docStamp(doc.headerHtml, doc.bodyHtml, doc.footerHtml) });
+        push("assistant", "Reply yes to put this on the page, or no to leave the template as it is. Nothing is saved until you press Save template.");
+      } catch (err) {
+        if (seq !== convertSeq.current) return;
+        setWaiting(false);
+        push("assistant", ((err as Error).message || "The Helper cannot answer right now.") + " I've kept the imported text so you can add blocks yourself.");
+        onConvertFallback?.();
+      }
+      onConvertDone?.();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingConvert]);
 
   const send = async (raw: string) => {
     const text = raw.trim();
@@ -155,6 +213,7 @@ export default function TemplateAiPanel({ businessId, templateId = "", fields, g
           replace: res.proposal.replace,
           summary: (res.proposal.summary || "Change this part of the template.").replace(/\u2014/g, "-"),
           newFields: Array.isArray(res.proposal.newFields) ? res.proposal.newFields : undefined,
+          requireInitialsEveryPage: Boolean(res.proposal.requireInitialsEveryPage),
         };
         setPending({ proposal, stamp: docStamp(doc.headerHtml, doc.bodyHtml, doc.footerHtml) });
         if (!/\byes\b/i.test(reply)) {

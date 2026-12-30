@@ -20,6 +20,7 @@ export type HelperProposal = {
   replace: string;
   summary: string;
   newFields?: HelperNewField[];
+  requireInitialsEveryPage?: boolean;
 };
 
 export type HelperFocus = {
