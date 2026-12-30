@@ -218,6 +218,14 @@ func (m *Memory) MergeRecords(ctx context.Context, bid string) ([]MergeRecord, e
 		out = append(out, MergeRecord{PK: "BIZ#" + bid, SK: "MEMBER#" + x.UserID, Data: mergeJSON(x), Type: "member"})
 	}
 	m.mu.RLock()
+	for _, c := range m.tplHandleClaims {
+		if c.BusinessID == bid {
+			out = append(out, MergeRecord{PK: "TPLHANDLE#" + bid, SK: c.Handle, Data: mergeJSON(c), Type: "template-handle"})
+		}
+	}
+	if h, ok := m.bizHandles[bid]; ok && h.BusinessID != bid {
+		out = append(out, MergeRecord{PK: "BIZHANDLE#" + h.Handle, SK: "HANDLE", Data: mergeJSON(h), Type: "business-handle"})
+	}
 	for _, h := range m.bizHandles {
 		if h.BusinessID == bid {
 			out = append(out, MergeRecord{PK: "BIZHANDLE#" + h.Handle, SK: "HANDLE", Data: mergeJSON(h), Type: "business-handle"})
@@ -290,6 +298,10 @@ func (m *Memory) MergeDeleteRecord(_ context.Context, r MergeRecord) error {
 	}
 	if strings.HasPrefix(r.PK, "DOCID#") {
 		delete(m.tplPublicIDs, strings.TrimPrefix(r.PK, "DOCID#"))
+		return nil
+	}
+	if strings.HasPrefix(r.PK, "TPLHANDLE#") {
+		delete(m.tplHandleClaims, templateClaimKey(strings.TrimPrefix(r.PK, "TPLHANDLE#"), r.SK))
 		return nil
 	}
 	bid := strings.TrimPrefix(r.PK, "BIZ#")

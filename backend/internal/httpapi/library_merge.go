@@ -434,6 +434,19 @@ func (s *Server) handleInternalLibraryMerge(w http.ResponseWriter, r *http.Reque
 		var meta *store.MergeRecord
 		for i := range st.srcRecords {
 			rec := st.srcRecords[i]
+			// Keep the old business id only as a redirect to the new permalinks.
+			if rec.PK == "BIZHANDLE#"+srcID && rec.SK == "HANDLE" {
+				var alias store.BusinessHandleRecord
+				if err := json.Unmarshal(mergeRecordJSON(rec), &alias); err != nil || alias.BusinessID != dstID || alias.RedirectTo != "thought" {
+					writeErr(w, 409, "old business redirect is not correct; nothing was deleted")
+					return
+				}
+				continue
+			}
+			if rec.PK == "TPLHANDLE#"+srcID && rec.Type == "template-handle" {
+				remove = append(remove, rec)
+				continue
+			}
 			if rec.PK == "BIZ#"+srcID {
 				switch {
 				case rec.SK == "META":
