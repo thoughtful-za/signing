@@ -35,10 +35,10 @@ var (
 func isSPAShellPath(p string) bool {
 	p = strings.TrimSuffix(p, "/")
 	switch p {
-	case "/login", "/signup", "/verify", "/app":
+	case "/login", "/signup", "/verify", "/app", "/lib":
 		return true
 	}
-	for _, prefix := range []string{"/app/", "/auth/", "/invite/", "/s/", "/p/"} {
+	for _, prefix := range []string{"/app/", "/auth/", "/invite/", "/s/", "/p/", "/lib/", "/doc/"} {
 		if strings.HasPrefix(p, prefix) && len(p) > len(prefix) {
 			return true
 		}
@@ -88,6 +88,14 @@ func (e *spaStatusError) Error() string { return http.StatusText(e.code) }
 
 func withSPAFallback(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && (r.URL.Path == "/library" || r.URL.Path == "/library/" || strings.HasPrefix(r.URL.Path, "/library/")) {
+			target := "/lib" + strings.TrimPrefix(r.URL.Path, "/library")
+			if r.URL.RawQuery != "" {
+				target += "?" + r.URL.RawQuery
+			}
+			http.Redirect(w, r, target, http.StatusMovedPermanently)
+			return
+		}
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && isSPAShellPath(r.URL.Path) {
 			body, err := fetchSPAIndex()
 			if err != nil {
