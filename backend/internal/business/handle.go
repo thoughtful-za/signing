@@ -18,7 +18,11 @@ type HandleCheck struct {
 }
 
 func (s *Service) CheckHandle(ctx context.Context, businessID, raw string) (HandleCheck, error) {
-	norm, err := validate.BusinessHandle(raw)
+	biz, berr := s.Store.GetBusiness(ctx, businessID)
+	if berr != nil {
+		return HandleCheck{}, berr
+	}
+	norm, err := validate.BusinessHandleFor(raw, biz.Name, biz.ID)
 	if err != nil {
 		return HandleCheck{Available: false, Normalized: strings.ToLower(strings.TrimSpace(raw)), Reason: err.Error()}, nil
 	}
@@ -27,7 +31,7 @@ func (s *Service) CheckHandle(ctx context.Context, businessID, raw string) (Hand
 		return HandleCheck{Available: false, Normalized: norm, Reason: "handles are not enabled"}, nil
 	}
 	if _, err := hs.GetTemplatePublicID(ctx, norm); err == nil {
-		return HandleCheck{Available: false, Normalized: norm, Reason: "That handle is already taken."}, nil
+		return HandleCheck{Available: false, Normalized: norm, Reason: "That handle is already taken. Choose a different one."}, nil
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return HandleCheck{}, err
 	}
@@ -71,7 +75,7 @@ func (s *Service) SetHandle(ctx context.Context, actor store.Member, b store.Bus
 		return b, nil
 	}
 
-	newHandle, err := validate.BusinessHandle(trimmed)
+	newHandle, err := validate.BusinessHandleFor(trimmed, b.Name, b.ID)
 	if err != nil {
 		return b, err
 	}
@@ -122,4 +126,31 @@ func (s *Service) SetHandle(ctx context.Context, actor store.Member, b store.Bus
 	b.Handle = newHandle
 	b.UpdatedAt = now
 	return b, s.Store.PutBusiness(ctx, b)
+}
+
+// PrecheckHandle rejects invalid or taken handles before other settings change.
+// SetHandle still claims the handle atomically.
+func (s *Service) PrecheckHandle(ctx context.Context, b store.Business, raw string) error {
+	h, err := validate.BusinessHandleFor(raw, b.Name, b.ID)
+	if err != nil {
+		return err
+	}
+	hs, ok := s.Store.(store.HandleStore)
+	if !ok {
+		return nil
+	}
+	taken := fmt.Errorf("That handle is already taken. Choose a different one.")
+	if _, err := hs.GetTemplatePublicID(ctx, h); err == nil {
+		return taken
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	rec, err := hs.GetBusinessHandle(ctx, h)
+	if err == nil && rec.BusinessID != b.ID {
+		return taken
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	return nil
 }

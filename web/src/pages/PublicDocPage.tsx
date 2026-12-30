@@ -1,3 +1,4 @@
+import { businessOptionText, businessOptionTitle } from "../components/PublicHandleIcon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -589,8 +590,8 @@ export function PublicDocPage({ user, businesses }: { user: User | null; busines
                       onChange={(e) => setTargetBizId(e.target.value)}
                     >
                       {businesses.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
+                        <option title={businessOptionTitle(b)} key={b.id} value={b.id}>
+                          {businessOptionText(b)}
                         </option>
                       ))}
                     </select>

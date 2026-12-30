@@ -70,12 +70,16 @@ func EnsurePublicID(ctx context.Context, st store.Store, t *store.Template) erro
 	return errors.New("could not allocate a public template id")
 }
 
-func (s *Service) validateTemplateHandle(ctx context.Context, businessID, templateID, raw string) (string, error) {
+func (s *Service) validateTemplateHandle(ctx context.Context, businessID, templateID, raw string, names ...string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return "", nil
 	}
-	h, err := validate.TemplateHandle(trimmed)
+	name := ""
+	if len(names) > 0 {
+		name = names[0]
+	}
+	h, err := validate.TemplateHandleFor(trimmed, name, businessID, templateID)
 	if err != nil {
 		return "", err
 	}
@@ -84,11 +88,20 @@ func (s *Service) validateTemplateHandle(ctx context.Context, businessID, templa
 		return "", err
 	}
 	for _, other := range list {
-		if other.ID == templateID || other.Archived {
+		if other.ID == templateID {
 			continue
 		}
 		if strings.EqualFold(other.Handle, h) {
-			return "", fmt.Errorf("another template in this business already uses the handle %q", h)
+			return "", store.ErrTemplateHandleTaken
+		}
+	}
+	if cs, ok := s.Store.(store.TemplateClaimStore); ok {
+		c, err := cs.GetTemplateHandleClaim(ctx, businessID, h)
+		if err == nil && c.TemplateID != templateID {
+			return "", store.ErrTemplateHandleTaken
+		}
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return "", err
 		}
 	}
 	return h, nil
@@ -111,7 +124,7 @@ func (s *Service) UpdatePermalink(ctx context.Context, actor store.Member, biz s
 
 	prevHandle := strings.TrimSpace(t.Handle)
 	if handle != nil {
-		norm, err := s.validateTemplateHandle(ctx, actor.BusinessID, t.ID, *handle)
+		norm, err := s.validateTemplateHandle(ctx, actor.BusinessID, t.ID, *handle, t.Name)
 		if err != nil {
 			return store.Template{}, err
 		}
@@ -137,9 +150,34 @@ func (s *Service) UpdatePermalink(ctx context.Context, actor store.Member, biz s
 			t.PublicProfile = false
 		}
 	}
+	if prevHandle != "" && prevHandle != t.Handle {
+		if cs, ok := s.Store.(store.TemplateClaimStore); ok {
+			if err := cs.ClaimTemplateHandle(ctx, store.TemplateHandleClaim{BusinessID: actor.BusinessID, Handle: prevHandle, TemplateID: t.ID, UpdatedAt: time.Now().UTC()}); err != nil {
+				return store.Template{}, err
+			}
+		}
+	}
+	if t.Handle != "" {
+		if err := store.ReserveTemplateHandle(ctx, s.Store, actor.BusinessID, t.ID, t.Handle); err != nil {
+			return store.Template{}, err
+		}
+	}
 	t.UpdatedAt = time.Now().UTC()
 	if err := s.Store.PutTemplate(ctx, t); err != nil {
 		return store.Template{}, err
 	}
 	return t, nil
+}
+
+// CheckPermalinkHandle reports whether a handle can be used by this template.
+func (s *Service) CheckPermalinkHandle(ctx context.Context, actor store.Member, id, raw string) error {
+	if actor.Role != store.RoleAdmin && actor.Role != store.RoleManager {
+		return fmt.Errorf("only a Manager or Admin can change template links")
+	}
+	t, err := s.Store.GetTemplate(ctx, actor.BusinessID, id)
+	if err != nil {
+		return err
+	}
+	_, err = s.validateTemplateHandle(ctx, actor.BusinessID, t.ID, raw, t.Name)
+	return err
 }

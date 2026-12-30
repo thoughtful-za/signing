@@ -1,3 +1,4 @@
+import { BusinessPublicIcon } from "../components/PublicHandleIcon";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
@@ -352,7 +353,7 @@ export function DashboardPage({
                     <div>
                       <div className="sa-between" style={{ marginBottom: 8 }}>
                         <h3 className="sa-card-title" style={{ marginBottom: 0 }}>
-                          {b.name}
+                          {b.name}<BusinessPublicIcon business={b} />
                         </h3>
                         {b.require2faAll && <StatusBadge tone="signed">2FA for all</StatusBadge>}
                       </div>

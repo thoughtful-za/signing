@@ -302,6 +302,13 @@ func (s *Server) handlePublicDocTwo(w http.ResponseWriter, r *http.Request) {
 	}
 	if redirected {
 		target := "/doc/" + finalHandle + "/" + th
+		if cs, ok := s.Store.(store.TemplateClaimStore); ok {
+			if claim, err := cs.GetTemplateHandleClaim(r.Context(), rec.BusinessID, th); err == nil {
+				if t, err := s.Store.GetTemplate(r.Context(), rec.BusinessID, claim.TemplateID); err == nil && t.Handle != "" && !t.Archived && t.IsPublished() {
+					target = "/doc/" + finalHandle + "/" + t.Handle
+				}
+			}
+		}
 		w.Header().Set("X-Redirect-To", target)
 		writeJSON(w, 200, map[string]any{
 			"kind":       "redirect",
@@ -330,6 +337,21 @@ func (s *Server) handlePublicDocTwo(w http.ResponseWriter, r *http.Request) {
 		}
 		if strings.EqualFold(t.Handle, th) {
 			writeJSON(w, 200, s.buildPublicTemplatePayload(r.Context(), b, t))
+			return
+		}
+	}
+	if cs, ok := s.Store.(store.TemplateClaimStore); ok {
+		claim, err := cs.GetTemplateHandleClaim(r.Context(), b.ID, th)
+		if err == nil {
+			t, err := s.Store.GetTemplate(r.Context(), b.ID, claim.TemplateID)
+			if err == nil && !t.Archived && t.IsPublished() && t.Handle != "" {
+				target := "/doc/" + b.Handle + "/" + t.Handle
+				w.Header().Set("X-Redirect-To", target)
+				writeJSON(w, 200, map[string]any{"kind": "redirect", "status": 301, "redirectTo": target})
+				return
+			}
+		} else if !errors.Is(err, store.ErrNotFound) {
+			writeStorageErr(w, err)
 			return
 		}
 	}
@@ -432,6 +454,17 @@ func (s *Server) handleCopyPublicDoc(w http.ResponseWriter, r *http.Request) {
 				src = t
 				found = true
 				break
+			}
+		}
+		if !found {
+			if cs, ok := s.Store.(store.TemplateClaimStore); ok {
+				if c, err := cs.GetTemplateHandleClaim(r.Context(), rec.BusinessID, th); err == nil {
+					t, err := s.Store.GetTemplate(r.Context(), rec.BusinessID, c.TemplateID)
+					if err == nil && !t.Archived && t.IsPublished() {
+						src = t
+						found = true
+					}
+				}
 			}
 		}
 		if !found {
@@ -594,7 +627,7 @@ func (s *Server) handleInternalLibrarySeed(w http.ResponseWriter, r *http.Reques
 	if in.BusinessHandle == "" {
 		in.BusinessHandle = "thought"
 	}
-	normHandle, err := validate.BusinessHandle(in.BusinessHandle)
+	normHandle, err := validate.BusinessHandleFor(in.BusinessHandle, in.BusinessName, "")
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
@@ -603,34 +636,53 @@ func (s *Server) handleInternalLibrarySeed(w http.ResponseWriter, r *http.Reques
 	ctx := r.Context()
 	now := time.Now().UTC()
 
-	// 1. Ensure service owner user exists (no email/WhatsApp sent).
 	ownerEmail := strings.ToLower(strings.TrimSpace(in.OwnerEmail))
-	owner, err := s.Store.GetUserByEmail(ctx, ownerEmail)
-	if errors.Is(err, store.ErrNotFound) {
-		uid, err := crypto.RandomHex(8)
+	// After the merge, seed only the library templates in Eric's existing
+	// business. Don't create or add the library account or change that business.
+	var owner store.User
+	existingHandle, _, _, handleErr := s.resolveBusinessHandle(ctx, normHandle)
+	preserveBusiness := handleErr == nil && existingHandle.BusinessID == libraryTargetID
+	if preserveBusiness {
+		owner, err = s.Store.GetUserByEmail(ctx, "eric@am.co.za")
 		if err != nil {
-			writeErr(w, 500, "id error")
-			return
-		}
-		pwRand, _ := crypto.RandomHex(24)
-		pwHash, _ := crypto.HashPassword(pwRand)
-		owner = store.User{
-			ID:            uid,
-			FullName:      in.OwnerName,
-			Email:         ownerEmail,
-			EmailVerified: true,
-			PhoneVerified: true,
-			PasswordHash:  pwHash,
-			CreatedAt:     now,
-			UpdatedAt:     now,
-		}
-		if err := s.Store.PutUser(ctx, owner); err != nil {
 			writeStorageErr(w, err)
 			return
 		}
-	} else if err != nil {
-		writeStorageErr(w, err)
-		return
+		if normHandle == "thought" {
+			if _, err := validate.BusinessHandleFor(normHandle, "Thought (Pty) Ltd", libraryTargetID); err != nil {
+				writeErr(w, 400, err.Error())
+				return
+			}
+		}
+	} else {
+		// 1. Ensure service owner user exists (no email/WhatsApp sent).
+		owner, err = s.Store.GetUserByEmail(ctx, ownerEmail)
+		if errors.Is(err, store.ErrNotFound) {
+			uid, err := crypto.RandomHex(8)
+			if err != nil {
+				writeErr(w, 500, "id error")
+				return
+			}
+			pwRand, _ := crypto.RandomHex(24)
+			pwHash, _ := crypto.HashPassword(pwRand)
+			owner = store.User{
+				ID:            uid,
+				FullName:      in.OwnerName,
+				Email:         ownerEmail,
+				EmailVerified: true,
+				PhoneVerified: true,
+				PasswordHash:  pwHash,
+				CreatedAt:     now,
+				UpdatedAt:     now,
+			}
+			if err := s.Store.PutUser(ctx, owner); err != nil {
+				writeStorageErr(w, err)
+				return
+			}
+		} else if err != nil {
+			writeStorageErr(w, err)
+			return
+		}
 	}
 
 	// 2. Ensure Thought (Pty) Ltd business exists with the target handle.
@@ -642,18 +694,29 @@ func (s *Server) handleInternalLibrarySeed(w http.ResponseWriter, r *http.Reques
 			writeStorageErr(w, err)
 			return
 		}
-		if in.BusinessName != "" {
-			biz.Name = in.BusinessName
-		}
-		if in.Website != "" {
-			biz.Website = in.Website
-		}
-		biz.UpdatedAt = now
-		if err := s.Store.PutBusiness(ctx, biz); err != nil {
-			writeStorageErr(w, err)
-			return
+		if !preserveBusiness {
+			if in.BusinessName != "" {
+				biz.Name = in.BusinessName
+			}
+			if in.Website != "" {
+				biz.Website = in.Website
+			}
+			biz.UpdatedAt = now
+			if err := s.Store.PutBusiness(ctx, biz); err != nil {
+				writeStorageErr(w, err)
+				return
+			}
 		}
 	} else if errors.Is(err, store.ErrNotFound) {
+		if normHandle == "thought" {
+			if _, targetErr := s.Store.GetBusiness(ctx, libraryTargetID); targetErr == nil {
+				writeErr(w, 409, "the library handle is missing; move it to the existing Thought (Pty) Ltd business instead of creating another one")
+				return
+			} else if !errors.Is(targetErr, store.ErrNotFound) {
+				writeStorageErr(w, targetErr)
+				return
+			}
+		}
 		bid, err := crypto.RandomHex(8)
 		if err != nil {
 			writeErr(w, 500, "id error")
@@ -678,12 +741,17 @@ func (s *Server) handleInternalLibrarySeed(w http.ResponseWriter, r *http.Reques
 		}
 		hs, _ := s.handleStore()
 		if hs != nil {
-			if err := hs.PutBusinessHandle(ctx, store.BusinessHandleRecord{
+			claimed, err := hs.PutBusinessHandleIfAbsent(ctx, store.BusinessHandleRecord{
 				Handle:     normHandle,
 				BusinessID: biz.ID,
 				UpdatedAt:  now,
-			}); err != nil {
+			})
+			if err != nil {
 				writeStorageErr(w, err)
+				return
+			}
+			if !claimed {
+				writeErr(w, 409, "That handle is already taken. Choose a different one.")
 				return
 			}
 		}
@@ -703,7 +771,7 @@ func (s *Server) handleInternalLibrarySeed(w http.ResponseWriter, r *http.Reques
 		JoinedAt:   now,
 		UpdatedAt:  now,
 	}
-	if _, err := s.Store.GetMember(ctx, biz.ID, owner.ID); errors.Is(err, store.ErrNotFound) {
+	if _, err := s.Store.GetMember(ctx, biz.ID, owner.ID); !preserveBusiness && errors.Is(err, store.ErrNotFound) {
 		if err := s.Store.PutMember(ctx, ownerMem); err != nil {
 			writeStorageErr(w, err)
 			return
@@ -713,6 +781,11 @@ func (s *Server) handleInternalLibrarySeed(w http.ResponseWriter, r *http.Reques
 	// 3. Optionally add existing users as Admin directly (NO email or WhatsApp sent).
 	var addedAdmins, skippedAdmins []string
 	for _, em := range in.AdminEmails {
+		if preserveBusiness {
+			// Seeding must not change members of the existing business.
+			skippedAdmins = append(skippedAdmins, em)
+			continue
+		}
 		em = strings.ToLower(strings.TrimSpace(em))
 		if em == "" {
 			continue
@@ -758,7 +831,8 @@ func (s *Server) handleInternalLibrarySeed(w http.ResponseWriter, r *http.Reques
 
 	seeded := make([]map[string]string, 0, len(in.Templates))
 	for _, tpl := range in.Templates {
-		th, err := validate.TemplateHandle(tpl.Handle)
+		existingSeed := byHandle[strings.ToLower(strings.TrimSpace(tpl.Handle))]
+		th, err := validate.TemplateHandleFor(tpl.Handle, tpl.Name, biz.ID, existingSeed.ID)
 		if err != nil {
 			writeErr(w, 400, fmt.Sprintf("template %q invalid handle %q: %v", tpl.Name, tpl.Handle, err))
 			return
@@ -798,6 +872,10 @@ func (s *Server) handleInternalLibrarySeed(w http.ResponseWriter, r *http.Reques
 		}
 		if problems := templates.PublishProblems(tpl); len(problems) > 0 {
 			writeErr(w, 400, fmt.Sprintf("template %q failed publish checks: %s", tpl.Name, strings.Join(problems, "; ")))
+			return
+		}
+		if err := store.ReserveTemplateHandle(ctx, s.Store, biz.ID, tpl.ID, tpl.Handle); err != nil {
+			writeErr(w, 409, err.Error())
 			return
 		}
 		if err := templates.EnsurePublicID(ctx, s.Store, &tpl); err != nil {

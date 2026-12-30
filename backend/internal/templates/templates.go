@@ -245,11 +245,27 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		}
 	}
 	if t.Handle != "" {
-		normH, err := s.validateTemplateHandle(ctx, actor.BusinessID, t.ID, t.Handle)
+		normH, err := s.validateTemplateHandle(ctx, actor.BusinessID, t.ID, t.Handle, t.Name)
 		if err != nil {
 			return store.Template{}, err
 		}
 		t.Handle = normH
+		if err := store.ReserveTemplateHandle(ctx, s.Store, actor.BusinessID, t.ID, normH); err != nil {
+			return store.Template{}, err
+		}
+	}
+	if !creating {
+		previous, err := s.Store.GetTemplate(ctx, actor.BusinessID, t.ID)
+		if err != nil {
+			return store.Template{}, err
+		}
+		if previous.Handle != "" && previous.Handle != t.Handle {
+			if cs, ok := s.Store.(store.TemplateClaimStore); ok {
+				if err := cs.ClaimTemplateHandle(ctx, store.TemplateHandleClaim{BusinessID: actor.BusinessID, Handle: previous.Handle, TemplateID: t.ID, UpdatedAt: now}); err != nil {
+					return store.Template{}, err
+				}
+			}
+		}
 	}
 	if t.PublicProfile && (strings.TrimSpace(biz.Handle) == "" || strings.TrimSpace(t.Handle) == "") {
 		t.PublicProfile = false

@@ -37,7 +37,7 @@ func main() {
 		log.Fatal(err)
 	}
 	if os.Getenv("AWS_LAMBDA_RUNTIME_API") != "" {
-		adapter := httpadapter.NewV2(withSPAFallback(handler))
+		adapter := httpadapter.NewV2(withSPAFallback(handler, srv.PublicPageRedirect))
 		lambda.Start(func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var probe struct {
 				Records []struct {
@@ -73,7 +73,7 @@ func main() {
 		return
 	}
 	log.Printf("signing.co.za API listening on %s", cfg.ListenAddr)
-	log.Fatal(http.ListenAndServe(cfg.ListenAddr, withSPAFallback(handler)))
+	log.Fatal(http.ListenAndServe(cfg.ListenAddr, withSPAFallback(handler, srv.PublicPageRedirect)))
 }
 
 func build(cfg appconfig.Config) (*httpapi.Server, http.Handler, error) {

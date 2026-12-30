@@ -320,3 +320,14 @@ Still stuck? Email sterling@thoughtful.co.za.
 4. Every published template in your business gets a private read-only link (`/doc/<id>`). Anyone with the link can view and copy a published template.
 5. An Admin can claim a **Business handle** in **Business settings** (`/doc/<business>`). Changing a handle automatically redirects the old handle.
 6. In **Template settings**, a Manager or Admin can set a **Template handle** to create a permalink (`/doc/<business>/<template>`), copy the link with **Copy link**, and turn **List on public profile** on or off once both handles are set.
+
+### Handle rules and public icons
+
+- Type capital letters if you like: Signing.co.za changes the handle to lowercase. Handles can only use the letters a-z, the numbers 0-9 and dashes (-).
+- A handle must start with a letter. It can't start or end with a dash, and it can't contain two dashes in a row.
+- A handle must be at least 6 characters. The maximum is 100 characters or the length of the full business or template name, whichever is smaller.
+- Short handles (under 6 characters) are premium and coming soon. Users can't claim them now.
+- A business handle must be unique across the whole of Signing.co.za. A template handle only has to be unique within its own business, so two different businesses can use the same template handle.
+- If a handle is already taken or breaks a rule, a message appears under the handle field and says what to change.
+- When you change a business or template handle, the old link redirects permanently to the new one. The old handle stays reserved for the same business or template.
+- A small globe next to a business means it has a public address. A globe next to a template means the template has a permalink and is publicly listed. Hover over the globe to see the address.

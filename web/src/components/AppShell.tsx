@@ -1,3 +1,4 @@
+import { BusinessPublicIcon } from "./PublicHandleIcon";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BrandFooter } from "./BrandFooter";
@@ -148,6 +149,7 @@ export function AppShell({
                     <span className="sa-menu-btn-label">
                       {activeBiz ? activeBiz.name : "Businesses"}
                     </span>
+                    <BusinessPublicIcon business={activeBiz} />
                     <span aria-hidden="true">▾</span>
                   </button>
                   {bizOpen && (
@@ -160,7 +162,7 @@ export function AppShell({
                             className="sa-dropdown-item"
                             to={`/app/b/${b.id}`}
                           >
-                            <span>{b.name}</span>
+                            <span>{b.name}<BusinessPublicIcon business={b} /></span>
                             {b.id === activeBizId && <span aria-hidden="true">✓</span>}
                           </Link>
                         ))
@@ -314,7 +316,7 @@ export function AppShell({
                   className={`sa-nav-link ${b.id === activeBizId ? "is-active" : ""}`}
                   to={`/app/b/${b.id}`}
                 >
-                  {b.name}
+                  <span>{b.name}<BusinessPublicIcon business={b} /></span>
                 </Link>
               ))}
               <Link className="sa-nav-link" to="/app/businesses/new">

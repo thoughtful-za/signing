@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"io"
 	"log"
 	"net/http"
@@ -86,8 +87,18 @@ type spaStatusError struct{ code int }
 
 func (e *spaStatusError) Error() string { return http.StatusText(e.code) }
 
-func withSPAFallback(next http.Handler) http.Handler {
+func withSPAFallback(next http.Handler, resolvers ...func(context.Context, string) string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(resolvers) > 0 && (r.Method == http.MethodGet || r.Method == http.MethodHead) && (strings.HasPrefix(r.URL.Path, "/doc/") || strings.HasPrefix(r.URL.Path, "/lib/")) {
+			if target := resolvers[0](r.Context(), r.URL.Path); target != "" && target != r.URL.Path {
+				if r.URL.RawQuery != "" {
+					target += "?" + r.URL.RawQuery
+				}
+				w.Header().Set("Cache-Control", "no-cache")
+				http.Redirect(w, r, target, http.StatusMovedPermanently)
+				return
+			}
+		}
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && (r.URL.Path == "/library" || r.URL.Path == "/library/" || strings.HasPrefix(r.URL.Path, "/library/")) {
 			target := "/lib" + strings.TrimPrefix(r.URL.Path, "/library")
 			if r.URL.RawQuery != "" {

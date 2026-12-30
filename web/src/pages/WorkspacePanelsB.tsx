@@ -1,3 +1,4 @@
+import { HANDLE_HELP, SHORT_HANDLE_MESSAGE, handleProblem, normalizeHandle } from "../handleRules";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { ConfirmDialog, EmptyState, StatusBadge } from "../components/AppUI";
@@ -611,6 +612,11 @@ export function SettingsPanel({
       setHandleCheck({ status: "idle" });
       return;
     }
+    const localProblem = handleProblem(trimmed, business.name, "business");
+    if (localProblem && localProblem !== SHORT_HANDLE_MESSAGE) {
+      setHandleCheck({ status: "idle" });
+      return;
+    }
     let cancelled = false;
     setHandleCheck({ status: "checking" });
     const t = window.setTimeout(() => {
@@ -630,7 +636,12 @@ export function SettingsPanel({
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [handle, business.id, business.handle]);
+  }, [handle, business.id, business.handle, business.name]);
+  const [handleSaveError, setHandleSaveError] = useState("");
+  const bizHandleLocal = normalizeHandle(handle) !== (business.handle || "") ? handleProblem(handle, business.name, "business") : "";
+  const bizHandleError = handleSaveError || (handleCheck.status === "taken"
+    ? handleCheck.reason || "That handle is already taken. Choose a different one."
+    : handleCheck.status === "ok" ? "" : bizHandleLocal);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useHintState("");
   const [error, setError] = useState("");
@@ -644,7 +655,16 @@ export function SettingsPanel({
     setSaving(true);
     setMsg("");
     setError("");
+    setHandleSaveError("");
     try {
+      const nextHandle = normalizeHandle(handle);
+      const granted = handleCheck.status === "ok";
+      const problem = nextHandle !== (business.handle || "") && !granted ? handleProblem(nextHandle, business.name, "business") : "";
+      if (problem) {
+        setHandleSaveError(problem);
+        document.getElementById("biz-handle")?.focus();
+        return;
+      }
       const days = Number(expiry);
       if (!Number.isInteger(days) || days < 1 || days > 90) {
         setError("Signing links expire after must be a whole number of days from 1 to 90.");
@@ -669,7 +689,13 @@ export function SettingsPanel({
       onSaved?.(saved);
       setMsg(`Saved. New signing links expire after ${saved.defaultExpiryDays} ${saved.defaultExpiryDays === 1 ? "day" : "days"}.`);
     } catch (err) {
-      setError((err as Error).message || "Could not save settings.");
+      const message = (err as Error).message || "Could not save settings.";
+      if (/handle/i.test(message)) {
+        setHandleSaveError(message);
+        document.getElementById("biz-handle")?.focus();
+      } else {
+        setError(message);
+      }
     } finally {
       setSaving(false);
     }
@@ -771,20 +797,24 @@ export function SettingsPanel({
               Business handle (public profile URL)
             </label>
             <span className="sa-hint" id="biz-handle-help">
-              Optional. 3 to 30 lowercase letters, numbers or hyphens. Your public templates appear at https://signing.co.za/doc/{handle.trim() || "your-business"}. Changing a handle automatically redirects the old handle.
+              Optional, and unique across Signing.co.za. {HANDLE_HELP} Your public templates appear at https://signing.co.za/doc/{handle.trim() || "your-business"}. Changing a handle automatically redirects the old handle.
             </span>
             <input
               id="biz-handle"
               className="sa-input"
               type="text"
               placeholder="e.g. acme-trading"
-              aria-describedby="biz-handle-help"
+              aria-describedby={bizHandleError ? "biz-handle-help biz-handle-error" : "biz-handle-help"}
+              aria-invalid={Boolean(bizHandleError)}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={handle}
-              onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+              onChange={(e) => { setHandle(e.target.value.toLowerCase()); setHandleSaveError(""); }}
             />
-            {handleCheck.status === "checking" && <span className="sa-hint">Checking availability…</span>}
-            {handleCheck.status === "ok" && <span className="sa-hint" style={{ color: "#86efac" }}>Available: signing.co.za/doc/{handle.trim()}</span>}
-            {handleCheck.status === "taken" && <span className="sa-hint" style={{ color: "#fca5a5" }}>{handleCheck.reason}</span>}
+            {handleCheck.status === "checking" && !bizHandleError && <span className="sa-hint" aria-live="polite">Checking availability…</span>}
+            {handleCheck.status === "ok" && !bizHandleError && <span className="sa-hint" style={{ color: "#86efac" }} aria-live="polite">Available: signing.co.za/doc/{handle.trim()}</span>}
+            {bizHandleError && <span id="biz-handle-error" className="sa-hint" style={{ color: "#fca5a5" }} role="alert">{bizHandleError}</span>}
           </div>
           <label className="sa-checkbox-row">
             <input

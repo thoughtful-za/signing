@@ -6,6 +6,7 @@
 
 - [Free Agreement Library](https://signing.co.za/lib): free South African agreements (official government forms, open-licence standards and samples) that anyone can preview and copy into their business.
 - [Free Agreement Library (Markdown)](https://signing.co.za/lib.md): AI-readable catalogue of all library templates and /doc/thought/<template> permalinks.
+- [Handle rules and public icons](https://signing.co.za/help.md): Business handles are unique across Signing.co.za; template handles are unique within each business. Handles use lowercase a-z, 0-9 and single dashes, start with a letter, and are 6 to 100 characters, no longer than the full name. Handles under 6 characters are premium and coming soon. A globe marks public businesses and publicly listed templates.
 - [Thought (Pty) Ltd Public Templates](https://signing.co.za/doc/thought): clean read-only template profile.
 - [User Guide](https://signing.co.za/help): step-by-step guide for people, with screenshots of the live screens.
 - [User Guide (Markdown)](https://signing.co.za/help.md): the same User Guide for AI assistants, with the URL map, tab and button names, and common questions.

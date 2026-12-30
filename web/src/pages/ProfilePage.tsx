@@ -1,3 +1,4 @@
+import { PublicHandleIcon } from "../components/PublicHandleIcon";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
@@ -303,7 +304,7 @@ export function ProfilePage({
                 <li key={m.businessId} className="profile-biz">
                   <div className="profile-biz-head">
                     <Link className="profile-biz-name" to={`/app/b/${m.businessId}`}>
-                      {row.businessName}
+                      {row.businessName}<PublicHandleIcon path={businesses.find((b) => b.id === m.businessId)?.handle} />
                     </Link>
                     {m.status !== "active" && <StatusBadge tone="paused">{statusLabel(m.status)}</StatusBadge>}
                   </div>

@@ -150,6 +150,15 @@ func (s *Service) Update(ctx context.Context, actor store.Member, b store.Busine
 		return b, fmt.Errorf("only an Admin can change business settings")
 	}
 	if patch.Name != "" {
+		nextHandle := b.Handle
+		if strings.TrimSpace(patch.Handle) != "" {
+			nextHandle = patch.Handle
+		}
+		if nextHandle != "" && patch.Name != b.Name {
+			if _, err := validate.BusinessHandleFor(nextHandle, patch.Name, b.ID); err != nil {
+				return b, fmt.Errorf("change or clear this business's handle before changing its name: %w", err)
+			}
+		}
 		b.Name = patch.Name
 	}
 	b.RegNumber = patch.RegNumber

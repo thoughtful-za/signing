@@ -1,3 +1,4 @@
+import { businessOptionText, businessOptionTitle } from "../components/PublicHandleIcon";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, resolveApiUrl } from "../api";
@@ -502,8 +503,8 @@ export function LibraryArticlePage({ user, businesses }: { user: User | null; bu
                 onChange={(e) => setTargetBizId(e.target.value)}
               >
                 {businesses.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
+                  <option title={businessOptionTitle(b)} key={b.id} value={b.id}>
+                    {businessOptionText(b)}
                   </option>
                 ))}
               </select>

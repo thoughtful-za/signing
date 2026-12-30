@@ -1,3 +1,4 @@
+import { PublicHandleIcon, templateIsPublic } from "../components/PublicHandleIcon";
 import { useEditorExpandedFlag } from "../editor/EditorSplit";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -590,6 +591,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             <span className="tpl-row-main">
               <span className="tpl-row-title">
                 {t.name || "Untitled template"}
+                {!arch && templateIsPublic(t, businessHandle) && <PublicHandleIcon path={businessHandle + "/" + t.handle} />}
                 {arch && <span className="sa-pill tpl-pill-muted">Archived</span>}
               </span>
               <span className="tpl-row-meta">

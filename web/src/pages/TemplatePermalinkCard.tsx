@@ -1,17 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { Template } from "../types";
-
-function suggestSlug(name: string): string {
-  const s = name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80)
-    .replace(/-+$/g, "");
-  return s.length >= 2 ? s : "template";
-}
+import { HANDLE_HELP, SHORT_HANDLE_MESSAGE, handleProblem, normalizeHandle, suggestHandle } from "../handleRules";
 
 export function TemplatePermalinkCard({
   businessId,
@@ -26,7 +16,7 @@ export function TemplatePermalinkCard({
   canManage: boolean;
   onUpdated: (t: Template) => void;
 }) {
-  const suggested = useMemo(() => suggestSlug(template.name || ""), [template.name]);
+  const suggested = useMemo(() => suggestHandle(template.name || ""), [template.name]);
   const [draftHandle, setDraftHandle] = useState(template.handle || "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -38,6 +28,37 @@ export function TemplatePermalinkCard({
     setMsg("");
     setErr("");
   }, [template.id, template.handle]);
+
+  const [check, setCheck] = useState<{ value: string; available: boolean; reason?: string } | null>(null);
+  const normalized = normalizeHandle(draftHandle);
+  const localProblem = normalized === (template.handle || "") ? "" : handleProblem(normalized, template.name || "", "template");
+
+  useEffect(() => {
+    if (!canManage || !template.id || !normalized || normalized === (template.handle || "")) return;
+    const problem = handleProblem(normalized, template.name || "", "template");
+    if (problem && problem !== SHORT_HANDLE_MESSAGE) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      api<{ available: boolean; reason?: string }>(
+        "/api/v1/businesses/" + encodeURIComponent(businessId) + "/templates/" + encodeURIComponent(template.id) + "/handle-check?handle=" + encodeURIComponent(normalized)
+      ).then((r) => {
+        if (!cancelled) setCheck({ value: normalized, available: r.available, reason: r.reason });
+      }).catch(() => {
+        // Saving still checks the handle on the server.
+      });
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [businessId, template.id, template.handle, template.name, normalized, canManage]);
+
+  const currentCheck = check && check.value === normalized && normalized !== (template.handle || "") ? check : null;
+  const inlineError =
+    err ||
+    (currentCheck && !currentCheck.available
+      ? currentCheck.reason || "This template handle is already taken. Choose a different one."
+      : currentCheck?.available ? "" : localProblem);
 
   const isPublished = Boolean(template.id) && template.publishState !== "draft";
   const hasBizHandle = Boolean(businessHandle.trim());
@@ -53,6 +74,14 @@ export function TemplatePermalinkCard({
 
   async function saveHandle(nextHandle: string) {
     if (!template.id || busy) return;
+    nextHandle = normalizeHandle(nextHandle);
+    const problem = handleProblem(nextHandle, template.name || "", "template");
+    const granted = currentCheck?.available && currentCheck.value === nextHandle;
+    if (problem && !granted) {
+      setErr(problem);
+      document.getElementById("tpl-handle-input")?.focus();
+      return;
+    }
     setBusy(true);
     setMsg("");
     setErr("");
@@ -157,14 +186,25 @@ export function TemplatePermalinkCard({
               type="text"
               value={draftHandle}
               placeholder={suggested}
-              onChange={(e) => setDraftHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+              onChange={(e) => { setDraftHandle(e.target.value.toLowerCase()); setErr(""); setMsg(""); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (normalized && normalized !== (template.handle || "")) void saveHandle(normalized);
+                }
+              }}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-invalid={Boolean(inlineError)}
+              aria-describedby={inlineError ? "tpl-handle-help tpl-handle-error" : "tpl-handle-help"}
               style={{ flex: 1, minWidth: 180 }}
               disabled={busy}
             />
             <button
               type="button"
               className="sa-btn sa-btn-secondary sa-btn-sm"
-              disabled={busy || draftHandle === (template.handle || "")}
+              disabled={busy || normalized === (template.handle || "") || (!normalized && !suggested)}
               onClick={() => void saveHandle(draftHandle || suggested)}
             >
               {draftHandle ? "Save handle" : "Use suggested"}
@@ -180,6 +220,11 @@ export function TemplatePermalinkCard({
               </button>
             )}
           </div>
+          <span className="sa-hint" id="tpl-handle-help">
+            Must be different from other template handles in this business. {HANDLE_HELP}
+          </span>
+          {inlineError && <p id="tpl-handle-error" className="sa-hint" style={{ color: "#fca5a5", marginTop: 6 }} role="alert">{inlineError}</p>}
+          {!inlineError && currentCheck?.available && <p className="sa-hint" style={{ color: "#86efac", marginTop: 6 }} aria-live="polite">This template handle is available.</p>}
         </div>
       )}
 
@@ -203,7 +248,7 @@ export function TemplatePermalinkCard({
       </label>
 
       {msg && <p className="sa-hint" style={{ color: "#86efac", marginTop: 6 }}>{msg}</p>}
-      {err && <p className="sa-hint" style={{ color: "#fca5a5", marginTop: 6 }} role="alert">{err}</p>}
+      {!canManage && err && <p className="sa-hint" style={{ color: "#fca5a5", marginTop: 6 }} role="alert">{err}</p>}
     </div>
   );
 }

@@ -32,14 +32,15 @@ type Memory struct {
 
 	templates map[string]Template
 
-	tplPreviews    map[string]TemplatePreviewLink
-	tplPreviewTok  map[string]TemplatePreviewLink
-	bizHandles     map[string]BusinessHandleRecord
-	tplPublicIDs   map[string]TemplatePublicIDRecord
-	packages       map[string]Package
-	codeIndex      map[string]string
-	signerIndex    map[string]map[string]SignerIndexEntry
-	signerBackfill SignerBackfillState
+	tplPreviews     map[string]TemplatePreviewLink
+	tplPreviewTok   map[string]TemplatePreviewLink
+	bizHandles      map[string]BusinessHandleRecord
+	tplPublicIDs    map[string]TemplatePublicIDRecord
+	tplHandleClaims map[string]TemplateHandleClaim
+	packages        map[string]Package
+	codeIndex       map[string]string
+	signerIndex     map[string]map[string]SignerIndexEntry
+	signerBackfill  SignerBackfillState
 
 	idempotency map[string]IdempotencyRecord
 
