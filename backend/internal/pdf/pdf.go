@@ -1315,7 +1315,7 @@ func resolveFieldDisplayValue(f store.Field, values map[string]store.FieldValue,
 		case "true", "yes", "1", "checked", "on":
 			return "[X] Yes"
 		case "":
-			return "[ ] No"
+			return "[ ]"
 		default:
 			return "[ ] " + val
 		}

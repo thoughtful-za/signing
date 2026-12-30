@@ -265,6 +265,7 @@ export function SignPage() {
               f.type === "date" &&
               f.autoFillSigningDate &&
               !isCompanyParty(f.party) &&
+              partyClientIndex(f.party) === (norm.currentClient?.index || 1) &&
               !mergedValues[f.id]?.value
             ) {
               mergedValues[f.id] = { value: todayStr };

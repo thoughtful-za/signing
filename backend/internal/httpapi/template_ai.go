@@ -114,7 +114,7 @@ func (s *Server) handleTemplateHelper(w http.ResponseWriter, r *http.Request) {
 		in.FileBase64 = ""
 	}
 	in.Business = b
-	ctx, cancel := context.WithTimeout(r.Context(), 22*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 27*time.Second)
 	defer cancel()
 	res, err := s.templateAI().Chat(ctx, in)
 	if err == nil && res.Unmet && res.UnmetSummary != "" {

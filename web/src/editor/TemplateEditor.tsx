@@ -2725,6 +2725,24 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
       return { ok: false, reason: "The document changed after I suggested that edit, so I didn't apply it. Ask me again if you still want the change." };
     }
     const part = proposal.part;
+    // Blocks the Helper adds (for example when turning an imported document
+    // into a signable template) must exist before the new codes can show as chips.
+    const addedByHelper: Field[] = [];
+    for (const nf of proposal.newFields || []) {
+      const id = String(nf.id || "").trim();
+      if (!id || fieldsRef.current.some((f) => f.id === id)) continue;
+      const field = { ...nf, id, required: nf.required ?? true, maxLength: nf.maxLength ?? 0 } as Field;
+      addedByHelper.push(field);
+      onAddFieldRef.current?.(field);
+      fieldsRef.current = [
+        ...fieldsRef.current,
+        { ...field, partyLabel: partyBadgeText(field.party, clientRolesRef.current, clientCountRef.current) },
+      ];
+    }
+    if (addedByHelper.length) {
+      const need = Math.max(...addedByHelper.map((f) => partyClientIndex(f.party)));
+      if (need > clientCountRef.current) clientCountRef.current = need;
+    }
     const nextPart = applyFindReplace(before[part], proposal.find, cleanPastedHtml(proposal.replace, document));
     if (nextPart == null) {
       return { ok: false, reason: "I couldn't find that exact place any more, so I didn't apply the edit. Ask me again if you still want the change." };

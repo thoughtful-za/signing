@@ -26,8 +26,8 @@ const (
 	aiSpendUnitUSD       = 0.0001
 	aiTemplateShareRatio = 0.50
 	aiPublicReserve      = 0.50
-	aiMaxOutputTokens    = 2400
-	aiMaxMessage         = 1000
+	aiMaxOutputTokens    = 16000
+	aiMaxMessage         = 30000
 	aiMaxHistory         = 8
 	aiMaxHistoryChars    = 800
 	aiMaxPartChars       = 250000
@@ -65,8 +65,13 @@ func NewAIService(cfg AIConfig, rates ask.RateStore) *AIService {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 15 * time.Second
 	}
-	if cfg.Timeout > 20*time.Second {
-		cfg.Timeout = 20 * time.Second
+	// Converting a whole imported document can produce a long answer, so the
+	// template Helper gets up to 25 seconds, inside the 29 second Lambda limit.
+	if cfg.Timeout < 25*time.Second {
+		cfg.Timeout = 25 * time.Second
+	}
+	if cfg.Timeout > 26*time.Second {
+		cfg.Timeout = 26 * time.Second
 	}
 	if cfg.InputUSDPerM <= 0 {
 		cfg.InputUSDPerM = ask.DefaultInputUSDPerM
@@ -201,6 +206,9 @@ type EditProposal struct {
 	Find    string `json:"find"`
 	Replace string `json:"replace"`
 	Summary string `json:"summary"`
+	// NewFields lists blocks the Helper adds that are not in the template yet,
+	// for example when turning an imported plain document into a signable one.
+	NewFields []store.Field `json:"newFields,omitempty"`
 }
 
 type ChatResult struct {
@@ -510,6 +518,10 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 		"You can answer questions about this open template, point to a place in it, and propose an edit. " +
 		"You cannot save the template. You cannot apply an edit yourself. Ask the person to reply yes if they want the proposed edit. " +
 		"Keep existing input, signature and initials blocks. Those appear as {{field_id}} or [[field_id]] codes, or as data-field markers. Never drop or rename them. " +
+		"When the person asks you to turn an imported or plain document into a ready-to-sign template, you may add new blocks. Write each new block in the replacement HTML as a code [[new_id]], where new_id is lowercase letters, digits and underscores, starts with a letter, and is not an existing field id. " +
+		"List every new block in newFields as an object with id, type, label and party. Allowed types: short, multiline, fullname, location, date, idpassport, phone, email, number, dropdown, radio, checkbox, initials, signature, signername, signertitle. " +
+		"party is company for the Business side (employer, landlord, lender, seller, service provider), client or client:1 for the first client (employee, tenant, borrower, buyer, customer), and client:2, client:3 and so on for further clients. Use signature for a signature line, initials for initials, and date with autoFillSigningDate true for the date a party signs. Use dropdown or radio with an options list for choose-one blanks, checkbox for tick boxes, idpassport for SA ID or passport numbers, phone for phone numbers, email for email addresses, number for amounts, fullname for names, location for addresses or places, and short for other short blanks. " +
+		"Replace every blank line, dotted line or bracketed placeholder that a party must fill in, and add signature and signing date blocks for each signing party. Do not add blocks the person did not ask for when they only ask for a small edit. " +
 		"A field whose party is company is filled in by the Business. In the editor and preview that party is labelled Business. The stored party value stays company. " +
 		"If you propose an edit, copy the exact current HTML snippet into find, and put the replacement HTML into replace. find must occur exactly once in that part. For a whole-document format, find may be the entire current part. " +
 		"You can change formatting the way a person would in Word: bold, italic, underline, headings, lists, alignment, tables, fonts, sizes and colours. " +
@@ -518,9 +530,10 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 		"Use only tags the editor already allows: p, h1, h2, h3, strong, em, u, ul, ol, li, table, tr, th, td, a, br, hr, span, div, img. " +
 		"Keep every existing picture. Pictures appear as img tags with data-pic, or as [[picture:id]] markers. Never drop, rename or invent pictures. Do not add image data. " +
 		"If a file was attached, its converted HTML is in the attached_file section. You may propose combining it with the open template. Ask in words whether it should go at the cursor or at the end if that is unclear. " +
+		"When you put an attached file or pasted document into the template, copy all of its text in full and in order. Never summarise, shorten or leave out sections, and keep headings, lists and tables. If the open template is empty, replace its empty paragraph with the full document. If the person pasted a document into the message, treat that pasted text as the document. " +
 		"If the person asks for a product capability Signing.co.za does not have, set unmet to true and unmetSummary to a short capability name with no personal data. Do not mark off-topic, abusive, unsafe or permission questions as unmet. " +
 		"Do not add images, scripts or forms. Do not give legal advice. " +
-		`Return ONLY valid JSON: {"reply":"plain language","focus":{"part":"bodyHtml","quote":"short visible text copied from the page, without HTML tags"} or null,"proposal":{"part":"bodyHtml","find":"exact current snippet","replace":"new snippet","summary":"what will change"} or null,"unmet":false,"unmetSummary":""}. ` +
+		`Return ONLY valid JSON: {"reply":"plain language","focus":{"part":"bodyHtml","quote":"short visible text copied from the page, without HTML tags"} or null,"proposal":{"part":"bodyHtml","find":"exact current snippet","replace":"new snippet","summary":"what will change","newFields":[]} or null,"unmet":false,"unmetSummary":""}. ` +
 		"part is headerHtml, bodyHtml or footerHtml. Keep reply under 120 words. If you only need to point, set proposal to null and fill focus."
 
 	nonce := boundaryCode()
@@ -561,11 +574,17 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 	}
 
 	var parsed struct {
-		Reply        string        `json:"reply"`
-		Focus        *FocusHint    `json:"focus"`
-		Proposal     *EditProposal `json:"proposal"`
-		Unmet        bool          `json:"unmet"`
-		UnmetSummary string        `json:"unmetSummary"`
+		Reply    string     `json:"reply"`
+		Focus    *FocusHint `json:"focus"`
+		Proposal *struct {
+			Part      string           `json:"part"`
+			Find      string           `json:"find"`
+			Replace   string           `json:"replace"`
+			Summary   string           `json:"summary"`
+			NewFields []helperNewField `json:"newFields"`
+		} `json:"proposal"`
+		Unmet        bool   `json:"unmet"`
+		UnmetSummary string `json:"unmetSummary"`
 	}
 	if err := json.Unmarshal([]byte(extractJSONBlock(raw)), &parsed); err != nil {
 		return ChatResult{Status: "ok", Reply: "I couldn't read that answer clearly. Please ask again in a short sentence.", DocStamp: DocStamp(in.HeaderHTML, in.BodyHTML, in.FooterHTML)}, nil
@@ -603,12 +622,17 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 			next := withPart(in, part, nextPart)
 			before := blockMultiset(in.HeaderHTML, in.BodyHTML, in.FooterHTML)
 			after := blockMultiset(next.HeaderHTML, next.BodyHTML, next.FooterHTML)
-			if preservesBlocks(before, after) && !unknownNewBlocks(before, after, knownFieldIDs(in.Fields)) && !pdf.HelperDroppedPictures(current, nextPart) {
+			known := knownFieldIDs(in.Fields)
+			newFields, newOK := cleanHelperNewFields(parsed.Proposal.NewFields, known, before, after)
+			for _, f := range newFields {
+				known[f.ID] = true
+			}
+			if preservesBlocks(before, after) && newOK && !unknownNewBlocks(before, after, known) && !pdf.HelperDroppedPictures(current, nextPart) {
 				if err := pdf.ValidateTemplateHTML("template", next.HeaderHTML, next.BodyHTML, next.FooterHTML); err == nil {
 					if summary == "" {
 						summary = "Change this part of the template."
 					}
-					out.Proposal = &EditProposal{Part: part, Find: find, Replace: replace, Summary: summary}
+					out.Proposal = &EditProposal{Part: part, Find: find, Replace: replace, Summary: summary, NewFields: newFields}
 					accepted = true
 					if out.Focus == nil {
 						quote := clipRunes(stripTags(find), 240)

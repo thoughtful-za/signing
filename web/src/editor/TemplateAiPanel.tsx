@@ -21,7 +21,7 @@ type HelperResponse = {
   reply?: string;
   message?: string;
   focus?: { part?: string; quote?: string } | null;
-  proposal?: { part?: string; find?: string; replace?: string; summary?: string } | null;
+  proposal?: { part?: string; find?: string; replace?: string; summary?: string; newFields?: HelperProposal["newFields"] } | null;
   docStamp?: string;
 };
 
@@ -154,6 +154,7 @@ export default function TemplateAiPanel({ businessId, templateId = "", fields, g
           find: res.proposal.find,
           replace: res.proposal.replace,
           summary: (res.proposal.summary || "Change this part of the template.").replace(/\u2014/g, "-"),
+          newFields: Array.isArray(res.proposal.newFields) ? res.proposal.newFields : undefined,
         };
         setPending({ proposal, stamp: docStamp(doc.headerHtml, doc.bodyHtml, doc.footerHtml) });
         if (!/\byes\b/i.test(reply)) {
@@ -219,7 +220,7 @@ export default function TemplateAiPanel({ businessId, templateId = "", fields, g
           ref={inputRef}
           rows={2}
           value={draft}
-          maxLength={1000}
+          maxLength={30000}
           placeholder="Ask about this template, or say yes to a change"
           disabled={waiting || applying}
           onChange={(e) => setDraft(e.target.value)}

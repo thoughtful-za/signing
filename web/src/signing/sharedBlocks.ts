@@ -56,7 +56,7 @@ export function sharedBodyText(f: SignField, values: Record<string, SignFieldVal
       case "on":
         return "[X] Yes";
       case "":
-        return "[ ] No";
+        return "[ ]";
       default:
         return "[ ] " + val;
     }

@@ -463,6 +463,14 @@ func docxXMLToHTML(docXML []byte) (string, error) {
 				if inPPr {
 					pIsList = true
 				}
+			case "numId":
+				// Word writes numId 0 to say "this paragraph is not numbered",
+				// which headings often carry. Only a real numbering id is a list.
+				if inPPr && pIsList {
+					if v, ok := docxAttrVal(t.Attr, "val"); ok && strings.TrimSpace(v) == "0" {
+						pIsList = false
+					}
+				}
 			case "r":
 				if inP {
 					inRun = true
@@ -722,6 +730,8 @@ func pdfToHTML(data []byte, deadline time.Time) (string, []string, error) {
 	}
 	// Page count is checked after conversion, using the same A4 layout as a saved template.
 	var streams [][]byte
+	var streamObjs []int
+	fontMaps := pdfContentFontMaps(data)
 	var expanded int
 	for _, m := range pdfStreamRe.FindAllSubmatchIndex(data, -1) {
 		if time.Now().After(deadline) {
@@ -751,13 +761,22 @@ func pdfToHTML(data []byte, deadline time.Time) (string, []string, error) {
 		}
 		expanded += len(out)
 		streams = append(streams, out)
+		streamObjs = append(streamObjs, pdfObjectNumberBefore(data[:m[0]]))
 	}
 	cmap := parsePDFToUnicodeCMaps(streams)
+	if len(cmap) == 0 {
+		// ToUnicode CMaps are not content streams, so collect them separately
+		// for the fallback decoder.
+		cmap = pdfAllToUnicode(data)
+	}
 
 	var lines []string
-	for _, st := range streams {
+	for si, st := range streams {
 		if time.Now().After(deadline) {
 			return "", nil, ErrImportSlow
+		}
+		if sf := fontMaps[streamObjs[si]]; sf != nil {
+			st = rewritePDFStreamFonts(st, sf)
 		}
 		lines = append(lines, extractPDFStreamLines(st, cmap, deadline)...)
 	}
@@ -1063,40 +1082,43 @@ func pdfStreamIsImage(before []byte) bool {
 
 func parsePDFToUnicodeCMaps(streams [][]byte) map[uint16]rune {
 	cmap := map[uint16]rune{}
+	for _, st := range streams {
+		parsePDFCMapInto(st, cmap)
+	}
+	return cmap
+}
+
+func parsePDFCMapInto(st []byte, cmap map[uint16]rune) {
 	bfCharRe := regexp.MustCompile(`(?s)beginbfchar\s+(.*?)\s+endbfchar`)
 	bfRangeRe := regexp.MustCompile(`(?s)beginbfrange\s+(.*?)\s+endbfrange`)
 	hexPairRe := regexp.MustCompile(`<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>`)
 	hexTripleRe := regexp.MustCompile(`<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>`)
-
-	for _, st := range streams {
-		if !bytes.Contains(st, []byte("beginbfchar")) && !bytes.Contains(st, []byte("beginbfrange")) {
-			continue
-		}
-		s := string(st)
-		for _, m := range bfCharRe.FindAllStringSubmatch(s, -1) {
-			for _, p := range hexPairRe.FindAllStringSubmatch(m[1], -1) {
-				src, err1 := strconv.ParseUint(p[1], 16, 16)
-				dst := decodeUTF16Hex(p[2])
-				if err1 == nil && len(dst) > 0 {
-					cmap[uint16(src)] = dst[0]
-				}
+	if !bytes.Contains(st, []byte("beginbfchar")) && !bytes.Contains(st, []byte("beginbfrange")) {
+		return
+	}
+	s := string(st)
+	for _, m := range bfCharRe.FindAllStringSubmatch(s, -1) {
+		for _, p := range hexPairRe.FindAllStringSubmatch(m[1], -1) {
+			src, err1 := strconv.ParseUint(p[1], 16, 16)
+			dst := decodeUTF16Hex(p[2])
+			if err1 == nil && len(dst) > 0 {
+				cmap[uint16(src)] = dst[0]
 			}
 		}
-		for _, m := range bfRangeRe.FindAllStringSubmatch(s, -1) {
-			for _, p := range hexTripleRe.FindAllStringSubmatch(m[1], -1) {
-				lo, err1 := strconv.ParseUint(p[1], 16, 16)
-				hi, err2 := strconv.ParseUint(p[2], 16, 16)
-				dst := decodeUTF16Hex(p[3])
-				if err1 == nil && err2 == nil && len(dst) > 0 && hi >= lo && hi-lo < 512 {
-					base := dst[0]
-					for code := lo; code <= hi; code++ {
-						cmap[uint16(code)] = base + rune(code-lo)
-					}
+	}
+	for _, m := range bfRangeRe.FindAllStringSubmatch(s, -1) {
+		for _, p := range hexTripleRe.FindAllStringSubmatch(m[1], -1) {
+			lo, err1 := strconv.ParseUint(p[1], 16, 16)
+			hi, err2 := strconv.ParseUint(p[2], 16, 16)
+			dst := decodeUTF16Hex(p[3])
+			if err1 == nil && err2 == nil && len(dst) > 0 && hi >= lo && hi-lo < 512 {
+				base := dst[0]
+				for code := lo; code <= hi; code++ {
+					cmap[uint16(code)] = base + rune(code-lo)
 				}
 			}
 		}
 	}
-	return cmap
 }
 
 func decodeUTF16Hex(h string) []rune {
@@ -1403,6 +1425,9 @@ func isPrintableEnough(s string) bool {
 	return letters > 0
 }
 
+// pdfBlankLineRe matches a form blank drawn as dots, ellipses or underscores.
+var pdfBlankLineRe = regexp.MustCompile(`^[.…_\-\s]{3,}$`)
+
 func pdfLinesToHTML(lines []string) string {
 	var out strings.Builder
 	var para []string
@@ -1438,6 +1463,16 @@ func pdfLinesToHTML(lines []string) string {
 			continue
 		}
 		if !isPrintableEnough(ln) {
+			if !pdfBlankLineRe.MatchString(ln) {
+				continue
+			}
+			// A line of dots or underscores is a fill-in blank on a form.
+			// Keep it so the blank is not lost on import.
+			flushPara()
+			closeList()
+			out.WriteString("<p>")
+			out.WriteString(escapeHTML(ln))
+			out.WriteString("</p>")
 			continue
 		}
 		if m := pdfBulletRe.FindStringSubmatch(ln); m != nil {

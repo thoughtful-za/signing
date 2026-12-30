@@ -84,7 +84,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Paying below the current National Minimum Wage or applicable Sectoral Determination.",
       "Failing to update the particulars in writing when wages or job titles change."
     ],
-    "aiNote": "Converted with AI from the official BCEA Section 29 form, checked by our team. AI identified 2 parties (Employer and Employee), structured the particulars table, and placed 14 fill-in blocks plus signatures and per-page initials.",
+    "aiNote": "Prepared as a ready-to-sign template from the official BCEA Section 29 form by our team. Our team identified 2 parties (Employer and Employee), structured the particulars table, and placed 14 fill-in blocks plus signatures and per-page initials.",
     "sourcePlainText": "WRITTEN PARTICULARS OF EMPLOYMENT (Section 29, Basic Conditions of Employment Act 75 of 1997)\n1. Employer name, CIPC registration number and address.\n2. Employee full name, South African ID or passport number, contact phone and address.\n3. Occupation / Job title and commencement date.\n4. Place of work and ordinary hours of work.\n5. Rate of remuneration (ZAR per month), frequency of payment, and deductions.\n6. Annual leave, sick leave and family responsibility leave in accordance with the BCEA.\n7. Notice period required to terminate employment.\nSigned by Employer and Employee.",
     "fieldCount": 19,
     "partyCount": 2
@@ -105,7 +105,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Omitting the written justifiable reason when the contract runs beyond 3 months.",
       "Forgetting UIF registration and PAYE deductions with SARS."
     ],
-    "aiNote": "Converted with AI from our South African fixed-term draft, checked by our team. AI identified 2 parties, added a dropdown for LRA section 198B justifiable reasons, salary and date blocks, and both signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African fixed-term draft by our team. Our team identified 2 parties, added a dropdown for LRA section 198B justifiable reasons, salary and date blocks, and both signatures.",
     "sourcePlainText": "FIXED-TERM EMPLOYMENT CONTRACT (SOUTH AFRICA)\nBetween Employer (Pty) Ltd and Employee.\n1. Appointment and fixed duration (start date to end date).\n2. Justifiable reason for fixed term under section 198B of the LRA.\n3. Duties, reporting line and place of work.\n4. Remuneration in ZAR, UIF and PAYE deductions.\n5. Working hours and leave under the BCEA.\n6. Confidentiality and company property.\n7. Automatic termination on end date with no expectation of renewal.\nSigned by Employer and Employee.",
     "fieldCount": 19,
     "partyCount": 2
@@ -126,7 +126,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Setting a notice period shorter than the BCEA minimums.",
       "Not specifying whether the employee's salary is total cost-to-company or basic plus benefits."
     ],
-    "aiNote": "Converted with AI from our South African permanent employment draft, checked by our team. AI identified 2 parties, placed probation radio choices, remuneration, workplace, and signature blocks.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African permanent employment draft by our team. Our team identified 2 parties, placed probation radio choices, remuneration, workplace, and signature blocks.",
     "sourcePlainText": "PERMANENT EMPLOYMENT CONTRACT (SOUTH AFRICA)\n1. Parties: Employer and Employee.\n2. Position, commencement date, and probation period (3 months).\n3. Remuneration in ZAR, PAYE and UIF.\n4. Working hours, overtime and BCEA leave.\n5. Confidentiality and intellectual property created in the course of employment.\n6. Termination and notice under the BCEA and LRA.\nSigned by Employer and Employee.",
     "fieldCount": 17,
     "partyCount": 2
@@ -147,7 +147,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Failing to clarify whether fees include or exclude 15% South African VAT.",
       "Forgetting a written IP assignment, since under section 21 of the Copyright Act an independent contractor normally keeps copyright unless assigned in writing."
     ],
-    "aiNote": "Converted with AI from the CC0 General Legal consulting template and adapted into South African English, checked by our team. AI placed scope, fee, VAT, IP assignment, and signature blocks for both parties.",
+    "aiNote": "Prepared as a ready-to-sign template from the CC0 General Legal consulting template and adapted into South African English by our team. Our team placed scope, fee, VAT, IP assignment, and signature blocks for both parties.",
     "sourcePlainText": "INDEPENDENT CONTRACTOR AGREEMENT (adapted from CC0 General Legal template)\n1. Services and deliverables.\n2. Independent contractor status (not an employee; responsible for own tax).\n3. Fees, invoicing and payment terms.\n4. Confidentiality and intellectual property assignment.\n5. Term and termination on written notice.\n6. Governing law and dispute resolution.",
     "fieldCount": 15,
     "partyCount": 2
@@ -168,7 +168,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Forgetting to pay out accrued statutory annual leave.",
       "Not issuing a Certificate of Service and updating UIF."
     ],
-    "aiNote": "Converted with AI from our South African HR exit draft, checked by our team. AI placed separation type radio options, last day, final payout, property return checklist, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African HR exit draft by our team. Our team placed separation type radio options, last day, final payout, property return checklist, and signatures.",
     "sourcePlainText": "RESIGNATION ACCEPTANCE / MUTUAL SEPARATION CONFIRMATION\n1. Employee details and last working day.\n2. Reason: Voluntary resignation or mutual separation.\n3. Final salary, accrued annual leave payout, and statutory deductions.\n4. Return of company equipment, access cards, and confidential records.\n5. Certificate of Service and UI-19.\nSigned by Employer and Employee.",
     "fieldCount": 13,
     "partyCount": 2
@@ -189,7 +189,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Forgetting standard exclusions for information that is already public or independently developed.",
       "Setting an unrealistically short confidentiality period for trade secrets."
     ],
-    "aiNote": "Converted with AI from the Common Paper Mutual NDA (CC BY 4.0) and adapted to South African law, checked by our team. AI identified 2 parties, created the cover-table blocks (purpose, term, province), and added signatures and initials.",
+    "aiNote": "Prepared as a ready-to-sign template from the Common Paper Mutual NDA (CC BY 4.0) and adapted to South African law by our team. Our team identified 2 parties, created the cover-table blocks (purpose, term, province), and added signatures and initials.",
     "sourcePlainText": "MUTUAL NON-DISCLOSURE AGREEMENT (Common Paper Standard, CC BY 4.0)\nCover Page: Purpose, Effective Date, MNDA Term, Term of Confidentiality, Governing Law and Jurisdiction.\nStandard Terms:\n1. Introduction and Use of Confidential Information.\n2. Standard Exclusions (public, already known, independently developed).\n3. Required Disclosures by law or court order.\n4. Return or destruction on request.\n5. No licence or warranty; remedies; general terms.",
     "fieldCount": 16,
     "partyCount": 2
@@ -209,7 +209,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Sending a one-way NDA when the other side is also sharing trade secrets, which can stall negotiations.",
       "Failing to identify the Recipient's legal entity or ID number."
     ],
-    "aiNote": "Converted with AI from the Bonterms One-Way NDA (CC BY 4.0) into South African English, checked by our team. AI placed Discloser, Recipient, Purpose, Term, and signing blocks.",
+    "aiNote": "Prepared as a ready-to-sign template from the Bonterms One-Way NDA (CC BY 4.0) into South African English by our team. Our team placed Discloser, Recipient, Purpose, Term, and signing blocks.",
     "sourcePlainText": "ONE-WAY NON-DISCLOSURE AGREEMENT (Bonterms Standard, CC BY 4.0)\nDiscloser shares Confidential Information with Recipient solely for the Permitted Purpose.\n1. Non-use and non-disclosure obligations.\n2. Standard exclusions.\n3. Return or destruction on request.\n4. No transfer of intellectual property rights.\n5. Term and governing law.",
     "fieldCount": 12,
     "partyCount": 2
@@ -229,7 +229,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Assuming payment of a freelancer's invoice automatically transfers copyright in South Africa.",
       "Forgetting to specify whether the creator may display the finished work in their portfolio."
     ],
-    "aiNote": "Converted with AI from our South African IP assignment draft, checked by our team. AI placed deliverables, fee, portfolio permission radio options, and signing blocks.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African IP assignment draft by our team. Our team placed deliverables, fee, portfolio permission radio options, and signing blocks.",
     "sourcePlainText": "FREELANCE CREATIVE & INTELLECTUAL PROPERTY ASSIGNMENT\n1. Description of commissioned works / deliverables.\n2. Assignment of copyright in writing under section 22(3) of the Copyright Act 98 of 1978 upon full payment.\n3. Creator warranty of originality and third-party open-source/stock disclosures.\n4. Portfolio rights and moral rights waiver where lawful.\nSigned by Client and Creator.",
     "fieldCount": 12,
     "partyCount": 2
@@ -249,7 +249,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Starting project work without a written scope and change-request rule.",
       "Unclear payment milestones or late-payment interest terms."
     ],
-    "aiNote": "Converted with AI from the Common Paper PSA (CC BY 4.0) and localised for South Africa, checked by our team. AI placed scope, ZAR fee, payment schedule, and signing blocks.",
+    "aiNote": "Prepared as a ready-to-sign template from the Common Paper PSA (CC BY 4.0) and localised for South Africa by our team. Our team placed scope, ZAR fee, payment schedule, and signing blocks.",
     "sourcePlainText": "PROFESSIONAL SERVICES AGREEMENT (Common Paper Standard, CC BY 4.0)\n1. Services, deliverables and Statement of Work.\n2. Fees, expenses, invoicing and payment.\n3. Intellectual property ownership and pre-existing tools.\n4. Confidentiality and data protection.\n5. Warranties, limitation of liability, term and termination.",
     "fieldCount": 17,
     "partyCount": 2
@@ -269,7 +269,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Auto-renewal clauses that violate Consumer Protection Act section 14 when selling to sole proprietors or small juristic persons below the CPA threshold.",
       "Unclear data export rules on cancellation."
     ],
-    "aiNote": "Converted with AI from the Common Paper Cloud Service Agreement (CC BY 4.0), checked by our team. AI structured the order-form table with plan, ZAR price, billing cycle, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from the Common Paper Cloud Service Agreement (CC BY 4.0) by our team. Our team structured the order-form table with plan, ZAR price, billing cycle, and signatures.",
     "sourcePlainText": "CLOUD SERVICE AGREEMENT (Common Paper Standard, CC BY 4.0)\nOrder Form: Cloud Service, Subscription Period, Fees, Payment Process.\nStandard Terms: Access, Customer Data, Privacy & Security, Fees & Taxes, Term & Termination, Warranties, Limitation of Liability.",
     "fieldCount": 15,
     "partyCount": 2
@@ -289,7 +289,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Promising 100% uptime without excluding planned maintenance or upstream Eskom/fibre outages outside your control.",
       "Not defining how service credits are claimed."
     ],
-    "aiNote": "Converted with AI from the Common Paper SLA (CC BY 4.0), checked by our team. AI preserved the response-time table and added uptime target dropdown and signing blocks.",
+    "aiNote": "Prepared as a ready-to-sign template from the Common Paper SLA (CC BY 4.0) by our team. Our team preserved the response-time table and added uptime target dropdown and signing blocks.",
     "sourcePlainText": "SERVICE LEVEL AGREEMENT (Common Paper Standard, CC BY 4.0)\n1. Target monthly uptime percentage and scheduled maintenance window.\n2. Support severity levels and target response times.\n3. Service credits and exclusions.\nSigned by Provider and Customer.",
     "fieldCount": 10,
     "partyCount": 2
@@ -309,7 +309,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Letting a pilot run indefinitely without a defined end date or conversion decision.",
       "Putting live personal data into a trial without POPIA safeguards."
     ],
-    "aiNote": "Converted with AI from the Common Paper Pilot Agreement (CC BY 4.0), checked by our team. AI placed product name, pilot dates, fee, and signature blocks.",
+    "aiNote": "Prepared as a ready-to-sign template from the Common Paper Pilot Agreement (CC BY 4.0) by our team. Our team placed product name, pilot dates, fee, and signature blocks.",
     "sourcePlainText": "PILOT AGREEMENT (Common Paper Standard, CC BY 4.0)\n1. Pilot product and evaluation purpose.\n2. Pilot period (start and end dates) and pilot fee (if any).\n3. Feedback, confidentiality and data handling.\n4. Provided as-is; no automatic conversion without written order.",
     "fieldCount": 13,
     "partyCount": 2
@@ -329,7 +329,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Not quoting the reference number and date of the quotation being accepted.",
       "Omitting deposit requirements and estimated delivery lead time."
     ],
-    "aiNote": "Converted with AI from our South African quote sign-off draft, checked by our team. AI placed quote number, ZAR total, deposit, confirmation checkbox, and signature blocks.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African quote sign-off draft by our team. Our team placed quote number, ZAR total, deposit, confirmation checkbox, and signature blocks.",
     "sourcePlainText": "QUOTATION / PROFORMA INVOICE ACCEPTANCE\nQuote Number, Description of Goods/Services, Total Amount (ZAR incl. VAT), Deposit Required, Estimated Lead Time.\nClient confirms acceptance and authorises the Supplier to proceed.\nSigned by Supplier and Client.",
     "fieldCount": 17,
     "partyCount": 2
@@ -349,7 +349,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Using a blanket 'voetstoots' clause in a CPA-covered sale without disclosing known defects specifically.",
       "Failing to state when risk and ownership pass (e.g. on full payment vs delivery)."
     ],
-    "aiNote": "Converted with AI from our South African sale of goods draft, checked by our team. AI placed goods description, ZAR price, delivery location, risk/ownership clause, and signature blocks.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African sale of goods draft by our team. Our team placed goods description, ZAR price, delivery location, risk/ownership clause, and signature blocks.",
     "sourcePlainText": "SALE OF GOODS AGREEMENT (SOUTH AFRICA)\n1. Seller and Buyer details.\n2. Description of goods, serial/model numbers and condition.\n3. Purchase price in ZAR and payment method.\n4. Delivery, risk and ownership transfer (ownership passes on full payment).\n5. Warranty and Consumer Protection Act notice.\nSigned by Seller and Buyer.",
     "fieldCount": 16,
     "partyCount": 2
@@ -369,7 +369,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Handing over high-value items to a driver without recording their full name and SA ID number.",
       "Not noting visible packaging damage at the moment of handover."
     ],
-    "aiNote": "Converted with AI from our South African delivery note draft, checked by our team. AI placed order reference, item list, condition radio options, receiver ID, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African delivery note draft by our team. Our team placed order reference, item list, condition radio options, receiver ID, and signatures.",
     "sourcePlainText": "DELIVERY / COLLECTION ACKNOWLEDGEMENT\nInvoice/Order Number, Items Delivered, Condition on Handover (Good / Noted Exceptions), Receiver Full Name, ID Number, Vehicle Reg (optional), Signatures.",
     "fieldCount": 14,
     "partyCount": 2
@@ -390,7 +390,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Not investing the tenant's deposit in an interest-bearing bank account.",
       "Forgetting that individual tenants on fixed-term leases may cancel on 20 business days notice under section 14 of the CPA, subject to a reasonable cancellation penalty."
     ],
-    "aiNote": "Converted with AI from our South African residential lease draft, checked by our team. AI placed property address, ZAR rent, deposit, lease dates, joint inspection checkbox, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African residential lease draft by our team. Our team placed property address, ZAR rent, deposit, lease dates, joint inspection checkbox, and signatures.",
     "sourcePlainText": "RESIDENTIAL LEASE AGREEMENT (SOUTH AFRICA - RENTAL HOUSING ACT 50 OF 1999)\n1. Landlord and Tenant details.\n2. Property address and permitted residential use.\n3. Lease period (start and end dates) and CPA section 14 notice.\n4. Monthly rental (ZAR), deposit in interest-bearing account, and utilities.\n5. Mandatory joint ingoing and outgoing inspections.\n6. Maintenance, house rules, breach and Rental Housing Tribunal.",
     "fieldCount": 18,
     "partyCount": 2
@@ -410,7 +410,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Not stating whether the quoted monthly rental excludes 15% VAT and municipal recoveries.",
       "Leaving out the annual escalation percentage and date."
     ],
-    "aiNote": "Converted with AI from our South African commercial lease draft, checked by our team. AI placed premises, permitted use, ZAR rent, annual escalation, deposit, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African commercial lease draft by our team. Our team placed premises, permitted use, ZAR rent, annual escalation, deposit, and signatures.",
     "sourcePlainText": "COMMERCIAL LEASE AGREEMENT (SOUTH AFRICA)\n1. Landlord and Commercial Tenant (Pty) Ltd details.\n2. Premises and permitted business use.\n3. Lease period, monthly rent (ZAR excl. VAT), annual escalation %, deposit.\n4. Operating costs, insurance, maintenance and signage.\n5. Breach and South African jurisdiction.",
     "fieldCount": 19,
     "partyCount": 2
@@ -430,7 +430,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Hiring out equipment without recording serial numbers and pre-hire condition.",
       "Unclear late-return daily charges."
     ],
-    "aiNote": "Converted with AI from our South African equipment hire draft, checked by our team. AI placed equipment list, hire dates, ZAR rate, deposit, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African equipment hire draft by our team. Our team placed equipment list, hire dates, ZAR rate, deposit, and signatures.",
     "sourcePlainText": "EQUIPMENT RENTAL AGREEMENT\n1. Owner and Hirer details.\n2. Equipment description and serial numbers.\n3. Rental period, rate (ZAR) and refundable deposit.\n4. Care, risk of loss/damage, insurance and return condition.",
     "fieldCount": 15,
     "partyCount": 2
@@ -450,7 +450,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Charging interest on an arm's-length loan to an individual without being NCR-registered, which can render the agreement unlawful under section 89 of the NCA.",
       "Failing to state the repayment date, instalment schedule, and bank details clearly."
     ],
-    "aiNote": "Converted with AI from our South African simple loan draft, checked by our team. AI placed principal amount, interest rate, repayment schedule, NCA acknowledgement, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African simple loan draft by our team. Our team placed principal amount, interest rate, repayment schedule, NCA acknowledgement, and signatures.",
     "sourcePlainText": "SIMPLE LOAN AGREEMENT (SOUTH AFRICA)\nNCA Caveat: Check whether registration with the National Credit Regulator is required under the National Credit Act 34 of 2005.\n1. Lender and Borrower details.\n2. Principal loan amount (ZAR) and disbursement date.\n3. Interest rate (if any) and repayment schedule.\n4. Default, early repayment without penalty, and governing law.",
     "fieldCount": 14,
     "partyCount": 2
@@ -470,7 +470,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Leaving the exact Rand amount or cause of debt (e.g. invoice numbers) vague.",
       "Adding unlawful interest or collection charges that breach the NCA."
     ],
-    "aiNote": "Converted with AI from our South African AOD draft, checked by our team. AI placed creditor, debtor ID, exact ZAR debt, cause of debt, instalment amount, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African AOD draft by our team. Our team placed creditor, debtor ID, exact ZAR debt, cause of debt, instalment amount, and signatures.",
     "sourcePlainText": "ACKNOWLEDGEMENT OF DEBT (SOUTH AFRICA)\nI, the Debtor, acknowledge myself to be truly and lawfully indebted to the Creditor in the amount of R [Amount] arising from [Cause of Debt / Invoice Numbers].\nRepayment terms, acceleration on default, Magistrate's Court jurisdiction.",
     "fieldCount": 16,
     "partyCount": 2
@@ -490,7 +490,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Not specifying the exact day of the month each EFT must clear.",
       "Failing to state what happens if one instalment is missed."
     ],
-    "aiNote": "Converted with AI from our South African payment plan draft, checked by our team. AI placed balance, instalment amount, payment frequency, start date, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African payment plan draft by our team. Our team placed balance, instalment amount, payment frequency, start date, and signatures.",
     "sourcePlainText": "PAYMENT PLAN AGREEMENT\n1. Account reference and total balance (ZAR).\n2. Instalment amount, frequency, and start date (interest-free).\n3. Missed payment grace period (7 days) and full balance acceleration.\nSigned by Supplier and Client.",
     "fieldCount": 15,
     "partyCount": 2
@@ -510,7 +510,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Clauses that contradict the company's MOI, which are void under section 15(7) of the Companies Act.",
       "Not agreeing in advance on pre-emptive rights (right of first refusal) when a founder wants to exit."
     ],
-    "aiNote": "Converted with AI from our South African short-form shareholders draft, checked by our team. AI configured 3 signing parties (Company, Shareholder 1, and Shareholder 2), shareholding split fields, and per-page initials.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African short-form shareholders draft by our team. Our team configured 3 signing parties (Company, Shareholder 1, and Shareholder 2), shareholding split fields, and per-page initials.",
     "sourcePlainText": "SHORT-FORM SHAREHOLDERS AGREEMENT (COMPANIES ACT 71 OF 2008)\nParties: The Company (Pty) Ltd, Shareholder 1, and Shareholder 2.\n1. Shareholding percentages and CIPC registration.\n2. Board decisions and reserved matters requiring unanimous consent.\n3. Pre-emptive rights on share transfers.\n4. Confidentiality and deadlock resolution.",
     "fieldCount": 16,
     "partyCount": 3
@@ -530,7 +530,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Accidentally creating a legal partnership with joint and several liability by failing to disclaim agency.",
       "Unclear rules on when a referral commission is earned (e.g. when the referred client pays, not merely signs)."
     ],
-    "aiNote": "Converted with AI from the Common Paper Partnership Agreement (CC BY 4.0), checked by our team. AI placed collaboration scope, commission %, term, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from the Common Paper Partnership Agreement (CC BY 4.0) by our team. Our team placed collaboration scope, commission %, term, and signatures.",
     "sourcePlainText": "PARTNERSHIP AGREEMENT (Common Paper Standard, CC BY 4.0)\n1. Partnership activities (referrals, co-marketing, joint deliverables).\n2. Referral fee / revenue share and payment terms.\n3. Brand usage, confidentiality and independent contractor status.\n4. Term and termination.",
     "fieldCount": 13,
     "partyCount": 2
@@ -550,7 +550,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Contacting a prospect repeatedly after they have declined consent on Form 4.",
       "Using pre-ticked consent boxes instead of an explicit opt-in choice."
     ],
-    "aiNote": "Converted with AI from the official Information Regulator POPIA Form 4, checked by our team. AI placed Part A (Responsible Party), Part B (Data Subject), channel checkboxes, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from the official Information Regulator POPIA Form 4 by our team. Our team placed Part A (Responsible Party), Part B (Data Subject), channel checkboxes, and signatures.",
     "sourcePlainText": "FORM 4: APPLICATION FOR THE CONSENT OF A DATA SUBJECT FOR THE PROCESSING OF PERSONAL INFORMATION FOR THE PURPOSE OF DIRECT MARKETING (Regulation 6, POPIA)\nPART A: Responsible Party details, goods/services marketed, and electronic channels.\nPART B: Data Subject full name, contact details, explicit consent Yes/No, signature and date.",
     "fieldCount": 14,
     "partyCount": 2
@@ -569,7 +569,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "pitfalls": [
       "Ignoring a Form 1 objection or failing to stop processing once received where no overriding legal obligation applies."
     ],
-    "aiNote": "Converted with AI from the official Information Regulator POPIA Form 1, checked by our team. AI placed Data Subject details, reasons for objection, Responsible Party receipt block, and signatures.",
+    "aiNote": "Prepared as a ready-to-sign template from the official Information Regulator POPIA Form 1 by our team. Our team placed Data Subject details, reasons for objection, Responsible Party receipt block, and signatures.",
     "sourcePlainText": "FORM 1: OBJECTION TO THE PROCESSING OF PERSONAL INFORMATION (Section 11(3), Regulation 2, POPIA)\nA. Details of Data Subject (Name, ID/Passport, Contact).\nB. Details of Responsible Party.\nC. Reasons for Objection.\nSigned by Data Subject and acknowledged by Responsible Party.",
     "fieldCount": 12,
     "partyCount": 2
@@ -589,7 +589,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Allowing an Operator to store South African personal information cross-border without checking section 72 of POPIA.",
       "Omitting a clear breach-notification deadline so you can report to the Information Regulator."
     ],
-    "aiNote": "Converted with AI from the Common Paper DPA (CC BY 4.0) and mapped to POPIA sections 19, 21, 22, and 72, checked by our team.",
+    "aiNote": "Prepared as a ready-to-sign template from the Common Paper DPA (CC BY 4.0) and mapped to POPIA sections 19, 21, 22, and 72 by our team.",
     "sourcePlainText": "DATA PROCESSING AGREEMENT (Common Paper Standard, CC BY 4.0)\n1. Roles: Controller (Responsible Party) and Processor (Operator).\n2. Processing instructions and confidentiality.\n3. Technical and organisational security safeguards.\n4. Security compromise notification and cross-border transfers.\n5. Sub-operators and deletion on termination.",
     "fieldCount": 13,
     "partyCount": 2
@@ -609,7 +609,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
       "Asking for blanket consent to do 'anything' with personal information, which is not valid under POPIA.",
       "Omitting your Information Officer's contact email."
     ],
-    "aiNote": "Converted with AI from our South African POPIA consent draft, checked by our team. AI placed purpose, retention period, opt-in checkbox, and signature blocks.",
+    "aiNote": "Prepared as a ready-to-sign template from our South African POPIA consent draft by our team. Our team placed purpose, retention period, opt-in checkbox, and signature blocks.",
     "sourcePlainText": "POPIA GENERAL PRIVACY CONSENT FORM\n1. Organisation and Information Officer contact.\n2. Personal information collected and specific purpose.\n3. Retention period and third-party sharing disclosures.\n4. Rights to access, correct, or withdraw consent.\nSigned by Organisation and Data Subject.",
     "fieldCount": 13,
     "partyCount": 2
@@ -628,7 +628,7 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "pitfalls": [
       "Hiding unusual liability exclusions instead of drawing attention to them in plain language as required by section 49 of the CPA."
     ],
-    "aiNote": "Converted with AI from the Common Paper Terms of Service (CC BY 4.0), checked by our team. AI placed platform URL, acceptance checkbox, user details, and signing blocks.",
+    "aiNote": "Prepared as a ready-to-sign template from the Common Paper Terms of Service (CC BY 4.0) by our team. Our team placed platform URL, acceptance checkbox, user details, and signing blocks.",
     "sourcePlainText": "WEBSITE & APP TERMS OF SERVICE ACCEPTANCE (Common Paper Standard, CC BY 4.0)\n1. Platform access and acceptable use.\n2. Account security and intellectual property.\n3. Privacy and POPIA notice.\n4. Disclaimers and limitation of liability.\nSigned acceptance by User and Platform Operator.",
     "fieldCount": 12,
     "partyCount": 2

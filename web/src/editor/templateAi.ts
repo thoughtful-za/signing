@@ -1,10 +1,25 @@
 export type EditorPart = "headerHtml" | "bodyHtml" | "footerHtml";
 
+/** A block the Helper adds that is not in the template yet. */
+export type HelperNewField = {
+  id: string;
+  type: string;
+  label: string;
+  party: string;
+  maxLength?: number;
+  options?: string[];
+  safeForAutoSign?: boolean;
+  phoneFormat?: "" | "international" | "local";
+  autoFillSigningDate?: boolean;
+  required?: boolean;
+};
+
 export type HelperProposal = {
   part: EditorPart;
   find: string;
   replace: string;
   summary: string;
+  newFields?: HelperNewField[];
 };
 
 export type HelperFocus = {

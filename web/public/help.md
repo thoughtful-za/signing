@@ -315,7 +315,7 @@ Still stuck? Email sterling@thoughtful.co.za.
 ## Free Agreement Library and template permalinks
 
 1. Open [Agreement Library](https://signing.co.za/lib) (or click **Start from a free sample** when your Templates list is empty).
-2. Browse by category (`/lib/<category>`) or search by keyword. Each entry opens a guide at `/lib/<category>/<doc>` explaining when to use it, South African legal context, and the original vs AI-converted comparison.
+2. Browse by category (`/lib/<category>`) or search by keyword. Each entry opens a guide at `/lib/<category>/<doc>` explaining when to use it, South African legal context, and the original vs signable template comparison.
 3. Click **Copy this template** (or **Sign in to copy this template** if signed out) to copy the published template into your business as an unpublished draft and open it in the editor. Remove the top library notice block once you have checked the wording for your situation, then publish.
 4. Every published template in your business gets a private read-only link (`/doc/<id>`). Anyone with the link can view and copy a published template.
 5. An Admin can claim a **Business handle** in **Business settings** (`/doc/<business>`). Changing a handle automatically redirects the old handle.

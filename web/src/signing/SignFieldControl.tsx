@@ -122,6 +122,26 @@ function AutoWrapField({
   );
 }
 
+
+const OTHER_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// Show another signer saved value the way the PDF prints it.
+function otherSignerDisplay(field: SignField, raw: string): string {
+  const v = raw.trim();
+  if (!v) return v;
+  if (field.type === "checkbox") {
+    return ["true", "yes", "1", "checked", "on"].includes(v.toLowerCase()) ? "[X] Yes" : "[ ] " + v;
+  }
+  if (field.type === "date") {
+    const m = /^(\d{4})[-/](\d{2})[-/](\d{2})$/.exec(v);
+    if (m) {
+      const mo = Number(m[2]);
+      if (mo >= 1 && mo <= 12) return String(Number(m[3])) + " " + OTHER_MONTHS[mo - 1] + " " + m[1];
+    }
+  }
+  return v;
+}
+
 export function SignFieldControl({
   field,
   domId: customDomId,
@@ -179,7 +199,7 @@ export function SignFieldControl({
       const displayVal = rawVal.trim();
       return (
         <span className="sp-inline-company" id={domId} title={field.label + " (" + businessName + ")"}>
-          {displayVal || "[" + businessName + "]"}
+          {displayVal || "[" + field.label + "]"}
         </span>
       );
     }
@@ -209,7 +229,7 @@ export function SignFieldControl({
         : field.label + " (" + otherSignerLabel + ")";
       return (
         <span className="sp-inline-company" id={domId} title={privacyTitle}>
-          {displayVal || "Waiting for " + otherSignerLabel}
+          {otherSignerDisplay(field, displayVal) || "Waiting for " + otherSignerLabel}
         </span>
       );
     }
@@ -604,7 +624,7 @@ export function SignFieldControl({
             )
           ) : displayVal ? (
             <span>
-              {displayVal}
+              {otherSignerDisplay(field, displayVal)}
               {maskedForPrivacy && (
                 <span className="sp-readonly-muted" style={{ marginLeft: 8, fontSize: 12 }}>
                   (Hidden for privacy until everyone has signed)

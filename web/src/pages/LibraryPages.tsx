@@ -241,7 +241,7 @@ export function LibraryHomePage({ user }: { user: User | null }) {
           <p>
             {activeCat
               ? activeCat.description
-              : "Every agreement below started as a plain South African government form, open-licence standard, or plain-English draft, and was turned into a ready-to-sign template with Signing.co.za AI. Pick one, read the guide, and copy it into your own business as an editable draft."}
+              : "Every agreement below started as a plain South African government form, open-licence standard, or plain-English draft, and was prepared as a ready-to-sign template. Try our AI on your own document. Pick one, read the guide, and copy it into your own business as an editable draft."}
           </p>
           <div className="lib-steps">
             <div className="lib-step">
@@ -537,7 +537,7 @@ export function LibraryArticlePage({ user, businesses }: { user: User | null; bu
         </section>
 
         <section className="lib-section">
-          <h2>Original vs signable (Made with AI)</h2>
+          <h2>Original vs signable template</h2>
           <p>{article.aiNote}</p>
 
           <details className="lib-before">
