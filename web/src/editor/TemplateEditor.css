@@ -1231,6 +1231,7 @@ body.sg-editor-expanded {
 }
 .sg-editor.is-phone .sg-body-layer {
   top: 72px;
+  width: calc(100% - 32px);
 }
 .sg-editor.is-phone .sg-band-header {
   top: 8px;
