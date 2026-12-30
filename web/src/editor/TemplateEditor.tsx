@@ -6,6 +6,7 @@ import { FieldBlockSettings, FieldTypeOptions } from "../pages/FieldBlockSetting
 import { cleanPastedHtml, plainTextToHtml } from "./pasteClean";
 import { missingBlockCodeWarnings } from "./blockCodes";
 import TemplateAiPanel from "./TemplateAiPanel";
+import RemoveBlockDialog, { isBlockRemoveKey } from "./RemoveBlockDialog";
 import {
   HelperFocus,
   HelperProposal,
@@ -151,6 +152,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
   const [pickedChip, setPickedChip] = useState<HTMLElement | null>(null);
   const pickedChipRef = useRef<HTMLElement | null>(null);
   pickedChipRef.current = pickedChip;
+  const selectionSeq = useRef(0);
+  const [removeAsk, setRemoveAsk] = useState<{ id: string; name: string; chip: HTMLElement | null } | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -616,7 +619,16 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     if (notify) onSelectField?.(null);
   };
 
-  const selectChip = (chip: HTMLElement, openSettings: boolean) => {
+  const findChip = (id: string): HTMLElement | null => {
+    const root = rootRef.current;
+    if (!root) return null;
+    const matches = Array.from(root.querySelectorAll<HTMLElement>(".sg-chip[data-sg-chip]")).filter(
+      (c) => fieldIdOfChip(c) === id && !c.classList.contains("sg-chip-sample") && !c.closest(".sg-page-thumb"),
+    );
+    return matches.find((c) => c.getClientRects().length > 0) || matches[0] || null;
+  };
+
+  const selectChip = (chip: HTMLElement, openSettings: boolean, focusLabel = false) => {
     const root = rootRef.current;
     setInsertOpen(false);
     setCreateOpen(false);
@@ -625,8 +637,22 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     setPickedPic(null);
     const id = fieldIdOfChip(chip);
     onSelectField?.(id || null);
-    if (!openSettings || !id) return;
+    if (!id) return;
+    const editable = !publishedLock && !(mode === "normal" && !phoneUi);
+    if (!openSettings) return;
+    const seq = ++selectionSeq.current;
+    // Keep a clicked block itself selected, so Delete can remove it.
+    // Enter on a block, or clicking the label, moves into its settings.
+    if (editable && !phoneUi && !focusLabel) chip.focus({ preventScroll: true });
     requestAnimationFrame(() => {
+      if (editable && !phoneUi && !focusLabel) {
+        if (selectionSeq.current !== seq) return;
+        const activeEl = document.activeElement;
+        if (activeEl instanceof HTMLElement && activeEl.closest(".sg-block-settings")) return;
+        const target = chip.isConnected ? chip : findChip(id);
+        if (target && document.activeElement !== target) target.focus({ preventScroll: true });
+        return;
+      }
       const input = document.getElementById("sg-selected-block-label");
       (input as HTMLInputElement | null)?.focus({ preventScroll: true });
     });
@@ -670,6 +696,13 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
         selectChip(session.chip, true);
       }
       if (!session || !session.moved) return;
+      if (session.chip.closest(".sg-editor") && !session.chip.closest(".sg-editor")!.classList.contains("is-readonly")) {
+        const moved = session.chip;
+        requestAnimationFrame(() => {
+          const target = moved.isConnected ? moved : findChip(fieldIdOfChip(moved));
+          target?.focus({ preventScroll: true });
+        });
+      }
       const part = partOfChip(session.chip);
       edited.current[part] = true;
       emitFromDoc();
@@ -1087,10 +1120,11 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     if (snapshotPart(top.part) !== top.after) return false;
     insertUndo.current.pop();
     insertRedo.current.push(top);
+    // Restore the field first so the document renders it as a block again.
+    if (top.removedField) restoreCreatedField(top.removedField);
     applyPartHtml(top.part, top.before);
     if (top.created) dropCreatedField(top.created);
     if (top.removedDefault) restoreCreatedField(top.removedDefault);
-    if (top.removedField) restoreCreatedField(top.removedField);
     return true;
   };
 
@@ -2485,6 +2519,95 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     return { ok: true };
   };
 
+  const canRemoveBlocks = Boolean(onRemoveField) && !readOnlyDoc;
+
+  const askRemoveBlock = (id: string) => {
+    if (!canRemoveBlocks) return;
+    const f = fields.find((x) => x.id === id);
+    if (!f) return;
+    const chip = pickedChipRef.current && pickedChipRef.current.isConnected && fieldIdOfChip(pickedChipRef.current) === id
+      ? pickedChipRef.current
+      : findChip(id);
+    selectionSeq.current++;
+    setRemoveAsk({ id, name: f.label || fieldTypeLabel(f.type) || f.id, chip });
+  };
+
+  const cancelRemoveBlock = () => {
+    const ask = removeAsk;
+    setRemoveAsk(null);
+    if (!ask) return;
+    requestAnimationFrame(() => {
+      const target = ask.chip && ask.chip.isConnected ? ask.chip : findChip(ask.id);
+      target?.focus({ preventScroll: true });
+    });
+  };
+
+  const confirmRemoveBlock = () => {
+    const ask = removeAsk;
+    if (!ask) return;
+    setRemoveAsk(null);
+    if (!canRemoveBlocks || !onRemoveField) return;
+    const id = ask.id;
+    const f = fields.find((x) => x.id === id);
+    if (!f) return;
+    const beforeTop = insertUndo.current[insertUndo.current.length - 1];
+    removeBlockFromDocument(id, { ...f, maxLength: f.maxLength ?? 0, safeForAutoSign: f.safeForAutoSign ?? false });
+    onRemoveField(id);
+    clearPickedChip();
+    const top = insertUndo.current[insertUndo.current.length - 1];
+    const part: Part = top && top !== beforeTop ? top.part : "bodyHtml";
+    // Leave focus in the document so Ctrl+Z or Cmd+Z can undo the removal.
+    requestAnimationFrame(() => {
+      const host = partRefs.current[part] || partRefs.current.bodyHtml;
+      if (!host || phoneUi) return;
+      host.focus({ preventScroll: true });
+      const sel = document.getSelection();
+      if (sel && !host.contains(sel.anchorNode)) {
+        const range = document.createRange();
+        range.selectNodeContents(host);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    });
+  };
+
+  const removeKeyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
+  removeKeyHandler.current = (e: KeyboardEvent) => {
+    if (removeAsk || !canRemoveBlocks || view !== "doc") return;
+    if (!isBlockRemoveKey(e) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing || e.defaultPrevented) return;
+    const root = rootRef.current;
+    const picked = pickedChipRef.current;
+    if (!root || !picked || root.getClientRects().length === 0) return;
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    if (t.closest("input, textarea, select, [role='combobox'], [role='listbox']")) return;
+    const chip = chipFromTarget(t);
+    if (!chip || !root.contains(chip) || chip.closest(".sg-page-thumb")) return;
+    const id = fieldIdOfChip(chip);
+    if (!id || id !== fieldIdOfChip(picked)) return;
+    if (!fields.some((f) => f.id === id)) return;
+    if (document.querySelector('[aria-modal="true"]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    askRemoveBlock(id);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => removeKeyHandler.current(e);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  useEffect(() => {
+    if (removeAsk && (readOnlyDoc || view !== "doc" || !fields.some((f) => f.id === removeAsk.id))) setRemoveAsk(null);
+  }, [removeAsk, readOnlyDoc, view, fields]);
+
+  useEffect(() => {
+    setRemoveAsk(null);
+  }, [docKey]);
+
   return (
     <div
       ref={rootRef}
@@ -3133,7 +3256,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
                     const chip = chipFromTarget(e.target);
                     if (chip && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
-                      selectChip(chip, true);
+                      selectChip(chip, true, true);
                       return;
                     }
                     if (chip && e.key === "Escape") {
@@ -3212,7 +3335,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
                     const chip = chipFromTarget(e.target);
                     if (chip && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
-                      selectChip(chip, true);
+                      selectChip(chip, true, true);
                       return;
                     }
                     if (chip && e.key === "Escape") {
@@ -3321,7 +3444,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
                 const chip = chipFromTarget(e.target);
                 if (chip && (e.key === "Enter" || e.key === " ")) {
                   e.preventDefault();
-                  selectChip(chip, true);
+                  selectChip(chip, true, true);
                   return;
                 }
                 if (chip && e.key === "Escape") {
@@ -3428,11 +3551,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
               clientRoles={clientRoles}
               idPrefix="sg-selected-block"
               onChange={(next) => onPatchField(id, next)}
-              onRemove={onRemoveField && !readOnlyDoc ? () => {
-                removeBlockFromDocument(id, (() => { const f = fields.find((x) => x.id === id); return f ? { ...f, maxLength: f.maxLength ?? 0, safeForAutoSign: f.safeForAutoSign ?? false } : undefined; })());
-                onRemoveField(id);
-                clearPickedChip();
-              } : undefined}
+              onRemove={onRemoveField && !readOnlyDoc ? () => askRemoveBlock(id) : undefined}
             />
           </div>,
           settingsHost,
@@ -3736,11 +3855,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
               clientRoles={clientRoles}
               idPrefix="sg-selected-block"
               onChange={(next) => onPatchField(id, next)}
-              onRemove={onRemoveField && !readOnlyDoc ? () => {
-                removeBlockFromDocument(id, (() => { const f = fields.find((x) => x.id === id); return f ? { ...f, maxLength: f.maxLength ?? 0, safeForAutoSign: f.safeForAutoSign ?? false } : undefined; })());
-                onRemoveField(id);
-                clearPickedChip();
-              } : undefined}
+              onRemove={onRemoveField && !readOnlyDoc ? () => askRemoveBlock(id) : undefined}
             />
           </div>
         );
@@ -3766,6 +3881,9 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
         <div className={"sg-status " + (error ? "is-error" : "is-ok")} role={error ? "alert" : "status"}>
           {error}
         </div>
+      )}
+      {removeAsk && canRemoveBlocks && (
+        <RemoveBlockDialog name={removeAsk.name} onConfirm={confirmRemoveBlock} onCancel={cancelRemoveBlock} />
       )}
     </div>
   );

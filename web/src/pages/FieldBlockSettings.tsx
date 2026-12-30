@@ -120,7 +120,7 @@ export function FieldBlockSettings({
           {onRemove && (
             <button
               type="button"
-              className="sa-btn sa-btn-ghost sa-btn-sm"
+              className="sa-btn sa-btn-sm sg-btn-remove"
               aria-label={`Remove block ${field.label || field.id}`}
               onClick={onRemove}
             >

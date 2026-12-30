@@ -2422,3 +2422,41 @@ div:has(> .sg-placed-anchor):not(:has(> :not(.sg-placed-anchor))) {
     width: 100%;
   }
 }
+
+/* Remove a selected block */
+.sa-btn.sg-btn-remove {
+  background: #c62828;
+  border-color: #ef5350;
+  color: #fff;
+  font-weight: 600;
+}
+
+.sa-btn.sg-btn-remove:hover:not(:disabled) {
+  background: #b71c1c;
+  border-color: #f87171;
+  color: #fff;
+}
+
+.sa-btn.sg-btn-remove:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #ef5350;
+}
+
+.sa-dialog-backdrop.sg-remove-backdrop {
+  z-index: 2000;
+  cursor: default;
+}
+
+.sg-remove-dialog {
+  max-width: 380px;
+  padding: 20px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sg-remove-dialog p {
+  margin-bottom: 16px;
+  font-size: 14px;
+}
