@@ -23,6 +23,7 @@ export interface LibraryArticle {
   partyCount: number;
   updatedDate?: string;
   updatedIso?: string;
+  proofreadDraft?: boolean;
 }
 
 export const LIBRARY_UPDATED_DATE = "30 Dec 2026";
@@ -77,6 +78,11 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
     "slug": "events",
     "name": "Events, Media and Consent",
     "description": "Photography and model releases and parent or guardian consent for a minor's activity or trip."
+  },
+  {
+    "slug": "personal",
+    "name": "Home and Personal",
+    "description": "Everyday agreements for home and personal life, including house-shares, sitting, lending, gifts, cohabitation and separation."
   }
 ];
 export const LIBRARY_ARTICLES: LibraryArticle[] = [
@@ -99,7 +105,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the official BCEA Section 29 form by our team. Our team identified 2 parties (Employer and Employee), structured the particulars table, and placed 14 fill-in blocks plus signatures and per-page initials.",
     "sourcePlainText": "WRITTEN PARTICULARS OF EMPLOYMENT (Section 29, Basic Conditions of Employment Act 75 of 1997)\n1. Employer name, CIPC registration number and address.\n2. Employee full name, South African ID or passport number, contact phone and address.\n3. Occupation / Job title and commencement date.\n4. Place of work and ordinary hours of work.\n5. Rate of remuneration (ZAR per month), frequency of payment, and deductions.\n6. Annual leave, sick leave and family responsibility leave in accordance with the BCEA.\n7. Notice period required to terminate employment.\nSigned by Employer and Employee.",
     "fieldCount": 19,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "fixed-term-employment-contract",
@@ -120,7 +127,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African fixed-term draft by our team. Our team identified 2 parties, added a dropdown for LRA section 198B justifiable reasons, salary and date blocks, and both signatures.",
     "sourcePlainText": "FIXED-TERM EMPLOYMENT CONTRACT (SOUTH AFRICA)\nBetween Employer (Pty) Ltd and Employee.\n1. Appointment and fixed duration (start date to end date).\n2. Justifiable reason for fixed term under section 198B of the LRA.\n3. Duties, reporting line and place of work.\n4. Remuneration in ZAR, UIF and PAYE deductions.\n5. Working hours and leave under the BCEA.\n6. Confidentiality and company property.\n7. Automatic termination on end date with no expectation of renewal.\nSigned by Employer and Employee.",
     "fieldCount": 19,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "permanent-employment-contract",
@@ -141,7 +149,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African permanent employment draft by our team. Our team identified 2 parties, placed probation radio choices, remuneration, workplace, and signature blocks.",
     "sourcePlainText": "PERMANENT EMPLOYMENT CONTRACT (SOUTH AFRICA)\n1. Parties: Employer and Employee.\n2. Position, commencement date, and probation period (3 months).\n3. Remuneration in ZAR, PAYE and UIF.\n4. Working hours, overtime and BCEA leave.\n5. Confidentiality and intellectual property created in the course of employment.\n6. Termination and notice under the BCEA and LRA.\nSigned by Employer and Employee.",
     "fieldCount": 17,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "independent-contractor-agreement",
@@ -162,7 +171,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the CC0 General Legal consulting template and adapted into South African English by our team. Our team placed scope, fee, VAT, IP assignment, and signature blocks for both parties.",
     "sourcePlainText": "INDEPENDENT CONTRACTOR AGREEMENT (adapted from CC0 General Legal template)\n1. Services and deliverables.\n2. Independent contractor status (not an employee; responsible for own tax).\n3. Fees, invoicing and payment terms.\n4. Confidentiality and intellectual property assignment.\n5. Term and termination on written notice.\n6. Governing law and dispute resolution.",
     "fieldCount": 15,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "termination-resignation-acceptance",
@@ -183,7 +193,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African HR exit draft by our team. Our team placed separation type radio options, last day, final payout, property return checklist, and signatures.",
     "sourcePlainText": "RESIGNATION ACCEPTANCE / MUTUAL SEPARATION CONFIRMATION\n1. Employee details and last working day.\n2. Reason: Voluntary resignation or mutual separation.\n3. Final salary, accrued annual leave payout, and statutory deductions.\n4. Return of company equipment, access cards, and confidential records.\n5. Certificate of Service and UI-19.\nSigned by Employer and Employee.",
     "fieldCount": 13,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "mutual-nda",
@@ -204,7 +215,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the Common Paper Mutual NDA (CC BY 4.0) and adapted to South African law by our team. Our team identified 2 parties, created the cover-table blocks (purpose, term, province), and added signatures and initials.",
     "sourcePlainText": "MUTUAL NON-DISCLOSURE AGREEMENT (Common Paper Standard, CC BY 4.0)\nCover Page: Purpose, Effective Date, MNDA Term, Term of Confidentiality, Governing Law and Jurisdiction.\nStandard Terms:\n1. Introduction and Use of Confidential Information.\n2. Standard Exclusions (public, already known, independently developed).\n3. Required Disclosures by law or court order.\n4. Return or destruction on request.\n5. No licence or warranty; remedies; general terms.",
     "fieldCount": 16,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "one-way-nda",
@@ -224,7 +236,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the Bonterms One-Way NDA (CC BY 4.0) into South African English by our team. Our team placed Discloser, Recipient, Purpose, Term, and signing blocks.",
     "sourcePlainText": "ONE-WAY NON-DISCLOSURE AGREEMENT (Bonterms Standard, CC BY 4.0)\nDiscloser shares Confidential Information with Recipient solely for the Permitted Purpose.\n1. Non-use and non-disclosure obligations.\n2. Standard exclusions.\n3. Return or destruction on request.\n4. No transfer of intellectual property rights.\n5. Term and governing law.",
     "fieldCount": 12,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "freelance-creative-ip-assignment",
@@ -244,7 +257,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African IP assignment draft by our team. Our team placed deliverables, fee, portfolio permission radio options, and signing blocks.",
     "sourcePlainText": "FREELANCE CREATIVE & INTELLECTUAL PROPERTY ASSIGNMENT\n1. Description of commissioned works / deliverables.\n2. Assignment of copyright in writing under section 22(3) of the Copyright Act 98 of 1978 upon full payment.\n3. Creator warranty of originality and third-party open-source/stock disclosures.\n4. Portfolio rights and moral rights waiver where lawful.\nSigned by Client and Creator.",
     "fieldCount": 12,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "professional-services-agreement",
@@ -264,7 +278,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the Common Paper PSA (CC BY 4.0) and localised for South Africa by our team. Our team placed scope, ZAR fee, payment schedule, and signing blocks.",
     "sourcePlainText": "PROFESSIONAL SERVICES AGREEMENT (Common Paper Standard, CC BY 4.0)\n1. Services, deliverables and Statement of Work.\n2. Fees, expenses, invoicing and payment.\n3. Intellectual property ownership and pre-existing tools.\n4. Confidentiality and data protection.\n5. Warranties, limitation of liability, term and termination.",
     "fieldCount": 17,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "cloud-service-agreement",
@@ -284,7 +299,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the Common Paper Cloud Service Agreement (CC BY 4.0) by our team. Our team structured the order-form table with plan, ZAR price, billing cycle, and signatures.",
     "sourcePlainText": "CLOUD SERVICE AGREEMENT (Common Paper Standard, CC BY 4.0)\nOrder Form: Cloud Service, Subscription Period, Fees, Payment Process.\nStandard Terms: Access, Customer Data, Privacy & Security, Fees & Taxes, Term & Termination, Warranties, Limitation of Liability.",
     "fieldCount": 15,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "service-level-agreement",
@@ -304,7 +320,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the Common Paper SLA (CC BY 4.0) by our team. Our team preserved the response-time table and added uptime target dropdown and signing blocks.",
     "sourcePlainText": "SERVICE LEVEL AGREEMENT (Common Paper Standard, CC BY 4.0)\n1. Target monthly uptime percentage and scheduled maintenance window.\n2. Support severity levels and target response times.\n3. Service credits and exclusions.\nSigned by Provider and Customer.",
     "fieldCount": 10,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "pilot-trial-agreement",
@@ -324,7 +341,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the Common Paper Pilot Agreement (CC BY 4.0) by our team. Our team placed product name, pilot dates, fee, and signature blocks.",
     "sourcePlainText": "PILOT AGREEMENT (Common Paper Standard, CC BY 4.0)\n1. Pilot product and evaluation purpose.\n2. Pilot period (start and end dates) and pilot fee (if any).\n3. Feedback, confidentiality and data handling.\n4. Provided as-is; no automatic conversion without written order.",
     "fieldCount": 13,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "quotation-proforma-acceptance",
@@ -344,7 +362,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African quote sign-off draft by our team. Our team placed quote number, ZAR total, deposit, confirmation checkbox, and signature blocks.",
     "sourcePlainText": "QUOTATION / PROFORMA INVOICE ACCEPTANCE\nQuote Number, Description of Goods/Services, Total Amount (ZAR incl. VAT), Deposit Required, Estimated Lead Time.\nClient confirms acceptance and authorises the Supplier to proceed.\nSigned by Supplier and Client.",
     "fieldCount": 17,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "sale-of-goods-agreement",
@@ -364,7 +383,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African sale of goods draft by our team. Our team placed goods description, ZAR price, delivery location, risk/ownership clause, and signature blocks.",
     "sourcePlainText": "SALE OF GOODS AGREEMENT (SOUTH AFRICA)\n1. Seller and Buyer details.\n2. Description of goods, serial/model numbers and condition.\n3. Purchase price in ZAR and payment method.\n4. Delivery, risk and ownership transfer (ownership passes on full payment).\n5. Warranty and Consumer Protection Act notice.\nSigned by Seller and Buyer.",
     "fieldCount": 16,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "delivery-collection-acknowledgement",
@@ -384,7 +404,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African delivery note draft by our team. Our team placed order reference, item list, condition radio options, receiver ID, and signatures.",
     "sourcePlainText": "DELIVERY / COLLECTION ACKNOWLEDGEMENT\nInvoice/Order Number, Items Delivered, Condition on Handover (Good / Noted Exceptions), Receiver Full Name, ID Number, Vehicle Reg (optional), Signatures.",
     "fieldCount": 14,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "residential-lease-agreement",
@@ -405,7 +426,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African residential lease draft by our team. Our team placed property address, ZAR rent, deposit, lease dates, joint inspection checkbox, and signatures.",
     "sourcePlainText": "RESIDENTIAL LEASE AGREEMENT (SOUTH AFRICA - RENTAL HOUSING ACT 50 OF 1999)\n1. Landlord and Tenant details.\n2. Property address and permitted residential use.\n3. Lease period (start and end dates) and CPA section 14 notice.\n4. Monthly rental (ZAR), deposit in interest-bearing account, and utilities.\n5. Mandatory joint ingoing and outgoing inspections.\n6. Maintenance, house rules, breach and Rental Housing Tribunal.",
     "fieldCount": 18,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "commercial-lease-agreement",
@@ -425,7 +447,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African commercial lease draft by our team. Our team placed premises, permitted use, ZAR rent, annual escalation, deposit, and signatures.",
     "sourcePlainText": "COMMERCIAL LEASE AGREEMENT (SOUTH AFRICA)\n1. Landlord and Commercial Tenant (Pty) Ltd details.\n2. Premises and permitted business use.\n3. Lease period, monthly rent (ZAR excl. VAT), annual escalation %, deposit.\n4. Operating costs, insurance, maintenance and signage.\n5. Breach and South African jurisdiction.",
     "fieldCount": 19,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "equipment-rental-agreement",
@@ -445,7 +468,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African equipment hire draft by our team. Our team placed equipment list, hire dates, ZAR rate, deposit, and signatures.",
     "sourcePlainText": "EQUIPMENT RENTAL AGREEMENT\n1. Owner and Hirer details.\n2. Equipment description and serial numbers.\n3. Rental period, rate (ZAR) and refundable deposit.\n4. Care, risk of loss/damage, insurance and return condition.",
     "fieldCount": 15,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "simple-loan-agreement",
@@ -465,7 +489,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African simple loan draft by our team. Our team placed principal amount, interest rate, repayment schedule, NCA acknowledgement, and signatures.",
     "sourcePlainText": "SIMPLE LOAN AGREEMENT (SOUTH AFRICA)\nNCA Caveat: Check whether registration with the National Credit Regulator is required under the National Credit Act 34 of 2005.\n1. Lender and Borrower details.\n2. Principal loan amount (ZAR) and disbursement date.\n3. Interest rate (if any) and repayment schedule.\n4. Default, early repayment without penalty, and governing law.",
     "fieldCount": 14,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "acknowledgement-of-debt",
@@ -485,7 +510,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African AOD draft by our team. Our team placed creditor, debtor ID, exact ZAR debt, cause of debt, instalment amount, and signatures.",
     "sourcePlainText": "ACKNOWLEDGEMENT OF DEBT (SOUTH AFRICA)\nI, the Debtor, acknowledge myself to be truly and lawfully indebted to the Creditor in the amount of R [Amount] arising from [Cause of Debt / Invoice Numbers].\nRepayment terms, acceleration on default, Magistrate's Court jurisdiction.",
     "fieldCount": 16,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "payment-plan-agreement",
@@ -505,7 +531,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African payment plan draft by our team. Our team placed balance, instalment amount, payment frequency, start date, and signatures.",
     "sourcePlainText": "PAYMENT PLAN AGREEMENT\n1. Account reference and total balance (ZAR).\n2. Instalment amount, frequency, and start date (interest-free).\n3. Missed payment grace period (7 days) and full balance acceleration.\nSigned by Supplier and Client.",
     "fieldCount": 15,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "shareholders-agreement-short",
@@ -525,7 +552,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African short-form shareholders draft by our team. Our team configured 3 signing parties (Company, Shareholder 1, and Shareholder 2), shareholding split fields, and per-page initials.",
     "sourcePlainText": "SHORT-FORM SHAREHOLDERS AGREEMENT (COMPANIES ACT 71 OF 2008)\nParties: The Company (Pty) Ltd, Shareholder 1, and Shareholder 2.\n1. Shareholding percentages and CIPC registration.\n2. Board decisions and reserved matters requiring unanimous consent.\n3. Pre-emptive rights on share transfers.\n4. Confidentiality and deadlock resolution.",
     "fieldCount": 16,
-    "partyCount": 3
+    "partyCount": 3,
+    "proofreadDraft": false
   },
   {
     "handle": "partnership-referral-agreement",
@@ -545,7 +573,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the Common Paper Partnership Agreement (CC BY 4.0) by our team. Our team placed collaboration scope, commission %, term, and signatures.",
     "sourcePlainText": "PARTNERSHIP AGREEMENT (Common Paper Standard, CC BY 4.0)\n1. Partnership activities (referrals, co-marketing, joint deliverables).\n2. Referral fee / revenue share and payment terms.\n3. Brand usage, confidentiality and independent contractor status.\n4. Term and termination.",
     "fieldCount": 13,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "popia-form-4-direct-marketing-consent",
@@ -565,7 +594,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the official Information Regulator POPIA Form 4 by our team. Our team placed Part A (Responsible Party), Part B (Data Subject), channel checkboxes, and signatures.",
     "sourcePlainText": "FORM 4: APPLICATION FOR THE CONSENT OF A DATA SUBJECT FOR THE PROCESSING OF PERSONAL INFORMATION FOR THE PURPOSE OF DIRECT MARKETING (Regulation 6, POPIA)\nPART A: Responsible Party details, goods/services marketed, and electronic channels.\nPART B: Data Subject full name, contact details, explicit consent Yes/No, signature and date.",
     "fieldCount": 14,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "popia-form-1-objection-to-processing",
@@ -584,7 +614,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the official Information Regulator POPIA Form 1 by our team. Our team placed Data Subject details, reasons for objection, Responsible Party receipt block, and signatures.",
     "sourcePlainText": "FORM 1: OBJECTION TO THE PROCESSING OF PERSONAL INFORMATION (Section 11(3), Regulation 2, POPIA)\nA. Details of Data Subject (Name, ID/Passport, Contact).\nB. Details of Responsible Party.\nC. Reasons for Objection.\nSigned by Data Subject and acknowledged by Responsible Party.",
     "fieldCount": 12,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "popia-operator-data-processing-agreement",
@@ -604,7 +635,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the Common Paper DPA (CC BY 4.0) and mapped to POPIA sections 19, 21, 22, and 72 by our team.",
     "sourcePlainText": "DATA PROCESSING AGREEMENT (Common Paper Standard, CC BY 4.0)\n1. Roles: Controller (Responsible Party) and Processor (Operator).\n2. Processing instructions and confidentiality.\n3. Technical and organisational security safeguards.\n4. Security compromise notification and cross-border transfers.\n5. Sub-operators and deletion on termination.",
     "fieldCount": 13,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "popia-general-consent-form",
@@ -624,7 +656,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from our South African POPIA consent draft by our team. Our team placed purpose, retention period, opt-in checkbox, and signature blocks.",
     "sourcePlainText": "POPIA GENERAL PRIVACY CONSENT FORM\n1. Organisation and Information Officer contact.\n2. Personal information collected and specific purpose.\n3. Retention period and third-party sharing disclosures.\n4. Rights to access, correct, or withdraw consent.\nSigned by Organisation and Data Subject.",
     "fieldCount": 13,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "website-app-terms-acceptance",
@@ -643,7 +676,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "aiNote": "Prepared as a ready-to-sign template from the Common Paper Terms of Service (CC BY 4.0) by our team. Our team placed platform URL, acceptance checkbox, user details, and signing blocks.",
     "sourcePlainText": "WEBSITE & APP TERMS OF SERVICE ACCEPTANCE (Common Paper Standard, CC BY 4.0)\n1. Platform access and acceptable use.\n2. Account security and intellectual property.\n3. Privacy and POPIA notice.\n4. Disclaimers and limitation of liability.\nSigned acceptance by User and Platform Operator.",
     "fieldCount": 12,
-    "partyCount": 2
+    "partyCount": 2,
+    "proofreadDraft": false
   },
   {
     "handle": "employee-resignation-letter",
@@ -666,7 +700,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 15,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "disciplinary-hearing-notice",
@@ -689,7 +724,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 16,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "non-solicitation-agreement",
@@ -712,7 +748,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 13,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "domestic-worker-employment-contract",
@@ -736,7 +773,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 30,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "construction-minor-works-agreement",
@@ -760,7 +798,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 21,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "subcontractor-agreement",
@@ -783,7 +822,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 20,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "commission-only-sales-agreement",
@@ -806,7 +846,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 19,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "offer-to-purchase-property",
@@ -829,7 +870,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 24,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "lease-renewal-addendum",
@@ -852,7 +894,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 15,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "event-venue-hire-agreement",
@@ -875,7 +918,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 26,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "letter-of-demand",
@@ -898,7 +942,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 17,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "general-power-of-attorney",
@@ -921,7 +966,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 20,
     "partyCount": 4,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "partnership-agreement",
@@ -944,7 +990,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 25,
     "partyCount": 3,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "joint-venture-agreement",
@@ -967,7 +1014,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 18,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "memorandum-of-understanding",
@@ -990,7 +1038,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 15,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "share-sale-agreement-short",
@@ -1013,7 +1062,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 19,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "website-privacy-policy",
@@ -1036,7 +1086,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 17,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "website-terms-of-use",
@@ -1059,7 +1110,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 12,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "parent-consent-minor-activity",
@@ -1082,7 +1134,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 24,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "vehicle-sale-agreement-voetstoots",
@@ -1105,7 +1158,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 29,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "consultancy-agreement",
@@ -1128,7 +1182,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 19,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "reseller-agency-agreement",
@@ -1151,7 +1206,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 23,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "franchise-outline-agreement",
@@ -1174,7 +1230,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 29,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "cession-of-rights-agreement",
@@ -1197,7 +1254,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 11,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "deed-of-suretyship",
@@ -1220,7 +1278,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 16,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "settlement-agreement",
@@ -1243,7 +1302,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 14,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "restraint-of-trade-agreement",
@@ -1266,7 +1326,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 12,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "part-time-employment-contract",
@@ -1289,7 +1350,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 14,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "internship-agreement",
@@ -1312,7 +1374,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 21,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "learnership-agreement",
@@ -1335,7 +1398,8 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 14,
     "partyCount": 3,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
   },
   {
     "handle": "photography-model-release",
@@ -1358,7 +1422,968 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "fieldCount": 9,
     "partyCount": 2,
     "updatedDate": "31 Dec 2026",
-    "updatedIso": "2026-12-31"
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": false
+  },
+  {
+    "handle": "pet-sitting-agreement",
+    "name": "Pet-Sitting Agreement",
+    "category": "personal",
+    "summary": "Agreement between a pet owner and a sitter who looks after a pet at the owner's home or the sitter's home.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/personal/pet-sitting-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when someone will look after your pet while you are away, and you want the care, dates, fees and emergencies written down.",
+    "background": "A pet sitter is usually not an employee if they work independently and look after more than one client. If the sitter works only for one household under that household's control, the Basic Conditions of Employment Act 75 of 1997 may apply. The Animal Protection Act 71 of 1962 requires proper care of animals.",
+    "pitfalls": [
+      "Not saying where the pet will stay.",
+      "Not naming a vet or who pays emergency vet costs.",
+      "Not recording feeding, medicine and access details."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 20 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Pet-Sitting Agreement\n\nThis agreement is between [[co_name]] (the pet owner) and [[cl_name]] (the pet sitter).\n\n1. Pet and place\n\nPet: [[pet_name]], [[pet_type]]. The pet will be cared for at [[care_place]].\n\n2. Dates\n\nThe sitting starts on [[start_date]] and ends on [[end_date]].\n\n3. Care\n\nThe sitter will feed, exercise and care for the pet as follows: [[care_notes]]. Medicine: [[medicine]].\n\n4. Emergencies\n\nVet: [[vet_details]]. Emergency contact: [[emergency_contact]]. The owner will pay reasonable emergency vet costs, unless the cost was caused by the sitter's negligence.\n\n5. Fee\n\nThe fee is R [[fee]] , payable [[fee_terms]].\n\n6. Keys and access\n\nKeys or access: [[access_notes]]. The sitter will return keys at the end of the sitting.\n\nPet owner\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Pet sitter\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 20,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "babysitting-agreement",
+    "name": "Babysitting Agreement",
+    "category": "personal",
+    "summary": "Agreement between a parent or guardian and a babysitter for looking after a child.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/personal/babysitting-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a babysitter will look after a child, and the parent wants the hours, pay, duties and emergency contacts in writing.",
+    "background": "Occasional babysitting is usually a private arrangement. If the person works regularly in the household as a childminder or nanny, Sectoral Determination 7 for domestic workers and the Basic Conditions of Employment Act 75 of 1997 may apply. Use the domestic worker contract in that case.",
+    "pitfalls": [
+      "Not writing emergency contacts and medical details.",
+      "Not agreeing the hours and pay.",
+      "Using a babysitting note for a regular nanny who is a domestic worker."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 22 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Babysitting Agreement\n\nThis agreement is between [[co_name]] (the parent or guardian) and [[cl_name]] (the babysitter).\n\n1. Child\n\nChild: [[child_name]], date of birth [[child_dob]].\n\n2. When and where\n\nDate: [[sit_date]]. From [[start_time]] to [[end_time]]. Place: [[sit_place]].\n\n3. Duties\n\nThe babysitter will look after the child, follow the parent's instructions, and not leave the child alone. Instructions: [[instructions]].\n\n4. Emergencies\n\nParent contact: [[parent_phone]]. Doctor or clinic: [[doctor]]. Allergies or medical notes: [[medical_notes]].\n\n5. Pay\n\nThe pay is R [[pay_amount]] [[pay_basis]], payable [[pay_when]].\n\n6. Permission\n\nThe babysitter may take the child out of the home: [[may_leave]].\n\nParent or guardian\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Babysitter\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 22,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "gardener-casual-worker-agreement",
+    "name": "Gardener or Casual Worker Agreement",
+    "category": "employment",
+    "summary": "Short agreement for a gardener or other casual worker, covering days, pay, duties and notice.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/employment/gardener-casual-worker-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when you engage a gardener or casual worker for regular or occasional work and want the days, pay and duties recorded.",
+    "background": "If the worker works for you, the Basic Conditions of Employment Act 75 of 1997 and the National Minimum Wage Act 9 of 2018 may apply, even if the work is casual. A worker who works more than 24 hours a month for an employer is generally entitled to written particulars of employment. Domestic workers, including gardeners employed by a household, fall under Sectoral Determination 7.",
+    "pitfalls": [
+      "Paying below the National Minimum Wage.",
+      "Not recording hours and pay.",
+      "Treating a regular household gardener as if labour law does not apply."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 18 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Gardener or Casual Worker Agreement\n\nThis agreement is between [[co_name]] (the person or household engaging the worker) and [[cl_name]] (the worker).\n\n1. Work\n\nThe worker will do the following work: [[duties]]. Place of work: [[work_place]].\n\n2. Days and hours\n\nWorking days: [[work_days]]. Hours: [[work_hours]]. Start date: [[start_date]].\n\n3. Pay\n\nThe worker will be paid R [[pay_amount]] [[pay_basis]]. Pay day: [[pay_day]]. The pay must not be less than the National Minimum Wage.\n\n4. Tools and safety\n\nTools supplied by: [[tools_by]]. The worker will work safely and tell the other party about any damage or injury.\n\n5. Ending the work\n\nEither party may end this agreement on [[notice_days]] days' written notice, unless a longer notice period is required by law.\n\n6. Status\n\nIf the worker is an employee, the Basic Conditions of Employment Act 75 of 1997 applies. This agreement does not remove any right that the law gives the worker.\n\nHousehold\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Worker\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 18,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "car-lending-agreement",
+    "name": "Car Lending Agreement",
+    "category": "personal",
+    "summary": "Agreement for lending a car to a friend, family member or colleague for a set period.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/personal/car-lending-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when you lend your car to someone and want the dates, permitted use, fuel, fines and damage written down.",
+    "background": "The owner remains the registered owner. Traffic fines and e-toll or similar charges may still be sent to the owner. Insurance may not cover every driver, so the owner should check the policy before lending the car.",
+    "pitfalls": [
+      "Not checking that the borrower has a valid driver's licence.",
+      "Not checking insurance cover for another driver.",
+      "Not recording the odometer, fuel and existing damage."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 19 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Car Lending Agreement\n\nThis agreement is between [[co_name]] (the owner) and [[cl_name]] (the borrower).\n\n1. Vehicle\n\nMake and model: [[vehicle]]. Registration: [[reg_no]]. VIN: [[vin]].\n\n2. Period and use\n\nThe car is lent from [[start_date]] to [[end_date]]. Permitted use: [[permitted_use]]. The borrower may not lend the car to anyone else.\n\n3. Licence and insurance\n\nBorrower's driver's licence number: [[licence_no]]. The borrower confirms that the licence is valid. Insurance arrangements: [[insurance_notes]].\n\n4. Condition\n\nOdometer at handover: [[odo_out]] km. Fuel at handover: [[fuel_out]]. Existing damage: [[existing_damage]].\n\n5. Costs, fines and damage\n\nThe borrower will pay for fuel used, and for fines, penalties and damage caused while the car is in the borrower's care, except damage that was already recorded.\n\n6. Return\n\nThe borrower will return the car on the end date, in the same condition, fair wear excepted, with the fuel level agreed above unless otherwise agreed.\n\nOwner\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Borrower\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 19,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "personal-equipment-loan-agreement",
+    "name": "Personal Equipment Loan Agreement",
+    "category": "personal",
+    "summary": "Agreement for lending equipment or tools to someone without charging hire.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/personal/personal-equipment-loan-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when you lend equipment, tools or gear to someone and want the item, return date and responsibility for damage recorded.",
+    "background": "A loan of goods is different from a rental, because no hire fee is charged. The borrower must return the same item. If the item is lost or damaged, the borrower may have to repair or replace it, depending on what the parties agree.",
+    "pitfalls": [
+      "Not describing the item clearly.",
+      "Not setting a return date.",
+      "Not recording existing damage."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 17 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Personal Equipment Loan Agreement\n\nThis agreement is between [[co_name]] (the owner) and [[cl_name]] (the borrower).\n\n1. Equipment\n\nThe owner lends the following equipment: [[equipment]]. Serial number or identifying marks: [[serial]].\n\n2. Period\n\nThe equipment is lent from [[start_date]] and must be returned by [[return_date]].\n\n3. Condition\n\nCondition at handover: [[condition]]. Existing damage: [[existing_damage]].\n\n4. Use and care\n\nThe borrower will use the equipment only for [[permitted_use]], take reasonable care of it, and not lend it to anyone else.\n\n5. Loss or damage\n\nIf the equipment is lost or damaged while in the borrower's care, the borrower will [[loss_remedy]].\n\n6. No hire fee\n\nNo hire fee is charged for this loan, unless the parties agree otherwise in writing: [[fee_note]].\n\nOwner\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Borrower\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 17,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "gift-care-agreement",
+    "name": "Gift Agreement and Care of a Gifted Item",
+    "category": "personal",
+    "summary": "Record of a gift, including any conditions and who will care for the gifted item.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/personal/gift-care-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when you give someone an item, animal or other gift and want to record that it is a gift, any conditions, and who must care for it.",
+    "background": "A gift is given without payment. If conditions are attached, they should be written down. A gift of an animal still requires proper care under the Animal Protection Act 71 of 1962. Donations tax may apply to some gifts, so check with SARS if the gift is valuable.",
+    "pitfalls": [
+      "Not saying whether the gift has conditions.",
+      "Not recording who will care for an animal or valuable item.",
+      "Calling a sale a gift, or a gift a sale."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 13 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Gift Agreement and Care of a Gifted Item\n\nThis agreement is between [[co_name]] (the giver) and [[cl_name]] (the receiver).\n\n1. The gift\n\nThe giver gives the following to the receiver as a gift, without payment: [[gift_description]].\n\n2. Date\n\nThe gift is given on [[gift_date]].\n\n3. Conditions\n\nConditions attached to the gift: [[conditions]]. If no conditions are written here, the gift has no conditions.\n\n4. Care\n\nThe receiver will care for the gifted item as follows: [[care_duties]]. The receiver may not sell or give the item away: [[no_transfer]].\n\n5. Acceptance\n\nThe receiver accepts the gift and any conditions written above.\n\nGiver\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Receiver\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 13,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "lift-club-agreement",
+    "name": "Lift Club Agreement",
+    "category": "personal",
+    "summary": "Agreement between people who share lifts and share the cost of travel.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/personal/lift-club-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when colleagues, friends or parents share lifts and want to record routes, costs, times and what happens if someone cannot drive.",
+    "background": "A lift club is a private cost-sharing arrangement. If a driver carries passengers for reward as a business, transport laws may apply. Costs should be shared, not charged as a fare for profit, unless the arrangement is a transport service.",
+    "pitfalls": [
+      "Not agreeing how costs are shared.",
+      "Not saying what happens when a driver is unavailable.",
+      "Not recording pickup times and places."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 18 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Lift Club Agreement\n\nThis agreement is between [[co_name]] and [[cl_name]], who share lifts.\n\n1. Route\n\nRoute: [[route]]. Pickup place: [[pickup_place]]. Usual departure time: [[depart_time]].\n\n2. Drivers\n\nDriving arrangement: [[driving_arrangement]]. Each driver must have a valid driver's licence and a roadworthy vehicle.\n\n3. Costs\n\nShared costs: [[shared_costs]]. Each person's share: [[cost_share]]. Payment is made [[pay_when]].\n\n4. Changes\n\nIf a person cannot travel or drive, they will tell the other person by [[notice_time]].\n\n5. Conduct\n\nPassengers will be ready on time and treat the vehicle with care. Smoking in the vehicle: [[smoking]].\n\n6. Ending\n\nA person may leave the lift club on [[notice_days]] days' notice.\n\nFirst member\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Second member\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 18,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "neighbour-boundary-agreement",
+    "name": "Neighbour Boundary Wall or Fence Agreement",
+    "category": "personal",
+    "summary": "Agreement between neighbours about building, repairing or sharing the cost of a boundary wall or fence.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/personal/neighbour-boundary-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when neighbours agree who will build or repair a boundary wall or fence, who pays, and how access will work.",
+    "background": "Boundary walls and fences can involve municipal building rules and, in complexes, body corporate or homeowners' association rules. Neighbours should check those rules before building. This agreement records what the neighbours agree between themselves.",
+    "pitfalls": [
+      "Not checking municipal or estate rules.",
+      "Not agreeing the cost split.",
+      "Not agreeing access to the other property during the work."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 19 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Neighbour Boundary Wall or Fence Agreement\n\nThis agreement is between [[co_name]] of [[co_address]] and [[cl_name]] of [[cl_address]].\n\n1. Boundary\n\nThe boundary concerned is: [[boundary_description]].\n\n2. Work\n\nThe work to be done: [[work_description]]. The work will start on [[start_date]] and should finish by [[end_date]].\n\n3. Cost\n\nEstimated cost: R [[cost]]. [[co_name]] will pay [[co_share]]. [[cl_name]] will pay [[cl_share]].\n\n4. Access\n\nEach neighbour will allow reasonable access to do the work, on notice of [[access_notice]].\n\n5. Maintenance\n\nAfter the work, maintenance will be handled as follows: [[maintenance]].\n\n6. Rules\n\nThe neighbours will comply with applicable municipal rules and any estate or body corporate rules.\n\nFirst neighbour\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Second neighbour\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 19,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "stokvel-rules-agreement",
+    "name": "Stokvel Rules Agreement",
+    "category": "business",
+    "summary": "Short rules for a stokvel or savings club, covering contributions, payouts, meetings and records.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/business/stokvel-rules-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when members of a stokvel want written rules for contributions, payouts, meetings and how the money is held.",
+    "background": "Stokvels are common savings clubs in South Africa. Members should keep clear records and agree who may operate the bank account. If the stokvel takes deposits from the public as a business, banking laws may apply. This draft is for members recording their own rules.",
+    "pitfalls": [
+      "Not naming who may withdraw money.",
+      "Not setting contribution amounts and dates.",
+      "Not recording how a member joins or leaves."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 23 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Stokvel Rules Agreement\n\nThese rules are agreed by the members of [[stokvel_name]].\n\n1. Purpose\n\nThe purpose of the stokvel is: [[purpose]].\n\n2. Contributions\n\nEach member contributes R [[contribution]] [[frequency]], by [[due_day]].\n\n3. Payouts\n\nPayouts are made as follows: [[payout_rules]].\n\n4. Bank account and records\n\nThe money is held at [[bank_details]]. Withdrawals need approval by [[approval_rule]]. The treasurer keeps records and shares them [[record_sharing]].\n\n5. Meetings\n\nMeetings are held [[meeting_schedule]]. Decisions are made by [[decision_rule]].\n\n6. Joining and leaving\n\nA new member may join if [[join_rule]]. A member who leaves is paid [[leaving_rule]].\n\n7. Missed payments\n\nIf a member misses a contribution: [[missed_rule]].\n\nMember 1\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Member 2\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]\nMember 3\n[[m3_sig]]\nName: [[m3_signer]]\nDate: [[m3_date]]",
+    "fieldCount": 23,
+    "partyCount": 3,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "wedding-supplier-agreement",
+    "name": "Wedding or Event Supplier Agreement",
+    "category": "events",
+    "summary": "Agreement between a wedding or event supplier and a client, covering services, fees, deposit and cancellation.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/events/wedding-supplier-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a supplier such as a florist, decorator, planner or stylist is booked for a wedding or event.",
+    "background": "If the client is a consumer, the Consumer Protection Act 68 of 2008 applies. Cancellation terms should be fair. A supplier should not rely on a cancellation clause that is unreasonable.",
+    "pitfalls": [
+      "Not describing the services.",
+      "Not setting the deposit and balance date.",
+      "Not agreeing cancellation terms."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 18 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Wedding or Event Supplier Agreement\n\nThis agreement is between [[co_name]] (the supplier) and [[cl_name]] (the client).\n\n1. Event\n\nEvent: [[event_name]]. Date: [[event_date]]. Venue: [[venue]].\n\n2. Services\n\nThe supplier will provide: [[services]].\n\n3. Fees\n\nTotal fee: R [[total_fee]]. Deposit: R [[deposit]], payable by [[deposit_date]]. Balance: R [[balance]], payable by [[balance_date]].\n\n4. Changes\n\nChanges to the services must be agreed in writing and may change the fee.\n\n5. Cancellation\n\nIf the client cancels, the following applies: [[cancellation_terms]].\n\n6. Supplier cancellation\n\nIf the supplier cannot perform, the supplier will tell the client as soon as possible and refund amounts paid for services not provided, unless the parties agree a replacement.\n\nSupplier\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Client\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 18,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "dj-band-hire-agreement",
+    "name": "DJ or Band Hire Agreement",
+    "category": "events",
+    "summary": "Agreement for hiring a DJ or band for a function, covering time, fee, equipment and cancellation.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/events/dj-band-hire-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a client hires a DJ or band for a wedding, party or function.",
+    "background": "The Consumer Protection Act 68 of 2008 applies if the client is a consumer. Performance times, overtime and cancellation should be clear.",
+    "pitfalls": [
+      "Not setting start and end times.",
+      "Not saying who provides power and space.",
+      "Not agreeing overtime and cancellation."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 21 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "DJ or Band Hire Agreement\n\nThis agreement is between [[co_name]] (the DJ or band) and [[cl_name]] (the client).\n\n1. Event\n\nEvent: [[event_name]]. Date: [[event_date]]. Venue: [[venue]].\n\n2. Performance\n\nPerformance from [[start_time]] to [[end_time]]. Overtime rate: R [[overtime_rate]] per hour.\n\n3. Equipment and facilities\n\nThe performer will provide: [[equipment]]. The client will provide: [[client_facilities]], including safe power and a suitable space.\n\n4. Fee\n\nFee: R [[fee]]. Deposit: R [[deposit]]. Balance due by [[balance_date]].\n\n5. Music requests\n\nMusic requests or restrictions: [[music_notes]].\n\n6. Cancellation\n\nCancellation terms: [[cancellation_terms]].\n\nDJ or band\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Client\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 21,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "moving-service-agreement",
+    "name": "Moving Service Agreement",
+    "category": "services",
+    "summary": "Agreement between a moving company and a client for moving household or office goods.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/services/moving-service-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a client books a mover and wants the date, goods, price, access and liability for damage written down.",
+    "background": "If the client is a consumer, the Consumer Protection Act 68 of 2008 applies to the service. The mover should take reasonable care of goods. Limits of liability should be fair and clearly stated.",
+    "pitfalls": [
+      "Not listing valuable or fragile goods.",
+      "Not agreeing access, stairs or parking.",
+      "Not saying what happens if goods are damaged."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 20 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Moving Service Agreement\n\nThis agreement is between [[co_name]] (the mover) and [[cl_name]] (the client).\n\n1. Move\n\nFrom: [[from_address]]. To: [[to_address]]. Date: [[move_date]]. Start time: [[start_time]].\n\n2. Goods\n\nGoods to be moved: [[goods]]. Fragile or valuable items: [[special_items]].\n\n3. Access\n\nAccess notes, including stairs, lifts and parking: [[access_notes]].\n\n4. Price\n\nPrice: R [[price]]. Deposit: R [[deposit]]. Balance due: [[balance_due]].\n\n5. Care of goods\n\nThe mover will take reasonable care of the goods. If goods are damaged because the mover did not take reasonable care, the mover will [[damage_remedy]].\n\n6. Cancellation\n\nCancellation terms: [[cancellation_terms]].\n\nMover\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Client\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 20,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "cofounder-preincorporation-agreement",
+    "name": "Co-Founder Agreement Before Incorporation",
+    "category": "business",
+    "summary": "Short agreement between co-founders before a company is registered, covering roles, contributions and ownership.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/business/cofounder-preincorporation-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when co-founders start working together before a company exists, and want to record roles, money, work and intended shareholding.",
+    "background": "Before a company is registered, the founders can agree how they intend to work together. Once a private company is registered, the Companies Act 71 of 2008 and the company's documents apply. A later shareholders agreement can replace this draft.",
+    "pitfalls": [
+      "Not recording who owns work created before incorporation.",
+      "Not agreeing intended shareholding.",
+      "Not saying what happens if a founder leaves early."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 19 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Co-Founder Agreement Before Incorporation\n\nThis agreement is between [[co_name]] and [[cl_name]], who intend to start a business together.\n\n1. Business\n\nIntended business: [[business_description]]. Intended company name: [[company_name]].\n\n2. Roles\n\n[[co_name]] will: [[co_role]]. [[cl_name]] will: [[cl_role]].\n\n3. Contributions\n\n[[co_name]] contributes: [[co_contribution]]. [[cl_name]] contributes: [[cl_contribution]].\n\n4. Intended ownership\n\nWhen the company is registered, the intended shareholding is: [[share_split]].\n\n5. Intellectual property\n\nWork created for the business before incorporation will be dealt with as follows: [[ip_rule]].\n\n6. Decisions and money\n\nDecisions are made by [[decision_rule]]. Spending above R [[spend_limit]] needs agreement by both founders.\n\n7. Leaving\n\nIf a founder leaves before incorporation: [[leaving_rule]].\n\n8. Later documents\n\nThe founders intend to register a company and sign a shareholders agreement that records the final terms.\n\nFirst founder\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Second founder\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 19,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "volunteer-agreement",
+    "name": "Volunteer Agreement",
+    "category": "business",
+    "summary": "Agreement between an organisation and a volunteer, covering role, time, expenses and conduct.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/business/volunteer-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when an organisation takes on a volunteer and wants the role, time commitment and expenses recorded.",
+    "background": "A volunteer is generally not an employee if there is no contract of employment and no pay for work. If the organisation controls the person like an employee and pays them as wages, the relationship may be employment under the Basic Conditions of Employment Act 75 of 1997.",
+    "pitfalls": [
+      "Paying a volunteer in a way that looks like wages.",
+      "Not describing the role and time.",
+      "Not agreeing expense refunds."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 15 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Volunteer Agreement\n\nThis agreement is between [[co_name]] (the organisation) and [[cl_name]] (the volunteer).\n\n1. Role\n\nThe volunteer will help with: [[role]]. Place: [[place]].\n\n2. Time\n\nStart date: [[start_date]]. Expected time: [[time_commitment]]. End date, if any: [[end_date]].\n\n3. No employment\n\nThe volunteer is not an employee and will not be paid a wage. This does not apply if the real relationship is employment.\n\n4. Expenses\n\nApproved expenses will be refunded as follows: [[expenses]].\n\n5. Conduct and confidentiality\n\nThe volunteer will follow the organisation's reasonable rules and keep confidential information private.\n\n6. Ending\n\nEither party may end this arrangement on [[notice_days]] days' notice.\n\nOrganisation\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Volunteer\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 15,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "photography-booking-agreement",
+    "name": "Photography Booking Agreement",
+    "category": "events",
+    "summary": "Agreement for booking a photographer, covering the shoot, fee, delivery of photos and usage.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/events/photography-booking-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a client books a photographer for an event, portrait or other shoot.",
+    "background": "Copyright in photographs generally belongs to the photographer unless it is assigned in writing. The client and photographer should agree how the photos may be used. If the client is a consumer, the Consumer Protection Act 68 of 2008 applies.",
+    "pitfalls": [
+      "Not agreeing delivery time and number of photos.",
+      "Not agreeing usage rights.",
+      "Not setting deposit and cancellation terms."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 21 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Photography Booking Agreement\n\nThis agreement is between [[co_name]] (the photographer) and [[cl_name]] (the client).\n\n1. Shoot\n\nShoot: [[shoot_description]]. Date: [[shoot_date]]. Place: [[shoot_place]]. Hours: [[hours]].\n\n2. Fee\n\nFee: R [[fee]]. Deposit: R [[deposit]]. Balance due by [[balance_date]].\n\n3. Delivery\n\nThe photographer will deliver [[photo_count]] edited photos within [[delivery_days]] days, by [[delivery_method]].\n\n4. Usage\n\nThe client may use the photos for: [[client_usage]]. The photographer may use the photos for a portfolio: [[portfolio_use]].\n\n5. Cancellation\n\nCancellation terms: [[cancellation_terms]].\n\nPhotographer\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Client\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 21,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "sponsorship-agreement",
+    "name": "Sponsorship Agreement",
+    "category": "business",
+    "summary": "Agreement between a sponsor and a person, club or event, covering support, benefits and term.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/business/sponsorship-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a sponsor gives money, goods or services in return for agreed benefits such as branding or mentions.",
+    "background": "Sponsorship is a contract. The parties should record what is given and what is received. If branding uses trade marks, the agreement should say how the marks may be used.",
+    "pitfalls": [
+      "Not describing the sponsorship benefit.",
+      "Not setting dates and payment.",
+      "Not saying what happens if the event is cancelled."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 16 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Sponsorship Agreement\n\nThis agreement is between [[co_name]] (the sponsor) and [[cl_name]] (the sponsored party).\n\n1. Sponsorship\n\nThe sponsor will provide: [[sponsorship]]. Value: R [[value]].\n\n2. Benefits\n\nIn return, the sponsored party will provide: [[benefits]].\n\n3. Term\n\nThis agreement starts on [[start_date]] and ends on [[end_date]].\n\n4. Branding\n\nUse of names and logos: [[branding_rules]].\n\n5. Cancellation of the event or activity\n\nIf the event or activity is cancelled: [[cancellation_rule]].\n\n6. Ending early\n\nEither party may end this agreement if the other party breaches it and does not fix the breach within [[remedy_days]] days of written notice.\n\nSponsor\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Sponsored party\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 16,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "consignment-sale-agreement",
+    "name": "Consignment Sale Agreement",
+    "category": "sales",
+    "summary": "Agreement for leaving goods with another person or shop to sell, with commission.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/sales/consignment-sale-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when an owner leaves goods with a shop or seller who will sell them and keep a commission.",
+    "background": "The goods remain the owner's until sold, unless the agreement says otherwise. The parties should record commission, unsold goods and risk of loss.",
+    "pitfalls": [
+      "Not stating the commission.",
+      "Not saying who carries the risk if goods are lost.",
+      "Not setting a date to return unsold goods."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 14 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Consignment Sale Agreement\n\nThis agreement is between [[co_name]] (the owner) and [[cl_name]] (the seller).\n\n1. Goods\n\nThe owner leaves the following goods with the seller to sell: [[goods]].\n\n2. Price and commission\n\nSelling price or minimum price: [[price_rule]]. The seller keeps commission of [[commission]]. The rest is paid to the owner within [[pay_days]] days after a sale.\n\n3. Ownership\n\nThe goods remain the owner's until sold to a buyer.\n\n4. Care and risk\n\nThe seller will take reasonable care of the goods. If goods are lost or damaged while with the seller: [[risk_rule]].\n\n5. Unsold goods\n\nUnsold goods will be returned by [[return_date]], unless the parties agree to extend.\n\n6. Records\n\nThe seller will keep a record of sales and show it to the owner on request.\n\nOwner\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Seller\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 14,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "layby-agreement",
+    "name": "Lay-By Agreement",
+    "category": "sales",
+    "summary": "Agreement for a lay-by, where a buyer pays for goods in instalments and receives them after full payment.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/sales/layby-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a seller holds goods while the buyer pays in instalments, and the goods are handed over after the price is paid.",
+    "background": "Section 62 of the Consumer Protection Act 68 of 2008 regulates lay-by agreements with consumers. The seller must keep the goods, and the Act sets rules if the buyer cancels or fails to pay. Check section 62 before relying on cancellation terms.",
+    "pitfalls": [
+      "Not recording each payment.",
+      "Using cancellation terms that conflict with section 62 of the CPA.",
+      "Not identifying the goods."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 16 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Lay-By Agreement\n\nThis agreement is between [[co_name]] (the seller) and [[cl_name]] (the buyer).\n\n1. Goods\n\nGoods: [[goods]]. Identifying details: [[goods_id]].\n\n2. Price\n\nPrice: R [[price]]. Deposit: R [[deposit]], paid on [[deposit_date]].\n\n3. Instalments\n\nThe buyer will pay the balance as follows: [[instalments]]. Final payment date: [[final_date]].\n\n4. Holding the goods\n\nThe seller will keep the goods for the buyer until the price is paid in full, and will then hand them over.\n\n5. Cancellation\n\nIf the buyer cancels or does not pay, the parties will follow section 62 of the Consumer Protection Act 68 of 2008 where it applies. Any extra agreed terms: [[cancel_notes]].\n\n6. Records\n\nThe seller will give the buyer a record of payments.\n\nSeller\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Buyer\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 16,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "animal-boarding-agreement",
+    "name": "Animal Boarding Agreement",
+    "category": "services",
+    "summary": "Agreement between an animal boarding business and an owner, covering stay, care, fees and emergencies.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/services/animal-boarding-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when an owner leaves a pet at a kennel, cattery or boarding home.",
+    "background": "The Animal Protection Act 71 of 1962 requires proper care of animals. If the owner is a consumer, the Consumer Protection Act 68 of 2008 applies to the service.",
+    "pitfalls": [
+      "Not recording vaccinations.",
+      "Not naming a vet or emergency authority.",
+      "Not agreeing collection dates and fees."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 21 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Animal Boarding Agreement\n\nThis agreement is between [[co_name]] (the boarding business) and [[cl_name]] (the owner).\n\n1. Animal\n\nAnimal: [[animal_name]], [[animal_type]]. Vaccinations: [[vaccinations]].\n\n2. Stay\n\nFrom [[start_date]] to [[end_date]].\n\n3. Care\n\nFeeding and care instructions: [[care_notes]]. Medicine: [[medicine]].\n\n4. Emergencies\n\nVet: [[vet_details]]. The owner authorises emergency treatment if the owner cannot be reached: [[emergency_ok]]. Emergency costs are paid by the owner, unless caused by the boarding business's negligence.\n\n5. Fees\n\nFee: R [[fee]] [[fee_basis]]. Deposit: R [[deposit]].\n\n6. Late collection\n\nIf the animal is collected late: [[late_rule]].\n\nBoarding business\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Owner\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 21,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "school-club-liability-waiver",
+    "name": "School or Club Liability Waiver",
+    "category": "events",
+    "summary": "Waiver and acknowledgement signed before a school or club activity.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/events/school-club-liability-waiver",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a school, club or organiser asks a participant, or a parent of a minor, to acknowledge the risks of an activity.",
+    "background": "A waiver cannot exclude liability where the law does not allow it. The Consumer Protection Act 68 of 2008 limits terms that waive consumer rights. A parent or guardian should sign for a participant under 18.",
+    "pitfalls": [
+      "Treating a waiver as protection against gross negligence.",
+      "Not identifying the activity and date.",
+      "Not getting a parent or guardian to sign for a minor."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 15 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "School or Club Liability Waiver\n\nOrganisation: [[co_name]]. Activity: [[activity]]. Date: [[activity_date]]. Place: [[place]].\n\n1. Participant\n\nParticipant: [[participant_name]]. The person signing is: [[signer_role]].\n\n2. Risks\n\nI understand that the activity has risks, including [[risks]]. I confirm that the participant is fit to take part, or I have told the organisation about any medical condition: [[medical_notes]].\n\n3. Acknowledgement\n\nI agree that the participant takes part voluntarily. I accept the ordinary risks of the activity. This waiver does not exclude liability that cannot be excluded under South African law, including liability for gross negligence where the law does not allow that exclusion.\n\n4. Emergency treatment\n\nIf emergency treatment is needed and I cannot be reached, the organisation may arrange reasonable emergency treatment. Medical aid or emergency contact: [[emergency_contact]].\n\n5. POPIA\n\nPersonal information will be used to manage the activity and emergencies, in line with the Protection of Personal Information Act 4 of 2013.\n\nOrganisation\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Participant or parent\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 15,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "parking-bay-rental-agreement",
+    "name": "Parking Bay Rental Agreement",
+    "category": "property",
+    "summary": "Agreement for renting a parking bay, covering the bay, rent, vehicle and rules.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/property/parking-bay-rental-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when an owner or landlord rents a parking bay to someone.",
+    "background": "A parking bay rental is a lease of the use of the bay. If the bay is in a sectional title scheme, the scheme rules may apply. The Consumer Protection Act 68 of 2008 may apply if the landlord is a supplier and the tenant is a consumer.",
+    "pitfalls": [
+      "Not identifying the bay.",
+      "Not setting rent and notice.",
+      "Not recording the vehicle that may use the bay."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 18 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Parking Bay Rental Agreement\n\nThis agreement is between [[co_name]] (the landlord) and [[cl_name]] (the tenant).\n\n1. Bay\n\nParking bay: [[bay_number]] at [[property_address]].\n\n2. Period\n\nThe rental starts on [[start_date]] and continues [[period]], until ended by notice.\n\n3. Rent\n\nRent: R [[rent]] per month, payable by [[rent_day]]. Deposit: R [[deposit]].\n\n4. Vehicle\n\nVehicle registration: [[vehicle_reg]]. The bay may be used only for parking that vehicle, unless agreed otherwise.\n\n5. Rules\n\nThe tenant will follow these rules: [[rules]]. The tenant may not store goods in the bay unless agreed.\n\n6. Notice\n\nEither party may end this agreement on [[notice_days]] days' written notice.\n\nLandlord\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Tenant\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 18,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "breakup-asset-split-agreement",
+    "name": "Breakup Asset Split Agreement",
+    "category": "personal",
+    "summary": "Agreement between partners who are separating, recording how they will divide assets and debts.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/personal/breakup-asset-split-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when two people who lived together, or who shared assets, separate and want to record who keeps which assets and who pays which debts.",
+    "background": "If the parties were married, divorce and matrimonial property law may apply, and a court order may be needed. This draft is a private record of what the parties agree. It does not replace a divorce order. If they were not married, ownership depends on who owns the asset and what they agree.",
+    "pitfalls": [
+      "Using this draft instead of a divorce order when the parties are married.",
+      "Not listing assets and debts.",
+      "Not saying who pays joint debts."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 18 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Breakup Asset Split Agreement\n\nThis agreement is between [[co_name]] and [[cl_name]], who are separating.\n\n1. Relationship\n\nThe parties were: [[relationship]]. Separation date: [[separation_date]].\n\n2. Assets\n\n[[co_name]] will keep: [[co_assets]].\n\n[[cl_name]] will keep: [[cl_assets]].\n\nAssets to be sold or divided: [[shared_assets]].\n\n3. Debts\n\n[[co_name]] will pay: [[co_debts]].\n\n[[cl_name]] will pay: [[cl_debts]].\n\n4. Home\n\nThe home at [[home_address]] will be dealt with as follows: [[home_rule]].\n\n5. Payments\n\nAny payment from one party to the other: [[payment_rule]].\n\n6. Full settlement\n\nOnce both parties have done what this agreement requires, it is a full and final settlement of the assets and debts listed here, unless a court order provides otherwise.\n\n7. Married parties\n\nIf the parties are married, this agreement does not replace a divorce order.\n\nFirst party\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Second party\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 18,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "authority-to-collect-goods",
+    "name": "Authority to Collect Goods",
+    "category": "sales",
+    "summary": "Written authority for someone to collect goods on behalf of the owner or buyer.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/sales/authority-to-collect-goods",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when someone else will collect goods, a parcel or documents for you.",
+    "background": "The person handing over the goods may ask for identification. The authority should name the goods and the person collecting them.",
+    "pitfalls": [
+      "Not naming the goods.",
+      "Not limiting the authority to a date.",
+      "Not requiring identification."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 14 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Authority to Collect Goods\n\nI, [[co_name]] (ID or passport: [[co_id]]), authorise [[cl_name]] (ID or passport: [[cl_id]]) to collect the following goods for me:\n\n[[goods]]\n\n1. Where\n\nCollect from: [[collect_from]].\n\n2. When\n\nThis authority is valid from [[start_date]] until [[end_date]].\n\n3. Identification\n\nThe person collecting must show identification if asked.\n\n4. Limit\n\nThis authority is only for collecting the goods listed above. It does not authorise payment changes or any other act.\n\nPerson giving authority\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Person collecting\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 14,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "market-stall-hire-agreement",
+    "name": "Market Stall Hire Agreement",
+    "category": "property",
+    "summary": "Agreement for hiring a market stall, covering dates, fee, setup and rules.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/property/market-stall-hire-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a trader hires a stall at a market, fair or pop-up.",
+    "background": "The market rules and any municipal permit requirements may apply. If the trader is a consumer of the stall hire, the Consumer Protection Act 68 of 2008 may apply to the hire.",
+    "pitfalls": [
+      "Not setting the hire period and fee.",
+      "Not attaching or summarising market rules.",
+      "Not saying what happens if the market is cancelled."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 19 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Market Stall Hire Agreement\n\nThis agreement is between [[co_name]] (the market organiser) and [[cl_name]] (the trader).\n\n1. Stall\n\nMarket: [[market_name]]. Stall: [[stall_number]]. Place: [[place]].\n\n2. Dates\n\nFrom [[start_date]] to [[end_date]]. Trading hours: [[hours]].\n\n3. Fee\n\nHire fee: R [[fee]]. Deposit: R [[deposit]].\n\n4. Goods\n\nThe trader may sell: [[goods]].\n\n5. Rules\n\nThe trader will follow the market rules: [[rules]]. The trader will leave the stall clean.\n\n6. Cancellation\n\nIf the market is cancelled by the organiser: [[cancel_rule]].\n\nOrganiser\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Trader\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 19,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "dress-hire-agreement",
+    "name": "Dress or Costume Hire Agreement",
+    "category": "sales",
+    "summary": "Agreement for hiring a dress, suit or costume, covering dates, deposit, damage and return.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/sales/dress-hire-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a person hires clothing for an event and the hire business wants the dates, deposit and return condition recorded.",
+    "background": "If the hirer is a consumer, the Consumer Protection Act 68 of 2008 applies. Charges for damage should be fair and based on actual damage.",
+    "pitfalls": [
+      "Not recording the condition at handover.",
+      "Not setting the return date.",
+      "Charging for damage that was already there."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 18 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Dress or Costume Hire Agreement\n\nThis agreement is between [[co_name]] (the hire business) and [[cl_name]] (the hirer).\n\n1. Item\n\nItem: [[item]]. Size: [[size]]. Identifying details: [[item_id]].\n\n2. Hire period\n\nCollection: [[collect_date]]. Return by: [[return_date]].\n\n3. Fee and deposit\n\nHire fee: R [[fee]]. Deposit: R [[deposit]]. The deposit will be refunded within [[refund_days]] days after return, less any agreed charges for late return or damage.\n\n4. Condition\n\nCondition at collection: [[condition]].\n\n5. Care and damage\n\nThe hirer will take reasonable care of the item and return it in the same condition, fair wear excepted. The hirer may not alter the item.\n\n6. Late return\n\nLate return charge: [[late_charge]].\n\nHire business\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Hirer\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 18,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "dog-walking-agreement",
+    "name": "Dog Walking Agreement",
+    "category": "personal",
+    "summary": "Agreement between a dog owner and a dog walker, covering walks, fees, safety and emergencies.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/personal/dog-walking-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a dog walker will walk a dog regularly or for a set period.",
+    "background": "The Animal Protection Act 71 of 1962 requires proper care of animals. If the walker is employed by one household under its control, labour law may apply. Many dog walkers work as independent service providers.",
+    "pitfalls": [
+      "Not saying how many dogs and whether they are walked with other dogs.",
+      "Not recording leash and safety instructions.",
+      "Not naming an emergency contact."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 22 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Dog Walking Agreement\n\nThis agreement is between [[co_name]] (the owner) and [[cl_name]] (the dog walker).\n\n1. Dog\n\nDog: [[dog_name]], [[dog_breed]]. Notes: [[dog_notes]].\n\n2. Walks\n\nWalks: [[walk_schedule]]. Length of each walk: [[walk_length]]. Area: [[walk_area]].\n\n3. Safety\n\nThe walker will keep the dog under control. Leash instructions: [[leash_notes]]. The dog may be walked with other dogs: [[other_dogs]].\n\n4. Fee\n\nFee: R [[fee]] [[fee_basis]], payable [[pay_when]].\n\n5. Emergencies\n\nOwner contact: [[owner_phone]]. Vet: [[vet_details]].\n\n6. Ending\n\nEither party may end this agreement on [[notice_days]] days' notice.\n\nOwner\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Dog walker\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 22,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "holiday-accommodation-booking",
+    "name": "Holiday Accommodation Booking Agreement",
+    "category": "property",
+    "summary": "Agreement for booking holiday accommodation, covering dates, price, deposit, house rules and cancellation.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/property/holiday-accommodation-booking",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a guest books a holiday home, cottage or similar accommodation directly with the owner.",
+    "background": "If the guest is a consumer, the Consumer Protection Act 68 of 2008 applies. Cancellation terms should be fair. If the booking is made electronically, the Electronic Communications and Transactions Act 25 of 2002 may also apply.",
+    "pitfalls": [
+      "Not setting check-in and check-out.",
+      "Not agreeing deposit and cancellation.",
+      "Not stating house rules and maximum guests."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 23 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Holiday Accommodation Booking Agreement\n\nThis agreement is between [[co_name]] (the owner) and [[cl_name]] (the guest).\n\n1. Accommodation\n\nAccommodation: [[place_name]] at [[address]].\n\n2. Dates\n\nCheck-in: [[check_in]] at [[check_in_time]]. Check-out: [[check_out]] at [[check_out_time]].\n\n3. Guests\n\nNumber of guests: [[guest_count]]. Maximum guests: [[max_guests]].\n\n4. Price\n\nTotal price: R [[price]]. Deposit: R [[deposit]], due by [[deposit_date]]. Balance due by [[balance_date]]. Security deposit: R [[security_deposit]].\n\n5. House rules\n\nHouse rules: [[house_rules]].\n\n6. Cancellation\n\nCancellation terms: [[cancellation_terms]].\n\nOwner\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Guest\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 23,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "elder-companion-care-agreement",
+    "name": "Elder Companion Care Agreement",
+    "category": "personal",
+    "summary": "Agreement for a companion who helps an older person with company, errands and daily support.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/personal/elder-companion-care-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a family engages a companion to support an older person, and wants duties, hours and pay recorded.",
+    "background": "If the companion works in the household, Sectoral Determination 7 for domestic workers and the Basic Conditions of Employment Act 75 of 1997 may apply. This draft does not replace those rights. It is not a medical care agreement.",
+    "pitfalls": [
+      "Not describing duties.",
+      "Not checking whether the companion is a domestic worker.",
+      "Not recording emergency contacts."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 19 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Elder Companion Care Agreement\n\nThis agreement is between [[co_name]] (the family member or person arranging care) and [[cl_name]] (the companion).\n\n1. Person supported\n\nThe companion will support [[person_name]] at [[care_place]].\n\n2. Duties\n\nDuties: [[duties]]. The companion does not provide medical treatment unless qualified and agreed: [[medical_note]].\n\n3. Hours\n\nDays and hours: [[hours]]. Start date: [[start_date]].\n\n4. Pay\n\nPay: R [[pay_amount]] [[pay_basis]]. The pay must not be less than the National Minimum Wage if the companion is an employee.\n\n5. Emergencies\n\nEmergency contact: [[emergency_contact]]. Doctor: [[doctor]].\n\n6. Ending\n\nEither party may end this agreement on [[notice_days]] days' notice, unless the law requires more notice.\n\nFamily member\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Companion\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 19,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "cleaning-service-agreement",
+    "name": "Cleaning Service Agreement",
+    "category": "services",
+    "summary": "Agreement between a cleaning business and a client for home or office cleaning.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/services/cleaning-service-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a client books a cleaning service and wants the scope, schedule, price and access recorded.",
+    "background": "If the client is a consumer, the Consumer Protection Act 68 of 2008 applies. If cleaners are employees of the cleaning business, the Basic Conditions of Employment Act 75 of 1997 applies between the business and its employees.",
+    "pitfalls": [
+      "Not describing what is included.",
+      "Not agreeing access and supplies.",
+      "Not agreeing cancellation."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 20 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Cleaning Service Agreement\n\nThis agreement is between [[co_name]] (the cleaning business) and [[cl_name]] (the client).\n\n1. Place\n\nCleaning will be done at [[place]].\n\n2. Scope\n\nThe cleaning includes: [[scope]]. It does not include: [[excluded]].\n\n3. Schedule\n\nSchedule: [[schedule]]. Start date: [[start_date]].\n\n4. Price\n\nPrice: R [[price]] [[price_basis]], payable [[pay_when]].\n\n5. Access and supplies\n\nAccess: [[access_notes]]. Supplies provided by: [[supplies_by]].\n\n6. Damage\n\nThe cleaning business will take reasonable care. Damage caused by a failure to take reasonable care will be dealt with as follows: [[damage_rule]].\n\n7. Cancellation\n\nCancellation terms: [[cancellation_terms]].\n\nCleaning business\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Client\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 20,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "sport-activity-waiver",
+    "name": "Sport and Activity Waiver",
+    "category": "events",
+    "summary": "Waiver signed by a participant before a sport or activity.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/events/sport-activity-waiver",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when an organiser asks a participant to acknowledge the risks of a sport or activity before taking part.",
+    "background": "A waiver cannot exclude liability where South African law does not allow it. The Consumer Protection Act 68 of 2008 limits terms that waive consumer rights. A parent or guardian should sign for a participant under 18. The existing parent consent template can be used for a minor's activity or trip.",
+    "pitfalls": [
+      "Claiming that all liability is excluded.",
+      "Not describing the activity.",
+      "Not dealing with minors."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 14 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Sport and Activity Waiver\n\nOrganiser: [[co_name]]. Activity: [[activity]]. Date: [[activity_date]]. Place: [[place]].\n\n1. Participant\n\nParticipant: [[cl_name]].\n\n2. Risks\n\nI understand that the activity has risks, including [[risks]].\n\n3. Fitness\n\nI confirm that I am fit to take part, or I have told the organiser about a medical condition: [[medical_notes]].\n\n4. Voluntary participation\n\nI take part voluntarily. I accept the ordinary risks of the activity. This waiver does not exclude liability that cannot be excluded under South African law, including where the Consumer Protection Act 68 of 2008 applies.\n\n5. Emergency treatment\n\nIf I need emergency treatment and cannot consent at the time, the organiser may arrange reasonable emergency treatment. Emergency contact: [[emergency_contact]].\n\nOrganiser\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Participant\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 14,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "storage-unit-agreement",
+    "name": "Storage Unit Agreement",
+    "category": "property",
+    "summary": "Agreement for renting a storage unit, covering the unit, fee, access, prohibited goods and ending the rental.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/property/storage-unit-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a customer rents a storage unit from a storage provider.",
+    "background": "If the customer is a consumer, the Consumer Protection Act 68 of 2008 applies. The provider should say what goods may not be stored and what happens if fees are not paid.",
+    "pitfalls": [
+      "Not identifying the unit.",
+      "Not listing prohibited goods.",
+      "Not saying what happens on late payment."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 19 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Storage Unit Agreement\n\nThis agreement is between [[co_name]] (the storage provider) and [[cl_name]] (the customer).\n\n1. Unit\n\nUnit: [[unit_number]] at [[facility_address]].\n\n2. Period\n\nThe rental starts on [[start_date]] and continues monthly until ended.\n\n3. Fees\n\nMonthly fee: R [[monthly_fee]], payable by [[fee_day]]. Deposit: R [[deposit]].\n\n4. Access\n\nAccess hours: [[access_hours]].\n\n5. Use\n\nThe customer may store lawful goods only. Prohibited goods: [[prohibited]]. The customer is responsible for insuring the goods: [[insurance_note]].\n\n6. Late payment\n\nIf payment is late: [[late_rule]].\n\n7. Ending\n\nEither party may end this agreement on [[notice_days]] days' written notice. The customer will remove the goods by the end date.\n\nStorage provider\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Customer\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 19,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "online-seller-terms",
+    "name": "Online Seller Terms",
+    "category": "sales",
+    "summary": "Terms for a small online seller, covering orders, payment, delivery, returns and cooling-off.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/sales/online-seller-terms",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a small online shop wants written terms for customers who buy goods online.",
+    "background": "The Consumer Protection Act 68 of 2008 applies to sales to consumers. Section 16 gives a consumer a cooling-off right in certain direct marketing sales. The Electronic Communications and Transactions Act 25 of 2002 section 44 gives a cooling-off right for certain electronic transactions, with exceptions. The seller's terms cannot remove rights that these laws give consumers.",
+    "pitfalls": [
+      "Excluding cooling-off rights that the law gives.",
+      "Not stating delivery times and costs.",
+      "Not explaining returns."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Prepared as a ready-to-sign draft by our team. Our team placed 14 fill-in blocks, including signatures and signing dates.",
+    "sourcePlainText": "Online Seller Terms\n\nSeller: [[co_name]]. Website or shop: [[shop_url]]. Contact: [[contact_details]].\n\n1. Orders\n\nAn order is accepted when the seller confirms it. Prices are in rand and include VAT if the seller is a VAT vendor: [[vat_status]].\n\n2. Payment\n\nPayment methods: [[payment_methods]].\n\n3. Delivery\n\nDelivery areas, times and costs: [[delivery_terms]].\n\n4. Returns\n\nReturns policy: [[returns_policy]].\n\n5. Cooling-off\n\nWhere section 16 of the Consumer Protection Act 68 of 2008 or section 44 of the Electronic Communications and Transactions Act 25 of 2002 gives the customer a cooling-off right, these terms do not remove that right.\n\n6. POPIA\n\nThe seller will use customer personal information to process orders and as described in its privacy notice, in line with the Protection of Personal Information Act 4 of 2013.\n\n7. Customer acknowledgement\n\nThe customer, [[cl_name]], confirms that they have read these terms.\n\nSeller\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Customer\n[[cl_sig]]\nName: [[cl_signer]]\nDate: [[cl_date]]",
+    "fieldCount": 14,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "roommate-house-share-agreement",
+    "name": "Roommate and House-Share Agreement",
+    "category": "personal",
+    "summary": "Agreement between people who share a home, covering rent, deposit, utilities, house rules and notice.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/personal/roommate-house-share-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when roommates share a rented or owned home and want each person's share of costs and the house rules in writing.",
+    "background": "A house-share between a tenant and a roommate is not always a lease under the Rental Housing Act 50 of 1999, but the written terms still bind the parties. If the main tenant sublets, the lease with the landlord may restrict subletting.",
+    "pitfalls": [
+      "Not saying who pays rent, deposit and utilities.",
+      "Not agreeing notice to leave.",
+      "Subletting without the landlord's permission."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed fill-in blocks, including signatures and signing dates. After the AI wrote it, our team checked it and changed the rent due day from a signing date to a day number, added a missing space, and corrected party labels.",
+    "sourcePlainText": "Roommate and House-Share Agreement\nThis Agreement is made between the following parties:\nMain Tenant or Owner (Business): [[company_name]] (ID/Passport: [[company_id]])\nRoommate (Client): [[client_name]] (ID/Passport: [[client_id]])\n1. Property Address\nThe parties share the residential property located at: [[property_address]]\n2. Financial Contributions\n2.1. Monthly Rent: The Roommate shall pay R[[rent_amount]] per month towards the rent.\n2.2. Deposit: The Roommate shall pay a security deposit of R[[deposit_amount]].\n2.3. Utilities: Electricity, water, and internet costs shall be split equally, or as otherwise agreed, and paid by [[utility_payment_date]] of each month.\n2.4. Payment Date: All monthly amounts are due by no later than the [[rent_due_day]]each month.\n3. House Rules and Guests\n3.1. The parties agree to maintain reasonable standards of cleanliness in common areas.\n3.2. Quiet hours apply between [[quiet_hours_start]] and [[quiet_hours_end]].\n3.3. Overnight guests are welcome for up to [[max_guest_nights]] consecutive nights without prior consultation.\n4. Notice to Leave and Deposit Refund\n4.1. Either party may terminate this agreement by giving [[notice_period]] written notice to the other.\n4.2. The deposit will be refunded within [[deposit_refund_days]] days after moving out, less any deductions for unpaid utilities or damage.\n5. Signatures\nMain Tenant or Owner (Business)\nSignature: [[company_signature]]\nDate: [[company_signing_date]]\nRoommate (Client)\nSignature: [[client_signature]]\nDate: [[client_signing_date]]",
+    "fieldCount": 18,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "house-sitting-agreement",
+    "name": "House-Sitting Agreement",
+    "category": "personal",
+    "summary": "Agreement between a homeowner and a house sitter who stays in the home while the owner is away.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/personal/house-sitting-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when someone will stay in your home while you are away.",
+    "background": "A house sitter is usually an independent helper, not an employee, if the sitting is occasional. The parties should record dates, duties, keys and payment.",
+    "pitfalls": [
+      "Not setting dates.",
+      "Not recording keys and alarm instructions.",
+      "Not saying who pays if something is damaged."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed fill-in blocks, including signatures and signing dates. After the AI wrote it, our team checked it and added the missing R before the payment amount.",
+    "sourcePlainText": "House-Sitting Agreement\nThis agreement is made between the homeowner and the house sitter detailed below.\n1. Parties\nHomeowner (Business): [[homeowner_name]]\nAddress: [[homeowner_address]]\nPhone: [[homeowner_phone]]\nHouse Sitter (Client): [[sitter_name]]\nAddress: [[sitter_address]]\nPhone: [[sitter_phone]]\n2. Dates and Times\nThe house-sitting period starts on [[start_date]] and ends on [[end_date]].\n3. Duties and Responsibilities\nThe house sitter agrees to stay in the home overnight, care for pets if applicable, water plants, manage security alarms, and keep the property secure.\n4. Keys and Access\nThe homeowner will provide necessary keys and access remotes on [[key_handover_date]]. The sitter must return all keys upon completion of this agreement.\n5. Emergencies\nIn case of emergency, the sitter must contact the homeowner or the designated emergency contact at [[emergency_contact]].\n6. Payment\nThe total payment for the house-sitting services is [[total_payment]], payable on [[payment_date]].\n7. Damage and Liability\nThe house sitter is responsible for any loss or damage caused to the property due to negligence during the sitting period.\n8. Signatures\nSigned at [[signing_place]] on this [[signing_date]]\nHomeowner Signature:\n[[company_signature]]\nDate: [[company_date]]House Sitter Signature:\n[[client_signature]]\nDate: [[client_date]]",
+    "fieldCount": 18,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "pet-sale-agreement",
+    "name": "Pet Sale Agreement",
+    "category": "sales",
+    "summary": "Private sale of a pet, covering the animal, price, handover and health information.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/sales/pet-sale-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a private seller sells a pet to a buyer.",
+    "background": "The Animal Protection Act 71 of 1962 prohibits cruelty and requires proper care of animals. If the seller sells in the ordinary course of business, the Consumer Protection Act 68 of 2008 may apply.",
+    "pitfalls": [
+      "Not describing the animal.",
+      "Not disclosing known health problems.",
+      "Handing over the pet before payment."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "PET SALE AGREEMENT\nEntered into by and between:\nSeller: [[seller_name]] (ID / Registration: [[seller_id]])\nAddress: [[seller_address]]\nPhone: [[seller_phone]] | Email: [[seller_email]]\nAnd:\nBuyer: [[client_name]] (ID / Passport: [[client_id]])\nAddress: [[client_address]]\nPhone: [[client_phone]] | Email: [[client_email]]\n1. Animal Description\nThe Seller agrees to sell and the Buyer agrees to buy the following pet: Name: [[pet_name]], Species and Breed: [[pet_breed]], Colour / Markings: [[pet_colour]], Sex: [[pet_sex]], Age or Date of Birth: [[pet_dob]], Microchip Number: [[pet_microchip]].\n2. Purchase Price and Payment\nThe purchase price for the pet is R[[purchase_price]]. Payment shall be made in full by the Buyer to the Seller via [[payment_method]] on or before [[payment_date]].\n3. Handover\nThe pet shall be handed over to the Buyer at [[handover_location]] on [[handover_date]], once the purchase price has been received in full.\n4. Health, Vaccinations and Medical Disclosures\nThe Seller confirms that to the best of their knowledge, the pet is in good health and has received the vaccinations and medical treatments listed here: [[vaccination_details]]. The Buyer acknowledges that they have inspected the pet or have been given the opportunity to do so.\n5. Care and Animal Welfare\nThe Buyer undertakes to provide proper food, fresh water, adequate shelter, exercise, and veterinary care for the pet at all times. The Buyer agrees to comply fully with the Animal Protection Act 71 of 1962 and any local municipal bylaws regarding animal ownership.\n6. Governing Law\nThis agreement is governed by the laws of the Republic of South Africa.\nSigned at [[signing_place]] on this date.\nFor the Seller (Business)\nSignature: [[company_signature]]\nDate: [[company_date]]\nFor the Buyer (Client)\nSignature: [[client_signature]]\nDate: [[client_date]]",
+    "fieldCount": 27,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "cohabitation-agreement",
+    "name": "Cohabitation Agreement",
+    "category": "personal",
+    "summary": "Agreement between two partners who live together but are not married, covering the home, expenses, assets and separation.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/personal/cohabitation-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when partners live together and want to record ownership, expenses and what happens if they separate.",
+    "background": "Living together does not by itself create a marriage in community of property. Ownership depends on who owns the asset and what the partners agree. A universal partnership is sometimes argued, but it is not automatic.",
+    "pitfalls": [
+      "Assuming cohabitation creates the same rights as marriage.",
+      "Not listing who owns which assets.",
+      "Not agreeing what happens to the home on separation."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "Cohabitation Agreement\nEntered into by and between:\nPartner 1 (Business): [[partner_one_name]] (ID: [[partner_one_id]])\nand\nPartner 2 (Client): [[partner_two_name]] (ID: [[partner_two_id]])\n1. Nature of Agreement\nThis agreement regulates the living arrangements between the partners. It is not a marriage and does not create a marriage in community of property or any universal partnership unless explicitly agreed in writing.\n2. The Home\nThe primary residence of the partners is located at [[home_address]]. Living together does not give either partner any automatic ownership rights in property registered solely in the other partner's name.\n3. Contributions to Expenses\nThe partners agree to share household expenses, utilities, and grocery costs in proportion to their respective incomes, or as otherwise agreed in writing from time to time.\n4. Ownership of Assets\nAll assets acquired by either partner prior to or during the cohabitation, whether movable or immovable, shall remain the sole and exclusive property of the partner who acquired them, unless held in joint names.\n5. Debts\nEach partner shall remain solely responsible for any debts, loans, or financial liabilities incurred in their own name. Neither partner is liable for the personal debts of the other.\n6. Separation\nIf the partners decide to separate, each partner shall take their personal belongings and individually owned assets. Neither partner shall have any claim for maintenance against the other, except as required by law.\n7. Governing Law\nThis agreement is governed by the laws of the Republic of South Africa.\nSigned at [[signing_place]] on this [[signing_date]]\nPartner 1 Signature:\n[[partner_one_signature]]\nDate: [[partner_one_date]]\nPartner 2 Signature:\n[[partner_two_signature]]\nDate: [[partner_two_date]]",
+    "fieldCount": 11,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "tutoring-agreement",
+    "name": "Tutoring Agreement",
+    "category": "services",
+    "summary": "Agreement between a tutor and a learner or parent, covering lessons, fees, cancellation and privacy.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/services/tutoring-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a tutor is booked for lessons.",
+    "background": "If the learner is a consumer, the Consumer Protection Act 68 of 2008 applies. Learner information is personal information under POPIA.",
+    "pitfalls": [
+      "Not setting fees and cancellation.",
+      "Not saying whether lessons are online or in person.",
+      "Not protecting learner information."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "TUTORING AGREEMENT\nThis Agreement is entered into by and between:\nTutor (Business): [[tutor_name]]\nAddress: [[tutor_address]]\nPhone: [[tutor_phone]] | Email: [[tutor_email]]\nClient (Learner / Parent): [[client_name]]\nAddress: [[client_address]]\nPhone: [[client_phone]] | Email: [[client_email]]\n1. Subjects and Lessons\nThe Tutor agrees to provide tutoring services for the following subjects: [[subjects_list]]. Lessons will take place on [[lesson_schedule]] on a [[lesson_format]] basis (online or in person).\n2. Fees and Payment\nThe tutoring fee is R[[hourly_rate]] per hour, payable in advance by the [[payment_due_day]] of each month. Proof of payment must be sent to the Tutor.\n3. Cancellation Policy\nAt least [[cancellation_notice]] hours notice must be given to cancel or reschedule a lesson. Lessons cancelled late will be charged in full.\n4. POPIA and Privacy\nBoth parties agree to comply with the Protection of Personal Information Act in respect of any personal information shared under this agreement.\n5. General\nThis agreement represents the entire understanding between the parties and is governed by the laws of the Republic of South Africa.\n \nFor the Tutor (Business)\n\nSignature: [[signature_company]]\nName: [[signername_company]]\nDate: [[date_company]]For the Client\n\nSignature: [[signature_client]]\nName: [[signername_client]]\nDate: [[date_client]]",
+    "fieldCount": 20,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "personal-trainer-agreement",
+    "name": "Personal Trainer Agreement",
+    "category": "services",
+    "summary": "Agreement between a personal trainer and a client, covering sessions, fees, cancellation and health disclosure.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/services/personal-trainer-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a client books personal training sessions.",
+    "background": "A waiver cannot exclude liability where the law does not allow it. The Consumer Protection Act 68 of 2008 limits terms that waive consumer rights.",
+    "pitfalls": [
+      "Not setting fees and cancellation.",
+      "Not asking about medical conditions.",
+      "Using a waiver that claims to exclude all liability."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "Personal Trainer Agreement\nThis agreement is made between the Personal Trainer and the Client detailed below.\n1. Parties\nTrainer Name (Business): [[trainer_name]]\nTrainer Phone: [[trainer_phone]]\nTrainer Email: [[trainer_email]]\nClient Name: [[client_name]]\nClient Phone: [[client_phone]]\nClient Email: [[client_email]]\n2. Sessions and Fees\nThe trainer agrees to provide personal training sessions as agreed. The client agrees to pay the agreed fee of [[session_fee]] per session or package, payable in advance.\n3. Cancellation Policy\nSessions must be cancelled at least 24 hours in advance. Late cancellations or no-shows will be charged in full.\n4. Health Disclosure and Risk\nThe client warrants that they are physically fit to undertake training and have disclosed all medical conditions. The client participates at their own risk and releases the trainer from liability for injury, to the extent permitted by South African law.\n5. Signatures\nBusiness (Trainer)\n\nSignature:\n[[signature_company]]\n\nDate:\n[[date_company]]Client\n\nSignature:\n[[signature_client]]\n\nDate:\n[[date_client]]",
+    "fieldCount": 11,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "influencer-collaboration-agreement",
+    "name": "Influencer Collaboration Agreement",
+    "category": "services",
+    "summary": "Agreement between a brand and an influencer, covering content, fees, approval, disclosure and usage rights.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/services/influencer-collaboration-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a brand pays or gifts an influencer to create content.",
+    "background": "The Advertising Regulatory Board expects paid partnerships to be disclosed. Usage rights in content should be written down, because copyright usually stays with the creator unless assigned.",
+    "pitfalls": [
+      "Not describing the content and posting dates.",
+      "Not disclosing a paid partnership.",
+      "Not agreeing how long the brand may use the content."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed fill-in blocks, including signatures and signing dates. After the AI wrote it, our team checked it and added fill-in blocks that the AI left blank for the parties, deliverables, fee, payment terms and usage period.",
+    "sourcePlainText": "INFLUENCER COLLABORATION AGREEMENT\nThis agreement is made between the following parties:\nBrand (Business):  represented by \nInfluencer (Client):  with identity or registration number \n1. Scope of Work and Deliverables\n1.1. The Influencer agrees to create and publish content as specified in this agreement and any attached schedule.\n1.2. Platforms, format, and exact posting dates: \n2. Compensation and Fees\n2.1. The Brand shall pay the Influencer the total fee of  or provide products/services as agreed upon.\n2.2. Payment terms: \n3. Content Approval and Compliance\n3.1. The Influencer shall submit drafts to the Brand for review and approval prior to publication.\n3.2. The Influencer must comply with the Advertising Regulatory Board code and clearly disclose any paid partnership, sponsorship, or gifting using appropriate tags such as #Ad or #Sponsored.\n4. Usage Rights\n4.1. The Brand is granted the right to repost, share, and use the content for marketing purposes for a period of .\n5. Termination\n5.1. Either party may terminate this agreement in writing if the other party breaches a material term and fails to remedy it within 7 days.\n6. Governing Law\n6.1. This agreement is governed by the laws of the Republic of South Africa.\n \nFor the Business:\nName: [[brand_signer_name]]\nSignature: [[brand_signature]]\nDate: [[brand_date]]\nFor the Client:\nName: [[client_signer_name]]\nSignature: [[client_signature]]\nDate: [[client_date]]",
+    "fieldCount": 14,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
+  },
+  {
+    "handle": "catering-service-agreement",
+    "name": "Catering Service Agreement",
+    "category": "events",
+    "summary": "Agreement between a caterer and a client for an event, covering menu, guest numbers, price and cancellation.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/events/catering-service-agreement",
+    "license": "Draft awaiting attorney proofreading",
+    "whenToUse": "Use when a client books catering for an event.",
+    "background": "If the client is a consumer, the Consumer Protection Act 68 of 2008 applies. Dietary requirements and cancellation terms should be clear.",
+    "pitfalls": [
+      "Not recording guest numbers and dietary needs.",
+      "Not setting deposit and balance dates.",
+      "Not agreeing cancellation."
+    ],
+    "aiNote": "Draft awaiting attorney proofreading. Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed fill-in blocks, including signatures and signing dates. After the AI wrote it, our team checked it and added the missing R before the price and deposit.",
+    "sourcePlainText": "Catering Service Agreement\nThis Catering Service Agreement is entered into by and between:\nCaterer (Business): [[caterer_name]] (Represented by [[caterer_rep]])\nAddress: [[caterer_address]]\nPhone: [[caterer_phone]] | Email: [[caterer_email]]\nClient: [[client_name]]\nAddress: [[client_address]]\nPhone: [[client_phone]] | Email: [[client_email]]\n1. Event Details\nEvent Date: [[event_date]]\nVenue Address: [[venue_address]]\nEstimated Guest Count: [[guest_count]]\n2. Menu and Dietary Requirements\nThe caterer agrees to provide food and beverage services as outlined in the agreed menu. Details of agreed menu: [[menu_details]].\nDietary requirements and allergies to accommodate: [[dietary_requirements]].\n3. Pricing and Payment\nTotal agreed price: [[total_price]]\nA deposit of [[deposit_amount]] is payable upon signature of this agreement. The remaining balance is due by [[balance_due_date]].\n4. Cancellation\nIf the client cancels this agreement less than [[cancellation_days]] days before the event, the deposit is non-refundable. Cancellations must be made in writing.\n5. General Terms\nThe caterer will supply all necessary staff, cooking equipment, and serviceware as agreed. The client must ensure reasonable access to the venue for setup and teardown.\nSigned at [[signing_place]] on this [[signing_date]]\nFor the Caterer (Business)\nSignature: [[signature_company]]\nDate: [[date_company]]\nFor the Client\nSignature: [[signature_client]]\nDate: [[date_client]]",
+    "fieldCount": 24,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31",
+    "proofreadDraft": true
   }
 ];
 

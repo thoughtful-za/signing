@@ -411,3 +411,9 @@
   font-size: 13.5px;
   color: #e2e8f0;
 }
+
+.lib-pill-draft {
+  margin-left: 6px;
+  background: rgba(251, 146, 60, 0.2);
+  color: #fdba74;
+}

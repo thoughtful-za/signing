@@ -172,16 +172,18 @@ function LibraryHelperBox({ page, initialPrompt }: { page: string; initialPrompt
 }
 
 function sourcePill(a: LibraryArticle) {
+  const draft = a.proofreadDraft ? <span className="lib-pill lib-pill-draft">Draft awaiting attorney proofreading</span> : null;
+  let pill;
   if (a.sourceKind === "official") {
-    return <span className="lib-pill lib-pill-official">Official SA template</span>;
+    pill = <span className="lib-pill lib-pill-official">Official SA template</span>;
+  } else if (a.sourceKind === "open_license") {
+    pill = <span className="lib-pill lib-pill-open">{a.license}</span>;
+  } else if (a.sourceKind === "ai_written") {
+    pill = <span className="lib-pill lib-pill-ai">Written by AI</span>;
+  } else {
+    pill = <span className="lib-pill">Sample document</span>;
   }
-  if (a.sourceKind === "open_license") {
-    return <span className="lib-pill lib-pill-open">{a.license}</span>;
-  }
-  if (a.sourceKind === "ai_written") {
-    return <span className="lib-pill lib-pill-ai">Written by AI</span>;
-  }
-  return <span className="lib-pill">Sample document</span>;
+  return <>{pill}{draft}</>;
 }
 
 export function LibraryHomePage({ user }: { user: User | null }) {
