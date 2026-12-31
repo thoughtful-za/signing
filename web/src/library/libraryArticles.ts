@@ -10,7 +10,7 @@ export interface LibraryArticle {
   name: string;
   category: string;
   summary: string;
-  sourceKind: "official" | "open_license" | "sample";
+  sourceKind: "official" | "open_license" | "sample" | "ai_written";
   sourceName: string;
   sourceUrl: string;
   license: string;
@@ -21,6 +21,8 @@ export interface LibraryArticle {
   sourcePlainText: string;
   fieldCount: number;
   partyCount: number;
+  updatedDate?: string;
+  updatedIso?: string;
 }
 
 export const LIBRARY_UPDATED_DATE = "30 Dec 2026";
@@ -65,6 +67,16 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
     "slug": "privacy",
     "name": "Privacy and POPIA",
     "description": "Official Information Regulator POPIA forms, operator agreements, and general privacy consent."
+  },
+  {
+    "slug": "disputes",
+    "name": "Disputes and Settlements",
+    "description": "Settlement agreements and letters of demand for resolving disputes and recovering money."
+  },
+  {
+    "slug": "events",
+    "name": "Events, Media and Consent",
+    "description": "Photography and model releases and parent or guardian consent for a minor's activity or trip."
   }
 ];
 export const LIBRARY_ARTICLES: LibraryArticle[] = [
@@ -632,6 +644,721 @@ export const LIBRARY_ARTICLES: LibraryArticle[] = [
     "sourcePlainText": "WEBSITE & APP TERMS OF SERVICE ACCEPTANCE (Common Paper Standard, CC BY 4.0)\n1. Platform access and acceptable use.\n2. Account security and intellectual property.\n3. Privacy and POPIA notice.\n4. Disclaimers and limitation of liability.\nSigned acceptance by User and Platform Operator.",
     "fieldCount": 12,
     "partyCount": 2
+  },
+  {
+    "handle": "employee-resignation-letter",
+    "name": "Employee Resignation Letter",
+    "category": "employment",
+    "summary": "Short written resignation from an employee, stating the last working day and the notice given.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/employment/employee-resignation-letter",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when an employee resigns and wants a clear written record of the resignation date, the notice period and the last working day.",
+    "background": "Under the Basic Conditions of Employment Act 75 of 1997, an employee must give written notice of at least 1 week in the first 6 months, 2 weeks from 6 to 12 months, and 4 weeks after 12 months, unless the contract sets a longer period. A resignation is a voluntary act, so it should be clear and unconditional.",
+    "pitfalls": [
+      "Giving less notice than the contract or the BCEA requires, which can lead to a deduction or a dispute.",
+      "Resigning 'with immediate effect' without agreement, which may be treated as a breach.",
+      "Not keeping a signed copy showing when the resignation was received."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 15 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Employee Resignation Letter\n\nTo: [[co_name]]\nAttention: [[manager_name]]\n\nDate: [[letter_date]]\n\nDear [[manager_name]]\n\n1. Resignation\n\nI, [[emp_name]], employed as [[job_title]], hereby resign from my employment with [[co_name]].\n\n2. Notice and last working day\n\nI give [[notice_period]] written notice. My last working day will be [[last_day]].\n\n3. Handover\n\nI will complete a handover of my duties and return all company property, including [[property_list]], on or before my last working day.\n\n4. Final pay\n\nPlease arrange payment of my final salary and any outstanding leave pay on or before [[final_pay_date]], and issue my certificate of service.\n\nThank you for the opportunity to work with the team.\n\nYours sincerely\n\nEmployee\n[[emp_sig]]\nName: [[emp_signer]]\nDate: [[emp_date]]Employer acknowledgement of receipt\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]",
+    "fieldCount": 15,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "disciplinary-hearing-notice",
+    "name": "Notice to Attend a Disciplinary Hearing",
+    "category": "employment",
+    "summary": "Written notice telling an employee about a disciplinary hearing, the charges, and their rights.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/employment/disciplinary-hearing-notice",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when an employer calls an employee to a disciplinary hearing after an investigation into alleged misconduct.",
+    "background": "Schedule 8 of the Labour Relations Act 66 of 1995 (Code of Good Practice: Dismissal) says an employee should be told the allegations in a form and language they can reasonably understand, be given reasonable time to prepare, and be allowed to state their case, with the help of a fellow employee or trade union representative.",
+    "pitfalls": [
+      "Giving too little notice, so the employee cannot prepare.",
+      "Describing the charges vaguely, without dates or details.",
+      "Not telling the employee of the right to representation, an interpreter, and to call witnesses."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 16 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Notice to Attend a Disciplinary Hearing\n\nTo: [[emp_name]] (Employee number: [[emp_number]])\nFrom: [[co_name]]\nDate of notice: [[notice_date]]\n\n1. Hearing details\n\nYou are required to attend a disciplinary hearing on [[hearing_date]] at [[hearing_time]] at [[hearing_place]]. The chairperson will be [[chair_name]].\n\n2. Allegations\n\nThe allegations against you are:\n\n[[charges]]\n\n3. Your rights\n\nYou may be represented by a fellow employee or a trade union representative.\n\nYou may state your case, call witnesses and question the employer's witnesses.\n\nYou may ask for an interpreter.\n\nYou may present documents and other evidence.\n\n4. If you do not attend\n\nIf you do not attend and do not give a good reason, the hearing may go ahead without you.\n\n5. Possible outcome\n\nIf the allegations are found to be proven, the outcome may include [[possible_outcome]].\n\n6. Acknowledgement\n\nPlease sign below to confirm that you received this notice. Signing only confirms receipt, not that you agree with the allegations.\n\nEmployer\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Employee (receipt)\n[[emp_sig]]\nName: [[emp_signer]]\nDate: [[emp_date]]",
+    "fieldCount": 16,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "non-solicitation-agreement",
+    "name": "Non-Solicitation Agreement",
+    "category": "employment",
+    "summary": "Agreement that an employee or contractor will not solicit the business's clients or staff for a set period after leaving.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/employment/non-solicitation-agreement",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when a business wants to protect its client relationships and staff from being approached by someone who leaves.",
+    "background": "South African courts enforce restraints that protect a legitimate interest, such as customer connections, if the restraint is reasonable in time and area. A restraint that goes further than needed to protect that interest may not be enforced.",
+    "pitfalls": [
+      "Making the period or area wider than needed to protect the business.",
+      "Not defining which clients are covered.",
+      "Relying on a restraint that the person never signed."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 13 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Non-Solicitation Agreement\n\nBetween [[co_name]] (Registration Number: [[co_reg]]) (\"the Business\") and [[person_name]] (SA ID / Passport: [[person_id]]) (\"the Person\").\n\n1. Relationship\n\nThe Person works with the Business as: [[relationship]].\n\n2. Clients and customers\n\nFor [[period_months]] months after the relationship ends, the Person will not, directly or indirectly, solicit or accept business from any client or customer of the Business with whom the Person dealt or about whom the Person learned confidential information during the last 12 months of the relationship.\n\n3. Staff\n\nFor the same period, the Person will not encourage any employee or contractor of the Business to leave the Business.\n\n4. Area\n\nThis agreement applies in: [[area]].\n\n5. Reasonableness\n\nThe parties agree that these limits are reasonable and necessary to protect the Business's client connections and staff. If any part is found to be too wide, the rest remains in force.\n\n6. Governing law\n\nThis agreement is governed by the laws of the Republic of South Africa.\n\nBusiness\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Person\n[[person_sig]]\nName: [[person_signer]]\nDate: [[person_date]]",
+    "fieldCount": 13,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "domestic-worker-employment-contract",
+    "name": "Domestic Worker Employment Contract (Sectoral Determination 7)",
+    "category": "employment",
+    "summary": "Written particulars of employment for a domestic worker, based on the official Sectoral Determination 7 form.",
+    "sourceKind": "official",
+    "sourceName": "Department of Employment and Labour (South Africa), Sectoral Determination 7: Domestic Worker Sector",
+    "sourceUrl": "https://www.gov.za/documents/basic-conditions-employment-act-sectoral-determination-7-domestic-worker-sector-0",
+    "license": "Official SA Government Form (Sectoral Determination 7 written particulars)",
+    "whenToUse": "Use when a household employs a domestic worker, cleaner, child minder, gardener or carer. Give the signed particulars to the worker on or before the first day of work.",
+    "background": "Sectoral Determination 7 sets minimum conditions for domestic workers, including written particulars, working hours, overtime, leave and notice. Domestic workers must also be registered for UIF, and the household employer must pay at least the National Minimum Wage. Where the determination is silent, the Basic Conditions of Employment Act applies.",
+    "pitfalls": [
+      "Paying below the National Minimum Wage for domestic workers.",
+      "Not registering the worker for UIF, or not paying over contributions.",
+      "Deducting more than 10% of the wage for accommodation, or deducting for a room that does not meet the determination's standards.",
+      "Not updating the written particulars when wages or hours change."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from the official Sectoral Determination 7 written particulars for domestic workers. Our team placed 30 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Written Particulars of Employment: Domestic Worker\n\n[[co_name]] (address: [[co_address]], phone: [[co_phone]]) (\"the Employer\")\n\nTo: [[emp_name]] (SA ID / Passport: [[emp_id]], phone: [[emp_phone]], address: [[emp_address]]) (\"the Employee\")\n\n1. Commencement\n\nEmployment will begin on [[start_date]] and continue until terminated as set out in clause 6.\n\n2. Job description\n\nJob title: [[job_title]]\n\nDuties: [[duties]]\n\n3. Hours of work\n\nNormal working hours will be [[hours_week]] hours per week, made up as follows: [[hours_detail]]. Meal interval: [[meal_interval]].\n\nThe Employee lives in accommodation provided by the Employer: [[live_in]].\n\nOvertime will only be worked as agreed from time to time and will be paid at one and a half times the wage.\n\nStandby will only be done if agreed from time to time, and a standby allowance will be paid as set out in Sectoral Determination 7.\n\n4. Wages\n\nThe Employee's wage will be paid [[pay_frequency]] on the last working day of the period, and will be R [[wage_zar]]. Payment method: [[pay_method]].\n\nAllowances or payments in kind: transport allowance R [[transport_allowance]], meals to the value of R [[meals_value]], accommodation to the value of R [[accommodation_value]].\n\nAgreed deductions: [[deductions]]. Any deduction for accommodation will not be more than 10% of the wage and only if the accommodation meets the standards in Sectoral Determination 7.\n\nThe Employer will review the Employee's wage at least once a year, and will pay at least the National Minimum Wage for domestic workers.\n\n5. UIF\n\nThe Employer will register the Employee with the Unemployment Insurance Fund and deduct and pay over UIF contributions as required by law.\n\n6. Termination of employment\n\nEither party can terminate this agreement with one week's notice during the first six months of employment and with four weeks' notice thereafter. Notice must be given in writing, except when it is given by an illiterate domestic worker, in which case it must be explained orally by or on behalf of the Employer.\n\n7. Sunday and public holiday work\n\nAny work on Sundays or public holidays will be by agreement and will be paid as set out in Sectoral Determination 7.\n\n8. Annual leave\n\nThe Employee is entitled to three weeks' paid leave after every 12 months of continuous service, taken at times agreed with the Employer.\n\n9. Sick leave\n\nDuring every sick leave cycle of 36 months the Employee is entitled to paid sick leave equal to the number of days the Employee would normally work during six weeks. During the first six months the Employee is entitled to one day's paid sick leave for every 26 days worked. A medical certificate may be required if the Employee is absent for more than two consecutive days or on more than two occasions during an eight-week period.\n\n10. Maternity and family responsibility leave\n\nMaternity leave: [[maternity]]. The Employee is entitled to family responsibility leave as set out in Sectoral Determination 7 if the Employee works on at least four days a week.\n\n11. Accommodation and clothing\n\nAccommodation arrangements: [[accommodation_terms]]\n\nUniforms supplied free of charge: [[uniforms]]\n\n12. General\n\nAny changes to these written particulars will only be valid if agreed to by both parties and recorded in writing.\n\nEmployer\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Domestic worker\n[[emp_sig]]\nName: [[emp_signer]]\nDate: [[emp_date]]",
+    "fieldCount": 30,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "construction-minor-works-agreement",
+    "name": "Construction Minor Works Agreement",
+    "category": "services",
+    "summary": "Agreement between a client and a contractor for small building, renovation or repair work.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/services/construction-minor-works-agreement",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use for smaller building jobs such as renovations, additions, painting, roofing or repairs, where a full building contract would be too heavy.",
+    "background": "The Housing Consumers Protection Measures Act 95 of 1998 requires home builders to be registered with the National Home Builders Registration Council (NHBRC) and to enrol new homes. Building work may also need municipal plan approval. Agree the scope, price, payment stages and variations in writing before work starts.",
+    "pitfalls": [
+      "Starting work without a written scope, drawings or quote.",
+      "Not agreeing how variations and extras will be priced and approved.",
+      "Paying the full price upfront instead of in stages linked to progress.",
+      "Not checking the contractor's registration and insurance."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 21 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Construction Minor Works Agreement\n\nBetween [[co_name]] (Registration Number: [[co_reg]], NHBRC registration: [[nhbrc_reg]]) (\"the Contractor\") and [[client_name]] (\"the Client\").\n\n1. Works and site\n\nThe Contractor will carry out the following works at [[site_address]]:\n\n[[scope]]\n\nThe works are based on quote or drawing reference: [[quote_ref]].\n\n2. Price and payment\n\nThe contract price is R [[price_zar]] [[vat_basis]]. Payment stages:\n\n[[payment_stages]]\n\n3. Time\n\nThe Contractor will start on [[start_date]] and aims to finish by [[end_date]], subject to delays outside the Contractor's reasonable control.\n\n4. Variations\n\nAny change to the works must be agreed in writing, including the change in price and time, before the changed work starts.\n\n5. Materials and workmanship\n\nThe Contractor will use materials of good quality and carry out the works in a proper and workmanlike manner, in line with the National Building Regulations where they apply.\n\n6. Defects\n\nThe Contractor will fix defects in workmanship or materials that appear within [[defects_months]] months after completion and are reported in writing.\n\n7. Site safety and insurance\n\nThe Contractor is responsible for site safety for its workers and will keep insurance: [[insurance]].\n\n8. Approvals\n\nResponsibility for municipal approvals and plans: [[approvals]].\n\n9. Disputes\n\nThe parties will first try to settle any dispute by discussion. If that fails, either party may refer it to mediation or to a court with jurisdiction in South Africa.\n\nContractor\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Client\n[[client_sig]]\nName: [[client_signer]]\nDate: [[client_date]]",
+    "fieldCount": 21,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "subcontractor-agreement",
+    "name": "Subcontractor Agreement",
+    "category": "services",
+    "summary": "Agreement between a main contractor and a subcontractor for part of a project.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/services/subcontractor-agreement",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when a contractor appoints another business or tradesperson to do part of the work on a project.",
+    "background": "A subcontractor is usually an independent contractor, but the main contractor can still carry duties for site safety under the Occupational Health and Safety Act 85 of 1993. Set out the scope, price, programme, safety duties and payment terms clearly.",
+    "pitfalls": [
+      "Not attaching the scope or programme, which causes disputes about what was included.",
+      "Paying the subcontractor before the main contractor is paid, without agreeing cash flow.",
+      "Not dealing with site safety responsibilities."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 20 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Subcontractor Agreement\n\nBetween [[co_name]] (Registration Number: [[co_reg]]) (\"the Contractor\") and [[sub_name]] (Registration or ID number: [[sub_reg]]) (\"the Subcontractor\").\n\n1. Project and subcontract works\n\nProject: [[project_name]] at [[site_address]].\n\nThe Subcontractor will carry out: [[scope]]\n\n2. Price and payment\n\nThe subcontract price is R [[price_zar]] [[vat_basis]]. The Contractor will pay approved invoices within [[payment_days]] days. Retention: [[retention]].\n\n3. Programme\n\nThe Subcontractor will start on [[start_date]] and finish by [[end_date]], following the project programme.\n\n4. Independent contractor\n\nThe Subcontractor is an independent contractor and is responsible for its own taxes, UIF and COIDA obligations for its workers.\n\n5. Health and safety\n\nThe Subcontractor will comply with the Occupational Health and Safety Act 85 of 1993, the site safety rules, and reasonable instructions of the Contractor.\n\n6. Quality and defects\n\nThe Subcontractor will do the work properly and fix defects notified within [[defects_months]] months after completion.\n\n7. Variations\n\nChanges to the subcontract works must be agreed in writing before they are carried out.\n\n8. Termination\n\nEither party may terminate this agreement if the other party commits a material breach and does not fix it within 7 days after written notice.\n\nContractor\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Subcontractor\n[[sub_sig]]\nName: [[sub_signer]]\nDate: [[sub_date]]",
+    "fieldCount": 20,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "commission-only-sales-agreement",
+    "name": "Commission-Only Sales Agent Agreement",
+    "category": "sales",
+    "summary": "Agreement appointing a sales agent who is paid commission on sales they bring in.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/sales/commission-only-sales-agreement",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when a business appoints an independent sales agent who earns commission instead of a salary.",
+    "background": "Commission agents are often independent contractors, but if the agent is under the business's control they may be an employee under the Labour Relations Act. The Consumer Protection Act 68 of 2008 can apply to how goods are marketed to consumers.",
+    "pitfalls": [
+      "Not defining when a sale counts as completed and commission is earned.",
+      "Not saying what happens to commission on sales cancelled or refunded.",
+      "Treating an agent as independent when the business controls their hours and methods."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 19 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Commission-Only Sales Agent Agreement\n\nBetween [[co_name]] (Registration Number: [[co_reg]]) (\"the Business\") and [[agent_name]] (SA ID / Registration: [[agent_id]]) (\"the Agent\").\n\n1. Appointment\n\nThe Business appoints the Agent as a [[exclusivity]] sales agent for [[products]] in the area: [[area]], starting on [[start_date]].\n\n2. Independent contractor\n\nThe Agent is an independent contractor, not an employee, and is responsible for their own tax. The Agent may not bind the Business unless authorised in writing.\n\n3. Commission\n\nThe Business will pay the Agent commission of [[commission_pct]]% of [[commission_base]]. Commission is earned when [[earned_when]].\n\nCommission is paid by the [[pay_day]] of the month after it is earned. If a sale is cancelled or refunded, the related commission may be deducted from later commission.\n\n4. Agent's duties\n\nThe Agent will promote the products honestly, follow the Business's pricing, and not make promises the Business has not approved.\n\n5. Expenses\n\nThe Agent pays their own expenses unless the Business agrees in writing to pay them.\n\n6. Confidentiality\n\nThe Agent will keep the Business's customer lists and pricing confidential during and after this agreement.\n\n7. Termination\n\nEither party may end this agreement on [[notice_days]] days' written notice. Commission earned before termination remains payable.\n\nBusiness\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Agent\n[[agent_sig]]\nName: [[agent_signer]]\nDate: [[agent_date]]",
+    "fieldCount": 19,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "offer-to-purchase-property",
+    "name": "Offer to Purchase Immovable Property",
+    "category": "property",
+    "summary": "Written offer by a buyer to buy a house, flat or other immovable property from the seller.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/property/offer-to-purchase-property",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when a buyer wants to make a written offer to buy property. If the seller signs, the offer becomes a sale agreement.",
+    "background": "Section 2(1) of the Alienation of Land Act 68 of 1981 requires a sale of land to be in writing and signed by both parties or their agents acting on written authority. A voetstoots clause does not protect a seller who knew about a defect and hid it. Transfer is registered in the Deeds Office by a conveyancer.",
+    "pitfalls": [
+      "Leaving out suspensive conditions such as bond approval, or not setting a date for them.",
+      "Not stating who pays transfer duty, transfer costs and occupational rent.",
+      "Relying on voetstoots where the seller knew of defects and did not disclose them."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 24 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Offer to Purchase Immovable Property\n\nThe Buyer, [[buyer_name]] (SA ID / Registration: [[buyer_id]]), offers to buy the property described below from the Seller, [[co_name]] (SA ID / Registration: [[co_reg]]).\n\n1. Property\n\n[[property_description]], situated at [[property_address]].\n\n2. Purchase price\n\nThe purchase price is R [[price_zar]]. Deposit: R [[deposit_zar]], payable within [[deposit_days]] days after acceptance into the conveyancer's trust account.\n\n3. Bond\n\nThis offer is subject to the Buyer obtaining a loan of at least R [[bond_zar]] from a bank by [[bond_date]]: [[bond_condition]].\n\n4. Occupation\n\nOccupation will be given on [[occupation_date]]. Occupational rent: R [[occupation_rent]] per month.\n\n5. Transfer\n\nTransfer will be registered by the conveyancer [[conveyancer]]. The Buyer pays the transfer costs. Transfer duty or VAT is payable as required by law.\n\n6. Condition of the property\n\nThe property is sold voetstoots, as it stands, with all defects. The Seller must disclose known defects: [[known_defects]]. The Seller must give any electrical, electric fence, gas, beetle and plumbing certificates required by law before transfer.\n\n7. Fixtures and fittings\n\nIncluded: [[included_items]]\n\n8. Offer period\n\nThis offer is open for acceptance until [[offer_expiry]].\n\n9. Breach\n\nIf either party breaches this agreement and does not fix the breach within 7 days after written notice, the other party may claim specific performance or cancel and claim damages.\n\nSeller (acceptance)\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Buyer\n[[buyer_sig]]\nName: [[buyer_signer]]\nDate: [[buyer_date]]",
+    "fieldCount": 24,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "lease-renewal-addendum",
+    "name": "Lease Renewal and Addendum",
+    "category": "property",
+    "summary": "Short addendum that extends a lease and records any changes, such as a new rental.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/property/lease-renewal-addendum",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when a landlord and tenant agree to extend an existing lease or change some of its terms.",
+    "background": "The Rental Housing Act 50 of 1999 applies to residential leases, and changes to a lease should be in writing and signed by both parties. If a fixed-term lease ends and the tenant stays on with the landlord's consent, the lease may continue month to month.",
+    "pitfalls": [
+      "Not stating the new start and end dates clearly.",
+      "Changing the rental without recording the new amount and date.",
+      "Forgetting to say that the other terms of the original lease stay the same."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 15 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Lease Renewal and Addendum\n\nBetween [[co_name]] (\"the Landlord\") and [[tenant_name]] (\"the Tenant\").\n\n1. Original lease\n\nThe parties signed a lease dated [[lease_date]] for the premises at [[premises]] (\"the Lease\").\n\n2. Renewal\n\nThe Lease is extended from [[new_start]] to [[new_end]].\n\n3. Rental\n\nFrom [[new_start]] the monthly rental will be R [[new_rent]], payable as set out in the Lease.\n\n4. Deposit\n\nDeposit change: [[deposit_change]]\n\n5. Other changes\n\n[[other_changes]]\n\n6. Rest of the lease\n\nExcept for the changes in this addendum, all terms of the Lease stay the same and remain in force.\n\nLandlord\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Tenant\n[[tenant_sig]]\nName: [[tenant_signer]]\nDate: [[tenant_date]]",
+    "fieldCount": 15,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "event-venue-hire-agreement",
+    "name": "Event and Venue Hire Agreement",
+    "category": "property",
+    "summary": "Agreement for hiring a venue for a function, meeting or event, including fees, deposit and house rules.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/property/event-venue-hire-agreement",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when a venue owner hires out a hall, restaurant area, farm venue or conference room for an event.",
+    "background": "Venue hire is a normal contract, so the written terms decide what happens if the event is cancelled or there is damage. If the hirer is a consumer, the Consumer Protection Act 68 of 2008 limits unfair cancellation penalties. Liquor may only be sold or supplied as allowed by the applicable liquor laws.",
+    "pitfalls": [
+      "Not stating cancellation terms and what happens to the deposit.",
+      "Not recording the condition of the venue before and after the event.",
+      "Not agreeing noise, music cut-off time and cleaning responsibilities."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 26 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Event and Venue Hire Agreement\n\nBetween [[co_name]] (\"the Venue Owner\") and [[hirer_name]] (phone: [[hirer_phone]], email: [[hirer_email]]) (\"the Hirer\").\n\n1. Venue and event\n\nThe Venue Owner hires to the Hirer: [[venue_name]] at [[venue_address]] for [[event_type]] on [[event_date]] from [[start_time]] to [[end_time]]. Maximum guests: [[max_guests]].\n\n2. Fees and deposit\n\nHire fee: R [[hire_fee]]. Deposit to secure the booking: R [[booking_deposit]]. Refundable damage deposit: R [[damage_deposit]]. Balance due by: [[balance_date]].\n\n3. Cancellation\n\nIf the Hirer cancels more than [[cancel_days]] days before the event, the booking deposit will be refunded less reasonable costs already incurred. Later cancellations may forfeit the booking deposit, subject to the Consumer Protection Act where it applies.\n\n4. Use of the venue\n\nThe Hirer will follow the house rules, keep noise reasonable, stop music by [[music_cutoff]], and leave the venue clean. Decorations: [[decorations]].\n\n5. Damage\n\nThe Hirer is responsible for damage caused by the Hirer or guests, fair wear and tear excluded. The damage deposit will be refunded within [[refund_days]] days after the event, less the cost of any damage or extra cleaning.\n\n6. Catering and alcohol\n\nCatering and drinks: [[catering]]. Alcohol may only be brought in or sold if allowed by the Venue Owner and the law.\n\n7. Liability\n\nThe Hirer is responsible for the safety of their guests during the event, except for loss caused by the Venue Owner's negligence or as otherwise provided by law.\n\nVenue owner\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Hirer\n[[hirer_sig]]\nName: [[hirer_signer]]\nDate: [[hirer_date]]",
+    "fieldCount": 26,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "letter-of-demand",
+    "name": "Letter of Demand",
+    "category": "disputes",
+    "summary": "Formal letter asking a debtor to pay an overdue amount by a set date.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/disputes/letter-of-demand",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when a customer or other debtor has not paid and you want to demand payment in writing before taking further steps.",
+    "background": "A letter of demand is often the first formal step before a summons. For credit agreements covered by the National Credit Act 34 of 2005, section 129 requires a specific notice before debt enforcement. Interest on overdue debts is limited by the Prescribed Rate of Interest Act 55 of 1975 unless the contract sets a lawful rate.",
+    "pitfalls": [
+      "Sending a demand without checking the amount, invoices and due dates.",
+      "Threatening action that you do not intend or are not entitled to take.",
+      "Ignoring the section 129 notice requirements for credit agreements."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 17 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Letter of Demand\n\nDate: [[letter_date]]\n\nTo: [[debtor_name]]\n[[debtor_address]]\nEmail: [[debtor_email]]\n\nFrom: [[co_name]]\n\nDemand for payment\n\nDear [[debtor_name]]\n\nOur records show that you owe [[co_name]] the amount of R [[amount_zar]] for [[debt_reason]], which was due on [[due_date]].\n\nDespite previous requests, this amount remains unpaid.\n\nWe demand payment of R [[amount_zar]], plus interest at [[interest_rate]]% per year from the due date, within [[demand_days]] days of receiving this letter.\n\nPayment details: [[bank_details]]\n\nIf we do not receive payment within this period, we may take further steps to recover the amount, including legal action, without further notice. You may then also be liable for legal costs.\n\nIf you have already paid, please send proof of payment and ignore this letter.\n\nYours faithfully\n\nCreditor\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Debtor acknowledgement of receipt\n[[debtor_sig]]\nName: [[debtor_signer]]\nDate: [[debtor_date]]",
+    "fieldCount": 17,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "general-power-of-attorney",
+    "name": "General Power of Attorney",
+    "category": "business",
+    "summary": "Authority given by one person or business to another to act on their behalf.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/business/general-power-of-attorney",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when someone needs another person to sign documents, deal with banks or handle affairs for them, for example while they are overseas.",
+    "background": "A power of attorney ends when the principal dies or becomes mentally incapacitated, or when it is revoked. Banks, the Deeds Office and other institutions may ask for the original or a certified copy, and some require their own forms.",
+    "pitfalls": [
+      "Giving wider powers than needed.",
+      "Not setting an end date or saying how the authority can be revoked.",
+      "Not checking whether the institution needs its own form."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 20 fill-in blocks, including signatures and signing dates, for 4 signing parties.",
+    "sourcePlainText": "General Power of Attorney\n\nI, [[principal_name]] (SA ID / Passport: [[principal_id]], of [[principal_address]]) (\"the Principal\"), appoint:\n\n[[agent_name]] (SA ID / Passport: [[agent_id]], of [[agent_address]]) (\"the Agent\")\n\nas my attorney and agent, to act for me and in my name in the matters set out below.\n\n1. Powers\n\nThe Agent may:\n\n[[powers]]\n\nBanking powers included: [[banking]].\n\n2. Limits\n\nThe Agent may not: [[limits]]\n\n3. Duration\n\nThis power of attorney starts on [[start_date]] and ends on [[end_date]], or earlier if I revoke it in writing.\n\n4. Ratification\n\nI agree to ratify whatever the Agent lawfully does under this power of attorney.\n\n5. Governing law\n\nThis power of attorney is governed by the laws of the Republic of South Africa.\n\nSigned at [[sign_place]] on the date below, in the presence of the witnesses.\n\nPrincipal\n[[principal_sig]]\nDate: [[principal_date]]\nAgent (acceptance)\n[[agent_sig]]\nDate: [[agent_date]]\n\nWitness 1: [[witness1_name]]\n[[witness1_sig]]Witness 2: [[witness2_name]]\n[[witness2_sig]]",
+    "fieldCount": 20,
+    "partyCount": 4,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "partnership-agreement",
+    "name": "Partnership Agreement",
+    "category": "business",
+    "summary": "Agreement between two or three partners setting out contributions, profit sharing, duties and how the partnership ends.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/business/partnership-agreement",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when two or more people run a business together as partners and want to record how it will work.",
+    "background": "In a partnership, partners usually share profits and are jointly liable for partnership debts. A written agreement helps avoid disputes about money, work and what happens when a partner leaves.",
+    "pitfalls": [
+      "Not agreeing how profits, losses and drawings are shared.",
+      "Not saying what happens if a partner wants to leave, dies or becomes insolvent.",
+      "Mixing personal and partnership money without records."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 25 fill-in blocks, including signatures and signing dates, for 3 signing parties.",
+    "sourcePlainText": "Partnership Agreement\n\nBetween the partners:\n\nPartner 1: [[co_name]] (SA ID: [[p1_id]])\nPartner 2: [[p2_name]] (SA ID: [[p2_id]])\nPartner 3: [[p3_name]]\n\n1. Partnership\n\nThe partners will carry on business in partnership under the name [[partnership_name]] from [[start_date]]. Business: [[business_description]].\n\n2. Contributions\n\nPartner 1 contributes: [[p1_contribution]]\nPartner 2 contributes: [[p2_contribution]]\nPartner 3 contributes: [[p3_contribution]]\n\n3. Profits and losses\n\nProfits and losses will be shared as follows: [[profit_split]].\n\n4. Bank account and records\n\nThe partnership will keep a bank account in its name and proper accounting records. Payments above R [[approval_limit]] need approval by [[approval_rule]].\n\n5. Duties\n\nEach partner will work in the partnership as agreed, act honestly, and not compete with the partnership.\n\n6. Decisions\n\nDecisions are made by: [[decision_rule]].\n\n7. Leaving the partnership\n\nA partner may leave on [[notice_months]] months' written notice. The remaining partners may buy that partner's share at a value agreed or, failing agreement, decided by an independent accountant.\n\n8. Ending the partnership\n\nThe partnership ends if the partners agree, or as otherwise allowed by law. On ending, debts are paid first and the balance is shared according to the profit split.\n\n9. Disputes\n\nDisputes will first be referred to mediation, and if not resolved, to arbitration or a court in South Africa.\n\nPartner 1\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Partner 2\n[[p2_sig]]\nName: [[p2_signer]]\nDate: [[p2_date]]\nPartner 3\n[[p3_sig]]\nName: [[p3_signer]]\nDate: [[p3_date]]",
+    "fieldCount": 25,
+    "partyCount": 3,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "joint-venture-agreement",
+    "name": "Joint Venture Agreement",
+    "category": "business",
+    "summary": "Agreement between two businesses that work together on a project and share costs, work and profits.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/business/joint-venture-agreement",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when two businesses cooperate on a specific project or opportunity without forming a new company.",
+    "background": "A joint venture is usually a partnership for that project, so each party can be liable for the venture's obligations. Record who does what, who pays what, who owns intellectual property, and how profits are shared.",
+    "pitfalls": [
+      "Not defining each party's contribution and responsibilities.",
+      "Not deciding who owns intellectual property created during the project.",
+      "Not agreeing how the venture ends and how assets are divided."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 18 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Joint Venture Agreement\n\nBetween [[co_name]] (Registration Number: [[co_reg]]) (\"Party A\") and [[party_b_name]] (Registration Number: [[party_b_reg]]) (\"Party B\").\n\n1. Purpose\n\nThe parties form a joint venture for: [[purpose]], starting on [[start_date]].\n\n2. Contributions\n\nParty A will contribute: [[a_contribution]]\nParty B will contribute: [[b_contribution]]\n\n3. Profit and cost sharing\n\nProfits and costs will be shared [[share_split]].\n\n4. Management\n\nThe venture will be managed by a committee of [[committee]]. Decisions need agreement of both parties.\n\n5. Intellectual property\n\nEach party keeps its existing intellectual property. Intellectual property created for the venture will be owned: [[ip_ownership]].\n\n6. Confidentiality and POPIA\n\nEach party will keep the other's confidential information secret and comply with POPIA when handling personal information.\n\n7. No partnership beyond the project\n\nNothing in this agreement makes either party the partner of the other beyond this venture, or allows one party to bind the other without written consent.\n\n8. Term and ending\n\nThe venture ends on [[end_date]], or earlier if the project is completed or both parties agree. On ending, assets and liabilities are shared according to the share split.\n\nParty A\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Party B\n[[b_sig]]\nName: [[b_signer]]\nDate: [[b_date]]",
+    "fieldCount": 18,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "memorandum-of-understanding",
+    "name": "Memorandum of Understanding (MOU)",
+    "category": "business",
+    "summary": "Short document recording what two parties intend to do together before signing a full agreement.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/business/memorandum-of-understanding",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when parties want to record intentions and next steps before negotiating a binding contract.",
+    "background": "Whether an MOU is binding depends on its wording and the parties' intention. If you want only some clauses to be binding, such as confidentiality, say so clearly.",
+    "pitfalls": [
+      "Using vague wording that leaves it unclear whether the MOU is binding.",
+      "Not setting dates for next steps.",
+      "Sharing confidential information without a confidentiality clause."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 15 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Memorandum of Understanding\n\nBetween [[co_name]] (\"Party A\") and [[party_b_name]] (\"Party B\").\n\n1. Purpose\n\nThe parties want to explore working together on: [[purpose]]\n\n2. What each party intends to do\n\nParty A: [[a_role]]\nParty B: [[b_role]]\n\n3. Next steps and timing\n\n[[next_steps]]\n\nThe parties aim to sign a full agreement by [[target_date]].\n\n4. Costs\n\nEach party pays its own costs unless agreed otherwise in writing.\n\n5. Confidentiality\n\nEach party will keep confidential information received from the other party secret and use it only for the purpose above.\n\n6. Status of this MOU\n\nThis MOU records the parties' intentions. [[binding_status]]. The confidentiality and status clauses are binding.\n\n7. Duration\n\nThis MOU lasts until the full agreement is signed, or until [[expiry_date]], whichever is earlier.\n\nParty A\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Party B\n[[b_sig]]\nName: [[b_signer]]\nDate: [[b_date]]",
+    "fieldCount": 15,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "share-sale-agreement-short",
+    "name": "Short-Form Share Sale Agreement",
+    "category": "business",
+    "summary": "Agreement for selling shares in a private company from one shareholder to a buyer.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/business/share-sale-agreement-short",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when a shareholder sells some or all of their shares in a private company.",
+    "background": "The Companies Act 71 of 2008 and the company's Memorandum of Incorporation may restrict share transfers or give other shareholders a right of first refusal. Securities transfer tax may be payable on the sale.",
+    "pitfalls": [
+      "Not checking the Memorandum of Incorporation or shareholders agreement for transfer restrictions.",
+      "Not dealing with loan accounts owed by or to the company.",
+      "Not agreeing warranties about the company's debts and affairs."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 19 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Share Sale Agreement\n\nBetween [[seller_name]] (SA ID / Registration: [[seller_id]]) (\"the Seller\") and [[buyer_name]] (SA ID / Registration: [[buyer_id]]) (\"the Buyer\").\n\n1. Shares sold\n\nThe Seller sells to the Buyer [[share_count]] shares in [[company_name]] (Registration Number: [[company_reg]]).\n\n2. Price and payment\n\nThe purchase price is R [[price_zar]], payable [[payment_terms]].\n\n3. Effective date\n\nThe sale takes effect on [[effective_date]].\n\n4. Loan accounts\n\nLoan accounts: [[loan_accounts]]\n\n5. Conditions\n\nThis sale is subject to: [[conditions]]\n\n6. Seller's warranties\n\nThe Seller warrants that the Seller owns the shares, the shares are fully paid and free of claims, and the Seller has disclosed all material information about the company that the Buyer asked for.\n\n7. Transfer\n\nOn payment, the Seller will sign the share transfer forms and deliver the share certificates so the Buyer can be registered as shareholder.\n\n8. Securities transfer tax\n\nSecurities transfer tax will be paid by: [[stt_payer]].\n\nSeller\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Buyer\n[[buyer_sig]]\nName: [[buyer_signer]]\nDate: [[buyer_date]]",
+    "fieldCount": 19,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "website-privacy-policy",
+    "name": "Website Privacy Policy (POPIA)",
+    "category": "privacy",
+    "summary": "Privacy policy for a South African website or online shop, explaining what personal information is collected and why.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/privacy/website-privacy-policy",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use on a website, online shop or app to tell visitors how their personal information is collected, used, shared and protected under POPIA.",
+    "background": "Section 18 of the Protection of Personal Information Act 4 of 2013 requires a responsible party to tell people what personal information is collected and why. The policy should name the Information Officer and explain how people can access, correct or delete their information.",
+    "pitfalls": [
+      "Copying a policy from another country that does not mention POPIA or the Information Regulator.",
+      "Not listing third parties that receive personal information, such as payment providers.",
+      "Not giving contact details for the Information Officer."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 17 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Privacy Policy\n\n[[co_name]] (Registration Number: [[co_reg]])\nWebsite: [[website_url]]\nLast updated: [[policy_date]]\n\n1. Who we are\n\n[[co_name]] is the responsible party for personal information collected through this website. Our Information Officer is [[officer_name]], who can be contacted at [[officer_email]].\n\n2. What personal information we collect\n\nWe may collect: [[data_collected]]\n\n3. Why we collect it\n\nWe use personal information to: [[purposes]]\n\n4. Cookies\n\nOur website uses cookies: [[cookies]]\n\n5. Sharing personal information\n\nWe may share personal information with service providers such as [[service_providers]], and where the law requires it. We do not sell personal information.\n\n6. Sending information outside South Africa\n\nIf we store or process personal information outside South Africa, we will do so in line with section 72 of POPIA.\n\n7. Security\n\nWe use reasonable technical and organisational measures to protect personal information against loss, damage and unauthorised access.\n\n8. How long we keep it\n\nWe keep personal information only as long as needed for the purposes above or as required by law: [[retention]]\n\n9. Your rights\n\nYou may ask to access, correct or delete your personal information, object to processing, and withdraw consent. You may also complain to the Information Regulator (South Africa).\n\n10. Direct marketing\n\nWe only send electronic direct marketing where POPIA allows it, and every marketing message lets you unsubscribe.\n\n11. Changes\n\nWe may update this policy. The latest version will be published on this website.\n\nBusiness (Information Officer)\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Website owner acknowledgement\n[[ack_sig]]\nName: [[ack_signer]]\nDate: [[ack_date]]",
+    "fieldCount": 17,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "website-terms-of-use",
+    "name": "Website Terms of Use",
+    "category": "privacy",
+    "summary": "Terms that website visitors agree to when using a South African business website.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/privacy/website-terms-of-use",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use on a business website to set the rules for using the site, intellectual property, disclaimers and governing law.",
+    "background": "The Electronic Communications and Transactions Act 25 of 2002 recognises electronic contracts and sets rules for online suppliers. The Consumer Protection Act 68 of 2008 limits unfair terms in consumer transactions.",
+    "pitfalls": [
+      "Excluding liability in a way that the Consumer Protection Act does not allow.",
+      "Not linking the terms to the privacy policy.",
+      "Not saying which country's law applies."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 12 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Website Terms of Use\n\nThese terms apply to [[website_url]], operated by [[co_name]] (Registration Number: [[co_reg]]).\n\n1. Acceptance\n\nBy using this website, you agree to these terms. If you do not agree, please do not use the website.\n\n2. Use of the website\n\nYou may use this website for lawful purposes only. You may not interfere with the website, try to access it without permission, or use it to send harmful or unlawful content.\n\n3. Information on the website\n\nWe try to keep information on the website accurate, but it may change without notice. [[content_note]]\n\n4. Intellectual property\n\nContent on this website, including text, logos and images, belongs to [[co_name]] or its licensors. You may not copy it for commercial use without written permission.\n\n5. Links to other websites\n\nLinks to other websites are provided for convenience. We are not responsible for their content or privacy practices.\n\n6. Privacy\n\nOur privacy policy explains how we handle personal information: [[privacy_url]]\n\n7. Liability\n\nTo the extent allowed by law, including the Consumer Protection Act 68 of 2008, we are not liable for loss arising from use of this website, except where the law does not allow that exclusion.\n\n8. Changes\n\nWe may update these terms. Continued use of the website after changes means you accept the updated terms.\n\n9. Governing law\n\nThese terms are governed by the laws of the Republic of South Africa.\n\n10. Contact\n\nQuestions about these terms: [[contact_email]]\n\nBusiness\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Website user acknowledgement\n[[user_sig]]\nName: [[user_signer]]\nDate: [[user_date]]",
+    "fieldCount": 12,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "parent-consent-minor-activity",
+    "name": "Parent or Guardian Consent for a Minor's Activity or Trip",
+    "category": "events",
+    "summary": "Consent by a parent or guardian for a child to take part in an activity, outing or trip.",
+    "sourceKind": "sample",
+    "sourceName": "Thought (Pty) Ltd",
+    "sourceUrl": "https://signing.co.za/lib/events/parent-consent-minor-activity",
+    "license": "Sample (Free to copy and adapt)",
+    "whenToUse": "Use when a school, club, tour operator or event organiser needs written consent from a parent or guardian for a child under 18.",
+    "background": "A person under 18 generally needs consent from a parent or guardian for activities and trips. Organisers should collect emergency contacts, medical information and permission for emergency treatment, and handle that information in line with POPIA.",
+    "pitfalls": [
+      "Not collecting emergency contact numbers and medical information.",
+      "Not saying who may consent to emergency medical treatment.",
+      "Collecting medical information without explaining how it will be protected."
+    ],
+    "aiNote": "Prepared as a ready-to-sign template by our team from a plain-English South African draft. Our team placed 24 fill-in blocks, including signatures and signing dates, for 2 signing parties.",
+    "sourcePlainText": "Parent or Guardian Consent for a Minor\n\nOrganiser: [[co_name]]\n\n1. Child\n\nFull name: [[child_name]]\nDate of birth: [[child_dob]]\nSchool or group: [[child_group]]\n\n2. Activity\n\nActivity or trip: [[activity]]\nPlace: [[activity_place]]\nDate: [[activity_date]] from [[start_time]] to [[end_time]]\n\n3. Consent\n\nI, [[parent_name]] (SA ID: [[parent_id]]), am the parent or legal guardian of the child named above. I give consent for the child to take part in the activity.\n\nTransport arrangements: [[transport]]\n\n4. Medical information\n\nMedical conditions, allergies or medication: [[medical_info]]\n\nMedical aid: [[medical_aid]]\n\nPermission for emergency medical treatment if I cannot be reached: [[treatment_permission]]\n\n5. Emergency contacts\n\nParent or guardian phone: [[parent_phone]]\nAlternative contact: [[alt_contact]]\n\n6. Photos\n\nPhotos or videos of the child may be used by the organiser for: [[photo_permission]]\n\n7. Privacy\n\nThe organiser will use this information only to run the activity safely and will protect it in line with POPIA.\n\nOrganiser\n[[co_sig]]\nName: [[co_signer]]\nDate: [[co_date]]Parent or guardian\n[[parent_sig]]\nName: [[parent_signer]]\nDate: [[parent_date]]",
+    "fieldCount": 24,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "vehicle-sale-agreement-voetstoots",
+    "name": "Vehicle Sale Agreement (Voetstoots)",
+    "category": "sales",
+    "summary": "Sale of a used vehicle between a private seller and a buyer, sold as is (voetstoots), with disclosure of known defects.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/sales/vehicle-sale-agreement-voetstoots",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when a private seller sells a car, bakkie or other vehicle to a buyer and both want a written record of the price, payment, delivery and condition.",
+    "background": "A voetstoots clause means the buyer takes the vehicle as it stands, but it does not protect a seller who knew of a defect and deliberately hid it. If the seller is a dealer acting in the ordinary course of business, the Consumer Protection Act 68 of 2008 gives buyers rights that a voetstoots clause cannot remove. Change of ownership is recorded with the vehicle licensing authority.",
+    "pitfalls": [
+      "Not disclosing known defects in writing.",
+      "Not checking that the vehicle is paid off and that the registration papers match the seller.",
+      "Handing over the vehicle before payment has cleared."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 29 fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "VEHICLE SALE AGREEMENT\nEntered into by and between:\nThe Seller: [[seller_name]] (ID / Registration Number: [[seller_id]])\nAddress: [[seller_address]]\nPhone: [[seller_phone]] | Email: [[seller_email]]\nThe Buyer: [[buyer_name]] (ID / Registration Number: [[buyer_id]])\nAddress: [[buyer_address]]\nPhone: [[buyer_phone]] | Email: [[buyer_email]]\n1. Vehicle Details\nMake and Model: [[vehicle_make_model]]\nYear: [[vehicle_year]]\nRegistration Number: [[vehicle_reg]]\nVIN Number: [[vehicle_vin]]\nEngine Number: [[vehicle_engine]]\nOdometer Reading: [[vehicle_km]] km\n2. Purchase Price and Payment\nThe purchase price is R[[purchase_price]]. A deposit of R[[deposit_amount]] shall be paid by the buyer upon signature of this agreement, with the balance of R[[balance_amount]] paid on or before [[payment_date]].\n3. Voetstoots and Condition\nThe vehicle is sold voetstoots, as it stands, with all known and unknown faults. The seller discloses the following defects: [[known_defects]]. This voetstoots clause does not apply in the case of fraud, or where the Consumer Protection Act 68 of 2008 applies and cannot be excluded, such as when the seller is a dealer acting in the ordinary course of business.\n4. Warranties\nThe seller warrants that they are the legal owner of the vehicle, that the vehicle is free of any encumbrances or third-party claims, and that it is not subject to any finance agreement or reported stolen.\n5. Delivery and Risk\nDelivery of the vehicle and transfer of ownership shall take place at [[delivery_location]] upon receipt of the full purchase price. All risk in and to the vehicle shall pass to the buyer upon delivery.\n6. Roadworthy and Paperwork\nThe seller shall provide a valid roadworthy certificate and all necessary registration and licensing papers required to effect transfer into the buyer's name.\n7. Signatures\nSigned at [[signing_location]] on this date.\nSeller (Business)\nName: [[seller_name_sig]]\nSignature: [[seller_signature]]\nDate: [[seller_date]]\nBuyer (Client)\nName: [[client_name_sig]]\nSignature: [[client_signature]]\nDate: [[client_date]]",
+    "fieldCount": 29,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "consultancy-agreement",
+    "name": "Consultancy Agreement",
+    "category": "services",
+    "summary": "Agreement between a business and an independent consultant covering services, fees, confidentiality and intellectual property.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/services/consultancy-agreement",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when a business engages an independent consultant for advice or a defined piece of work.",
+    "background": "A consultant is usually an independent contractor, not an employee, but SARS and the CCMA look at the real relationship. If the business controls the consultant like an employee, the consultant may be treated as an employee. Intellectual property created by a consultant does not automatically belong to the client unless the contract says so.",
+    "pitfalls": [
+      "Not describing the services and deliverables clearly.",
+      "Assuming intellectual property transfers without a written clause.",
+      "Treating the consultant like an employee while calling them independent."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 19 fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "CONSULTANCY AGREEMENT\nEntered into between:\n[[company_name]] (registration number [[company_reg]]) (\"the Client\")\nand\n[[client_name]] (identity or registration number [[client_id]]) (\"the Consultant\")\n1. Interpretation and Definitions\n1.1. \"Agreement\" means this consultancy agreement together with any schedules.\n1.2. \"Services\" means the consultancy services set out in clause 2.\n1.3. \"POPIA\" means the Protection of Personal Information Act 4 of 2013.\n2. Scope of Services and Deliverables\n2.1. The Client appoints the Consultant to provide the following services: [[services_description]].\n2.2. The Consultant shall deliver the following deliverables: [[deliverables_description]].\n3. Fees, Invoicing and Expenses\n3.1. The Client shall pay the Consultant a fee of R[[fee_amount]] for the Services.\n3.2. The Consultant shall submit a tax invoice upon completion of milestones. The Client shall pay valid invoices within [[payment_terms]] days of receipt.\n3.3. Reasonable pre-approved expenses shall be reimbursed by the Client against proof of payment.\n4. Independent Contractor Status\n4.1. The Consultant is an independent contractor and not an employee of the Client.\n4.2. The Consultant is solely responsible for paying all own income tax, UIF and other statutory obligations.\n5. Confidentiality\n5.1. Each party shall keep confidential all proprietary information received from the other party and shall not disclose it without prior written consent.\n6. Intellectual Property\n6.1. All intellectual property created by the Consultant specifically in the course of providing the Services shall vest in the Client upon full payment of fees.\n7. POPIA and Data Protection\n7.1. Both parties agree to comply with POPIA in relation to any personal information processed under this Agreement.\n8. Limitation of Liability\n8.1. The Consultant's total liability under this Agreement shall not exceed the total fees paid by the Client under this Agreement.\n9. Term and Termination\n9.1. This Agreement commences on [[start_date]] and continues until [[end_date]], unless terminated earlier.\n9.2. Either party may terminate this Agreement by giving [[notice_period]] days written notice to the other party.\n10. Dispute Resolution\n10.1. Any dispute arising from this Agreement shall first be negotiated in good faith. If unresolved, it shall be referred to arbitration in accordance with AFSA rules.\nSigned at [[signing_place]] on this [[signing_date]]\nFor the Client:\n\nSignature: [[company_signature]]\nName: [[company_signer_name]]\nDate: [[company_signing_date]]For the Consultant:\n\nSignature: [[client_signature]]\nName: [[client_signer_name]]\nDate: [[client_signing_date]]",
+    "fieldCount": 19,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "reseller-agency-agreement",
+    "name": "Reseller and Sales Agency Agreement",
+    "category": "sales",
+    "summary": "Agreement appointing a reseller or sales agent to market and sell a supplier's products in a territory.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/sales/reseller-agency-agreement",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when a supplier appoints another business to resell or promote its products.",
+    "background": "Reseller and agency relationships are governed by the contract. If the reseller deals with consumers, the Consumer Protection Act 68 of 2008 applies to those sales. Trade mark use should be limited to promoting the products.",
+    "pitfalls": [
+      "Not defining the territory or whether the appointment is exclusive.",
+      "Not stating prices, discounts and payment terms.",
+      "Not saying what happens to stock and trade mark use when the agreement ends."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 23 fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "RESELLER AND SALES AGENCY AGREEMENT\nEntered into by and between:\nThe Supplier: [[supplier_name]] (Registration Number: [[supplier_reg]]) with its principal place of business at [[supplier_address]]\nand\nThe Reseller: [[reseller_name]] (Registration Number: [[reseller_reg]]) with its principal place of business at [[reseller_address]].\n1. Appointment\nThe supplier appoints the reseller as a non-exclusive reseller to market and distribute the products within the territory.\n2. Territory\nThe territory shall be [[territory_description]], within the Republic of South Africa.\n3. Products\nThe products covered by this agreement are [[products_description]].\n4. Pricing and Reseller Discount\nThe reseller shall purchase the products at the prices set out in the price list, subject to a reseller discount of [[discount_percentage]] percent.\n5. Orders and Payment\nOrders shall be placed in writing. Payment terms are [[payment_terms]] days from date of invoice.\n6. Marketing\nThe reseller shall actively promote the products in a professional manner and in compliance with supplier brand guidelines.\n7. Trade Marks\nThe reseller acknowledges the supplier's intellectual property rights and trade marks, and may use them solely for promoting the products.\n8. No Authority to Bind the Supplier\nThe reseller is an independent contractor and has no authority to bind the supplier or incur any liability on its behalf.\n9. Customer Ownership\nAll customer relationships and data acquired through the resale of products shall belong to the reseller, except where specified otherwise.\n10. Confidentiality\nBoth parties agree to keep all confidential information secret and not disclose it to any third party without prior written consent.\n11. Term and Termination\nThis agreement shall commence on [[start_date]] and continue for a period of [[term_duration]], unless terminated by either party upon [[notice_period]] written notice.\n12. Consequences of Termination\nUpon termination, the reseller shall cease using all trade marks and return any confidential material or unpaid stock.\n\nSigned at [[signing_place]] on this [[signing_date]].\n\nFor the Supplier:\n\nName: [[supplier_sign_name]]\nTitle: [[supplier_sign_title]]\nSignature: [[supplier_signature]]\nDate: [[supplier_date]]For the Reseller:\n\nName: [[reseller_sign_name]]\nTitle: [[reseller_sign_title]]\nSignature: [[client_signature]]\nDate: [[client_date]]",
+    "fieldCount": 23,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "franchise-outline-agreement",
+    "name": "Franchise Agreement Outline",
+    "category": "business",
+    "summary": "Outline franchise agreement covering fees, royalties, territory, brand standards, disclosure and termination.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/business/franchise-outline-agreement",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use as a starting outline when a franchisor and franchisee discuss a franchise. Complete it and have it reviewed before signing.",
+    "background": "Regulation 3 of the Consumer Protection Act 68 of 2008 requires a franchisor to give a prospective franchisee a disclosure document at least 14 days before signing. Franchise agreements often include restraints after termination, which must be reasonable to be enforced.",
+    "pitfalls": [
+      "Not giving the disclosure document at least 14 days before signing.",
+      "Leaving fees, royalties or territory unclear.",
+      "Using an outline without completing the missing commercial terms."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 29 fill-in blocks, including signatures and signing dates. After the AI wrote it, our team checked it and added a missing block for the franchise term, replaced 'exclusive/non-exclusive' with a choice block and fixed spacing, corrected block types: the initial fee and training location were initials blocks, and the two due days were signing dates.",
+    "sourcePlainText": "FRANCHISE AGREEMENT OUTLINE\nThis Agreement is made between:\nFranchisor: [[franchisor_name]] (Registration Number: [[franchisor_reg]]) with its principal place of business at [[franchisor_address]] (hereinafter referred to as the Business)\nFranchisee: [[franchisee_name]] (Registration Number or ID: [[franchisee_reg]]) with its principal place of business or residence at [[franchisee_address]] (hereinafter referred to as the Client)\nGrant of Franchise\nThe Franchisor grants to the Franchisee the right to operate a franchise under the system and trademarks at the approved location.\nTerritory\nThe Franchisee is granted an exclusive/non-exclusive territory defined as [[territory_description]].\nInitial Fee and Ongoing Royalties\nThe Franchisee shall pay an initial franchise fee of R[[initial_fee]] upon signature of this agreement, and ongoing royalties of [[ongoing_royalties]] percent of gross monthly turnover payable by the [[royalty_due_day]]each month.\nTraining and Support\nThe Franchisor shall provide initial training at [[training_location]] and ongoing operational support as deemed necessary.\nBrand Standards and Operations Manual\nThe Franchisee shall strictly adhere to the brand standards, operating procedures, and policies set out in the Operations Manual provided by the Franchisor.\nMarketing Fund\nThe Franchisee shall contribute [[marketing_contribution]] percent of gross monthly turnover to the national marketing and advertising fund.\nSupply of Products\nAll proprietary products, ingredients, and materials must be purchased exclusively from the Franchisor or approved suppliers.\nReporting and Record Keeping\nThe Franchisee shall maintain accurate financial records and submit monthly management accounts by the [[accounts_due_day]]each month.\nConsumer Protection Act 68 of 2008 Disclosure\nThe Franchisor confirms that a proper disclosure document complying with the Consumer Protection Act has been provided to the Franchisee at least fourteen days prior to signature.\nTerm and Renewal\nThis agreement shall endure for a period of  years, commencing on [[start_date]], with an option to renew for a further period of [[renewal_years]] years subject to specific conditions.\nTermination\nThe agreement may be terminated by either party in the event of a material breach that is not remedied within thirty days of written notice.\nRestraint After Termination\nThe Franchisee shall not operate a competing business within [[restraint_radius]] kilometres of the territory or any other franchise for a period of [[restraint_months]] months following termination.\nNote\nThis document is an outline to be completed and reviewed by legal counsel before signing.\nSigned at [[signing_location]] on this [[signing_date]]\nFor the Business (Franchisor)\n\nName: [[company_signer_name]]\nTitle: [[company_signer_title]]\n\nSignature:\n[[company_signature]]\n\nDate:\n[[company_signing_date]]For the Client (Franchisee)\n\nName: [[client_signer_name]]\nTitle: [[client_signer_title]]\n\nSignature:\n[[client_signature]]\n\nDate:\n[[client_signing_date]]",
+    "fieldCount": 29,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "cession-of-rights-agreement",
+    "name": "Cession of Rights in Security",
+    "category": "finance",
+    "summary": "Agreement in which a cedent cedes rights, such as book debts, to a cessionary as security for a debt.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/finance/cession-of-rights-agreement",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when a debtor gives a creditor rights to claims or book debts as security for money owed.",
+    "background": "Under South African law a cession transfers a right from the cedent to the cessionary. A cession in securitatem debiti is security for a debt, and the rights are ceded back when the debt is paid. Notice to the underlying debtors matters in practice.",
+    "pitfalls": [
+      "Not describing the ceded rights and the secured debt clearly.",
+      "Not saying when and how the rights will be ceded back.",
+      "Confusing a cession in security with an outright sale of claims."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 11 fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "CESSION OF RIGHTS IN SECURITY\nThis agreement is made between:\nCessionary: [[cessionary_name]] (represented by [[cessionary_rep]])\nCedent: [[cedent_name]] (represented by [[cedent_rep]])\n1. Interpretation and Definitions\nIn this agreement, unless the context indicates otherwise, the following terms bear the meanings assigned to them below:\nCessioned Rights means all right, title and interest in and to all current and future book debts, claims, and causes of action of whatever nature now or hereafter due, owing, or incurring to the Cedent.\nSecured Debt means all sums of money now or hereafter owing by the Cedent to the Cessionary under [[secured_debt_description]].\n2. Cession in Security\nThe Cedent hereby cedes, transfers, and assigns in securitatem debiti unto and in favour of the Cessionary all the Cedent's right, title, and interest in and to the Cessioned Rights as continuing covering security for the due and punctual payment and discharge of the Secured Debt.\n3. Warranties\nThe Cedent warrants to the Cessionary that the Cedent is the sole beneficial owner of the Cessioned Rights, that they are free from any prior encumbrances, and that no other person has any right to them.\n4. Collection and Enforcement\nThe Cessionary shall be entitled, but not obliged, upon the occurrence of a default by the Cedent, to notify any debtors of the Cedent, to collect and recover the Cessioned Rights, and to give valid receipts and discharges for them.\n5. Re-Cession\nUpon the full and final settlement of the Secured Debt, the Cessionary shall, at the request and cost of the Cedent, re-cede and re-transfer the Cessioned Rights to the Cedent.\n6. Governing Law\nThis agreement is governed by and construed in accordance with the laws of the Republic of South Africa.\n7. Signatures\nSigned at [[signing_place]] on this [[signing_date]].\nFor the Cessionary (Business)\n\nSignature: [[signature_company]]\nDate: [[date_company]]For the Cedent (Client)\n\nSignature: [[signature_client]]\nDate: [[date_client]]",
+    "fieldCount": 11,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "deed-of-suretyship",
+    "name": "Deed of Suretyship",
+    "category": "finance",
+    "summary": "Deed in which a surety binds itself as surety and co-principal debtor for another person's debts.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/finance/deed-of-suretyship",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when a creditor wants a director, member or other person to guarantee payment of a debtor's obligations.",
+    "background": "Section 6 of the General Law Amendment Act 50 of 1956 requires the terms of a suretyship to be in writing and signed by or on behalf of the surety. Sureties often renounce the benefits of excursion and division. The National Credit Act 34 of 2005 may apply to some suretyships.",
+    "pitfalls": [
+      "Not putting the suretyship in writing and signed by the surety.",
+      "Not stating whether the suretyship is limited to an amount.",
+      "Not identifying the debtor and the debts covered."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 16 fill-in blocks, including signatures and signing dates. After the AI wrote it, our team checked it and fixed a capitalisation typo in a heading.",
+    "sourcePlainText": "DEED OF SURETYSHIP\n1. PARTIES\nThe parties to this deed are: \n1.1. Creditor: [[creditor_name]] (registration or ID number: [[creditor_id]]) residing or having its principal place of business at [[creditor_address]] (hereinafter referred to as the \"Creditor\").\n1.2. Surety: [[client_name]] (ID number: [[client_id]]) residing or having its principal place of business at [[client_address]] (hereinafter referred to as the \"Surety\").\n1.3. Debtor: [[debtor_name]] (registration or ID number: [[debtor_id]]) (hereinafter referred to as the \"Debtor\").\n2. SURETYSHIP AND CO-PRINCIPAL DEBTOR\nThe Surety hereby irrevocably and unconditionally binds themselves to and in favour of the Creditor as surety and co-principal debtor in solidum for the due, proper and punctual payment and performance of all obligations of the Debtor to the Creditor, howsoever arising.\n3. LIMIT OF SURETYSHIP\nThe liability of the Surety under this deed is [[surety_limit_type]], in the amount of [[surety_amount]] where applicable.\n4. CONTINUING COVERING SURETyship\nThis deed shall be a continuing covering suretyship which shall remain in full force and effect notwithstanding any fluctuations in or temporary liquidation of the indebtedness of the Debtor to the Creditor.\n5. RENUNCIATION OF BENEFITS\nThe Surety hereby renounces the benefits of the legal exceptions of excursion, division, no value received, and revision of accounts, the full force and effect of which the Surety acknowledges being fully acquainted with.\n6. NATIONAL CREDIT ACT\nIf the National Credit Act 34 of 2005 applies to this agreement, nothing herein shall be construed as excluding any consumer protections granted under the Act.\n7. SIGNATURE AND DATE\nSigned at [[creditor_location]] on this [[creditor_sign_date]].\nFor the Creditor:\n[[signature_company]]\nDate: [[date_company]]For the Surety:\n[[signature_client]]\nDate: [[date_client]]",
+    "fieldCount": 16,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "settlement-agreement",
+    "name": "Settlement Agreement",
+    "category": "disputes",
+    "summary": "Agreement settling a dispute, usually by payment, in full and final settlement.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/disputes/settlement-agreement",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when two parties want to end a dispute on agreed terms without going to trial.",
+    "background": "A settlement agreement is a contract. The parties can agree to ask a court to make it an order of court, which can make enforcement easier. Settlement discussions made without prejudice are usually not used as evidence if the settlement fails.",
+    "pitfalls": [
+      "Not stating that the settlement is in full and final settlement of the dispute.",
+      "Not setting payment dates and what happens on breach.",
+      "Not deciding who pays costs."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 14 fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "SETTLEMENT AGREEMENT\nEntered into by and between:\n1. [[party_one_name]] (hereinafter referred to as the First Party)\nand\n2. [[party_two_name]] (hereinafter referred to as the Second Party)\n1. Background and Dispute\n1.1. Certain disputes and differences have arisen between the Parties relating to [[dispute_description]].\n1.2. The Parties have agreed to resolve their disputes amicably on the terms and conditions set out in this Agreement, without any admission of liability whatsoever.\n2. Settlement Amount and Payment Terms\n2.1. The First Party shall pay to the Second Party the settlement amount of R[[settlement_amount]].\n2.2. Payment shall be made via electronic funds transfer into the designated bank account of the Second Party on or before [[payment_due_date]].\n3. Full and Final Settlement\n3.1. Upon receipt of the settlement amount in full, this Agreement shall constitute a full and final settlement of all claims, demands, and causes of action of whatever nature that the Parties may have against each other arising from the dispute.\n4. Confidentiality and Non-Disparagement\n4.1. The Parties agree to keep the terms of this Agreement strictly confidential and shall not disclose them to any third party, except as required by law.\n4.2. Neither Party shall make any public statement or communication that disparages or harms the reputation of the other Party.\n5. Breach\n5.1. If either Party breaches any provision of this Agreement and fails to remedy such breach within [[remedy_period]] days of receiving written notice to do so, the aggrieved Party shall be entitled to take appropriate legal steps to enforce the terms hereof.\n6. Order of Court\n6.1. Either Party may, by agreement, apply to have this Settlement Agreement made an order of any competent court.\n7. Costs\n7.1. Each Party shall bear its own legal and other costs incurred in the negotiation and drafting of this Agreement.\nSigned at [[signing_place]] on this [[signing_date]].\nFor the Business:\nName: [[company_signatory_name]]\nSignature: [[company_signature]]\nDate: [[company_signing_date]]\nFor the Client:\nName: [[client_signatory_name]]\nSignature: [[client_signature]]\nDate: [[client_signing_date]]",
+    "fieldCount": 14,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "restraint-of-trade-agreement",
+    "name": "Restraint of Trade Agreement",
+    "category": "employment",
+    "summary": "Agreement that an employee will not compete with the employer, or solicit its customers, for a period after leaving.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/employment/restraint-of-trade-agreement",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when an employer wants to protect confidential information and customer connections after an employee leaves.",
+    "background": "In Magna Alloys and Research (SA) (Pty) Ltd v Ellis, the Appellate Division held that restraints of trade are enforceable unless they are unreasonable. The employee who wants to escape a restraint must show it is unreasonable. A restraint should go no further than needed to protect a legitimate interest.",
+    "pitfalls": [
+      "Setting a period or area wider than needed.",
+      "Not identifying the interest being protected.",
+      "Relying on a restraint the employee did not sign."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 12 fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "RESTRAINT OF TRADE AGREEMENT\nEntered into by and between:\n[[employer_name]] (hereinafter referred to as the \"Employer\")\nAnd\n[[employee_name]] (hereinafter referred to as the \"Employee\")\n1. Introduction and Confidential Information\n1.1. The Employee acknowledges that during the course of employment with the Employer, the Employee will have access to confidential information, trade secrets, and customer connections belonging to the Employer.\n1.2. Confidential information includes, without limitation, client lists, pricing structures, business methods, and operational strategies.\n2. Restraint of Trade Period and Area\n2.1. The Employee agrees that for a period of [[restraint_period]] months following the termination of employment for any reason, the Employee shall not engage in, be employed by, or have any financial interest in any competing business.\n2.2. This restraint shall apply within the geographical area of [[restraint_area]].\n3. Non-Solicitation of Customers and Staff\n3.1. The Employee shall not, during the restraint period, directly or indirectly solicit, canvass, or accept business from any client or customer of the Employer with whom the Employee had contact during the employment period.\n3.2. The Employee shall not solicit or entice away any employee of the Employer.\n4. Reasonableness\n4.1. The parties agree that this restraint is reasonable in duration, scope, and geographical area, and is necessary to protect the legitimate proprietary interests of the Employer, in accordance with South African law as established in Magna Alloys v Ellis.\n5. Severability and Remedies\n5.1. If any provision of this agreement is found to be invalid or unenforceable, that provision shall be severed, and the remaining provisions shall remain in full force and effect.\n5.2. In the event of a breach, the Employer shall be entitled to seek urgent interdict relief, damages, and any other remedies available at law.\nSigned at [[signing_place]] on this [[signing_date]].\nFor the Employer\nName: [[employer_rep_name]]\nSignature:\n[[employer_signature]]\nDate: [[employer_date]]\nFor the Employee\nName: [[employee_name_sig]]\nSignature:\n[[employee_signature]]\nDate: [[employee_date]]",
+    "fieldCount": 12,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "part-time-employment-contract",
+    "name": "Part-Time Employment Contract",
+    "category": "employment",
+    "summary": "Employment contract for a part-time employee, covering hours, pay, leave and notice.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/employment/part-time-employment-contract",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when hiring someone to work fewer hours than a full-time employee.",
+    "background": "Part-time employees are protected by the Basic Conditions of Employment Act 75 of 1997 and must be paid at least the National Minimum Wage. Section 198C of the Labour Relations Act gives certain protections to lower-paid part-time employees who work for larger employers.",
+    "pitfalls": [
+      "Not recording the agreed hours and days.",
+      "Paying below the National Minimum Wage.",
+      "Not giving pro-rata leave."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 14 fill-in blocks, including signatures and signing dates. After the AI wrote it, our team checked it and changed a statement that the wage complies with the National Minimum Wage into a requirement that it must not be less.",
+    "sourcePlainText": "PART-TIME EMPLOYMENT CONTRACT\nEntered into between:\nEmployer: [[employer_name]]\nEmployee: [[employee_name]]\n1. Appointment and Job Title\nThe Employer employs the Employee on a part-time basis as [[job_title]], and the Employee accepts this appointment.\n2. Commencement and Duration\nEmployment starts on [[start_date]] and continues until terminated in accordance with the provisions of this contract.\n3. Hours of Work\nThe Employee shall work [[hours_per_week]] hours per week, spread across [[days_per_week]] days per week, as agreed with management.\n4. Remuneration\nThe Employee shall be paid a wage of R[[pay_rate]] per [[pay_period]], payable in arrears. This complies with the National Minimum Wage.\n5. Leave\nThe Employee is entitled to pro-rata annual leave, sick leave, and family responsibility leave in accordance with the Basic Conditions of Employment Act 75 of 1997.\n6. UIF and Deductions\nContributions to the Unemployment Insurance Fund (UIF) will be deducted from the Employee's salary as required by law.\n7. Confidentiality\nThe Employee shall not disclose any confidential information regarding the Employer's business to any third party during or after employment.\n8. Notice Period\nEither party may terminate this agreement by giving written notice in accordance with the Basic Conditions of Employment Act.\n\nFor the Employer:\nName: [[employer_sign_name]]\nSignature: [[employer_signature]]\nDate: [[employer_date]]\nFor the Employee:\nName: [[employee_sign_name]]\nSignature: [[employee_signature]]\nDate: [[employee_date]]",
+    "fieldCount": 14,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "internship-agreement",
+    "name": "Internship Agreement",
+    "category": "employment",
+    "summary": "Agreement between a host business and an intern covering the internship period, mentor, stipend and learning outcomes.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/employment/internship-agreement",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when a business takes on an intern for workplace experience.",
+    "background": "An internship should focus on learning and experience. If the intern mainly does the work of an employee, the relationship may be treated as employment. If a stipend is paid, check tax and UIF obligations.",
+    "pitfalls": [
+      "Not setting start and end dates.",
+      "Not naming a mentor or learning outcomes.",
+      "Using an intern as unpaid labour for ordinary work."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 21 fill-in blocks, including signatures and signing dates. After the AI wrote it, our team checked it and removed a reference to Schedule A, which was not attached.",
+    "sourcePlainText": "INTERNSHIP AGREEMENT\nEntered into by and between:\nHost Business: [[business_name]], with registration number [[business_reg]] and address at [[business_address]] (hereinafter referred to as the Host)\nAnd\nIntern: [[client_name]], with ID number [[client_id]] and address at [[client_address]] (hereinafter referred to as the Intern)\nPurpose of the Internship\nThe purpose of this internship is to provide the Intern with practical workplace experience, training, and mentorship in the field of [[internship_field]].\nDuration and Dates\nThe internship shall commence on [[start_date]] and terminate on [[end_date]], unless terminated earlier in accordance with this agreement. This internship is temporary and does not guarantee permanent employment upon completion.\nWorking Hours and Mentor\nThe Intern shall work [[hours_per_week]] hours per week. The Host shall assign [[mentor_name]] as the primary mentor to guide the Intern.\nStipend\nThe Host shall pay the Intern a monthly stipend of R[[stipend_amount]] payable on or before the last working day of each month, subject to standard deductions if applicable.\nLearning Outcomes\nThe parties agree to work towards the learning outcomes outlined in Schedule A, designed to build professional competence.\nConfidentiality\nThe Intern agrees not to disclose any confidential information, trade secrets, or proprietary business data belonging to the Host during or after the internship.\nIntellectual Property\nAll work, designs, documents, and inventions created by the Intern during the internship shall remain the sole intellectual property of the Host.\nWorkplace Rules\nThe Intern shall adhere to all policies, procedures, and safety rules of the Host at all times.\nThus done and signed at [[signature_place]] on this [[signature_date]]\nFor the Host Business\nName: [[company_signer_name]]\nTitle: [[company_signer_title]]\nSignature:\n[[company_signature]]\nDate: [[company_date]]For the Intern\nName: [[client_signer_name]]\nSignature:\n[[client_signature]]\nDate: [[client_date]]",
+    "fieldCount": 21,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "learnership-agreement",
+    "name": "Learnership Agreement",
+    "category": "employment",
+    "summary": "Learnership agreement between an employer, a learner and a skills development provider under the Skills Development Act.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/employment/learnership-agreement",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when an employer and a skills development provider take on a learner for a registered learnership.",
+    "background": "Section 17 of the Skills Development Act 97 of 1998 requires a learnership agreement between the learner, the employer and the training provider, and registration with the relevant SETA. Learnership allowances are set by sectoral determination.",
+    "pitfalls": [
+      "Not registering the learnership agreement with the SETA.",
+      "Not setting out the duties of all three parties.",
+      "Paying an allowance below the required minimum."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 14 fill-in blocks, including signatures and signing dates. Our team checked it and published it without changing the wording.",
+    "sourcePlainText": "LEARNERSHIP AGREEMENT\nEntered into by and between:\nEmployer: [[employer_name]] (hereinafter referred to as the Employer)\nLearner: [[client_name]] (hereinafter referred to as the Learner)\nSkills Development Provider: [[provider_name]] (hereinafter referred to as the Provider)\n1. Learnership Details\n1.1. Learnership Title: [[learnership_title]]\n1.2. NQF Level: [[nqf_level]]\n1.3. Start Date: [[start_date]] and End Date: [[end_date]]\n2. Allowance and Remuneration\n2.1. The Employer shall pay the Learner a monthly allowance of R[[allowance_amount]].\n3. Duties of the Parties\n3.1. The Employer agrees to provide practical work experience and facilities.\n3.2. The Learner agrees to attend all learning sessions and complete assignments.\n3.3. The Provider agrees to provide theoretical training and conduct assessments.\n4. Leave\n4.1. The Learner is entitled to leave in accordance with the Basic Conditions of Employment Act.\n5. Termination and Dispute Resolution\n5.1. This agreement may be terminated by written agreement or in terms of the Skills Development Act.\n5.2. Any disputes shall be referred to the relevant SETA in accordance with the Act.\n6. Signatures\nPartySignatureDate\nEmployer[[employer_signature]][[employer_date]]\nLearner[[client_signature]][[client_date]]\nProvider[[provider_signature]][[provider_date]]",
+    "fieldCount": 14,
+    "partyCount": 3,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
+  },
+  {
+    "handle": "photography-model-release",
+    "name": "Photography and Model Release",
+    "category": "events",
+    "summary": "Release in which a person allows a photographer or business to take and use their photos or video.",
+    "sourceKind": "ai_written",
+    "sourceName": "Signing.co.za AI Helper",
+    "sourceUrl": "https://signing.co.za/lib/events/photography-model-release",
+    "license": "Written by AI (Sample, free to copy and adapt)",
+    "whenToUse": "Use when a photographer, business or event organiser wants written permission to use photos or video of a person.",
+    "background": "A person's image can be personal information under POPIA, so consent and the purpose of use should be clear. A child under 18 needs consent from a parent or guardian.",
+    "pitfalls": [
+      "Not saying where and how the images may be used.",
+      "Using images of children without parental consent.",
+      "Not recording whether payment was agreed."
+    ],
+    "aiNote": "Written from scratch by the Signing.co.za AI Helper on 31 Dec 2026, from a short request describing the agreement. The AI wrote the clauses and placed 9 fill-in blocks, including signatures and signing dates. After the AI wrote it, our team checked it and removed the separate parent or guardian signature, because every extra signer must sign and that would block adult models; the parent or guardian name stays as an optional block, and if the model is under 18 the parent or guardian should sign as the model.",
+    "sourcePlainText": "PHOTOGRAPHY AND MODEL RELEASE FORM\nThis agreement is made between [[photographer_name]] (referred to as the Photographer) and [[model_name]] (referred to as the Model / Participant).\n1. Grant of Permission\n1.1. The Model hereby grants the Photographer and their legal representatives and assigns irrevocable and unrestricted permission to take, use, reuse, publish, and republish photographic portraits or pictures of the Model, or in which the Model may be included, in whole or in part, or composite or distorted in character or form, without restriction as to changes or alterations.\n1.2. This permission includes video recordings, digital images, and audio recordings captured during the session held on [[shoot_date]].\n2. Purpose and Media\n2.1. The images and recordings may be used for illustration, promotion, art, advertising, trade, web, social media, and any other lawful purpose worldwide in any and all media now or hereafter known.\n3. POPIA Consent\n3.1. The Model consents to the collection, processing, and storage of their personal information in terms of the Protection of Personal Information Act (POPIA) for purposes directly related to this agreement and the marketing of the Photographer's work.\n4. Compensation\n4.1. The Model acknowledges that they have received [[payment_terms]] as full and final consideration for the rights granted under this agreement, or that the experience and exposure is agreed to be sufficient consideration.\n5. Parent or Guardian Consent\n5.1. If the Model is under 18 years of age, the parent or guardian signing below hereby warrants that they are the legal guardian of the Model and agree to all terms on the Model's behalf.\n\nPHOTOGRAPHER / BUSINESS\nName: [[photographer_name]]\nSignature: [[signature_company]]\nDate: [[date_company]]\nMODEL / CLIENT\nName: [[model_name]]\nSignature: [[signature_client]]\nDate: [[date_client]]\n\n\nParent or Guardian (if Model is under 18):\nName: [[guardian_name]]\nSignature: [[signature_guardian]]\nDate: [[date_guardian]]",
+    "fieldCount": 9,
+    "partyCount": 2,
+    "updatedDate": "31 Dec 2026",
+    "updatedIso": "2026-12-31"
   }
 ];
 

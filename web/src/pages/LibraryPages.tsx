@@ -178,6 +178,9 @@ function sourcePill(a: LibraryArticle) {
   if (a.sourceKind === "open_license") {
     return <span className="lib-pill lib-pill-open">{a.license}</span>;
   }
+  if (a.sourceKind === "ai_written") {
+    return <span className="lib-pill lib-pill-ai">Written by AI</span>;
+  }
   return <span className="lib-pill">Sample document</span>;
 }
 
@@ -226,7 +229,7 @@ export function LibraryHomePage({ user }: { user: User | null }) {
       name: title,
       description: desc,
       url,
-      dateModified: LIBRARY_UPDATED_ISO,
+      dateModified: "2026-12-31",
       publisher: { "@type": "Organization", name: "Thought (Pty) Ltd" },
     });
     return () => setJsonLd("lib-home", null);
@@ -242,7 +245,7 @@ export function LibraryHomePage({ user }: { user: User | null }) {
           <p>
             {activeCat
               ? activeCat.description
-              : "Every agreement below started as a plain South African government form, open-licence standard, or plain-English draft, and was prepared as a ready-to-sign template. Try our AI on your own document. Pick one, read the guide, and copy it into your own business as an editable draft."}
+              : "Every agreement below started as a plain South African government form, open-licence standard, or plain-English draft, or was written by our AI Helper, and was prepared as a ready-to-sign template. Try our AI on your own document. Pick one, read the guide, and copy it into your own business as an editable draft."}
           </p>
           <div className="lib-steps">
             <div className="lib-step">
@@ -374,8 +377,8 @@ export function LibraryArticlePage({ user, businesses }: { user: User | null; bu
         "@type": "Article",
         headline: article.name,
         description: article.summary,
-        datePublished: LIBRARY_UPDATED_ISO,
-        dateModified: LIBRARY_UPDATED_ISO,
+        datePublished: article.updatedIso || LIBRARY_UPDATED_ISO,
+        dateModified: article.updatedIso || LIBRARY_UPDATED_ISO,
         author: { "@type": "Organization", name: "Thought (Pty) Ltd" },
         publisher: { "@type": "Organization", name: "Signing.co.za" },
         mainEntityOfPage: url,
@@ -483,10 +486,12 @@ export function LibraryArticlePage({ user, businesses }: { user: User | null; bu
                   <a href={article.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#93c5fd" }}>
                     {article.sourceName}
                   </a>{" "}
-                  under {article.license}. Last updated {LIBRARY_UPDATED_DATE}.
+                  under {article.license}. Last updated {article.updatedDate || LIBRARY_UPDATED_DATE}.
                 </>
+              ) : article.sourceKind === "ai_written" ? (
+                <>Sample document written by the Signing.co.za AI Helper. Not checked or approved by a lawyer. Last updated {article.updatedDate || LIBRARY_UPDATED_DATE}.</>
               ) : (
-                <>Sample document by Thought (Pty) Ltd. Last updated {LIBRARY_UPDATED_DATE}.</>
+                <>Sample document by Thought (Pty) Ltd. Last updated {article.updatedDate || LIBRARY_UPDATED_DATE}.</>
               )}
             </p>
             <Link className="pd-guide-link" to={templateUrl}>
@@ -542,7 +547,7 @@ export function LibraryArticlePage({ user, businesses }: { user: User | null; bu
           <p>{article.aiNote}</p>
 
           <details className="lib-before">
-            <summary>Before: original plain-text source ({article.sourceName}, {article.license})</summary>
+            <summary>{article.sourceKind === "ai_written" ? "Before: the draft written by the Signing.co.za AI Helper" : "Before: original plain-text source (" + article.sourceName + ", " + article.license + ")"}</summary>
             <pre>{article.sourcePlainText}</pre>
           </details>
 
