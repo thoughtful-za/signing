@@ -170,6 +170,10 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		t.ID = id
 		t.CreatedAt = now
 		t.CreatedBy = actor.UserID
+		t.CurrentVersion = 1
+		t.CurrentVersionMajor = 1
+		t.CurrentVersionMinor = 0
+		t.CurrentVersionLabel = "v1.0"
 		if saveAsDraft {
 			t.PublishState = "draft"
 		} else {
@@ -183,6 +187,13 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 		wasArchived = existing.Archived
 		t.CreatedAt = existing.CreatedAt
 		t.CreatedBy = existing.CreatedBy
+		serial, maj, min, lbl := EffectiveVersionInfo(existing)
+		t.CurrentVersion = serial
+		t.CurrentVersionMajor = maj
+		t.CurrentVersionMinor = min
+		t.CurrentVersionLabel = lbl
+		t.PublishedVersion = existing.PublishedVersion
+		t.PublishedVersionLabel = existing.PublishedVersionLabel
 		if t.PublicID == "" {
 			t.PublicID = existing.PublicID
 		}
@@ -275,6 +286,10 @@ func (s *Service) Save(ctx context.Context, actor store.Member, biz store.Busine
 	}
 	if err := s.Store.PutTemplate(ctx, t); err != nil {
 		return store.Template{}, err
+	}
+	if creating {
+		_, _ = s.EnsureBaselineVersion(ctx, t)
+		s.appendAudit(ctx, t.BusinessID, t.ID, "version.created", actor.UserID, s.userName(ctx, actor.UserID), t.CurrentVersion, t.CurrentVersionLabel, "", map[string]any{"changeKind": "initial"})
 	}
 	_ = s.Business.RefreshTitleAlerts(ctx, actor.BusinessID)
 	return t, nil

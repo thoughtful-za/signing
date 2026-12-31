@@ -163,12 +163,21 @@ func (s *Service) Publish(ctx context.Context, actor store.Member, biz store.Bus
 	if err := EnsurePublicID(ctx, s.Store, &t); err != nil {
 		return store.Template{}, nil, err
 	}
+	serial, maj, min, lbl := EffectiveVersionInfo(t)
+	t.CurrentVersion = serial
+	t.CurrentVersionMajor = maj
+	t.CurrentVersionMinor = min
+	t.CurrentVersionLabel = lbl
+	t.PublishedVersion = serial
+	t.PublishedVersionLabel = lbl
+	_, _ = s.EnsureBaselineVersion(ctx, t)
 	t.PublishState = "published"
 	t.SaveAsDraft = false
 	t.UpdatedAt = time.Now().UTC()
 	if err := s.Store.PutTemplate(ctx, t); err != nil {
 		return store.Template{}, nil, err
 	}
+	s.appendAudit(ctx, t.BusinessID, t.ID, "template.published", actor.UserID, s.userName(ctx, actor.UserID), t.PublishedVersion, t.PublishedVersionLabel, "", nil)
 	_ = biz
 	return t, nil, nil
 }

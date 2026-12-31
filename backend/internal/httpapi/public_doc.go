@@ -120,7 +120,17 @@ func (s *Server) buildPublicTemplatePayload(ctx context.Context, b store.Busines
 		"requireInitialsEveryPage":  t.RequireInitialsEveryPage,
 		"initialsCorner":            t.InitialsCorner,
 		"excludeFinalSignaturePage": t.ExcludeFinalSignaturePage,
+		"allowComments":             t.AllowComments,
 	}
+	verNum, _, _, verLabel := templates.EffectiveVersionInfo(t)
+	if t.IsPublished() && t.PublishedVersion > 0 {
+		verNum = t.PublishedVersion
+		if strings.TrimSpace(t.PublishedVersionLabel) != "" {
+			verLabel = t.PublishedVersionLabel
+		}
+	}
+	doc["versionNumber"] = verNum
+	doc["versionLabel"] = verLabel
 	if layout, err := pdf.RenderTemplatePreviewLayout(pdf.RenderInput{
 		Title:                     t.Name,
 		HeaderHTML:                t.HeaderHTML,

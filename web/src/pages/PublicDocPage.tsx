@@ -6,6 +6,7 @@ import { api, ApiError, resolveApiUrl } from "../api";
 import { clearAfterAuth, rememberAfterAuth } from "../afterAuth";
 import { BrandFooter } from "../components/BrandFooter";
 import { BrandHeader } from "../components/BrandHeader";
+import { SharedCommentsDrawer } from "../components/SharedCommentsDrawer";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { findLibraryArticleByHandle } from "../library/libraryArticles";
 import { isCompanyParty } from "../signing/fieldValidation";
@@ -45,6 +46,9 @@ export type PublicDocPayload = {
   requireInitialsEveryPage: boolean;
   initialsCorner: string;
   excludeFinalSignaturePage: boolean;
+  allowComments?: boolean;
+  versionNumber?: number;
+  versionLabel?: string;
   layout?: PreviewLayout;
 };
 
@@ -619,6 +623,15 @@ export function PublicDocPage({ user, businesses }: { user: User | null; busines
               {limitErr && <LimitPrompt limit={limitErr.limit} message={limitErr.message} businessId={targetBizId || businesses[0]?.id} />}
 
               <PublicDocPaper doc={data.doc} />
+              <SharedCommentsDrawer
+                apiBase={
+                  bizParam && tplParam
+                    ? `/api/v1/public/doc/${encodeURIComponent(bizParam)}/${encodeURIComponent(tplParam)}`
+                    : `/api/v1/public/doc/${encodeURIComponent(segment || "")}`
+                }
+                allowComments={data.doc.allowComments}
+                paperSelector=".pd-paper-wrap"
+              />
             </>
           );
         })()}

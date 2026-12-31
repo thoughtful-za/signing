@@ -2,6 +2,12 @@
 
 > Signing.co.za is an electronic signing platform for South African businesses: businesses, roles and Titles, Specimens, document templates, signing packages with short links, client signing, an append-only hash-chained audit trail, API keys, webhook registration and an embeddable signing widget. Built by Thought (Pty) Ltd. Source: https://github.com/thoughtful-za/signing (MIT).
 
+## Template comments and versioning
+
+- Templates support an optional **Allow comments** setting (off by default). When enabled, any signed-in Signing.co.za user who has the preview link (`/p/<token>`) or permalink (`/doc/<business>/<template>`) can post comments, wording suggestions, and replies.
+- Template editors can review threads in the right-most panel, accept, reword, or reject suggestions, save numbered major.minor or custom-labelled versions (`v1.0`, `v1.1`, `v2.0`, or custom label up to 30 chars), compare versions, and restore earlier versions as new versions.
+- REST API endpoints for template versions and review comments match the web app under `/api/v1/businesses/{id}/templates/{tid}/versions`, `/comments`, and `/audit`, plus shared-link comment endpoints under `/api/v1/template-previews/{token}/comments` and `/api/v1/public/doc/.../comments`.
+
 ## Documentation
 
 - [Free Agreement Library](https://signing.co.za/lib): free South African agreements (official government forms, open-licence standards, samples, and templates written by the Signing.co.za AI Helper) that anyone can preview and copy into their business.

@@ -384,7 +384,17 @@ func (s *Server) handlePublicTemplatePreview(w http.ResponseWriter, r *http.Requ
 			"initialsCorner":            t.InitialsCorner,
 			"excludeFinalSignaturePage": t.ExcludeFinalSignaturePage,
 			"updatedAt":                 t.UpdatedAt,
+			"allowComments":             t.AllowComments,
 	}
+	verNum, _, _, verLabel := templates.EffectiveVersionInfo(t)
+	if t.IsPublished() && t.PublishedVersion > 0 {
+		verNum = t.PublishedVersion
+		if strings.TrimSpace(t.PublishedVersionLabel) != "" {
+			verLabel = t.PublishedVersionLabel
+		}
+	}
+	preview["versionNumber"] = verNum
+	preview["versionLabel"] = verLabel
 	// Pages: the layout of the template PDF, read back from the PDF itself, so
 	// the preview can show the same pages with the same breaks and numbers.
 	// If the layout cannot be read, the preview is sent without pages and the

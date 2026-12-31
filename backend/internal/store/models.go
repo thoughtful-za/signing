@@ -265,6 +265,19 @@ type Template struct {
 	// stays a draft. API callers that leave it out keep the earlier create
 	// behaviour: the new template is published and can be used straight away.
 	SaveAsDraft bool `json:"saveAsDraft,omitempty"`
+	// AllowComments lets signed-in Signing.co.za users who know the template URL
+	// leave review comments and suggestions. Off by default.
+	AllowComments bool `json:"allowComments,omitempty"`
+	// Versioning: internal serial (1, 2, 3...) plus major.minor and editable label.
+	// Legacy templates with CurrentVersion == 0 are treated as v1.0.
+	CurrentVersion        int    `json:"currentVersion,omitempty"`
+	CurrentVersionMajor   int    `json:"currentVersionMajor,omitempty"`
+	CurrentVersionMinor   int    `json:"currentVersionMinor,omitempty"`
+	CurrentVersionLabel   string `json:"currentVersionLabel,omitempty"`
+	PublishedVersion      int    `json:"publishedVersion,omitempty"`
+	PublishedVersionLabel string `json:"publishedVersionLabel,omitempty"`
+	// OpenCommentCount is populated on read for in-app notifications.
+	OpenCommentCount int `json:"openCommentCount,omitempty"`
 }
 
 // IsPublished reports whether this template may be used for a new package.

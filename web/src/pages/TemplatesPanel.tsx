@@ -10,7 +10,10 @@ import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { normalizeTemplate, normalizeTemplates } from "../lists";
 import { EmptyState, RoleIllustration } from "../components/AppUI";
 import { focusSoon } from "../formFocus";
-import { Field, Member, Template } from "../types";
+import { Field, Member, Template, TemplateComment, TemplateVersion } from "../types";
+import { TemplateCommentsTab, TemplateVersionsTab } from "../editor/TemplateReviewPanel";
+import { SaveVersionDialog } from "../editor/SaveVersionDialog";
+import { applySuggestionToHtml } from "../lib/templateDiff";
 import { applyPlacementToFields, isMarkType } from "../markPlace";
 import {
   MAX_CLIENT_COUNT,
@@ -49,6 +52,7 @@ function defaultTemplate(): Template {
     requireInitialsEveryPage: true,
     initialsCorner: "bottom-right",
     excludeFinalSignaturePage: true,
+    allowComments: false,
     fields: [
       { id: "sig", type: "signature", label: "Signature", party: "client", maxLength: 0, safeForAutoSign: false },
       { id: "ini", type: "initials", label: "Initials", party: "client", maxLength: 0, safeForAutoSign: false },
@@ -200,6 +204,128 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const [savedMsg, setSavedMsg] = useHintState("");
   const [error, setError] = useState("");
   const [publishProblems, setPublishProblems] = useState<string[]>([]);
+  const [rightTab, setRightTab] = useState<"settings" | "comments" | "versions">("settings");
+  const [comments, setComments] = useState<TemplateComment[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [versions, setVersions] = useState<TemplateVersion[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [saveVersionOpen, setSaveVersionOpen] = useState(false);
+  const [saveVersionBusy, setSaveVersionBusy] = useState(false);
+  const [saveVersionErr, setSaveVersionErr] = useState("");
+  const [restoringVersion, setRestoringVersion] = useState<number | null>(null);
+
+  const loadComments = async (tid = current.id) => {
+    if (!tid) { setComments([]); return; }
+    setCommentsLoading(true);
+    try {
+      const res = await api<{ comments: TemplateComment[]; openCount: number }>(`/api/v1/businesses/${businessId}/templates/${tid}/comments`);
+      setComments(res.comments || []);
+    } catch {
+      /* non-fatal */
+    } finally {
+      setCommentsLoading(false);
+    }
+  };
+
+  const loadVersions = async (tid = current.id) => {
+    if (!tid) { setVersions([]); return; }
+    setVersionsLoading(true);
+    try {
+      const res = await api<{ versions: TemplateVersion[] }>(`/api/v1/businesses/${businessId}/templates/${tid}/versions`);
+      setVersions(res.versions || []);
+    } catch {
+      /* non-fatal */
+    } finally {
+      setVersionsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (current.id) {
+      void loadComments(current.id);
+      void loadVersions(current.id);
+    } else {
+      setComments([]);
+      setVersions([]);
+      setRightTab("settings");
+    }
+  }, [businessId, current.id]);
+
+  const applySuggestionToCurrent = (comment: TemplateComment, replacementText: string): boolean => {
+    const quote = comment.anchor?.quote || "";
+    if (!quote) return false;
+    const part = comment.anchor?.part || "bodyHtml";
+    let didReplace = false;
+    setCurrent((prev) => {
+      const tryPart = (key: "headerHtml" | "bodyHtml" | "footerHtml") => {
+        const res = applySuggestionToHtml(prev[key] || "", quote, replacementText);
+        if (res.replaced) {
+          didReplace = true;
+          return { ...prev, [key]: res.html };
+        }
+        return null;
+      };
+      return tryPart(part) || tryPart("bodyHtml") || tryPart("headerHtml") || tryPart("footerHtml") || prev;
+    });
+    if (didReplace) {
+      setEditorKey((k) => k + 1);
+    }
+    return didReplace;
+  };
+
+  const saveAsNewVersion = async (opts: { changeKind: "major" | "minor"; label: string; note: string }) => {
+    if (!current.id || saveVersionBusy) return;
+    setSaveVersionBusy(true);
+    setSaveVersionErr("");
+    try {
+      const res = await api<{ template: Template; version: TemplateVersion }>(
+        `/api/v1/businesses/${businessId}/templates/${current.id}/versions`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            changeKind: opts.changeKind,
+            label: opts.label,
+            note: opts.note,
+            template: current,
+          }),
+        }
+      );
+      const saved = normalizeTemplate(res.template);
+      setCurrent(saved);
+      setBaseline(snapshot(saved));
+      setTemplates((list) => list.map((item) => (item.id === saved.id ? saved : item)));
+      setSaveVersionOpen(false);
+      setSavedMsg(`Saved as ${res.version.label}`);
+      await Promise.all([loadVersions(saved.id), loadComments(saved.id)]);
+    } catch (ex) {
+      setSaveVersionErr(ex instanceof Error ? ex.message : "Could not save new version");
+    } finally {
+      setSaveVersionBusy(false);
+    }
+  };
+
+  const restoreVersion = async (v: TemplateVersion) => {
+    if (!current.id || restoringVersion !== null) return;
+    setRestoringVersion(v.versionNumber);
+    setError("");
+    try {
+      const res = await api<{ template: Template; version: TemplateVersion }>(
+        `/api/v1/businesses/${businessId}/templates/${current.id}/versions/${v.versionNumber}/restore`,
+        { method: "POST", body: JSON.stringify({}) }
+      );
+      const saved = normalizeTemplate(res.template);
+      setCurrent(saved);
+      setBaseline(snapshot(saved));
+      setEditorKey((k) => k + 1);
+      setTemplates((list) => list.map((item) => (item.id === saved.id ? saved : item)));
+      setSavedMsg(`Restored ${v.label} as ${res.version.label}`);
+      await Promise.all([loadVersions(saved.id), loadComments(saved.id)]);
+    } catch (ex) {
+      setError(ex instanceof Error ? ex.message : "Could not restore version");
+    } finally {
+      setRestoringVersion(null);
+    }
+  };
   const [settingsPortalTarget, setSettingsPortalTarget] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const find = () => {
@@ -600,6 +726,16 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </span>
             </span>
             <span className="tpl-row-badges">
+                {t.currentVersionLabel && (
+                  <span className="tpl-flag" title="Current template version">
+                    {t.currentVersionLabel}
+                  </span>
+                )}
+                {(t.openCommentCount || 0) > 0 && (
+                  <span className="tpl-flag" style={{ background: "#eff6ff", color: "#1d4ed8", borderColor: "#bfdbfe" }} title="Open review comments">
+                    {t.openCommentCount} comment{t.openCommentCount === 1 ? "" : "s"}
+                  </span>
+                )}
               {t.publishState === "draft" ? (
                 <span className="tpl-flag" title="Draft: publish this template before using it in a package">
                   Draft
@@ -803,6 +939,68 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
   const templateSettingsAside = (
         <aside className="sa-card sg-m3-pane-sticky" id="template-settings-panel" hidden={!settingsShown}>
             <div id="tpl-selected-block-slot" />
+            {current.id && (
+              <div className="tr-tabs" role="tablist" aria-label="Template panel tabs">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === "settings"}
+                  className={"tr-tab" + (rightTab === "settings" ? " is-on" : "")}
+                  onClick={() => setRightTab("settings")}
+                >
+                  Settings
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === "comments"}
+                  className={"tr-tab" + (rightTab === "comments" ? " is-on" : "")}
+                  onClick={() => { setRightTab("comments"); void loadComments(); }}
+                >
+                  Comments
+                  {comments.filter((c) => c.status === "open").length > 0 && (
+                    <span className="tr-tab-count">{comments.filter((c) => c.status === "open").length}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === "versions"}
+                  className={"tr-tab" + (rightTab === "versions" ? " is-on" : "")}
+                  onClick={() => { setRightTab("versions"); void loadVersions(); }}
+                >
+                  {current.currentVersionLabel || "v1.0"}
+                </button>
+              </div>
+            )}
+            {rightTab === "comments" && current.id ? (
+              <TemplateCommentsTab
+                businessId={businessId}
+                templateId={current.id}
+                allowComments={Boolean(current.allowComments)}
+                publishedLock={Boolean(current.id) && current.publishState !== "draft"}
+                canManage={canManage}
+                comments={comments}
+                loading={commentsLoading}
+                onRefresh={() => loadComments(current.id)}
+                onApplySuggestion={applySuggestionToCurrent}
+              />
+            ) : rightTab === "versions" && current.id ? (
+              <TemplateVersionsTab
+                templateId={current.id}
+                currentVersion={current.currentVersion || 1}
+                publishedVersion={current.publishedVersion}
+                publishedLock={Boolean(current.id) && current.publishState !== "draft"}
+                canManage={canManage}
+                versions={versions}
+                currentSnapshot={current}
+                loading={versionsLoading}
+                restoringVersion={restoringVersion}
+                onRestore={restoreVersion}
+                onOpenSaveVersion={() => { setSaveVersionErr(""); setSaveVersionOpen(true); }}
+              />
+            ) : (
+            <>
             <div className="sa-tpl-settings-head">
               <h2 className="sa-card-title">Template settings</h2>
               {editorExpanded && (
@@ -1069,6 +1267,22 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               </div>
             )}
 
+            <h3 className="tpl-settings-group">Review comments</h3>
+            <label className="sa-checkbox-row" style={{ marginBottom: 14 }}>
+              <input
+                type="checkbox"
+                id="tpl-allow-comments"
+                checked={Boolean(current.allowComments)}
+                onChange={(e) => setCurrent({ ...current, allowComments: e.target.checked })}
+              />
+              <span className="sa-checkbox-text">
+                Allow comments
+                <span className="sa-hint" style={{ display: "block", marginTop: 2 }}>
+                  Signed-in Signing.co.za users who have this template link can leave comments or wording suggestions.
+                </span>
+              </span>
+            </label>
+
             </fieldset>
 
             {savedMsg && (
@@ -1107,6 +1321,17 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
             >
               {busyAction === "save" ? "Saving template…" : "Save template"}
             </button>
+            {current.id && canManage && (
+              <button
+                className="sa-btn sa-btn-secondary"
+                type="button"
+                style={{ width: "100%", marginTop: 8 }}
+                disabled={saving || saveVersionBusy}
+                onClick={() => { setSaveVersionErr(""); setSaveVersionOpen(true); }}
+              >
+                Save as new version
+              </button>
+            )}
             <button
               className="sa-btn sa-btn-secondary tpl-publish-btn"
               type="button"
@@ -1118,6 +1343,8 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
               {busyAction === "publish" ? "Publishing…" : "Publish"}
             </button>
               </>
+            )}
+            </>
             )}
         </aside>
   );
@@ -1133,6 +1360,7 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
           {archivedNow && <span className="sa-pill tpl-pill-muted">Archived</span>}
           {current.id && current.publishState === "draft" && <span className="sa-pill tpl-pill-muted">Draft</span>}
           {current.id && current.publishState !== "draft" && <span className="sa-pill tpl-pill-seal">Published</span>}
+          {current.id && <span className="sa-pill tpl-pill-muted">{current.currentVersionLabel || "v1.0"}</span>}
           {dirty && <span className="tpl-unsaved">Unsaved changes</span>}
         </h2>
       </div>
@@ -1328,6 +1556,19 @@ export function TemplatesPanel({ businessId, actorRole }: { businessId: string; 
       </section>
         </>
       )}
+    
+      <SaveVersionDialog
+        open={saveVersionOpen}
+        currentMajor={current.currentVersionMajor || 1}
+        currentMinor={current.currentVersionMinor || 0}
+        lastVersion={versions[0] || null}
+        currentSnapshot={current}
+        existingLabels={versions.map((v) => v.label)}
+        busy={saveVersionBusy}
+        error={saveVersionErr}
+        onCancel={() => setSaveVersionOpen(false)}
+        onConfirm={(opts) => void saveAsNewVersion(opts)}
+      />
     </>
   );
 }

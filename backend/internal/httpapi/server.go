@@ -103,6 +103,12 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/public/lib/ask", s.handlePublicLibAsk)
 	m.HandleFunc("GET /v1/public/doc/{segment}", s.handlePublicDocOne)
 	m.HandleFunc("GET /v1/public/doc/{business}/{template}", s.handlePublicDocTwo)
+	m.HandleFunc("GET /v1/public/doc/{segment}/comments", s.handlePublicDocOneListComments)
+	m.HandleFunc("POST /v1/public/doc/{segment}/comments", s.handlePublicDocOneCreateComment)
+	m.HandleFunc("POST /v1/public/doc/{segment}/comments/{cid}/replies", s.handlePublicDocOneReplyComment)
+	m.HandleFunc("GET /v1/public/doc/{business}/{template}/comments", s.handlePublicDocTwoListComments)
+	m.HandleFunc("POST /v1/public/doc/{business}/{template}/comments", s.handlePublicDocTwoCreateComment)
+	m.HandleFunc("POST /v1/public/doc/{business}/{template}/comments/{cid}/replies", s.handlePublicDocTwoReplyComment)
 	m.HandleFunc("POST /v1/public/doc/copy", s.handleCopyPublicDoc)
 	m.HandleFunc("POST /v1/internal/library/seed", s.handleInternalLibrarySeed)
 	m.HandleFunc("POST /v1/internal/library/merge", s.handleInternalLibraryMerge)
@@ -183,6 +189,16 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/preview-link", s.handleCreateTemplatePreviewLink)
 	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/preview-link/off", s.handleTurnOffTemplatePreviewLink)
 	m.HandleFunc("DELETE /v1/businesses/{id}/templates/{tid}/preview-link", s.handleTurnOffTemplatePreviewLink)
+	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/versions", s.handleListTemplateVersions)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/versions", s.handleSaveTemplateVersion)
+	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/versions/{ver}", s.handleGetTemplateVersion)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/versions/{ver}/restore", s.handleRestoreTemplateVersion)
+	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/comments", s.handleListTemplateComments)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/comments", s.handleCreateTemplateComment)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/comments/{cid}/replies", s.handleReplyTemplateComment)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/comments/{cid}/resolve", s.handleResolveTemplateComment)
+	m.HandleFunc("POST /v1/businesses/{id}/templates/{tid}/comments/{cid}/decision", s.handleDecideTemplateSuggestion)
+	m.HandleFunc("GET /v1/businesses/{id}/templates/{tid}/audit", s.handleListTemplateAudit)
 
 	m.HandleFunc("GET /v1/businesses/{id}/packages", s.handleListPackages)
 	m.HandleFunc("POST /v1/businesses/{id}/packages", s.handleDraftPackage)
@@ -218,6 +234,9 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /v1/sign/{code}/decline", s.handlePublicDecline)
 	m.HandleFunc("GET /v1/sign/{code}/preview", s.handleOGPreview)
 	m.HandleFunc("GET /v1/template-previews/{token}", s.handlePublicTemplatePreview)
+	m.HandleFunc("GET /v1/template-previews/{token}/comments", s.handlePreviewListComments)
+	m.HandleFunc("POST /v1/template-previews/{token}/comments", s.handlePreviewCreateComment)
+	m.HandleFunc("POST /v1/template-previews/{token}/comments/{cid}/replies", s.handlePreviewReplyComment)
 
 	m.HandleFunc("GET /v1/businesses/{id}/apikeys", s.handleListKeys)
 	m.HandleFunc("POST /v1/businesses/{id}/apikeys", s.handleCreateKey)
@@ -2021,6 +2040,7 @@ func (s *Server) handleListTemplates(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range out {
 		out[i].SaveAsDraft = false
+		s.enrichTemplateMeta(r.Context(), &out[i])
 	}
 	writeJSON(w, 200, map[string]any{"templates": out})
 }
@@ -2075,6 +2095,7 @@ func (s *Server) handleGetTemplate(w http.ResponseWriter, r *http.Request) {
 	if warnings == nil {
 		warnings = []string{}
 	}
+	s.enrichTemplateMeta(r.Context(), &t)
 	picPrefix := "/api/v1/businesses/" + m.BusinessID + "/pictures/"
 	t.HeaderHTML = pdf.RewritePictureSrc(t.HeaderHTML, picPrefix)
 	t.BodyHTML = pdf.RewritePictureSrc(t.BodyHTML, picPrefix)

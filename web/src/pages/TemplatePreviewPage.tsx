@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { resolveApiUrl } from "../api";
 import { BrandFooter } from "../components/BrandFooter";
 import { BrandHeader } from "../components/BrandHeader";
+import { SharedCommentsDrawer } from "../components/SharedCommentsDrawer";
 import { isCompanyParty } from "../signing/fieldValidation";
 import {
   PREVIEW_TYPE_WORDS,
@@ -39,6 +40,9 @@ type PreviewDoc = {
   requireInitialsEveryPage: boolean;
   initialsCorner: string;
   excludeFinalSignaturePage: boolean;
+  allowComments?: boolean;
+  versionNumber?: number;
+  versionLabel?: string;
   layout?: PreviewLayout;
 };
 
@@ -231,7 +235,7 @@ export function TemplatePreviewPage() {
   useEffect(() => {
     let cancelled = false;
     setState({ kind: "loading" });
-    fetch(resolveApiUrl("/v1/template-previews/" + encodeURIComponent(token || "")), {
+    fetch(resolveApiUrl("/api/v1/template-previews/" + encodeURIComponent(token || "")), {
       cache: "no-store",
       credentials: "omit",
       headers: { Accept: "application/json" },
@@ -331,7 +335,7 @@ export function TemplatePreviewPage() {
         </h1>
         {doc.hasLogo && token && (
           <p className="tp-biz-logo">
-            <img src={resolveApiUrl("/v1/template-previews/" + encodeURIComponent(token) + "/logo")} alt={doc.businessName + " logo"} />
+            <img src={resolveApiUrl("/api/v1/template-previews/" + encodeURIComponent(token) + "/logo")} alt={doc.businessName + " logo"} />
           </p>
         )}
         <p className="tp-from">
@@ -363,12 +367,19 @@ export function TemplatePreviewPage() {
           <PreviewPages
             layout={doc.layout}
             fields={doc.fields}
-            pictureSrc={(id) => resolveApiUrl("/v1/template-previews/" + encodeURIComponent(token || "") + "/pictures/" + encodeURIComponent(id))}
+            pictureSrc={(id) => resolveApiUrl("/api/v1/template-previews/" + encodeURIComponent(token || "") + "/pictures/" + encodeURIComponent(id))}
           />
         ) : (
           <PreviewPaper doc={doc} />
         )}
       </div>
+      {token && (
+        <SharedCommentsDrawer
+          apiBase={"/api/v1/template-previews/" + encodeURIComponent(token)}
+          allowComments={doc.allowComments}
+          paperSelector=".tp-m3-paper"
+        />
+      )}
       {doc.layout && doc.layout.pages && doc.layout.pages.length > 0 && doc.requireInitialsEveryPage && (
         <p className="tp-initials-note tp-initials-note-pages">
           When this document is signed, the signer adds their initials in the {cornerWords(doc.initialsCorner)} corner of

@@ -187,6 +187,14 @@ On a phone, the editor shows a note suggesting you do not use a phone for editin
 
 If a yellow warning says the template uses a code such as {{client_name}} but has no block with that name, add the block or remove the code. A package cannot be sent while a code has no matching block.
 
+### Review comments and template versions
+
+1. Turn on **Allow comments** in **Template settings** (off by default) to let any signed-in Signing.co.za user who has the preview link (`/p/{token}`) or permalink (`/doc/{business}/{template}`) leave comments or wording suggestions. Visitors who are not signed in see **Sign in to comment**.
+2. Reviewers can highlight words or lines to anchor a comment or wording suggestion, or comment on the whole document, and reply to threads.
+3. In the template editor's right-most panel, open the **Comments** tab to review threads, reply, resolve comments, or **Accept**, **Reword**, or **Reject** each wording suggestion (every decision is recorded in the immutable audit log). Unpublish the template first before applying wording changes.
+4. Next to **Save template**, press **Save as new version** to save a numbered snapshot. Signing.co.za shows the edited portion, pre-selects **Minor** (for wording edits, such as `v1.1`) or **Major** (when blocks, parties, or sections changed, such as `v2.0`), and prefills the version label field so you can keep it or type your own unique label (up to 30 characters) plus an optional note. Existing templates start at `v1.0`.
+5. Open the version tab in the right-most panel to view earlier versions, compare a version against the current draft, or restore an earlier version as a new version. Publishing pins the current version, and packages already sent keep the version they were sent with.
+
 ### Share a preview, or archive a template
 
 1. Open the saved template. Under Share a preview, press Share preview, then Copy. The link looks like https://signing.co.za/p/{token}. Anyone with the link can read the template, but cannot fill it in or sign it.

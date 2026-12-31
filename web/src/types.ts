@@ -80,6 +80,97 @@ export type Template = {
   sourceName?: string;
   sourceUrl?: string;
   license?: string;
+  allowComments?: boolean;
+  currentVersion?: number;
+  currentVersionMajor?: number;
+  currentVersionMinor?: number;
+  currentVersionLabel?: string;
+  publishedVersion?: number;
+  publishedVersionLabel?: string;
+  openCommentCount?: number;
+};
+
+export type TemplateVersion = {
+  templateId: string;
+  businessId: string;
+  versionNumber: number;
+  major: number;
+  minor: number;
+  label: string;
+  changeKind?: string;
+  note?: string;
+  restoredFrom?: number;
+  name: string;
+  kind: string;
+  headerHtml: string;
+  bodyHtml: string;
+  footerHtml: string;
+  fields: Field[];
+  clientCount?: number;
+  clientRoles?: string[];
+  requireInitialsEveryPage: boolean;
+  initialsCorner: string;
+  excludeFinalSignaturePage: boolean;
+  createdBy: string;
+  createdByName: string;
+  createdAt: string;
+};
+
+export type CommentAnchor = {
+  type: "document" | "block" | "selection";
+  part?: "headerHtml" | "bodyHtml" | "footerHtml";
+  blockIndex?: number;
+  quote?: string;
+  contextBefore?: string;
+  contextAfter?: string;
+  startOffset?: number;
+  endOffset?: number;
+};
+
+export type CommentReply = {
+  id: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+};
+
+export type TemplateComment = {
+  id: string;
+  businessId: string;
+  templateId: string;
+  versionNumber: number;
+  versionLabel: string;
+  kind: "comment" | "suggestion";
+  anchor: CommentAnchor;
+  body: string;
+  suggestionText?: string;
+  appliedText?: string;
+  status: "open" | "resolved" | "accepted" | "rejected" | "reworded";
+  authorId: string;
+  authorName: string;
+  createdAt: string;
+  updatedAt: string;
+  decidedBy?: string;
+  decidedByName?: string;
+  decidedAt?: string;
+  decisionNote?: string;
+  replies?: CommentReply[];
+  outdated?: boolean;
+};
+
+export type TemplateAuditEvent = {
+  id: string;
+  businessId: string;
+  templateId: string;
+  action: string;
+  actorId: string;
+  actorName: string;
+  versionNumber?: number;
+  versionLabel?: string;
+  commentId?: string;
+  details?: Record<string, unknown>;
+  createdAt: string;
 };
 
 export type PackageClient = {

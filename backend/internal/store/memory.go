@@ -33,6 +33,9 @@ type Memory struct {
 	templates map[string]Template
 
 	tplPreviews     map[string]TemplatePreviewLink
+	tplVersions     map[string]map[int]TemplateVersion
+	tplComments     map[string]map[string]TemplateComment
+	tplAudits       map[string][]TemplateAuditEvent
 	tplPreviewTok   map[string]TemplatePreviewLink
 	bizHandles      map[string]BusinessHandleRecord
 	tplPublicIDs    map[string]TemplatePublicIDRecord
