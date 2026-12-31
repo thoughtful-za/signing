@@ -25,10 +25,11 @@
     } catch (e) {}
   }
 
-  // Never show on client signing pages (/s/...), shared template preview pages (/p/...), or /plan.html.
+  // Never show on client signing pages (/s/...), shared template preview pages (/p/...),
+  // the legal partner review sample (/partner/...), or /plan.html.
   function isHiddenPage() {
     var p = location.pathname || "";
-    return /^\/(s|p)(\/|$)/.test(p) || p === "/plan.html";
+    return /^\/(s|p|partner)(\/|$)/.test(p) || p === "/plan.html";
   }
   if (isHiddenPage()) return;
   if (window.top !== window.self) return; // never inside the embed.js frame

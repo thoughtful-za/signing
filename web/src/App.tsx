@@ -1,5 +1,5 @@
 import { afterAuthPath } from "./afterAuth";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "./api";
 import { AppShell } from "./components/AppShell";
@@ -24,6 +24,8 @@ import { SessionsPage } from "./pages/SessionsPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 import { PackageDetailPage } from "./pages/PackageDetailPage";
 import { DuplicatePage } from "./pages/DuplicatePage";
+const PartnerSampleDashboard = lazy(() => import("./partner/PartnerSamplePages").then((m) => ({ default: m.PartnerSampleDashboard })));
+const PartnerSampleReview = lazy(() => import("./partner/PartnerSamplePages").then((m) => ({ default: m.PartnerSampleReview })));
 import { Business, User } from "./types";
 
 function MagicConsume({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
@@ -187,6 +189,18 @@ export default function App() {
         <Route path="/doc/:segment" element={<PublicDocPage user={user} businesses={businesses} />} />
         <Route path="/doc/:business/:template" element={<PublicDocPage user={user} businesses={businesses} />} />
       </Routes>
+    );
+  }
+
+  // Legal partner review sample: public sample pages, desktop only, not indexed.
+  if (location.pathname === "/partner/sample" || location.pathname.startsWith("/partner/sample/")) {
+    return (
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/partner/sample" element={<PartnerSampleDashboard />} />
+          <Route path="/partner/sample/review/:job" element={<PartnerSampleReview />} />
+        </Routes>
+      </Suspense>
     );
   }
 

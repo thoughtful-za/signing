@@ -4,5 +4,6 @@ Disallow: /app
 Disallow: /api
 Disallow: /s/
 Disallow: /p/
+Disallow: /partner/
 
 Sitemap: https://signing.co.za/sitemap.xml
