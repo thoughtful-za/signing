@@ -40,7 +40,7 @@ func formProposal(in ChatRequest) (ChatResult, bool) {
 		added++
 		fields = append(fields, store.Field{
 			ID: f.ID, Type: f.Type, Label: f.Label, Party: f.Party, Options: f.Options,
-			Required: f.Required, MaxLength: f.MaxLength, SafeForAutoSign: f.Party == "company",
+			AutoFillSigningDate: f.AutoFillSigningDate && f.Type == "date", Required: f.Required, MaxLength: f.MaxLength, SafeForAutoSign: f.Party == "company",
 		})
 	}
 	count := formCountText(found, added)
@@ -80,7 +80,7 @@ func formProposal(in ChatRequest) (ChatResult, bool) {
 	out.Reply = "This PDF is a fillable form. " + count + ". Each form field is now a block at its place in the text. Check the labels and who fills each block, then reply yes to use it."
 	out.Proposal = &EditProposal{
 		Part: "bodyHtml", Find: find, Replace: replace,
-		Summary: "Add the fillable PDF as a template. " + count + ".",
+		Summary:   "Add the fillable PDF as a template. " + count + ".",
 		NewFields: fields,
 	}
 	return out, true

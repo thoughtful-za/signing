@@ -18,14 +18,16 @@ const formMarkerSuffix = "]]"
 
 // FormFieldSpec is one template block created from a PDF form field.
 type FormFieldSpec struct {
-	ID        string   `json:"id"`
-	Type      string   `json:"type"`
-	Label     string   `json:"label"`
-	Party     string   `json:"party"`
-	Options   []string `json:"options,omitempty"`
-	Required  bool     `json:"required"`
-	MaxLength int      `json:"maxLength,omitempty"`
-	Placed    bool     `json:"placed"`
+	ID                  string   `json:"id"`
+	Type                string   `json:"type"`
+	Label               string   `json:"label"`
+	Party               string   `json:"party"`
+	Options             []string `json:"options,omitempty"`
+	Required            bool     `json:"required"`
+	MaxLength           int      `json:"maxLength,omitempty"`
+	AutoFillSigningDate bool     `json:"autoFillSigningDate,omitempty"`
+	Placed              bool     `json:"placed"`
+	originalLabel       string
 }
 
 type formImport struct {
@@ -43,14 +45,14 @@ type pdfWidget struct {
 }
 
 type pdfFormField struct {
-	name     string
-	alt      string
-	ft       string
-	ff       int
-	maxLen   int
-	opts     []string
-	dateFmt  bool
-	widgets  []pdfWidget
+	name    string
+	alt     string
+	ft      string
+	ff      int
+	maxLen  int
+	opts    []string
+	dateFmt bool
+	widgets []pdfWidget
 }
 
 func relaxedPDFConfig() *model.Configuration {
@@ -272,12 +274,12 @@ func walkFormField(x *model.XRefTable, o types.Object, inh inherited, pages map[
 		return
 	}
 	f := pdfFormField{
-		name:   strings.Join(cur.name, "."),
-		alt:    cur.alt,
-		ft:     cur.ft,
-		ff:     cur.ff,
-		maxLen: cur.maxLen,
-		opts:   cur.opts,
+		name:    strings.Join(cur.name, "."),
+		alt:     cur.alt,
+		ft:      cur.ft,
+		ff:      cur.ff,
+		maxLen:  cur.maxLen,
+		opts:    cur.opts,
 		dateFmt: cur.date,
 	}
 	if f.ft == "" {

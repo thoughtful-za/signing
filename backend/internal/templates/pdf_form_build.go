@@ -23,11 +23,14 @@ const (
 )
 
 type placedField struct {
-	spec  FormFieldSpec
-	page  int
-	rect  [4]float64
-	has   bool
-	order int
+	spec       FormFieldSpec
+	page       int
+	rect       [4]float64
+	has        bool
+	order      int
+	src        pdfFormField
+	original   string
+	fixedLabel bool
 }
 
 var dateWordRe = regexp.MustCompile(`(?i)\b(date|dated|dob|birth)\b|date`)
@@ -142,23 +145,39 @@ func mapFormField(f pdfFormField, used map[string]bool) (FormFieldSpec, bool) {
 			spec.Type = "initials"
 		}
 	default: // Tx and unknown
-		switch {
-		case initialsWordRe.MatchString(words) && h < 40 && w < 120:
-			spec.Type = "initials"
-		case signatureWordRe.MatchString(words) && !dateWordRe.MatchString(words):
-			spec.Type = "signature"
-		case f.dateFmt || dateWordRe.MatchString(words):
-			spec.Type = "date"
-		case f.ff&ffMultiline != 0 || h >= 28:
-			spec.Type = "multiline"
-		default:
-			spec.Type = "short"
-		}
+		spec.Type, spec.AutoFillSigningDate = formTextFieldType(f, w, h)
 		if f.maxLen > 0 && f.maxLen <= 5000 {
 			spec.MaxLength = f.maxLen
 		}
 	}
 	spec.ID = slugID(label, used)
+	spec.originalLabel = label
+	cleaned := formFieldMetadata(f)
+	if cleaned != "" {
+		spec.Label = cleaned
+	} else {
+		spec.Label = tidyFormLabel(label)
+		if spec.Label == "" {
+			spec.Label = "Field"
+		}
+		// Keep generic source names recognisable for contextual labelling.
+		if poorLabel(label) {
+			spec.Label = label
+		}
+	}
+	if spec.Type == "signature" && strings.EqualFold(strings.TrimSpace(f.alt), "") && genericFieldName(label) {
+		spec.Label = "Signature"
+	} else if spec.Type == "signature" || spec.Type == "date" {
+		if formJunkLabel(spec.Label) {
+			c := tidyFormLabel(label)
+			if strings.EqualFold(c, "signature") || strings.EqualFold(c, "date") {
+				spec.Label = c
+			}
+		}
+	}
+	if strings.Contains(strings.ToLower(f.name+" "+f.alt), ":signer:signature") {
+		spec.Label = "Signature"
+	}
 	return spec, true
 }
 
@@ -235,7 +254,7 @@ func buildFillablePDF(data []byte) (string, formImport, bool) {
 			continue
 		}
 		fi.Found++
-		pf := placedField{spec: spec, order: len(placed)}
+		pf := placedField{spec: spec, order: len(placed), src: f, original: spec.originalLabel}
 		// Use the first widget that has a position. Radio groups use their first option.
 		for _, w := range f.widgets {
 			if w.hasRect && w.page > 0 {
@@ -258,10 +277,11 @@ func buildFillablePDF(data []byte) (string, formImport, bool) {
 	}
 	lines, pageCount := pdfFlowLines(data)
 	htmlOut := placeFieldsInFlow(lines, pageCount, placed)
+	refineFormFields(placed, htmlOut)
 	for i := range placed {
 		fi.Fields = append(fi.Fields, placed[i].spec)
 	}
-	htmlOut = relabelFromContext(htmlOut, &fi)
+	htmlOut = relabelFromContext(htmlOut, &fi, placed)
 	for i := range fi.Fields {
 		fi.Fields[i].Placed = strings.Contains(htmlOut, "[["+fi.Fields[i].ID+"]]")
 	}
@@ -342,7 +362,7 @@ func placeFieldsInFlow(lines []*flowLine, pageCount int, placed []placedField) s
 			// widget or just below it.
 			d := 1e9
 			if l.y >= pf.rect[1]-3 && l.y <= pf.rect[3]+1 {
-				d = absF(l.y - cy) / 4
+				d = absF(l.y-cy) / 4
 			} else if l.y < pf.rect[1]-3 && pf.rect[1]-l.y < 6 {
 				d = pf.rect[1] - l.y
 			} else if l.y > pf.rect[3]+1 && l.y-pf.rect[3] < 4 {
