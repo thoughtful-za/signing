@@ -282,6 +282,7 @@ func buildFillablePDF(data []byte) (string, formImport, bool) {
 		fi.Fields = append(fi.Fields, placed[i].spec)
 	}
 	htmlOut = relabelFromContext(htmlOut, &fi, placed)
+	htmlOut = mergeFormDateParts(htmlOut, &fi, placed)
 	for i := range fi.Fields {
 		fi.Fields[i].Placed = strings.Contains(htmlOut, "[["+fi.Fields[i].ID+"]]")
 	}

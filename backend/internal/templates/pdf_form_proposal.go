@@ -31,20 +31,56 @@ func formProposal(in ChatRequest) (ChatResult, bool) {
 	out := ChatResult{Status: "ok", DocStamp: DocStamp(in.HeaderHTML, in.BodyHTML, in.FooterHTML)}
 	found := fi.Found
 	added := 0
+	represented := 0
+	total := 0
+	mergedParts, mergedDates := 0, 0
+	invalid := false
 	known := knownFieldIDs(in.Fields)
 	var fields []store.Field
+
+	// Every original field must be represented once, either by its own block
+	// or as one part of a merged date.
+	seenOriginal := map[string]bool{}
 	for _, f := range fi.Fields {
-		if !f.Placed || !strings.Contains(body, "[["+f.ID+"]]") || known[f.ID] {
+		for _, id := range f.MergedDateParts {
+			if id != f.ID && strings.Contains(body, "[["+id+"]]") {
+				invalid = true
+			}
+		}
+	}
+	for _, f := range fi.Fields {
+		n, valid := formAccountedFields(f)
+		if !valid {
+			invalid = true
+			continue
+		}
+		ids := f.MergedDateParts
+		if len(ids) == 0 {
+			ids = []string{f.ID}
+		}
+		for _, id := range ids {
+			if seenOriginal[id] {
+				invalid = true
+			}
+			seenOriginal[id] = true
+		}
+		total += n
+		if !f.Placed || strings.Count(body, "[["+f.ID+"]]") != 1 || known[f.ID] {
 			continue
 		}
 		added++
+		represented += n
+		if len(f.MergedDateParts) > 0 {
+			mergedParts += n
+			mergedDates++
+		}
 		fields = append(fields, store.Field{
 			ID: f.ID, Type: f.Type, Label: f.Label, Party: f.Party, Options: f.Options,
 			AutoFillSigningDate: f.AutoFillSigningDate && f.Type == "date", Required: f.Required, MaxLength: f.MaxLength, SafeForAutoSign: f.Party == "company",
 		})
 	}
-	count := formCountText(found, added)
-	if fi.Problem != "" || added != found || len(fi.Fields) != found {
+	count := formMergedCountText(found, added, mergedParts, mergedDates)
+	if fi.Problem != "" || invalid || represented != found || total != found {
 		out.ProposalRejected = true
 		out.Reply = count + ". I couldn't place every form field from this PDF, so I haven't suggested a template. " + strings.TrimSpace(fi.Problem)
 		return out, true
@@ -77,7 +113,11 @@ func formProposal(in ChatRequest) (ChatResult, bool) {
 		out.Reply = count + ". I couldn't place the form into this template safely."
 		return out, true
 	}
-	out.Reply = "This PDF is a fillable form. " + count + ". Each form field is now a block at its place in the text. Check the labels and who fills each block, then reply yes to use it."
+	description := "Each form field is now a block at its place in the text. Check the labels and who fills each block, then reply yes to use it."
+	if mergedDates > 0 {
+		description = "Each form field is now a block at its place in the text, and split date fields are combined into single date blocks. Check the labels and who fills each block, then reply yes to use it."
+	}
+	out.Reply = "This PDF is a fillable form. " + count + ". " + description
 	out.Proposal = &EditProposal{
 		Part: "bodyHtml", Find: find, Replace: replace,
 		Summary:   "Add the fillable PDF as a template. " + count + ".",

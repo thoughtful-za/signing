@@ -248,7 +248,7 @@ func TestFillablePOPIAForm2SigningRegression(t *testing.T) {
 	}
 }
 
-func TestFillableFormsImportCountsUnchanged(t *testing.T) {
+func TestFillableFormsImportAccountsForEveryField(t *testing.T) {
 	cases := map[string]int{
 		"generated_all_types.pdf": 10, "popia_form2.pdf": 34, "popia_scn1.pdf": 56,
 		"popia_children.pdf": 60, "popia_io_reg.pdf": 79, "paia_form2.pdf": 75, "paia_form3.pdf": 60,
@@ -273,8 +273,23 @@ func TestFillableFormsImportCountsUnchanged(t *testing.T) {
 			if out.Proposal == nil {
 				t.Fatalf("no proposal: %+v", out)
 			}
-			if !strings.Contains(out.Reply, formCountText(want, want)) || len(out.Proposal.NewFields) != want {
-				t.Errorf("reply %q, fields %d, want %d/%d", out.Reply, len(out.Proposal.NewFields), want, want)
+			_, fi := importForm(t, name)
+			represented := 0
+			mergedParts, mergedDates := 0, 0
+			for _, f := range fi.Fields {
+				n, valid := formAccountedFields(f)
+				if !valid {
+					t.Errorf("invalid merge metadata: %+v", f)
+				}
+				represented += n
+				if len(f.MergedDateParts) > 0 {
+					mergedParts += n
+					mergedDates++
+				}
+			}
+			count := formMergedCountText(want, len(out.Proposal.NewFields), mergedParts, mergedDates)
+			if fi.Found != want || represented != want || !strings.Contains(out.Reply, count) || len(out.Proposal.NewFields) != len(fi.Fields) {
+				t.Errorf("reply %q, fields %d, represented %d, want %d original fields", out.Reply, len(out.Proposal.NewFields), represented, want)
 			}
 		})
 	}

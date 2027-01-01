@@ -26,6 +26,7 @@ type FormFieldSpec struct {
 	Required            bool     `json:"required"`
 	MaxLength           int      `json:"maxLength,omitempty"`
 	AutoFillSigningDate bool     `json:"autoFillSigningDate,omitempty"`
+	MergedDateParts     []string `json:"mergedDateParts,omitempty"`
 	Placed              bool     `json:"placed"`
 	originalLabel       string
 }

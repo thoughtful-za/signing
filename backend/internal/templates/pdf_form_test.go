@@ -98,7 +98,8 @@ func TestFillableSAFormsKeepEveryField(t *testing.T) {
 		placed := 0
 		for _, f := range fi.Fields {
 			if f.Placed && strings.Count(body, "[["+f.ID+"]]") == 1 {
-				placed++
+				n, _ := formAccountedFields(f)
+			placed += n
 			}
 		}
 		if fi.Found != want || placed != want || fi.Problem != "" {
@@ -146,10 +147,10 @@ func TestFillablePDFHelperProposalShowsCount(t *testing.T) {
 	if out.Proposal == nil {
 		t.Fatalf("no proposal: %+v", out)
 	}
-	if !strings.Contains(out.Reply, "34 form fields found, 34 added") {
+	if !strings.Contains(out.Reply, "34 form fields found, 32 added (3 date parts merged into 1 date)") {
 		t.Fatalf("reply %q", out.Reply)
 	}
-	if len(out.Proposal.NewFields) != 34 {
+	if len(out.Proposal.NewFields) != 32 {
 		t.Fatalf("new fields %d", len(out.Proposal.NewFields))
 	}
 	if strings.Contains(out.Proposal.Replace, "sgform:") {
