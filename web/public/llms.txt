@@ -2,6 +2,12 @@
 
 > Signing.co.za is an electronic signing platform for South African businesses: businesses, roles and Titles, Specimens, document templates, signing packages with short links, client signing, an append-only hash-chained audit trail, API keys, webhook registration and an embeddable signing widget. Built by Thought (Pty) Ltd. Source: https://github.com/thoughtful-za/signing (MIT).
 
+
+## Fillable PDF import
+
+- When a PDF with fillable form fields (AcroForm) is imported, Signing.co.za reads the form fields directly and turns each one into a template block at its place in the text. Text fields become text or multiline blocks, tick boxes become checkbox blocks, radio groups become one radio block with their options, dropdown and list boxes become dropdown blocks with their options, date fields become date blocks, and signature fields become signature blocks, or initials blocks when the name or size shows initials. Labels come from the field tooltip or name, the Business or Client party is guessed from the name or label, and required flags and maximum lengths are kept.
+- The Helper proposal reports the count, for example "18 form fields found, 18 added", and does not offer the template if any form field could not be placed. PDFs without form fields are still converted from their text, and the Helper keeps every existing [[field]] code from the source.
+
 ## Template comments and versioning
 
 - Templates support an optional **Allow comments** setting (off by default). When enabled, any signed-in Signing.co.za user who has the preview link (`/p/<token>`) or permalink (`/doc/<business>/<template>`) can post comments, wording suggestions, and replies.

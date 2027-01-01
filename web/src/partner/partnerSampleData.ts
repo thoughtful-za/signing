@@ -245,7 +245,7 @@ export const PARTNER_JOBS: PartnerJob[] = [
         "part": null
       },
       {
-        "text": "2.4. Payment Date: All monthly amounts are due by no later than the [[rent_due_day]]each month.",
+        "text": "2.4. Payment Date: All monthly amounts are due by no later than the [[rent_due_day]] each month.",
         "kind": "p",
         "part": "p1"
       },

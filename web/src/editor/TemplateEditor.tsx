@@ -32,7 +32,7 @@ import {
   selectionHasHighlight,
   textOffsetIn,
 } from "./textSelection";
-import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES } from "./importFile";
+import { IMPORT_SIZE_MESSAGE, importTemplateFile, MAX_UPLOAD_BYTES, stripFormMarker } from "./importFile";
 import { attachEditorPictureSrc, countPictures, MAX_TEMPLATE_PICTURES, pictureHtml, uploadTemplatePicture } from "./pictures";
 import { LimitPrompt, limitKindFromError } from "../components/LimitPrompt";
 import { clientPartyValue, partyBadgeText, partyClientIndex, partyTone } from "../clientParty";
@@ -154,7 +154,7 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
       if (!got.html) return;
       if (!businessId || !canUseHelper || isPhoneEditor()) {
         // No Helper on this screen, so keep the imported text.
-        window.setTimeout(() => insertImportedHtml(got.html as string, "end"), 300);
+        window.setTimeout(() => insertImportedHtml(stripFormMarker(got.html as string), "end"), 300);
         return;
       }
       convertFallbackHtml.current = got.html;
@@ -1620,7 +1620,8 @@ export default function TemplateEditor({ value, fields, docKey, businessId, temp
     }
   };
 
-  const insertImportedHtml = (html: string, where: "cursor" | "end") => {
+  const insertImportedHtml = (rawHtml: string, where: "cursor" | "end") => {
+    const html = stripFormMarker(rawHtml);
     if (view !== "doc") switchView("doc");
     if (where === "end") {
       const el = partRefs.current.bodyHtml;

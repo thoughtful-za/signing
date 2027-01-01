@@ -484,6 +484,9 @@ func (a *AIService) takeBusinessAI(ctx context.Context, biz store.Business) erro
 }
 
 func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error) {
+	if res, ok := formProposal(in); ok {
+		return res, nil
+	}
 	if !a.Configured() {
 		return ChatResult{Status: "not_configured", Message: "The Helper is not turned on right now."}, nil
 	}

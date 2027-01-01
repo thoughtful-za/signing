@@ -120,3 +120,26 @@ export async function attachTemplateFile(
   const buf = await file.arrayBuffer();
   return { name: file.name, base64: bytesToBase64(new Uint8Array(buf)) };
 }
+
+/** Removes the hidden form-field details that a fillable PDF import carries for the Helper. */
+export function stripFormMarker(html: string): string {
+  const start = "[[sgform:";
+  let out = html;
+  for (;;) {
+    const i = out.indexOf(start);
+    if (i < 0) return out;
+    const j = out.indexOf("]]", i);
+    if (j < 0) return out.slice(0, i);
+    let a = i;
+    let b = j + 2;
+    const pOpen = out.lastIndexOf("<p>", i);
+    if (pOpen >= 0 && out.slice(pOpen + 3, i).trim() === "") {
+      const pClose = out.indexOf("</p>", j);
+      if (pClose >= 0 && out.slice(j + 2, pClose).trim() === "") {
+        a = pOpen;
+        b = pClose + 4;
+      }
+    }
+    out = out.slice(0, a) + out.slice(b);
+  }
+}

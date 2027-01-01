@@ -86,6 +86,7 @@ func ConvertUpload(filename string, data []byte) (ImportResult, error) {
 	var warnings []string
 	var pics []ImportPicture
 	var err error
+	var form *formImport
 	switch ext {
 	case ".txt":
 		html = textToHTML(string(data))
@@ -98,9 +99,15 @@ func ConvertUpload(filename string, data []byte) (ImportResult, error) {
 	case ".odt":
 		html, pics, warnings, err = odtToHTML(data)
 	case ".pdf":
-		html, warnings, err = pdfToHTML(data, time.Now().Add(importConvertTimeout))
-		if err == nil {
-			warnings = append(warnings, pdfPictureSkipWarning(data)...)
+		if fh, fi, ok := buildFillablePDF(data); ok && strings.TrimSpace(fh) != "" {
+			html = fh
+			form = &fi
+			warnings = []string{"This PDF has fillable form fields. Each form field becomes a block in the template."}
+		} else {
+			html, warnings, err = pdfToHTML(data, time.Now().Add(importConvertTimeout))
+			if err == nil {
+				warnings = append(warnings, pdfPictureSkipWarning(data)...)
+			}
 		}
 	case ".doc":
 		return ImportResult{}, ErrImportDoc
@@ -139,6 +146,9 @@ func ConvertUpload(filename string, data []byte) (ImportResult, error) {
 	}
 	if warnings == nil {
 		warnings = []string{}
+	}
+	if form != nil {
+		html += encodeFormMarker(*form)
 	}
 	return ImportResult{HTML: html, Name: base, Warnings: warnings, Format: strings.TrimPrefix(ext, "."), Pictures: pics}, nil
 }
