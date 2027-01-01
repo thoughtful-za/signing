@@ -614,6 +614,14 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 			promptNow = userPrompt + "\nYour previous answer did not propose the converted template with new blocks. Propose the full document with every blank replaced by a new block listed in newFields."
 			continue
 		}
+		if convert && parsed.Proposal != nil {
+			src := conversionSourceHTML(attach, msg)
+			if why := conversionDropProblem(src, parsed.Proposal.Replace, fieldsFromHelper(parsed.Proposal.NewFields)); why != "" {
+				problem = why
+				promptNow = userPrompt + "\n" + conversionRetryHint(why)
+				continue
+			}
+		}
 		if parsed.Proposal != nil {
 			if why := proposalProblem(in, parsed); why != "" {
 				problem = why
@@ -647,8 +655,14 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 	if parsed.Proposal != nil {
 		p := parsed.Proposal
 		part := cleanPartName(p.Part)
-		find := pdf.RestorePicturesFromHelper(p.Find, partHTML(in, part))
-		replace := pdf.SanitizeHTML(pdf.RestorePicturesFromHelper(p.Replace, partHTML(in, part)))
+		picFrom := partHTML(in, part)
+		if convert {
+			if src := conversionSourceHTML(attach, msg); strings.TrimSpace(src) != "" {
+				picFrom = picFrom + "\n" + src
+			}
+		}
+		find := pdf.RestorePicturesFromHelper(p.Find, picFrom)
+		replace := pdf.SanitizeHTML(pdf.RestorePicturesFromHelper(p.Replace, picFrom))
 		summary := clipRunes(noEmDash(strings.TrimSpace(p.Summary)), 240)
 		current := partHTML(in, part)
 		find, replace = repairFind(current, find, replace, attach)
@@ -692,6 +706,33 @@ func (a *AIService) Chat(ctx context.Context, in ChatRequest) (ChatResult, error
 		}
 	} else if problem != "" {
 		out.ProposalRejected = true
+	}
+	if convert && out.Proposal != nil {
+		src := conversionSourceHTML(attach, msg)
+		if lost := conversionLostSourceFields(src, out.Proposal.Replace, out.Proposal.NewFields); len(lost) > 0 || conversionDroppedPictures(src, out.Proposal.Replace) {
+			recovered := false
+			if len(lost) > 0 && !conversionDroppedPictures(src, out.Proposal.Replace) {
+				declared := []helperNewField{}
+				if parsed.Proposal != nil {
+					declared = parsed.Proposal.NewFields
+				}
+				if recHTML, recFields, ok := recoverDroppedSourceFields(src, out.Proposal.Replace, out.Proposal.NewFields, declared); ok {
+					recFields, recHTML, corner := normalizeConversionFrom(recHTML, src, recFields)
+					next := withPart(in, out.Proposal.Part, strings.Replace(partHTML(in, out.Proposal.Part), out.Proposal.Find, recHTML, 1))
+					if err := pdf.ValidateTemplateHTML("template", next.HeaderHTML, next.BodyHTML, next.FooterHTML); err == nil && conversionDropProblem(src, recHTML, recFields) == "" && utf8.RuneCountInString(recHTML) <= aiMaxReplaceChars {
+						out.Proposal.Replace = recHTML
+						out.Proposal.NewFields = recFields
+						out.Proposal.RequireInitialsEveryPage = corner || out.Proposal.RequireInitialsEveryPage
+						recovered = true
+					}
+				}
+			}
+			if !recovered {
+				out.Proposal = nil
+				out.ProposalRejected = true
+				out.Reply = "I couldn't keep every fill-in block from that document this time. Please ask me again."
+			}
+		}
 	}
 	if convert && out.Proposal != nil && conversionMissedBlanks(attach+"\n"+msg, out.Proposal.Replace, len(out.Proposal.NewFields)) {
 		out.Proposal = nil
